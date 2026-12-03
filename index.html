@@ -179,7 +179,7 @@
       body:not(.x-land):not(.x-rot) { overflow: visible; }
       .x-ebox input[type="text"] { background: #e5e5ea; color: #000; min-height: 30px; padding: 4px 8px; border-radius: 9px; width: 150px; }
     </style>
-  </head>
+  <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#111111"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"></head>
   <body>
     <div class="x-app" id="top">
       <div class="x-left">
@@ -7286,7 +7286,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
       d.write('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mini Maker video</title>' +
         '<style>body{margin:0;background:#000;color:#fff;font:15px/1.4 system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:14px;padding:14px;box-sizing:border-box;min-height:100vh}' +
         'video{width:100%;max-height:70vh;background:#111;border-radius:12px}a{display:inline-block;background:#fff;color:#000;font-weight:600;font-size:18px;text-decoration:none;padding:14px 28px;border-radius:14px}p{margin:0;color:#ccc;text-align:center}.e{color:#ff6b6b}</style></head>' +
-        '<body><video controls playsinline autoplay></video><a>Download</a><p>Long-press / ⋮ → Download</p><p class="e" hidden></p></body></html>');
+        '<body><video controls playsinline autoplay></video><a>Download</a><p>Long-press / ⋮ → Download</p><p class="e" hidden></p><script>if("serviceWorker" in navigator&&location.protocol==="https:"){navigator.serviceWorker.register("sw.js").catch(function(){});}var mmDP;window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();mmDP=e;var b=document.createElement("button");b.textContent="Install app";b.style.cssText="position:fixed;right:12px;bottom:12px;z-index:99999;background:#fff;color:#000;border:0;border-radius:12px;padding:10px 16px;font:600 15px system-ui";b.onclick=function(){mmDP.prompt();mmDP.userChoice.finally(function(){b.remove();});};document.body.appendChild(b);});</script></body></html>');
       d.close();
       var v = d.querySelector("video"), a = d.querySelector("a"), er = d.querySelector(".e");
       var url = URL.createObjectURL(blob), fell = false;
