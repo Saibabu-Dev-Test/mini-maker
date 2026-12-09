@@ -69,3 +69,9 @@ Status: **v49 built (2026-12-09)** – advanced models (body shapes + pro outfit
 - 3D chosen = 3D only: no 2D people on top (main preview, People preview); People preview shows the person being made as a real 3D model.
 - Music: big 🔊/🔇 button per track in the Music tab, "Mute all music" button, and a 🔊 button on each music bar in the timeline.
 - Asked by owner: **auto-approve after payment** – needs a payment gateway (e.g. Razorpay/Cashfree UPI) + a tiny server (e.g. Cloudflare Worker) that checks the gateway's signature and returns the signed unlock code. Waiting for owner's decision/account.
+
+## v51 (2026-12-09) Script tab
+- New **Script** tab (+ 🎬 Script on Home): write SCENE: lines, `Name: dialogue`, `(actions)`. Telugu/Tenglish/English keywords understood.
+- Make storyboard: per scene 3 suggested looks (place + sky) drawn as pictures with the characters, "More looks", place & sky pickers, clothes per character (and per scene), props suggested per scene, and every line with suggested shot + action.
+- Build animation: scenes (3D env per scene, or 2D backdrops), characters placed and facing each other, dialogue in a **name title box**, per-line shots (`c.shots`), actions, props.
+- Next ideas: 3D props (now props are 2D pictures), camera angle per line, music mood per scene, voice per character.

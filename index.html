@@ -192,6 +192,19 @@ body.mm-rdy-open { overflow: hidden; }
       .x-lbar--mus { background: #c8f7c5; padding-left: 14px; }
       .x-lbar--sfx { background: #ffd8f0; padding: 0 4px; min-width: 14px; }
       .x-lbar--mus.is-mute { opacity: 0.5; }
+      .x-scscene { margin-top: 16px; padding: 12px; border-radius: 16px; background: #1c1c1e; }
+      .x-scth { font-weight: 800; font-size: 17px; color: #fff; margin: 0 0 8px; }
+      .x-sclooks { display: flex; gap: 8px; overflow-x: auto; padding: 6px 0 10px; align-items: center; }
+      .x-sclook { flex: none; padding: 0; border: 3px solid transparent; border-radius: 12px; background: none; cursor: pointer; overflow: hidden; line-height: 0; }
+      .x-sclook canvas { width: 168px; height: 94px; display: block; border-radius: 9px; }
+      .x-sclook[aria-pressed="true"] { border-color: #ffd60a; }
+      .x-sccast { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+      .x-sccard { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 12px; background: #2c2c2e; }
+      .x-sclines { margin: 6px 0 0; padding-left: 22px; color: #fff; }
+      .x-sclines li { margin-bottom: 10px; }
+      .x-scline { font-size: 15px; line-height: 1.35; }
+      .x-scact { color: #aeaeb2; font-style: italic; }
+      .x-scbar { margin-top: 12px; }
       .x-mmute { flex: none; height: 20px; min-width: 30px; margin-right: 4px; padding: 0; border: 0; border-radius: 6px; background: #fff; font-size: 15px; line-height: 20px; cursor: pointer; }
       .x-bigmute { flex: none; width: 48px; height: 48px; border: 0; border-radius: 14px; background: #fff; font-size: 26px; line-height: 48px; padding: 0; margin-right: 8px; cursor: pointer; }
       .x-bigmute[aria-pressed="true"] { background: #ffcdd2; }
@@ -221,6 +234,7 @@ body.mm-rdy-open { overflow: hidden; }
       <nav class="x-home" id="home" aria-label="Home">
         <button class="x-btn x-btn--small" type="button" data-go="projects" aria-expanded="false" aria-controls="proj">My Projects</button>
         <button class="x-btn x-btn--small" type="button" data-go="drafts" id="godrafts">Drafts</button>
+        <button class="x-btn x-btn--small" type="button" data-go="tab-script">🎬 Script</button>
         <button class="x-btn x-btn--small" type="button" data-go="tab-people">Characters</button>
         <button class="x-btn x-btn--small" type="button" data-go="tab-draw">Draw</button>
         <button class="x-btn x-btn--small" type="button" data-go="timeline">Timeline</button>
@@ -314,6 +328,7 @@ body.mm-rdy-open { overflow: hidden; }
         <button class="x-tab" role="tab" id="tab-edit" aria-controls="panel-edit" aria-selected="true">Edit</button>
         <button class="x-tab" role="tab" id="tab-colour" aria-controls="panel-colour" aria-selected="false">Colour</button>
         <button class="x-tab" role="tab" id="tab-prompt" aria-controls="panel-prompt" aria-selected="false">Prompt</button>
+        <button class="x-tab" role="tab" id="tab-script" aria-controls="panel-script" aria-selected="false">Script</button>
         <button class="x-tab" role="tab" id="tab-draw" aria-controls="panel-draw" aria-selected="false">Draw</button>
         <button class="x-tab" role="tab" id="tab-music" aria-controls="panel-music" aria-selected="false">Music</button>
         <button class="x-tab" role="tab" id="tab-people" aria-controls="panel-people" aria-selected="false">People</button>
@@ -483,6 +498,10 @@ fade out last 3 seconds
             <button class="x-btn x-btn--go" id="apply" type="button">Apply</button>
           </div>
           <ul class="x-list" id="fxlist"></ul>
+        </section>
+
+        <section class="x-panel" id="panel-script" role="tabpanel" aria-labelledby="tab-script">
+          <div id="scriptbox"></div>
         </section>
 
         <section class="x-panel" id="panel-draw" role="tabpanel" aria-labelledby="tab-draw">
@@ -972,7 +991,7 @@ fade out last 3 seconds
           var use3 = !!(window.HS3D && window.HS3D.ready());
           if (use3 && clips.length) { try { window.HS3D.bg(wctx, W, H, t, clips[locate(t).i]); } catch (e) { window.HS3D.err(e); } }
           var i, f, r, sh = null;
-          for (i = chars.length - 1; i >= 0; i--) if (t >= chars[i].a && t <= chars[i].b && chars[i].shot && chars[i].shot !== "wide") { sh = charAt(chars[i], t, W, H).shot; if (sh) break; }
+          for (i = chars.length - 1; i >= 0; i--) if (t >= chars[i].a && t <= chars[i].b && ((chars[i].shots && chars[i].shots.length) || (chars[i].shot && chars[i].shot !== "wide"))) { sh = charAt(chars[i], t, W, H).shot; if (sh) break; }
           ctx.save();
           if (sh) { var sz = sh.z, stx = Math.min(0, Math.max(W - W * sz, W / 2 - sh.fx * sz)), sty = Math.min(0, Math.max(H - H * sz, H / 2 - sh.fy * sz)); ctx.translate(stx, sty); ctx.scale(sz, sz); }
           applyGrade(ctx, W, H, gradeAt(t));
@@ -2467,6 +2486,7 @@ fade out last 3 seconds
         if (pp.side) pp.face = sideFace(pp.face, cur);
         pp.turn = ((c.head && c.head.turn) || 0) + (pp.hT || 0); pp.tilt = (c.head && c.head.tilt) || 0;
         var shot = null, k = c.shot || "wide";
+        if (c.shots && c.shots.length) { k = "wide"; for (var si = 0; si < c.shots.length; si++) if (lt >= c.shots[si].from && lt < c.shots[si].to) k = c.shots[si].k; }
         if (k !== "wide") {
           var U = pz.U, hd = U * (c.o.type === "baby" ? 0.34 : c.o.type === "boy" || c.o.type === "girl" ? 0.2 : 0.14), top = pz.fy - U + (pp.by || 0) * U;
           var F = { full: [H / (U * 1.15), top + U * 0.5], mid: [H / (U * 0.65), top + U * 0.3], close: [H / (hd * 2.8), top + hd * 0.6], xclose: [H / (hd * 1.3), top + hd * 0.5] };
@@ -3315,6 +3335,7 @@ fade out last 3 seconds
             trimA: S.trimA, trimB: S.trimB,
             clips: h.clips().map(function (c) {
               var o = { name: c.name, kind: c.kind, a: c.a, b: c.b, dur: c.dur };
+              if (c.kind === "blank") { o.bg = c.bg; if (c.env) o.env = c.env; }
               tk.forEach(function (k) { o[k] = c[k]; });
               return o;
             }),
@@ -4241,7 +4262,7 @@ fade out last 3 seconds
         }
         window.HSdlg = function (ctx, W, H, t) {
           if (!opt.bub && !opt.sub) return;
-          var act = window.lines.filter(function (l) { var c = byId(l.cid); return c && t >= l.a && t < l.b && t >= c.a && t <= c.b; });
+          var act = window.lines.filter(function (l) { var c = byId(l.cid); return !l.nb && c && t >= l.a && t < l.b && t >= c.a && t <= c.b; });
           if (!act.length) return;
           var m = ctx.getTransform ? ctx.getTransform() : null, fs = Math.max(12, Math.round(H * 0.042)), pts = [];
           if (opt.bub) act.forEach(function (l) {
@@ -5997,7 +6018,7 @@ fade out last 3 seconds
           var h = H(), S = h.S, cl = h.clips(), d = P().snapshot();
           d.clips.forEach(function (o, i) {
             var c = cl[i]; if (!c) return;
-            if (c.kind === "blank") o.bg = c.bg; else if (c.url) o.mid = midOf(c.url);
+            if (c.kind === "blank") { o.bg = c.bg; if (c.env) o.env = c.env; } else if (c.url) o.mid = midOf(c.url);
           });
           d.music.forEach(function (o, i) {
             var m = S.music[i]; if (!m || !m.blob) return;
@@ -6113,6 +6134,7 @@ fade out last 3 seconds
               if (s.kind === "blank") {
                 var c = { id: S.seq++, name: s.name || "Blank Scene", kind: "blank", url: "", el: null, bg: s.bg || "white", a: 0, b: 10, dur: 600, w: 1920, h: 1080, thumb: null };
                 for (var tk in h.TDEF) c[tk] = s[tk] !== undefined ? s[tk] : h.TDEF[tk];
+                if (s.env) c.env = s.env;
                 c.a = Math.max(0, +s.a || 0); c.b = Math.max(c.a + 0.1, +s.b || 10);
                 h.makeThumb(c); cl.push(c);
               } else if (s.mid && med[s.mid]) {
@@ -8718,5 +8740,6 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
     })();
   }, true);
 })();
-</script></body>
+</script>
+<script src="script.js"></script></body>
 </html>

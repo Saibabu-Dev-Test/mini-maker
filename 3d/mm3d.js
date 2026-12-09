@@ -660,7 +660,7 @@ function chars(ctx, W, H, t) {
 }
 // blank scenes: a sky gradient into the work canvas (graded like 2D), then the 2D sky layer (sun, clouds, weather)
 // draws over it, then the 3D set (ground, trees, buildings) on top with a see-through sky
-function useSet(clip) { if (!clip || clip.kind !== "blank" || clip.bg === "green") return null; var k = v3().env || "park"; return k === "none" ? null : k; }
+function useSet(clip) { if (!clip || clip.kind !== "blank" || clip.bg === "green") return null; var k = clip.env || v3().env || "park"; return k === "none" ? null : k; }
 function bg(ctx, W, H, t, clip) {
   var k = useSet(clip); if (!k) return false;
   var st = k === "room" ? ["#2b2622", "#4a3f36"] : SKY[clip.bg] || SKY.sky, g = ctx.createLinearGradient(0, 0, 0, H);
