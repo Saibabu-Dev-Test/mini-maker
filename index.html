@@ -230,7 +230,7 @@ body.mm-rdy-open { overflow: hidden; }
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v42</p>
+        <p class="x-note" id="appver">Mini Maker v43</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -508,10 +508,10 @@ fade out last 3 seconds
           <p class="x-pill">Preview</p>
           <canvas class="x-pad" id="pcv" width="300" height="380" aria-label="Character preview"></canvas>
           <div class="x-row">
-            <button class="x-btn x-btn--go" id="padd" type="button">Add to Video</button>
+            <button class="x-btn x-btn--go" id="padd" type="button">Done</button>
+            <button class="x-btn x-btn--go" id="pedit" type="button" disabled hidden>Done</button>
             <button class="x-btn" id="prand" type="button">Random</button>
             <button class="x-btn" id="preset" type="button">Reset</button>
-            <button class="x-btn" id="pedit" type="button" disabled>Done</button>
           </div>
           <div class="x-row">
             <label class="x-lab">Start (s) <input id="pstart" type="number" min="0" step="0.1" value="0" /></label>
@@ -2243,7 +2243,7 @@ fade out last 3 seconds
           pps: function () { return PPS; }, LP: LP, lpt: lpt, lrect: lrect, cdur: cdur,
           master: function () { audio(); return master; }, dest: function () { audio(); return dest; },
           mEnd: mEnd, starts: starts, clipVol: clipVol, setPlaying: setPlaying, readBuffer: readBuffer,
-          addClip: addClip, makeThumb: makeThumb
+          addClip: addClip, makeThumb: makeThumb, render: render
         };
         showGrade();
         recompute();
@@ -2793,8 +2793,37 @@ fade out last 3 seconds
           var c = $("pcv"), x = c.getContext("2d"), pp = poseAt(va, pvT == null ? (va === "Stand" || va === "Sit down" ? 0.5 : PREVT[va] || 0.3) : pvT);
           pp.face = pp.side ? sideFace(vf, ss || { dir: pd }) : vf; pp.turn = hdv.turn + (pp.hT || 0); pp.tilt = hdv.tilt + (pp.nod || 0);
           if (pp.rEmo && window.HSprevEmo && window.HSprevEmo() === "Normal") { pp.emo = pp.rEmo; pp.et = pvT || 0.3; }
-          x.clearRect(0, 0, c.width, c.height);
-          drawPerson(x, o, c.width / 2, c.height - 16, (c.height - 40) * (P_SZ[o.type] || 1) * (va === "Jump" || va === "Fly" ? 0.7 : 1), pp);
+          pvScene(c, x, pp);
+        }
+        /* the People preview is a copy of the main screen: the scene at the playhead, with this character
+           drawn where it will stand, at its size, playing the chosen action. Done puts it in the video. */
+        var pvBg = document.createElement("canvas"), pvKey = "", pvAt = 0;
+        function pvScene(c, x, pp) {
+          var hs = window.HS, mp = document.getElementById("preview"), r = mp && mp.width && mp.height ? mp.width / mp.height : 16 / 9;
+          var W = 480, Hh = Math.max(120, Math.round(W / r));
+          if (c.width !== W || c.height !== Hh) { c.width = W; c.height = Hh; pvKey = ""; }
+          var ec = editIdx >= 0 ? chars[editIdx] : null, t = hs && hs.S ? +hs.S.time || 0 : 0, now = performance.now();
+          var key = [t.toFixed(2), chars.length, editIdx, W, Hh].join("|");
+          if (key !== pvKey || now - pvAt > 400) {
+            pvKey = key; pvAt = now;
+            if (pvBg.width !== W || pvBg.height !== Hh) { pvBg.width = W; pvBg.height = Hh; }
+            var bx = pvBg.getContext("2d"), keep = window.chars;
+            bx.fillStyle = "#000"; bx.fillRect(0, 0, W, Hh);
+            try {
+              if (hs && hs.render && hs.S && (hs.S.kind || (hs.clips && hs.clips().length))) {
+                if (ec) window.chars = keep.filter(function (q) { return q !== ec; });
+                hs.render(bx, W, Hh, t);
+              }
+            } catch (e) {} finally { window.chars = keep; }
+          }
+          x.clearRect(0, 0, W, Hh);
+          x.drawImage(pvBg, 0, 0);
+          var px = pz.x != null ? pz.x : ec ? Math.round((+ec.x || 0) * 100) : autoX();
+          var cx = W * px / 100, fy = Hh * pz.y / 100, U = Hh * 0.62 * (P_SZ[o.type] || 1) * (pz.sz || 100) / 100;
+          x.save();
+          if (ec) { x.globalAlpha = ec.op == null ? 1 : Math.max(0, Math.min(1, +ec.op)); if (ec.flip) { x.translate(cx, 0); x.scale(-1, 1); x.translate(-cx, 0); } }
+          drawPerson(x, o, cx, fy, U, pp);
+          x.restore();
         }
         var pvT = null, PREVT = { Punch: 0.4, Kick: 0.5, Clap: 0.45, "Pick up": 0.9, Knockback: 1.2, "Fall down": 1.2, "Get up": 0.6, Surprised: 0.3, Wave: 0.6, Point: 1, Think: 1, "Phone call": 1, Cry: 0.5, Laugh: 0.3, Shy: 1, Scared: 0.35, Celebrate: 0.45, Block: 0.5, Dodge: 0.4, Hit: 0.1, "Angry stomp": 0.3, Nod: 0.25, "Shake head": 0.2, Jump: 0.65, Walk: 0.3, Run: 0.3, Dance: 0.3, Fight: 0.8 };
         // the preview plays the chosen action while the People tab is open
@@ -2853,8 +2882,16 @@ fade out last 3 seconds
           steps = []; sel = -1; pfStep = false; stList(); paSync();
           pz.x = null;
           list(); refresh(); pzSync();
-          var b = this; b.textContent = "Added"; setTimeout(function () { b.textContent = "Add to Video"; }, 1200);
+          var b = this; b.textContent = "Added to video"; setTimeout(function () { b.textContent = "Done"; }, 1200);
+          if (window.HS && window.HS.toast) window.HS.toast("Character added to the video");
         });
+        // one Done button: a new character goes into the video, an edited one is finished
+        (function () {
+          var pe = $("pedit"), pa2 = $("padd");
+          function sw() { var ed = !pe.disabled; pe.hidden = !ed; pa2.hidden = ed; }
+          try { new MutationObserver(sw).observe(pe, { attributes: true, attributeFilter: ["disabled"] }); } catch (e) {}
+          sw();
+        })();
         window.HSpeople = {
           list: list, refresh: refresh, remove: removeChar, syncEdited: syncEdited, typeName: typeName, st: function () { return [steps, sel, editIdx]; }, stList: function () { stList(); },
           insert: function (c, at) { at = Math.max(0, Math.min(chars.length, at)); chars.splice(at, 0, c); if (editIdx >= at) editIdx++; list(); refresh(); },
@@ -5886,8 +5923,20 @@ fade out last 3 seconds
           d.pid = curId;
           var json = JSON.stringify(d), h = H();
           var meta = { name: d.name, saved: d.saved, clips: (d.clips || []).length, chars: (d.chars || []).length, music: (d.music || []).length, dur: h ? +(+h.S.duration || 0).toFixed(1) : 0 };
+          var th = thumb(); if (th) meta.thumb = th; else if (lastThumb[curId]) meta.thumb = lastThumb[curId];
+          if (meta.thumb) lastThumb[curId] = meta.thumb;
           try { localStorage.setItem(P().KEY, json); } catch (e) {}
           return idbPut(json, med, curId, meta).then(function () { hasDraft = true; showRestore(); drList(); }, function () { /* storage unavailable: skip silently */ });
+        }
+        /* a small photo of the project for the Drafts screen, taken from the main preview */
+        var lastThumb = {};
+        function thumb() {
+          try {
+            var pv = document.getElementById("preview"); if (!pv || !pv.width || !H() || !H().S.kind) return "";
+            var tw = 240, thh = Math.max(60, Math.round(tw * pv.height / pv.width)), c = document.createElement("canvas");
+            c.width = tw; c.height = thh; c.getContext("2d").drawImage(pv, 0, 0, tw, thh);
+            var u = c.toDataURL("image/jpeg", 0.6); return u && u.length > 200 && u.length < 60000 ? u : "";
+          } catch (e) { return ""; }
         }
         function schedule(ms) { if (off) return; if (timer) clearTimeout(timer); timer = setTimeout(save, ms == null ? 1500 : ms); }
         ["pointerup", "change", "input", "click", "keyup", "drop"].forEach(function (t) { document.addEventListener(t, function () { schedule(); }, true); });
@@ -6123,10 +6172,24 @@ fade out last 3 seconds
           });
         }
         function idbDo(fn) { return db().then(function (d) { return new Promise(function (ok) { try { var tx = d.transaction(ST, "readwrite"); fn(tx.objectStore(ST)); tx.oncomplete = tx.onerror = tx.onabort = function () { ok(); }; } catch (e) { ok(); } }); }); }
+        var merged = false;
+        function mergeOld(all) {
+          if (merged) return Promise.resolve(all); merged = true;
+          var have = {}, k, add = [];
+          for (k in all) if (k.indexOf("d:") === 0) have[k.slice(2)] = 1;
+          [all.snapshot, (function () { try { return localStorage.getItem(P().KEY); } catch (e) { return null; } })()].forEach(function (v) {
+            var d = parseSnap(v); if (!usable(d)) return;
+            var id = d.pid || curId || nid("p"); if (have[id]) return; have[id] = 1; d.pid = id;
+            add.push([id, d, { name: d.name || "Older project", saved: d.saved || new Date(0).toISOString(), clips: (d.clips || []).length, chars: (d.chars || []).length, music: (d.music || []).length, old: 1 }]);
+          });
+          if (!add.length) return Promise.resolve(all);
+          return idbDo(function (st) { add.forEach(function (a) { st.put(JSON.stringify(a[1]), "d:" + a[0]); st.put(JSON.stringify(a[2]), "i:" + a[0]); }); })
+            .then(function () { return idbAll(""); });
+        }
         function metas() {
-          return idbAll("i:").then(function (all) {
+          return idbAll("").then(mergeOld).then(function (all) {
             var L = [];
-            for (var k in all) { try { var m = JSON.parse(all[k]); m.id = k.slice(2); L.push(m); } catch (e) {} }
+            for (var k in all) { if (k.indexOf("i:") !== 0) continue; try { var m = JSON.parse(all[k]); m.id = k.slice(2); L.push(m); } catch (e) {} }
             L.sort(function (a, b) { return String(b.saved || "").localeCompare(String(a.saved || "")); });
             return L;
           }, function () { return []; });
@@ -6147,6 +6210,7 @@ fade out last 3 seconds
         function escH(x) { return String(x == null ? "" : x).replace(/[&<>"]/g, function (m) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[m]; }); }
         var drBusy = 0;
         function drList() {
+          drGrid();
           var ul = $("drlist"); if (!ul || $("proj").hidden) return;
           if (ul.querySelector("input")) return; // renaming
           metas().then(function (L) {
@@ -6158,6 +6222,63 @@ fade out last 3 seconds
             }).join("") : '<li><span class="x-sv__name">No drafts yet. Your project is saved here automatically as you edit.</span></li>';
           });
         }
+        /* full-screen Drafts: every project with its photo, name and date, newest first */
+        document.head.insertAdjacentHTML("beforeend", '<style>' +
+          '.x-drfs{position:fixed;inset:0;z-index:4000;background:#111;overflow:auto;-webkit-overflow-scrolling:touch;padding:10px 12px 28px}' +
+          '.x-drfs__hd{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:8px;background:#111;padding:4px 0 10px}' +
+          '.x-drfs__grid{list-style:none;margin:0 auto;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;max-width:900px}' +
+          '.x-drfs__grid li{display:flex;flex-direction:column;gap:6px;background:#2c2c2e;border-radius:14px;padding:6px;min-width:0}' +
+          '.x-drfs__grid li.is-cur{box-shadow:0 0 0 2px #fff}' +
+          '.x-drfs__ph{position:relative;display:block;width:100%;height:0;padding-top:56.25%;border-radius:10px;background:#3a3a3c;color:#fff;font-size:28px;font-weight:700;overflow:hidden;cursor:pointer;border:0;padding:56.25% 0 0}' +
+          '.x-drfs__ph img,.x-drfs__ph i{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:flex;align-items:center;justify-content:center;font-style:normal}' +
+          '.x-drfs__grid .x-sv__name{flex:none;color:#fff;font-size:13px;line-height:1.3;word-break:break-word}' +
+          '.x-drfs__grid .x-sv__name b{display:block;font-size:14px}' +
+          '.x-drfs__grid .x-sv__name small{display:block;color:#c7c7cc}' +
+          '.x-drfs__btns{display:flex;flex-wrap:wrap;gap:4px;margin-top:auto}.x-drfs__btns .x-btn{flex:1 1 auto;padding:4px 6px;font-size:12px;min-height:34px}' +
+          '.x-drfs__grid .x-lab input{width:100%}' +
+          '</style>');
+        document.body.insertAdjacentHTML("beforeend", '<section class="x-drfs" id="drfs" role="dialog" aria-label="Drafts" hidden><div class="x-drfs__hd">' +
+          '<button class="x-btn x-btn--small" id="drfsx" type="button" aria-label="Back" style="font-size:20px;line-height:1;padding:6px 14px">&#8592;</button>' +
+          '<h2 class="x-pill" style="font-size:16px">Drafts</h2><span class="x-sp" style="flex:1"></span>' +
+          '<button class="x-btn x-btn--small" id="drfsnew" type="button">+ New project</button></div>' +
+          '<ul class="x-drfs__grid" id="drgrid"></ul></section>');
+        function drCard(m) {
+          var cur = m.id === curId, nm = escH(m.name || "Untitled"), ini = escH(((m.name || "M").trim()[0] || "M").toUpperCase());
+          var info = (m.clips || 0) + " clip" + (m.clips === 1 ? "" : "s") + (m.chars ? " · " + m.chars + " character" + (m.chars === 1 ? "" : "s") : "") + (m.dur ? " · " + fmtD(m.dur) : "");
+          return '<li' + (cur ? ' class="is-cur"' : "") + ' data-did="' + escH(m.id) + '">' +
+            '<button class="x-drfs__ph" type="button" data-dr="open" aria-label="Open ' + nm + '">' + (m.thumb ? '<img alt="" src="' + escH(m.thumb) + '">' : "<i>" + ini + "</i>") + "</button>" +
+            '<span class="x-sv__name"><b>' + nm + "</b><small>" + (cur ? "Open now · " : "") + (m.old && !m.thumb ? "Older project · " : "") + escH(when(m.saved)) + "</small><small>" + info + "</small></span>" +
+            '<div class="x-drfs__btns"><button class="x-btn x-btn--small" type="button" data-dr="open"' + (cur ? " disabled" : "") + ">" + (cur ? "Open now" : "Open") + '</button><button class="x-btn x-btn--small" type="button" data-dr="ren">Rename</button><button class="x-btn x-btn--small" type="button" data-dr="del">Delete</button></div></li>';
+        }
+        function fmtD(x) { x = Math.round(+x || 0); return Math.floor(x / 60) + ":" + ("0" + (x % 60)).slice(-2); }
+        function drGrid() {
+          var ul = $("drgrid"); if (!ul || $("drfs").hidden || ul.querySelector("input")) return;
+          metas().then(function (L) {
+            if (ul.querySelector("input")) return;
+            ul.innerHTML = L.length ? L.map(drCard).join("") : '<li style="grid-column:1/-1"><span class="x-sv__name">No drafts yet. Your project is saved here automatically as you edit.</span></li>';
+          });
+        }
+        function drOpen() {
+          var f = $("drfs"); if (!f.hidden) { drGrid(); return; }
+          if (timer) clearTimeout(timer);
+          Promise.resolve(ready && !restoring ? (lastKey = null, save()) : null).catch(function () {}).then(function () { f.hidden = false; document.body.style.overflow = "hidden"; drGrid(); });
+          try { if (!(history.state && history.state.mmDr)) history.pushState({ mmDr: 1 }, ""); } catch (e) {}
+        }
+        function drClose(fromPop) {
+          var f = $("drfs"); if (f.hidden) return;
+          f.hidden = true; document.body.style.overflow = "";
+          if (!fromPop) try { if (history.state && history.state.mmDr) history.back(); } catch (e) {}
+        }
+        window.HSdrafts = { open: drOpen, close: drClose };
+        $("drfsx").addEventListener("click", function () { drClose(false); });
+        $("drfsnew").addEventListener("click", function () { drClose(false); setTimeout(function () { $("pjnew").click(); }, 50); });
+        window.addEventListener("popstate", function () { drClose(true); });
+        $("drgrid").addEventListener("click", function (e) {
+          var b = e.target.closest("[data-dr]"); if (!b || b.disabled) return;
+          var li = b.closest("li"), id = li && li.getAttribute("data-did"), k = b.getAttribute("data-dr"); if (!id) return;
+          if (k === "open") { if (id === curId) { drClose(false); return; } openDraft(id); drClose(false); }
+          else if (k === "ren") renameDraft(li, id); else if (k === "rensave") saveName(li, id); else if (k === "del") deleteDraft(id);
+        });
         function openDraft(id) {
           if (drBusy) return; drBusy = 1;
           if (timer) clearTimeout(timer);
@@ -6216,10 +6337,7 @@ fade out last 3 seconds
           var b = e.target.closest("[data-go]"); if (!b) return;
           var go = b.getAttribute("data-go");
           if (go === "projects") setTimeout(drList, 0);
-          if (go === "drafts") {
-            var p = $("proj"); if (p.hidden) { var pb = document.querySelector('[data-go="projects"]'); if (pb) pb.click(); }
-            drList(); setTimeout(function () { $("drwrap").scrollIntoView({ behavior: "smooth", block: "start" }); }, 50);
-          }
+          if (go === "drafts") drOpen();
         });
         setTimeout(gc, 8000);
         nb.addEventListener("click", function () {
