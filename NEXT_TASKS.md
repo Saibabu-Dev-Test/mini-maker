@@ -14,7 +14,7 @@ Status: **v49 built (2026-12-09)** – advanced models (body shapes + pro outfit
 - `index.html` – the whole 2D editor (timeline, layers, music lane, drafts, MP4 export). Single file.
 - `3d/mm3d.js` – 3D mode (three.js r170, rigged CC0 Quaternius humans, offscreen WebGL canvas composited into the 2D preview/export). Everything is a pure function of timeline time `t`.
 - `3d/*.glb` – body_m / body_f / anims (CC0). Rebuild steps: `3d/tools/README.md`. Licences: `3d/LICENSES.txt`.
-- `sw.js` – service worker, cache name `mm-v57` (as of v57). **Bump the cache name on every release**.
+- `sw.js` – service worker, cache name `mm-v58` (as of v58). **Bump the cache name on every release**.
 - `MiniMaker.apk` – Android wrapper of the Pages site. README links the release APK.
 - Commit style: one commit per version, message `vNN: what changed`.
 
@@ -107,3 +107,15 @@ Status: **v49 built (2026-12-09)** – advanced models (body shapes + pro outfit
 - 2D mode: no bones, so stretch powers keep a standing pose; jumps and flying lift the 2D figure along the same arc.
 - Tested headless with screenshots of every power/jump/fly at several times; no console errors. Not tested on a real phone (heavier: extra effects per frame are cheap 2D shapes).
 - Ideas left: camera following a flyer, cape mesh, shadows of objects for "Jump onto" at real object height, 2D stretch drawing.
+
+## v58 (2026-12-09) Per-line body controls + voice modulation (the planned v54 items)
+- **Script line cards → 🕺 Body**: Hands (wave, point, fold arms, hands on hips, clap, raise), Head (nod, shake, tilt, look left/right/up/down), Legs (walk, run, sit, stand up, kick + all jumps from v57), Body (lean, turn, bow, dance). Legs become the line's main step; Hands/Head/Body are layered on top for the whole line (stored on the built character as `c.bp`, drawn by `bodyLayer()` in 3D; 2D gets head nod/tilt/shake, lean/bow and dance sway). An Action plus Legs: hand actions (Wave/Hi/Point/Clap) still play as the Hands layer.
+- **Voice change per line** (Script card → 🎚 Voice change; also Pitch/Tone/Effect selects in the People tab Dialogue list): pitch (±12 st), speed (0.5–2×), emotion tone (None / Auto from the line's expression / Happy higher+faster / Sad lower+slower / Angry louder / Scared higher+faster with tremble / Surprised), effect (character's, none, echo, robot, radio, deep, chipmunk).
+- **Voice change per character**: People tab (existing pitch/speed/effect) and Script character cards (🎚 Voice change → built characters).
+- Applied to AI (Piper) voices and recorded/uploaded voices through one plan (`HSvplan(l)`: pitch shift by granular resampling, speed + effect in the Web Audio chain, tone gain in the voice gain) → same in preview and export (export records the master). AI voices keep only the user's offsets, not the voice-type default pitch (Piper already speaks that type). Script ▶ preview plays with the change.
+- Tested headless: plan maths and a 300 Hz test tone came out at 355 Hz for +3 st line, happy tone, char −2 st ×1.1 (expected ≈347 Hz, within FFT bin); Body layer raises hands/tilts head in 3D; no console errors. Not tested on a real phone or by ear.
+
+## Still open (after v58)
+- Owner: real `UPI_ID`, Google OAuth Client ID, rebuild the APK (`MiniMaker.apk` is older than v55).
+- Real-phone test of v55–v58 (speed with 3D faces + powers, audio mute/volume during MP4 export on Android WebView).
+- Separate clothes meshes, more CC0 gesture clips, camera following a flyer, cape, 2D stretch drawing.

@@ -332,11 +332,11 @@
   }
   // a change in the Script tab reaches the video already built from it
   function liveCast(cc) {
-    (window.chars || []).forEach(function (c) { if (c.ssc && c.name === cc.name) { if (cc.vmute) c.vmute = true; else delete c.vmute; if (cc.vvol != null && +cc.vvol !== 1) c.vvol = +cc.vvol; else delete c.vvol; } });
+    (window.chars || []).forEach(function (c) { if (c.ssc && c.name === cc.name) { if (cc.vmute) c.vmute = true; else delete c.vmute; if (cc.vvol != null && +cc.vvol !== 1) c.vvol = +cc.vvol; else delete c.vvol; var cm = window.MMbody.charMod(cc); if (cm) c.mod = cm; else if (c.mod && c.mod.fs) delete c.mod; } });
     try { H().layoutTL(); } catch (e) {}
   }
   function liveLine(it) {
-    (window.lines || []).forEach(function (l) { if (it.lid && l.sl === it.lid) { if (it.mute) l.mute = true; else delete l.mute; if (it.vol != null && +it.vol !== 1) l.vol = +it.vol; else delete l.vol; } });
+    (window.lines || []).forEach(function (l) { if (it.lid && l.sl === it.lid) { if (it.mute) l.mute = true; else delete l.mute; if (it.vol != null && +it.vol !== 1) l.vol = +it.vol; else delete l.vol; if (it.mod) l.mod = JSON.parse(JSON.stringify(it.mod)); else delete l.mod; } });
     try { H().layoutTL(); if (window.HSdList) window.HSdList(); } catch (e) {}
   }
   function whoSync(s) {
@@ -361,7 +361,8 @@
   function playLine(it) {
     if (!it) return; if (playing) { try { playing.pause(); } catch (e) {} playing = null; }
     var b = IAUD.get(it);
-    var go = function (blob) { var a = new Audio(URL.createObjectURL(blob)); playing = a; a.play().catch(function () {}); };
+    var cc = castOf(it.who) || {}, own = !!IAUD.get(it), fake = { mod: it.mod, emo: it.emo, vsrc: own ? undefined : "ai", vfx: own ? undefined : false }, cl = { o: { type: cc.type || "man" }, mod: window.MMbody.charMod(cc) };
+    var go = function (blob) { if (window.HSvoice && window.HSvoice.audition && (it.mod || cc.vm)) { window.HSvoice.audition(blob, fake, cl); return; } var a = new Audio(URL.createObjectURL(blob)); playing = a; a.play().catch(function () {}); };
     if (b) return go(b);
     if (!it.text) return toast("Write the dialogue first");
     if (ST.voice === false || !window.MMTTS) return toast("AI voice is Off");
@@ -478,7 +479,7 @@
       var c = castOf(n) || { name: n, type: "man", skin: SKIN[0], col: TOPS[0], bot: BOTS[0] };
       map[n] = { type: "person", name: n, uid: uid(), ssc: s.sid, o: outfitO(c, s.wear[n]), act: "Idle", dir: "lr", shot: "wide", face: faceAt(pos[i]), facePk: false, head: { turn: 0, tilt: 0 }, acts: [], shots: [], a: t0, b: t0, x: pos[i], y: 0.95, sz: 100, op: 1, flip: false };
       if (c.vmute) map[n].vmute = true; if (c.vvol != null && +c.vvol !== 1) map[n].vvol = +c.vvol;
-      if (c.mod) map[n].mod = JSON.parse(JSON.stringify(c.mod));
+      var cmod = window.MMbody.charMod(c); if (cmod) map[n].mod = cmod;
     });
     s.items.forEach(function (it) {
       if (it.kind === "line") {
@@ -491,9 +492,11 @@
           if (it.mod) ln.mod = JSON.parse(JSON.stringify(it.mod));
           if (vo) { if (!vo.own) ln.vfx = false; out.voices.push([ln, vo.blob, vo.own]); }
           out.lines.push(ln);
-          var acts = bodyActs(it);
-          if (it.act) c.acts.push({ act: it.act, dir: "lr", from: +cur.toFixed(2), to: +(cur + Math.max(Math.min(d, 2.6), actDur(it.act, 0))).toFixed(2) });
-          acts.forEach(function (a) { c.acts.push({ act: a, dir: "lr", from: +cur.toFixed(2), to: +(cur + Math.min(d, 2.6)).toFixed(2) }); });
+          // Legs (if picked) drive the body; Hands / Head / Body are layered on top for the whole line (c.bp)
+          var B = it.body || {}, main = B.legs || it.act, HA = { Wave: "wave", Hi: "wave", Point: "point", Clap: "clap" };
+          if (main) c.acts.push({ act: main, dir: "lr", from: +cur.toFixed(2), to: +(cur + Math.max(Math.min(d, 2.6), actDur(main, 0))).toFixed(2) });
+          var hands = B.hands || (B.legs && HA[it.act]) || "";
+          if (hands || B.head || B.body) (c.bp = c.bp || []).push({ from: +cur.toFixed(2), to: +(cur + Math.max(d, 1.2)).toFixed(2), hands: hands, head: B.head || "", body: B.body || "" });
           if (it.shot && it.shot !== "wide") c.shots.push({ from: +cur.toFixed(2), to: +(cur + d).toFixed(2), k: it.shot });
         }
         cur += Math.max(d, it.act ? actDur(it.act, 0) : 0) + 0.35;
@@ -516,7 +519,6 @@
   }
   // powers need time to play out: super/sky jumps and flying ~4 s, other jumps and powers ~2.5 s
   function actDur(a, def) { var M = window.MMPOW, k = M && M.kind(a); if (!k) return def; if (/Super jump|Sky jump|Fly|Take off|Land/.test(a)) return 4; return 2.5; }
-  function bodyActs(it) { return window.MMbody ? window.MMbody.acts(it) : []; }
   // move everything that starts at or after time `at` by dt seconds (scene removed or grown)
   function shiftFrom(at, dt) {
     if (!dt) return; var S = H().S, e = 1e-3, mv = function (o) { if (+o.a >= at - e) { o.a = +(+o.a + dt).toFixed(2); o.b = +(+o.b + dt).toFixed(2); } };
@@ -608,6 +610,54 @@
     return res;
   }
 
+  /* ---------- v58: per-line body controls + voice change ---------- */
+  var BODYL = {
+    hands: [["", "—"], ["wave", "Wave"], ["point", "Point"], ["fold", "Fold arms"], ["hips", "Hands on hips"], ["clap", "Clap"], ["raise", "Raise hands"]],
+    head: [["", "—"], ["nod", "Nod"], ["shake", "Shake"], ["tilt", "Tilt"], ["left", "Look left"], ["right", "Look right"], ["up", "Look up"], ["down", "Look down"]],
+    legs: [["", "—"], ["Walk", "Walk"], ["Run", "Run"], ["Sit", "Sit"], ["Stand", "Stand up"], ["Kick", "Kick"]].concat(window.MMPOW ? window.MMPOW.GROUPS[1][1].map(function (a) { return [a, a]; }) : [["Jump", "Jump"]]),
+    body: [["", "—"], ["lean", "Lean"], ["turn", "Turn"], ["bow", "Bow"], ["dance", "Dance"]]
+  };
+  var BODYN = { hands: "Hands", head: "Head", legs: "Legs", body: "Body" };
+  var TONES = [["", "None"], ["auto", "Auto (from expression)"], ["happy", "Happy"], ["sad", "Sad"], ["angry", "Angry"], ["scared", "Scared"], ["surprised", "Surprised"]];
+  var VFX = [["inherit", "Character's"], ["none", "None"], ["echo", "Echo"], ["robot", "Robot"], ["radio", "Radio"], ["deep", "Deep"], ["chipmunk", "Chipmunk"]];
+  var CFX = VFX.slice(1);
+  var SEMI = { baby: 7, girl: 5, boy: 3, woman: 2, man: 0, oldwoman: -1, oldman: -4 };
+  function rng(attr, lab, min, max, step, v, fmt) { return '<label class="x-slider"><span>' + lab + '</span><input type="range" ' + attr + ' min="' + min + '" max="' + max + '" step="' + step + '" value="' + v + '" /><output>' + fmt(v) + "</output></label>"; }
+  function fSt(v) { return (v > 0 ? "+" : "") + v + " st"; }
+  function fX(v) { return (+v).toFixed(2) + "×"; }
+  window.MMbody = {
+    lineCtl: function (it, k) {
+      var B = it.body || {}, m = it.mod || {}, nb = ["hands", "head", "legs", "body"].filter(function (x) { return B[x]; }).length;
+      return '<details class="x-scdet"' + (nb ? " open" : "") + '><summary>🕺 Body' + (nb ? " · " + nb : "") + '</summary><div class="x-scgrid">' + ["hands", "head", "legs", "body"].map(function (x) {
+        return '<label class="x-lab x-sccell">' + BODYN[x] + '<select data-ibd="' + k + "|" + x + '">' + opts(BODYL[x], B[x] || "") + "</select></label>";
+      }).join("") + "</div></details>" +
+        '<details class="x-scdet"' + (it.mod ? " open" : "") + '><summary>🎚 Voice change' + (it.mod ? " · on" : "") + '</summary><div class="x-row" style="flex-wrap:wrap;gap:6px">' +
+        rng('data-imp="' + k + '|pitch"', "Pitch", -12, 12, 1, +m.pitch || 0, fSt) + rng('data-imp="' + k + '|rate"', "Speed", 0.5, 2, 0.05, +m.rate || 1, fX) +
+        '<label class="x-lab">Emotion tone <select data-imp="' + k + '|tone">' + opts(TONES, m.tone || "") + '</select></label><label class="x-lab">Effect <select data-imp="' + k + '|fx">' + opts(VFX, m.fx || "inherit") + "</select></label>" +
+        (it.mod ? '<button class="x-btn x-btn--small" type="button" data-imr="' + k + '">Reset voice change</button>' : "") + "</div></details>";
+    },
+    castCtl: function (c, i) {
+      var m = c.vm || {};
+      return '<details class="x-scdet"' + (c.vm ? " open" : "") + '><summary>🎚 Voice change</summary>' + rng('data-cmp="' + i + '|pitch"', "Pitch", -12, 12, 1, +m.pitch || 0, fSt) + rng('data-cmp="' + i + '|rate"', "Speed", 0.5, 2, 0.05, +m.rate || 1, fX) +
+        '<label class="x-lab">Effect <select data-cmp="' + i + '|fx">' + opts(CFX, m.fx || "none") + "</select></label></details>";
+    },
+    // the character's voice change in the editor's own format (pitch is absolute semitones there)
+    charMod: function (c) { var m = c.vm; if (!m) return null; return { pitch: (SEMI[c.type] || 0) + (+m.pitch || 0), rate: +m.rate || 1, fx: m.fx || "none", locked: false, fs: 1 }; }
+  };
+  function modClean(m) { if (!m) return null; var o = {}; if (+m.pitch) o.pitch = +m.pitch; if (m.rate != null && +m.rate !== 1) o.rate = +m.rate; if (m.tone) o.tone = m.tone; if (m.fx && m.fx !== "inherit") o.fx = m.fx; return Object.keys(o).length ? o : null; }
+  root.addEventListener("change", function (e) {
+    var d = e.target.dataset || {};
+    if (d.ibd != null) { var q = d.ibd.split("|"), it = item(q[0]); it.body = it.body || {}; if (e.target.value) it.body[q[1]] = e.target.value; else delete it.body[q[1]]; if (!Object.keys(it.body).length) delete it.body; save(); return; }
+    if (d.imp != null && e.target.tagName === "SELECT") { var q2 = d.imp.split("|"), i2 = item(q2[0]), m = i2.mod || {}; m[q2[1]] = e.target.value; i2.mod = modClean(m); liveLine(i2); save(); return; }
+    if (d.cmp != null && e.target.tagName === "SELECT") { var q3 = d.cmp.split("|"), c3 = ST.cast[+q3[0]], m3 = c3.vm || {}; m3[q3[1]] = e.target.value; c3.vm = m3.fx === "none" && !+m3.pitch && (m3.rate == null || +m3.rate === 1) ? null : m3; if (!c3.vm) delete c3.vm; liveCast(c3); save(); return; }
+  });
+  root.addEventListener("input", function (e) {
+    var d = e.target.dataset || {}, v = +e.target.value;
+    if (d.imp != null && e.target.type === "range") { var q = d.imp.split("|"), it = item(q[0]), m = it.mod || {}; m[q[1]] = v; it.mod = modClean(m); e.target.nextElementSibling.textContent = q[1] === "pitch" ? fSt(v) : fX(v); liveLine(it); save(); return; }
+    if (d.cmp != null && e.target.type === "range") { var q2 = d.cmp.split("|"), c = ST.cast[+q2[0]], m2 = c.vm || {}; m2[q2[1]] = v; c.vm = m2; e.target.nextElementSibling.textContent = q2[1] === "pitch" ? fSt(v) : fX(v); liveCast(c); save(); }
+  });
+  root.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-imr]"); if (b) { var it = item(b.dataset.imr); delete it.mod; liveLine(it); save(); view(); } });
+
   /* ---------- dialogue title box with the character's name ---------- */
   function wrap(ctx, s, mw) { var out = [], cur = ""; String(s).split(/\s+/).forEach(function (w) { var n = cur ? cur + " " + w : w; if (cur && ctx.measureText(n).width > mw) { out.push(cur); cur = w; } else cur = n; }); if (cur) out.push(cur); return out.slice(0, 3); }
   function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
@@ -639,7 +689,7 @@
   var css = document.createElement("style");
   css.textContent = ".x-scdlg{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:12px}" +
     ".x-scdlg__box{background:#1b1d26;color:#fff;border-radius:16px;padding:16px;max-width:520px;width:100%;max-height:92vh;overflow:auto;display:flex;flex-direction:column;gap:10px}" +
-    ".x-scdlg__opt{display:flex;flex-direction:column;gap:6px;border:1px solid rgba(255,255,255,.15);border-radius:12px;padding:10px}.x-scdlg__opt select{font-size:15px;padding:6px;border-radius:8px}";
+    ".x-scdet{margin-top:6px}.x-scdet summary{cursor:pointer;font-weight:700;padding:4px 0}" + ".x-scdlg__opt{display:flex;flex-direction:column;gap:6px;border:1px solid rgba(255,255,255,.15);border-radius:12px;padding:10px}.x-scdlg__opt select{font-size:15px;padding:6px;border-radius:8px}";
   document.head.appendChild(css);
   if (root) view();
 })();

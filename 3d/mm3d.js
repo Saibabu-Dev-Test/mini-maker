@@ -674,6 +674,7 @@ function pose(it, c, t, W, H) {
   if (pp.emo === "Scared") turn(it, "Head", Y, 0.04 * Math.sin(t * 60));
   if (!ex.jp && !ex.fp && !(ex.pw && ex.pw.lift)) it.holder.position.y = (ex.lift || 0) * sc;
   bonePowers(it, c, ex, sc, size, u);
+  bodyLayer(it, c, lt);
   faceAnim(it, c, pp, t);
   // seat under the hips while sitting
   if (ex.seat) {
@@ -684,6 +685,34 @@ function pose(it, c, t, W, H) {
   it.holder.updateMatrixWorld(true);
   placeAcc(it);
   return P;
+}
+/* ---------- v58: per-line body controls (Hands / Head / Body layered over the step) ---------- */
+function bodyLayer(it, c, lt) {
+  var L = c.bp; if (!L || !L.length) return;
+  var b = null; for (var i = 0; i < L.length; i++) if (lt >= L[i].from && lt < L[i].to) { b = L[i]; break; } if (!b) return;
+  var u = lt - b.from, w = Math.min(1, u / 0.25, (b.to - lt) / 0.25), sn = Math.sin, PI = Math.PI; if (w <= 0) return;
+  var ex = { lift: 0 };
+  switch (b.hands) {
+    case "wave": case "point": case "clap": proc(it, b.hands, u, w, ex); break;
+    case "fold": arm(it, "l", [0.3, -0.75, 0.55], [-0.95, 0.15, 0.25], w); arm(it, "r", [0.3, -0.7, 0.6], [-0.95, 0.25, 0.2], w); break;
+    case "hips": arm(it, "l", [0.75, -0.6, -0.15], [-0.55, -0.35, 0.3], w); arm(it, "r", [0.75, -0.6, -0.15], [-0.55, -0.35, 0.3], w); break;
+    case "raise": openHand(it, "l", w); openHand(it, "r", w); arm(it, "l", [0.35, 0.95, 0.05], [0.15, 1, 0.05], w); arm(it, "r", [0.35, 0.95, 0.05], [0.15, 1, 0.05], w); break;
+  }
+  switch (b.head) {
+    case "nod": turn(it, "Head", X, 0.22 * w * sn(u * PI * 3)); break;
+    case "shake": turn(it, "Head", Y, 0.35 * w * sn(u * PI * 3.2)); break;
+    case "tilt": turn(it, "Head", Z, 0.3 * w); break;
+    case "left": turn(it, "Head", Y, 0.6 * w); break;
+    case "right": turn(it, "Head", Y, -0.6 * w); break;
+    case "up": turn(it, "Head", X, -0.35 * w); break;
+    case "down": turn(it, "Head", X, 0.4 * w); break;
+  }
+  switch (b.body) {
+    case "lean": turn(it, "spine_01", X, 0.22 * w); break;
+    case "turn": turn(it, "spine_01", Y, 0.7 * w); break;
+    case "bow": turn(it, "spine_01", X, 0.75 * w * Math.min(1, u / 0.6)); turn(it, "Head", X, 0.2 * w); break;
+    case "dance": turn(it, "spine_01", Z, 0.18 * w * sn(u * PI * 2.4)); turn(it, "spine_03", Y, 0.25 * w * sn(u * PI * 1.2)); it.holder.position.y += 0.04 * Math.abs(sn(u * PI * 2.4)) * it.holder.scale.x * it.h / 1.78 * 1.78; arm(it, "l", [0.6, 0.6 + 0.3 * sn(u * 7), 0.2], [0.2, 1, 0.2], w * 0.8); arm(it, "r", [0.6, 0.6 - 0.3 * sn(u * 7), 0.2], [0.2, 1, 0.2], w * 0.8); break;
+  }
 }
 /* ---------- v57 powers: squash & stretch, jumps, superhero flying (pure functions of timeline time) ---------- */
 function resetScales(it) {
