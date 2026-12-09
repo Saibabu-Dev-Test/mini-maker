@@ -6,6 +6,7 @@ import * as THREE from "./three.module.min.js";
 import { GLTFLoader } from "./GLTFLoader.min.js";
 import { clone as skClone } from "./SkeletonUtils.min.js";
 import { MeshoptDecoder } from "./meshopt_decoder.module.js";
+import * as MPROPS from "./mprops.js"; // v63: 3D Studio models placed in the animation
 
 var BASE = new URL(".", import.meta.url).href;
 var MOBILE = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || "");
@@ -1068,6 +1069,7 @@ function chars(ctx, W, H, t) {
     catcher.position.set(cx, 0.001, cz);
     if (cv.width !== w || cv.height !== h) R.setSize(w, h, false);
     setCam(asp); proLights(charScene);
+    try { MPROPS.update(charScene, t, W, H, groundAt, function (n) { return CLIPS.m && CLIPS.m[n]; }, function () { lastT = -1; try { window.HS.drawNow(); } catch (e) {} }); } catch (e) { if (window.console) console.error("3D models:", e); }
     FXL = []; cs.forEach(function (c) { var it = INST.get(c); if (it && it.holder.visible) collectFx(it); });
     R.render(charScene, cam);
     if (window.__mm3dProbe) { window.__mm3dProbeLive = 1; cs.forEach(function (c) { var it = INST.get(c); if (it) { it.pr = null; it.pr = probe(c); } }); window.__mm3dProbeLive = 0; }
@@ -1102,4 +1104,5 @@ function probe(c) {
   var f = function (n) { var b = it.bones[n]; return b ? b.getWorldPosition(new THREE.Vector3()).toArray().map(function (v) { return +v.toFixed(3); }) : null; };
   return { ball_l: f("ball_l"), ball_r: f("ball_r"), head: f("Head"), hand_r: f("hand_r"), pelvis: f("pelvis"), yaw: +it.holder.rotation.y.toFixed(3), acts: Object.keys(it.on) };
 }
-export { init, chars, bg, set, invalidate, info, probe, ACT, SHAPE_PRESETS, OUTFITS };
+function mmClipNames() { return Object.keys(CLIPS.m || {}); }
+export { init, chars, bg, set, invalidate, info, probe, ACT, SHAPE_PRESETS, OUTFITS, MPROPS, mmClipNames };
