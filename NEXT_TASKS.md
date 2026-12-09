@@ -24,6 +24,8 @@ Status: **planned, nothing below is built yet.** Current code = v48 (3D mode pha
 ### Free vs advanced models
 - **Free models**: the current CC0 characters and features stay free for everyone.
 - **Advanced models**: users pay **₹150 to ₹300 per model/pack** (e.g. characters with real face expressions + lip-sync, accessories pack, HD export quality). Owner decides exact price per item; keep prices in one config object in code.
+- **Advanced models must have multiple shape changes** (owner asked 2026-12-09): body shape options such as slim / normal / fat / muscular, tall / short, belly, shoulder and hip width, head and face shape, arm/leg thickness. Do it with sliders + presets per character, saved per project, same result in preview and export. Approach: per-bone scale on the Quaternius UE rig (spine/pelvis/thigh/upper-arm/head scale, with child scale compensation) and/or morph targets added in tools/build_body.mjs. Free models keep only the current fixed shapes.
+- Status: **advanced models are NOT built yet** (only planned).
 
 ### Export pricing (by video duration)
 - **₹1,000 per hour of video**, rounded up per minute (≈ ₹16.67/min), **minimum ₹50**, **3 hours = ₹3,000** (max length 3 h).
