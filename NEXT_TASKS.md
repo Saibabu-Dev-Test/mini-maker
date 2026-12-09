@@ -1,0 +1,51 @@
+# Mini Maker – next tasks (written 2026-12-09, after v48)
+
+Read this first before continuing work on this repo. It holds what the owner asked for and the agreed design.
+Status: **planned, nothing below is built yet.** Current code = v48 (3D mode phase 1).
+
+## Where the code is
+- `index.html` – the whole 2D editor (timeline, layers, music lane, drafts, MP4 export). Single file.
+- `3d/mm3d.js` – 3D mode (three.js r170, rigged CC0 Quaternius humans, offscreen WebGL canvas composited into the 2D preview/export). Everything is a pure function of timeline time `t`.
+- `3d/*.glb` – body_m / body_f / anims (CC0). Rebuild steps: `3d/tools/README.md`. Licences: `3d/LICENSES.txt`.
+- `sw.js` – service worker, cache name `mm-v48`. **Bump the cache name on every release** (mm-v49 …).
+- `MiniMaker.apk` – Android wrapper of the Pages site. README links the release APK.
+- Commit style: one commit per version, message `vNN: what changed`.
+
+## Part 1 – 3D tasks to continue (open limits from v48)
+1. **Real face expressions + lip-sync** – today expressions are only head pose + face colour. Add eyes/eyebrows/mouth (procedural meshes or decals on the head bone, or morph targets if a CC0 model with blendshapes is used). Expressions: happy, sad, angry, scared, surprised, laugh, cry. Lip-sync: mouth open/close driven by the clip's audio amplitude (Web Audio analyser for preview; pre-computed envelope for export so export = preview).
+2. **Accessories in 3D** – glasses, cap, bag, watch currently don't show in 3D. Attach simple meshes to bones (head → glasses/cap, spine/shoulder → bag, hand_l → watch), colours from the existing 2D character settings.
+3. **Clothes** – clothes are painted on the body; optional separate shirt/pant meshes later.
+4. **Better gestures** – Wave, Clap, Point, Think, Shake hands, Kick, Celebrate, Cry, Laugh, Scared are only hand/head moves; Dodge is a roll, Fly is swimming in air, Pick up reaches table height. Use proper clips (more CC0 UAL clips via tools/retarget.mjs) where possible.
+5. **Sharper export** – 1080p and close-ups are soft because WebGL renders at CAP_H (540 mobile / 720 desktop) and is upscaled. During export render 3D at the export resolution.
+6. **Real phone test** – not tested on a real phone yet; check speed, lower SHADOW / CAP_H on slow devices.
+7. Keep: first 3D use downloads ~3.1 MB, then works offline.
+
+## Part 2 – Paid features (monetisation)
+### Free vs advanced models
+- **Free models**: the current CC0 characters and features stay free for everyone.
+- **Advanced models**: users pay **₹150 to ₹300 per model/pack** (e.g. characters with real face expressions + lip-sync, accessories pack, HD export quality). Owner decides exact price per item; keep prices in one config object in code.
+
+### Export pricing (by video duration)
+- **₹1,000 per hour of video**, rounded up per minute (≈ ₹16.67/min), **minimum ₹50**, **3 hours = ₹3,000** (max length 3 h).
+- Formula: `price = max(50, ceil(minutes * 1000 / 60))`.
+- Show the price on the export screen before export starts.
+
+### Owner gets everything free
+- Owner Gmail: **saibabu8870@gmail.com** (same Gmail as this GitHub account).
+- Built into the code, no secret code to type: app has "Sign in with Google" (Google Identity Services, works on a static site). Verify the Google ID token signature (RS256) in the browser with WebCrypto against Google's public keys (https://www.googleapis.com/oauth2/v3/certs), check `aud` = our client ID, `iss`, `exp`, `email_verified`, and `email === "saibabu8870@gmail.com"` → unlock all models + free export.
+- Needs a Google OAuth **Client ID** (Google Cloud console → APIs & Services → Credentials → OAuth client, Web app, authorised JS origin `https://saibabu-dev-test.github.io`). Not created yet.
+
+### Payment = UPI, must be safe from hacking
+- **UPI ID: not given yet – owner will give it after all testing is final.** Keep it in one config constant `UPI_ID` (placeholder until then).
+- No server, so payment can't be auto-verified. Safe flow:
+  1. User taps Buy → app opens `upi://pay?pa=UPI_ID&pn=Mini%20Maker&am=AMOUNT&cu=INR&tn=ORDER_ID` (order id = device id + item + amount).
+  2. User pays, enters the UPI transaction ID (UTR) in the app, app shares the request to the owner (share sheet / WhatsApp).
+  3. Owner checks the UTR in his bank/UPI app, then in the app's **Owner panel** (only after owner Google sign-in) generates an **unlock code**.
+  4. Unlock code = ECDSA P-256 signature over `deviceId|item|expiry` made with the owner's **private key**, which is kept only on the owner's phone (never committed to GitHub). The app has only the **public key** embedded, so nobody can make fake codes, and a code works only on that one device for that one item/export.
+- Note: any client-only app can be patched by someone editing the APK/JS; this design stops fake codes and code sharing, which is the realistic risk.
+
+## Order of work (suggested)
+1. v49: pricing config + export price screen + UPI placeholder + unlock-code verify (public key) + owner panel + Google sign-in owner unlock.
+2. v50: accessories in 3D + sharper export.
+3. v51: face expressions + lip-sync (advanced/paid).
+4. After owner testing: put real `UPI_ID`, Google Client ID, rebuild APK, bump `sw.js` cache.
