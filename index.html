@@ -123,7 +123,7 @@ body.mm-rdy-open { overflow: hidden; }
       .x-tlbar { display: flex; align-items: center; gap: 8px; }
       .x-tlwin { position: relative; }
       .x-ruler { position: absolute; left: 0; top: 0; width: 100%; height: 22px; display: block; z-index: 3; touch-action: none; cursor: pointer; }
-      .x-tl { overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; touch-action: pan-x; }
+      .x-tl { overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; }
       .x-tltrack { position: relative; height: 100px; min-width: 100%; cursor: pointer; }
       .x-tlclips { position: absolute; left: 0; right: 0; top: 26px; height: 74px; }
       .x-clip { position: absolute; top: 0; height: 100%; display: flex; flex-direction: column; gap: 4px; padding: 4px; border-radius: 10px; border: 0; background: #2c2c2e; box-shadow: inset 0 0 0 1px #1c1c1e; color: #000; text-align: left; cursor: pointer; overflow: hidden; min-width: 0; }
@@ -168,8 +168,10 @@ body.mm-rdy-open { overflow: hidden; }
       #pjsavemedia, #pjnew { min-width: 44px; min-height: 44px; }
       .x-tllayers { position: absolute; left: 0; right: 0; top: 104px; }
       .x-lrow { position: absolute; left: 0; right: 0; height: 22px; background: #242426; border-radius: 6px; }
-      .x-lbar { position: absolute; top: 1px; height: 20px; display: flex; align-items: center; padding: 0 14px 0 6px; border-radius: 6px; color: #000; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; min-width: 6px; z-index: 1; }
+      .x-lbar { position: absolute; top: 1px; height: 20px; display: flex; align-items: center; padding: 0 14px 0 6px; border-radius: 6px; color: #000; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; min-width: 6px; z-index: 1; }
       .x-lbar--char { background: #ffe1c4; }
+      .x-lbar.is-sel { touch-action: none; }
+      .x-addmus { position: absolute; top: 1px; left: 18px; height: 20px; padding: 0 10px; border: 1px dashed #8e8e93; border-radius: 6px; background: transparent; color: #c7c7cc; font: 600 12px system-ui, sans-serif; }
       .x-lbar--obj { background: #cfe6ff; }
       .x-lbar span { overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
       .x-lbar i { position: absolute; top: 0; right: 0; bottom: 0; width: 12px; cursor: ew-resize; background: rgba(0, 0, 0, 0.18); touch-action: none; }
@@ -230,7 +232,7 @@ body.mm-rdy-open { overflow: hidden; }
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v44</p>
+        <p class="x-note" id="appver">Mini Maker v45</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -254,6 +256,7 @@ body.mm-rdy-open { overflow: hidden; }
       <div class="x-row">
         <label class="x-btn x-file" for="file">+ Add Video<input id="file" type="file" accept="video/*,image/*" multiple aria-label="Add videos" /></label>
         <button class="x-btn" id="blank" type="button">+ Blank Scene</button>
+        <button class="x-btn" id="addchar" type="button">+ Character</button>
       </div>
 
       <div class="x-tlbox" id="tlbox" aria-label="Timeline">
@@ -3403,9 +3406,11 @@ fade out last 3 seconds
         function layout() {
           var h = H(); if (!h) return;
           var pps = h.pps(), LP = h.LP, box = $("tllayers"), n = box.children.length;
-          var lh = n ? n * ROW + 6 : 0, A = window.HSalane;
-          $("tltrack").style.height = (100 + lh + (A ? A.h() : 0)) + "px";
-          if (A) A.layout(104 + lh);
+          var lh = n ? n * ROW + 6 : 0, A = window.HSalane, ah = A ? A.h() : 0;
+          // music sits right under the video strip, characters and objects under the music
+          box.style.top = (104 + ah) + "px";
+          $("tltrack").style.height = (100 + lh + ah) + "px";
+          if (A) A.layout(104);
           Array.prototype.forEach.call(box.querySelectorAll(".x-lbar"), function (b) {
             var r = b._it.ref;
             b.style.left = (LP + r.a * pps) + "px";
@@ -8132,12 +8137,27 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
         }
         function closeSheet() { sheet.hidden = true; }
         $("tlshclose").addEventListener("click", closeSheet);
-        $("tlclips").addEventListener("click", function (e) { if (!e.target.closest(".x-clip")) return; setA(null); openSheet("soft"); });
-        $("tllayers").addEventListener("pointerdown", function (e) { if (e.target.closest(".x-lbar")) setA(null, true); }, true);
-        $("tllayers").addEventListener("pointerup", function (e) { if (e.target.closest(".x-lbar")) setTimeout(function () { openSheet("soft"); }, 0); });
+        // one tap selects, a second tap on the same thing opens the edit tools
+        var lastTap = { k: null, t: 0 }, hinted = false, pd = null;
+        function tap2(k) {
+          var n = Date.now(), d = k != null && lastTap.k === k && n - lastTap.t < 500;
+          lastTap = d ? { k: null, t: 0 } : { k: k, t: n };
+          if (d) return true;
+          if (!sheet.hidden) openSheet(null); else if (!hinted) { hinted = true; say("Tap again to edit"); }
+          return false;
+        }
+        $("tlclips").addEventListener("click", function (e) { if (!e.target.closest(".x-clip")) return; setA(null); if (tap2("clip" + H().sel())) openSheet("soft"); });
+        $("tllayers").addEventListener("pointerdown", function (e) { if (e.target.closest(".x-lbar")) { setA(null, true); pd = { x: e.clientX, y: e.clientY }; } }, true);
+        $("tllayers").addEventListener("pointerup", function (e) {
+          var b = e.target.closest(".x-lbar"); if (!b || !pd) return;
+          var far = Math.abs(e.clientX - pd.x) > 8 || Math.abs(e.clientY - pd.y) > 8; pd = null; if (far) return;
+          var L = window.HSlayers && window.HSlayers.sel(); if (L && tap2(L.ref)) setTimeout(function () { openSheet("soft"); }, 0);
+        });
+        $("tllayers").addEventListener("pointercancel", function () { pd = null; }, true);
+        $("addchar").addEventListener("click", function () { var g = document.querySelector('[data-go="tab-people"]'); if (g) g.click(); else $("tab-people").click(); });
         if (window.HSlayers) {
           var LS = window.HSlayers.select, LM = window.HSlayers.maxEnd;
-          window.HSlayers.select = function (kind, ref, noTab) { setA(null, true); var r = LS.apply(this, arguments); openSheet(noTab ? null : "soft"); return r; };
+          window.HSlayers.select = function (kind, ref, noTab) { setA(null, true); var r = LS.apply(this, arguments); if (!sheet.hidden) openSheet(null); return r; };
           window.HSlayers.maxEnd = function () { var m = LM(); try { H().S.music.forEach(function (x) { m = Math.max(m, x.loop && x.end == null ? 0 : H().mEnd(x)); }); } catch (e) {} return m; };
         }
         $("tab-edit").addEventListener("click", function (e) { if (e.isTrusted) openSheet("hard"); });
@@ -8172,6 +8192,12 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
               b._it = { kind: "sfx", ref: it }; wire(b); row.appendChild(b);
             });
             box.appendChild(row);
+          }
+          if (!S().music.length && !sfx().length) {
+            var er = document.createElement("div"); er.className = "x-lrow x-lrow--aud"; er.style.top = "0px";
+            er.innerHTML = '<button type="button" class="x-addmus">♪ + Add music</button>';
+            er.firstChild.addEventListener("click", function (e) { e.stopPropagation(); var g = document.querySelector('[data-go="tab-music"]'); if (g) g.click(); else $("tab-music").click(); });
+            box.appendChild(er);
           }
           mark();
         }
@@ -8225,9 +8251,10 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
             if (!drag || drag.b !== b || e.pointerId !== drag.id) return;
             var moved = drag.moved, it = drag.it, h = H(); drag = null; b.classList.remove("is-drag");
             if (moved) { changed(); return; }
+            if (e.type === "pointercancel") return; // the page scrolled, not a tap
             var a = it.kind === "mus" ? it.ref.start : +it.ref.t || 0, z = it.kind === "mus" ? h.mEnd(it.ref) : a + 0.6;
             if (!h.S.playing && (h.S.time < a || h.S.time > z) && h.S.kind && a <= h.S.duration) h.seek(a);
-            openSheet("soft");
+            if (tap2(it.ref)) openSheet("soft");
           }
           b.addEventListener("pointerup", end); b.addEventListener("pointercancel", end);
           b.addEventListener("click", function (e) { e.stopPropagation(); });
@@ -8268,7 +8295,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
           changed(); mark();
         }
         function can() { var A = asel, h = H(); return !!(A && A.kind === "mus" && h && inside(A.ref, h.S.time)); }
-        window.HSalane = { h: function () { var n = rows(); return n ? n * ROW + 6 : 0; }, layout: layout, sel: function () { if (asel && asel.kind === "mus" && S().music.indexOf(asel.ref) < 0) asel = null; if (asel && asel.kind === "sfx" && sfx().indexOf(asel.ref) < 0) asel = null; return asel; }, act: act, can: can, select: function (m) { setA({ kind: "mus", ref: m }); openSheet("hard"); } };
+        window.HSalane = { h: function () { var n = rows(); return n ? n * ROW + 6 : (H() && H().S.kind ? ROW + 6 : 0); }, layout: layout, sel: function () { if (asel && asel.kind === "mus" && S().music.indexOf(asel.ref) < 0) asel = null; if (asel && asel.kind === "sfx" && sfx().indexOf(asel.ref) < 0) asel = null; return asel; }, act: act, can: can, select: function (m) { setA({ kind: "mus", ref: m }); openSheet("hard"); } };
         // keep the lane in step with music added or changed anywhere (Music tab, prompt, sound library, undo, drafts)
         setInterval(function () { var h = H(); if (!h || drag) return; if (sigOf() !== sig) { try { h.layoutTL(); } catch (e) {} if (asel) box(); } }, 500);
 
