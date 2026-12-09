@@ -232,7 +232,7 @@ body.mm-rdy-open { overflow: hidden; }
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v45</p>
+        <p class="x-note" id="appver">Mini Maker v46</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -8432,6 +8432,20 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
           if (at != null && !h.S.playing) try { h.seek(at); } catch (e) {}
           redraw(); stepsUI(); say(msg);
         }
+        // play the new step in the main preview so it shows how it will look, then go back to its start
+        var pv = 0;
+        function showPlay(t0, len) {
+          var h = H(); if (!h) return; clearInterval(pv);
+          var end = t0 + len;
+          setTimeout(function () {
+            try { if (h.S.playing) $("play").click(); h.seek(t0); } catch (e) {}
+            $("play").click();
+            pv = setInterval(function () {
+              if (!h.S.playing) { clearInterval(pv); return; }
+              if (h.S.time >= end - 0.02) { clearInterval(pv); $("play").click(); try { h.seek(t0); } catch (e) {} }
+            }, 40);
+          }, 120);
+        }
         qa.addEventListener("click", function (e) {
           var b = e.target.closest("button"), c = curChar(), h = H(); if (!b || !c || !h) return;
           if (b.id === "qadir") { var o = ["lr", "rl", "in"], n = o[(o.indexOf(b.getAttribute("data-dir")) + 1) % 3]; b.setAttribute("data-dir", n); b.textContent = "Direction: " + DN[n]; return; }
@@ -8443,6 +8457,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
             if (lt >= c.b - c.a - 0.05 && t > c.b) lt = r2(c.b - c.a);
             place(c, { act: a, dir: $("qadir").getAttribute("data-dir"), from: lt, to: r2(lt + len) });
             after(c, (lbl[a] || a) + " added " + (c.a + lt).toFixed(1) + "–" + (c.a + lt + len).toFixed(1) + "s", c.a + lt);
+            showPlay(c.a + lt, len);
             return;
           }
           if (b.hasAttribute("data-qe")) {
@@ -8452,6 +8467,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
             if (s) { if (em === "Normal") delete s.emo; else s.emo = em; }
             else place(c, { act: c.act || "Idle", dir: c.dir || "lr", from: lt, to: r2(lt + 2), emo: em === "Normal" ? undefined : em });
             after(c, em + " expression at " + (c.a + lt).toFixed(1) + "s");
+            showPlay(c.a + lt, 2);
           }
         });
 
