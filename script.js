@@ -203,12 +203,16 @@
         '<span style="width:12px"></span><p class="x-pill">Dialogue</p><button class="x-btn x-btn--small" type="button" data-scs="box" aria-pressed="' + (ST.style === "box") + '">Name title box</button><button class="x-btn x-btn--small" type="button" data-scs="bub" aria-pressed="' + (ST.style === "bub") + '">Bubbles</button></div>' +
         '<div class="x-row" style="margin-top:8px;flex-wrap:wrap"><p class="x-pill">AI voice</p><button class="x-btn x-btn--small" type="button" data-scv="1" aria-pressed="' + (ST.voice !== false) + '">🔊 On</button><button class="x-btn x-btn--small" type="button" data-scv="0" aria-pressed="' + (ST.voice === false) + '">Off</button>' +
         '<label class="x-lab">Language <select id="sclang">' + (window.MMTTS ? window.MMTTS.langs() : [["en", "English"]]).map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === (ST.lang || "en") ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></label></div>" +
-        '<p class="x-pill" style="margin-top:6px">Lines you record 🎤 or upload 📁 use your own voice; the rest get the AI voice</p></div>';
+        '<p class="x-pill" style="margin-top:6px">Lines you record 🎤 or upload 📁 use your own voice; the rest get the AI voice</p>' +
+        '<div class="x-row x-vrow" style="margin-top:6px"><button class="x-btn x-btn--small" type="button" data-gvm="1">🔇 Mute all voices</button><label class="x-slider"><span>Voice volume</span><input type="range" data-gvv="1" min="0" max="2" step="0.05" value="1" /><output>100%</output></label></div></div>';
       h += '<p class="x-pill" style="margin-top:12px">Characters</p><div class="x-sccast">' + ST.cast.map(function (c, i) {
-        return '<div class="x-sccard"><b style="color:' + NAMECOL[i % NAMECOL.length] + '">' + esc(c.name) + '</b><label class="x-lab">Type <select data-cty="' + i + '">' + opts(TYPES, c.type) + '</select></label><label class="x-lab">Clothes <select data-ccl="' + i + '">' + opts(CLOTHES, c.clothes) + "</select></label></div>";
+        var cv = c.vvol == null ? 1 : +c.vvol;
+        return '<div class="x-sccard"><b style="color:' + NAMECOL[i % NAMECOL.length] + '">' + esc(c.name) + '</b><label class="x-lab">Type <select data-cty="' + i + '">' + opts(TYPES, c.type) + '</select></label><label class="x-lab">Clothes <select data-ccl="' + i + '">' + opts(CLOTHES, c.clothes) + "</select></label>" +
+          '<button class="x-btn x-btn--small" type="button" data-cvm="' + i + '" aria-pressed="' + !!c.vmute + '">' + (c.vmute ? "🔇 Voice muted" : "🔊 Mute voice") + "</button>" +
+          '<label class="x-slider"><span>Voice volume</span><input type="range" data-cvv="' + i + '" min="0" max="2" step="0.05" value="' + cv + '" /><output>' + Math.round(cv * 100) + "%</output></label>" + (window.MMbody ? window.MMbody.castCtl(c, i) : "") + "</div>";
       }).join("") + "</div>";
       ST.scenes.forEach(function (s, si) {
-        h += '<div class="x-scscene"><p class="x-scth">Scene ' + (si + 1) + " · " + esc(s.head) + "</p>";
+        h += '<div class="x-scscene"><div class="x-row" style="justify-content:space-between;flex-wrap:wrap"><p class="x-scth">Scene ' + (si + 1) + " · " + esc(s.head) + '</p><button class="x-btn x-btn--small" type="button" data-supd="' + si + '">🔄 Update this scene</button></div>';
         h += '<p class="x-pill">Suggested looks · tap to pick</p><div class="x-sclooks">' + s.looks.map(function (l, li) { return '<button type="button" class="x-sclook" data-look="' + si + "," + li + '" aria-pressed="' + (s.place === l.place && s.sky === l.sky) + '"><canvas width="240" height="135" data-th="' + si + "," + li + '"></canvas></button>'; }).join("") +
           '<button class="x-btn x-btn--small" type="button" data-more="' + si + '">More looks</button></div>';
         h += '<div class="x-row" style="flex-wrap:wrap"><label class="x-lab">Place <select data-spl="' + si + '">' + opts(PLACES, s.place) + '</select></label><label class="x-lab">Sky / colour <select data-ssk="' + si + '">' + opts(SKIES, s.sky) + "</select></label></div>";
@@ -230,7 +234,9 @@
               '<button class="x-btn x-btn--small" type="button" data-iup="' + k + '">📁 Upload</button>' +
               '<button class="x-btn x-btn--small" type="button" data-iplay="' + k + '" aria-label="Play voice">▶</button>' +
               (au ? '<button class="x-btn x-btn--small" type="button" data-ixa="' + k + '">Remove my voice</button>' : "") +
-              '<button class="x-btn x-btn--small" type="button" data-idel="' + k + '" aria-label="Delete line">🗑</button></div></li>';
+              '<button class="x-btn x-btn--small" type="button" data-imute="' + k + '" aria-pressed="' + !!it.mute + '">' + (it.mute ? "🔇 Muted" : "🔊 Mute") + "</button>" +
+              '<label class="x-slider"><span>Volume</span><input type="range" data-ivol="' + k + '" min="0" max="2" step="0.05" value="' + (it.vol == null ? 1 : +it.vol) + '" /><output>' + Math.round((it.vol == null ? 1 : +it.vol) * 100) + "%</output></label>" +
+              '<button class="x-btn x-btn--small" type="button" data-idel="' + k + '" aria-label="Delete line">🗑</button></div>' + (window.MMbody ? window.MMbody.lineCtl(it, k) : "") + "</li>";
           }
           return '<li><div class="x-scline x-scact">' + who + "(" + esc(it.text) + ")</div>" + (it.who ? '<div class="x-row" style="margin-top:4px"><label class="x-lab">Action <select data-iac="' + si + "," + ii + '">' + opts(ACTS.slice(1), it.act) + "</select></label></div>" : "") + "</li>";
         }).join("") + '</ol><button class="x-btn x-btn--small" type="button" data-iadd="' + si + '">＋ Add line</button></div>';
@@ -262,9 +268,12 @@
     if (b.id === "scmake") {
       ST.text = $("sctext").value; var r = parse(ST.text);
       if (!r.scenes.length || !r.scenes.some(function (s) { return s.items.length; })) { toast("Write a script first (or tap Sample script)"); return; }
-      ST.scenes = r.scenes; ST.cast = r.cast; save(); view(); toast(r.scenes.length + " scene" + (r.scenes.length > 1 ? "s" : "") + " · " + r.cast.length + " characters"); return;
+      carry(ST.scenes, r.scenes); ST.scenes = r.scenes; ST.cast = r.cast; save(); view(); toast(r.scenes.length + " scene" + (r.scenes.length > 1 ? "s" : "") + " · " + r.cast.length + " characters"); return;
     }
     if (b.id === "scbuild") { if (busy) return; build(); return; }
+    if (b.dataset.supd != null) { if (busy) return; build(hasVideo() ? "scene" : "all", +b.dataset.supd); return; }
+    if (b.dataset.cvm != null) { var cc = ST.cast[+b.dataset.cvm]; if (cc.vmute) delete cc.vmute; else cc.vmute = true; liveCast(cc); save(); view(); toast(cc.vmute ? cc.name + "'s voice muted" : cc.name + "'s voice on"); return; }
+    if (b.dataset.imute != null) { var im = item(b.dataset.imute); if (im.mute) delete im.mute; else im.mute = true; liveLine(im); save(); view(); return; }
     if (b.dataset.scm) { ST.mode3d = b.dataset.scm === "3d"; save(); view(); return; }
     if (b.dataset.scs) { ST.style = b.dataset.scs; save(); view(); return; }
     if (b.dataset.scv) { ST.voice = b.dataset.scv === "1"; save(); view(); return; }
@@ -298,7 +307,37 @@
     if (d.itx != null) { item(d.itx).text = t.value; save(); return; }
     if (t.id === "sclang") { ST.lang = t.value; save(); return; }
   });
+  root.addEventListener("input", function (e) {
+    var d = e.target.dataset || {};
+    if (d.cvv != null) { var cc = ST.cast[+d.cvv]; cc.vvol = +e.target.value; if (cc.vvol === 1) delete cc.vvol; e.target.nextElementSibling.textContent = Math.round(+e.target.value * 100) + "%"; liveCast(cc); save(); return; }
+    if (d.ivol != null) { var im = item(d.ivol); im.vol = +e.target.value; if (im.vol === 1) delete im.vol; e.target.nextElementSibling.textContent = Math.round(+e.target.value * 100) + "%"; liveLine(im); save(); return; }
+  });
   root.addEventListener("input", function (e) { if (e.target.id === "sctext") { ST.text = e.target.value; save(); } else if (e.target.dataset.itx != null) { var it = item(e.target.dataset.itx); if (it) { it.text = e.target.value; save(); } } });
+  // keep scene ids, line ids and per-line settings when the storyboard is made again from edited text
+  function carry(old, neu) {
+    neu.forEach(function (s, i) {
+      var o = old[i]; if (!o) return; if (o.sid) s.sid = o.sid;
+      var used = [];
+      s.items.forEach(function (it, j) {
+        if (it.kind !== "line") return;
+        var m = null; o.items.forEach(function (x) { if (!m && x.kind === "line" && used.indexOf(x) < 0 && x.who === it.who && x.text === it.text) m = x; });
+        if (!m && o.items[j] && o.items[j].kind === "line" && used.indexOf(o.items[j]) < 0 && o.items[j].who === it.who) m = o.items[j];
+        if (!m) return; used.push(m);
+        ["lid", "vol", "mute", "mod", "body"].forEach(function (k) { if (m[k] != null) it[k] = m[k]; });
+        if (m.text === it.text) ["act", "emo", "shot"].forEach(function (k) { if (m[k] != null) it[k] = m[k]; });
+        var au = IAUD.get(m); if (au && m.text === it.text) IAUD.set(it, au);
+      });
+    });
+  }
+  // a change in the Script tab reaches the video already built from it
+  function liveCast(cc) {
+    (window.chars || []).forEach(function (c) { if (c.ssc && c.name === cc.name) { if (cc.vmute) c.vmute = true; else delete c.vmute; if (cc.vvol != null && +cc.vvol !== 1) c.vvol = +cc.vvol; else delete c.vvol; } });
+    try { H().layoutTL(); } catch (e) {}
+  }
+  function liveLine(it) {
+    (window.lines || []).forEach(function (l) { if (it.lid && l.sl === it.lid) { if (it.mute) l.mute = true; else delete l.mute; if (it.vol != null && +it.vol !== 1) l.vol = +it.vol; else delete l.vol; } });
+    try { H().layoutTL(); if (window.HSdList) window.HSdList(); } catch (e) {}
+  }
   function whoSync(s) {
     var who = []; s.items.forEach(function (it) { if (it.who && who.indexOf(it.who) < 0) who.push(it.who); });
     s.who = who; who.forEach(function (n) { if (s.wear[n] == null) { var c = castOf(n); s.wear[n] = c ? c.clothes : "casual"; } });
@@ -377,82 +416,192 @@
       });
     }).then(function () { busy = false; view(); }, function () { busy = false; view(); });
   }
-  function build() {
-    var h = H(); if (!h) return;
-    var cl = h.clips();
-    if ((cl.length || (window.chars || []).length) && !confirm("Replace the current video with this script's animation?")) return;
+  /* ---------- build: ask what to do, then rebuild only what was asked ---------- */
+  // Every built part carries its script scene id (ssc): characters, props, the scene's blank clip; lines carry their script line id (sl).
+  // So one scene can be rebuilt in place (the rest of the timeline is kept and moved to fit), the whole story replaced,
+  // the script added after the current video, or a new project started (the current one stays in Drafts).
+  function sid() { return "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function lid() { return "l" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function ids() { ST.scenes.forEach(function (s) { if (!s.sid) s.sid = sid(); s.items.forEach(function (it) { if (it.kind === "line" && !it.lid) it.lid = lid(); }); }); }
+  function hasVideo() { var h = H(); return !!(h && (h.clips().length || (window.chars || []).length)); }
+  function sceneBuilt(s) { return !!s.sid && ((window.chars || []).some(function (c) { return c.ssc === s.sid; }) || H().clips().some(function (c) { return c.ssc === s.sid; })); }
+  var dlg = null;
+  function closeDlg() { if (dlg) { dlg.remove(); dlg = null; } }
+  function chooser(pre) {
+    closeDlg(); ids();
+    var opt = ST.scenes.map(function (s, i) { return '<option value="' + i + '"' + (i === (pre || 0) ? " selected" : "") + ">Scene " + (i + 1) + " · " + esc(s.head.slice(0, 40)) + (sceneBuilt(s) ? "" : " (not in video yet)") + "</option>"; }).join("");
+    dlg = document.createElement("div"); dlg.className = "x-scdlg"; dlg.setAttribute("role", "dialog"); dlg.setAttribute("aria-modal", "true"); dlg.setAttribute("aria-label", "Build animation");
+    dlg.innerHTML = '<div class="x-scdlg__box"><p class="x-scth">Build animation · what should change?</p>' +
+      '<div class="x-scdlg__opt"><button class="x-btn x-btn--go" type="button" data-bm="scene">🎬 Update only this scene</button><select id="scdlgsc" aria-label="Which scene">' + opt + '</select><p class="x-pill">Rebuilds that scene\'s clip, characters, dialogue and voices. The rest of the video stays.</p></div>' +
+      '<div class="x-scdlg__opt"><button class="x-btn" type="button" data-bm="all">📖 Update all scenes (whole story)</button><p class="x-pill">Replaces the story\'s scenes. Music, sounds and your other clips stay.</p></div>' +
+      '<div class="x-scdlg__opt"><button class="x-btn" type="button" data-bm="add">➕ Add as new scenes to the current video</button><p class="x-pill">Adds this script after the end of the current video.</p></div>' +
+      '<div class="x-scdlg__opt"><button class="x-btn" type="button" data-bm="new">🆕 Start a new project</button><p class="x-pill">Your current video is saved in Drafts first.</p></div>' +
+      '<div class="x-row"><button class="x-btn x-btn--small" type="button" data-bm="cancel">Cancel</button></div></div>';
+    document.body.appendChild(dlg);
+    dlg.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-bm]"); if (!b) { if (e.target === dlg) closeDlg(); return; }
+      var m = b.getAttribute("data-bm"), k = +$("scdlgsc").value; closeDlg();
+      if (m !== "cancel") build(m, k);
+    });
+    var f = dlg.querySelector("[data-bm=scene]"); if (f) f.focus();
+  }
+  function build(mode, k) {
+    var h = H(); if (!h || busy) return;
+    ids();
+    if (!mode) mode = hasVideo() ? null : "all";
+    if (!mode) { chooser(0); return; }
+    var list = mode === "scene" ? [ST.scenes[k]].filter(Boolean) : ST.scenes.slice();
+    if (!list.length) return;
     var todo = [], own = [], V = new Map();
-    ST.scenes.forEach(function (s) { whoSync(s); s.items.forEach(function (it) { if (it.kind === "line" && it.text && s.who.indexOf(it.who) >= 0) (IAUD.has(it) ? own : todo).push(it); }); });
+    list.forEach(function (s) { whoSync(s); s.items.forEach(function (it) { if (it.kind === "line" && it.text && s.who.indexOf(it.who) >= 0) (IAUD.has(it) ? own : todo).push(it); }); });
     if (ST.voice === false || !window.MMTTS) todo = [];
     var typeOf = function (n) { var c = castOf(n); return c ? c.type : "man"; };
     busy = true;
-    Promise.all(own.map(function (it) { var b = IAUD.get(it); return blobDur(b).then(function (d) { V.set(it, { blob: b, dur: d, own: true }); }); })).then(function () {
+    var go = function () { return apply(mode, list, k, V); };
+    Promise.resolve(mode === "new" && window.HSdrafts && window.HSdrafts.fresh ? (prog("💾 Saving the current video in Drafts…"), window.HSdrafts.fresh()) : null).then(function () {
+      return Promise.all(own.map(function (it) { var b = IAUD.get(it); return blobDur(b).then(function (d) { V.set(it, { blob: b, dur: d, own: true }); }); }));
+    }).then(function () {
       return todo.length ? okDownload(todo.map(function (it) { return typeOf(it.who); })) : false;
     }).then(function (y) {
-      if (!y) { buildNow(V); return; }
-      return voiceLines(todo.map(function (it) { return { text: it.text, type: typeOf(it.who) }; })).then(function (r) {
+      if (!y) { go(); return; }
+      return voiceLines(todo.map(function (it) { return { text: it.text, type: typeOf(it.who), it: it }; })).then(function (r) {
         todo.forEach(function (it, i) { if (r[i]) V.set(it, r[i]); });
-        buildNow(V);
+        go();
       });
-    }).then(function () { busy = false; prog("▶ Build animation"); }, function (e) { busy = false; prog("▶ Build animation"); toast("Voice failed · built without voice"); buildNow(null); });
+    }).then(function () { busy = false; prog("▶ Build animation"); }, function (e) { if (window.console) console.error(e); busy = false; prog("▶ Build animation"); toast("Voice failed · built without voice"); try { apply(mode, list, k, null); } catch (x) {} });
   }
-  function buildNow(V) {
-    var h = H(), cl = h.clips(), VL = [];
-    try { h.editStart(); } catch (e) {}
-    var chars = [], lines = [], objs = [], blanks = [], T = 0, defs = window.HSobjDefs || {};
-    ST.scenes.forEach(function (s) {
-      var t0 = T, cur = 0.8, pos = spots(s.who.length), map = {};
-      s.who.forEach(function (n, i) {
-        var c = castOf(n) || { name: n, type: "man", skin: SKIN[0], col: TOPS[0], bot: BOTS[0] };
-        map[n] = { type: "person", name: n, uid: uid(), o: outfitO(c, s.wear[n]), act: "Idle", dir: "lr", shot: "wide", face: faceAt(pos[i]), facePk: false, head: { turn: 0, tilt: 0 }, acts: [], shots: [], a: t0, b: t0, x: pos[i], y: 0.95, sz: 100, op: 1, flip: false };
-      });
-      s.items.forEach(function (it) {
-        if (it.kind === "line") {
-          var w = it.text.split(/\s+/).length, d = clamp(1.0 + w * 0.42, 1.6, 7), c = map[it.who], vo = V && V.get(it);
-          if (vo) d = Math.max(1.2, vo.dur + 0.25);
-          if (c) {
-            var ln = { cid: c.uid, text: it.text, a: +(t0 + cur).toFixed(2), b: +(t0 + cur + d).toFixed(2), nb: ST.style === "box" ? 1 : undefined };
-            if (it.emo && it.emo !== "Normal") ln.emo = it.emo;
-            if (vo) { if (!vo.own) ln.vfx = false; VL.push([ln, vo.blob, vo.own]); }
-            lines.push(ln);
-            if (it.act) c.acts.push({ act: it.act, dir: "lr", from: +cur.toFixed(2), to: +(cur + Math.min(d, 2.6)).toFixed(2) });
-            if (it.shot && it.shot !== "wide") c.shots.push({ from: +cur.toFixed(2), to: +(cur + d).toFixed(2), k: it.shot });
-          }
-          cur += d + 0.35;
-        } else if (it.who && map[it.who]) {
-          map[it.who].acts.push({ act: it.act || "Wave", dir: "lr", from: +cur.toFixed(2), to: +(cur + 2).toFixed(2) }); cur += 2;
+  // one scene's parts, starting at timeline time t0
+  function partsOf(s, t0, V) {
+    var cur = 0.8, pos = spots(s.who.length), map = {}, out = { chars: [], lines: [], objs: [], voices: [], len: 0 }, defs = window.HSobjDefs || {};
+    s.who.forEach(function (n, i) {
+      var c = castOf(n) || { name: n, type: "man", skin: SKIN[0], col: TOPS[0], bot: BOTS[0] };
+      map[n] = { type: "person", name: n, uid: uid(), ssc: s.sid, o: outfitO(c, s.wear[n]), act: "Idle", dir: "lr", shot: "wide", face: faceAt(pos[i]), facePk: false, head: { turn: 0, tilt: 0 }, acts: [], shots: [], a: t0, b: t0, x: pos[i], y: 0.95, sz: 100, op: 1, flip: false };
+      if (c.vmute) map[n].vmute = true; if (c.vvol != null && +c.vvol !== 1) map[n].vvol = +c.vvol;
+      if (c.mod) map[n].mod = JSON.parse(JSON.stringify(c.mod));
+    });
+    s.items.forEach(function (it) {
+      if (it.kind === "line") {
+        var w = it.text.split(/\s+/).length, d = clamp(1.0 + w * 0.42, 1.6, 7), c = map[it.who], vo = V && V.get(it);
+        if (vo) d = Math.max(1.2, vo.dur + 0.25);
+        if (c) {
+          var ln = { cid: c.uid, sl: it.lid, text: it.text, a: +(t0 + cur).toFixed(2), b: +(t0 + cur + d).toFixed(2), nb: ST.style === "box" ? 1 : undefined };
+          if (it.emo && it.emo !== "Normal") ln.emo = it.emo;
+          if (it.mute) ln.mute = true; if (it.vol != null && +it.vol !== 1) ln.vol = +it.vol;
+          if (it.mod) ln.mod = JSON.parse(JSON.stringify(it.mod));
+          if (vo) { if (!vo.own) ln.vfx = false; out.voices.push([ln, vo.blob, vo.own]); }
+          out.lines.push(ln);
+          var acts = bodyActs(it);
+          if (it.act) c.acts.push({ act: it.act, dir: "lr", from: +cur.toFixed(2), to: +(cur + Math.min(d, 2.6)).toFixed(2) });
+          acts.forEach(function (a) { c.acts.push({ act: a, dir: "lr", from: +cur.toFixed(2), to: +(cur + Math.min(d, 2.6)).toFixed(2) }); });
+          if (it.shot && it.shot !== "wide") c.shots.push({ from: +cur.toFixed(2), to: +(cur + d).toFixed(2), k: it.shot });
         }
-      });
-      var len = Math.max(3, cur + 0.8); T = t0 + len;
-      s.who.forEach(function (n) { var c = map[n]; c.b = +T.toFixed(2); if (!c.shots.length) delete c.shots; chars.push(c); });
-      blanks.push({ name: s.head.slice(0, 40) || "Scene", bg: s.sky, env: ST.mode3d ? ENV[s.place] : "", len: len });
-      var used = {};
-      if (!ST.mode3d && BACK2D[s.place] && defs[BACK2D[s.place]]) { var bd = defs[BACK2D[s.place]]; objs.push({ type: BACK2D[s.place], x: bd[0], y: bd[1], s: bd[2], layer: "back", a: +t0.toFixed(2), b: +T.toFixed(2) }); }
-      s.props.forEach(function (p, i) {
-        if (!s.on[p] || !defs[p]) return; var df = defs[p], x = df[0];
-        while (used[Math.round(x / 8)]) x = (x + 23) % 96; used[Math.round(x / 8)] = 1;
-        objs.push({ type: p, x: x, y: df[1], s: df[2], layer: "back", a: +t0.toFixed(2), b: +T.toFixed(2) });
-      });
+        cur += d + 0.35;
+      } else if (it.who && map[it.who]) {
+        map[it.who].acts.push({ act: it.act || "Wave", dir: "lr", from: +cur.toFixed(2), to: +(cur + 2).toFixed(2) }); cur += 2;
+      }
     });
-    var S = h.S, v3 = S.v3 ? JSON.parse(JSON.stringify(S.v3)) : { on: false, env: "park", cam: { angle: "front", zoom: 1, height: 0 } };
-    v3.on = !!ST.mode3d;
-    cl.forEach(function (c) { if (c.el && c.el.parentNode) c.el.parentNode.removeChild(c.el); });
-    cl.length = 0; try { h.setSel(-1); } catch (e) {}
-    var d = { app: "hark-studio", v: 1, name: "script-movie", chars: chars, lines: lines, objs: objs, clips: [], v3: v3, sky: S.sky, fx: [], anims: [], music: [] };
-    var tst = h.toast; h.toast = function () {};
-    try { window.HSproj.restore(d); } catch (e) { if (window.console) console.error(e); } finally { h.toast = tst; }
-    blanks.forEach(function (b) {
-      var c = { id: S.seq++, name: b.name, kind: "blank", url: "", el: null, bg: b.bg, a: 0, b: +b.len.toFixed(2), dur: 600, w: 1920, h: 1080, thumb: null };
-      for (var k in h.TDEF) c[k] = h.TDEF[k];
-      c.env = b.env; c.a = 0; c.b = +b.len.toFixed(2);
-      h.makeThumb(c); cl.push(c);
+    var len = Math.max(3, cur + 0.8), T = t0 + len; out.len = len;
+    s.who.forEach(function (n) { var c = map[n]; c.b = +T.toFixed(2); if (!c.shots.length) delete c.shots; out.chars.push(c); });
+    out.blank = { name: s.head.slice(0, 40) || "Scene", bg: s.sky, env: ST.mode3d ? ENV[s.place] : "", len: len, ssc: s.sid };
+    var used = {};
+    if (!ST.mode3d && BACK2D[s.place] && defs[BACK2D[s.place]]) { var bd = defs[BACK2D[s.place]]; out.objs.push({ type: BACK2D[s.place], x: bd[0], y: bd[1], s: bd[2], layer: "back", a: +t0.toFixed(2), b: +T.toFixed(2), ssc: s.sid }); }
+    s.props.forEach(function (p) {
+      if (!s.on[p] || !defs[p]) return; var df = defs[p], x = df[0];
+      while (used[Math.round(x / 8)]) x = (x + 23) % 96; used[Math.round(x / 8)] = 1;
+      out.objs.push({ type: p, x: x, y: df[1], s: df[2], layer: "back", a: +t0.toFixed(2), b: +T.toFixed(2), ssc: s.sid });
     });
-    if (window.HSvoice) VL.forEach(function (p) { var l = p[0]; if (window.lines.indexOf(l) < 0) { for (var i = 0; i < window.lines.length; i++) if (window.lines[i].cid === l.cid && window.lines[i].a === l.a) l = window.lines[i]; } try { window.HSvoice.set(l, p[1]); if (!p[2]) l.vsrc = "ai"; } catch (e) {} });
-    try { h.recompute(); h.drawTimeline(); h.showClip(); h.seek(0); h.drawNow(); } catch (e) {}
+    return out;
+  }
+  function bodyActs(it) { return window.MMbody ? window.MMbody.acts(it) : []; }
+  // move everything that starts at or after time `at` by dt seconds (scene removed or grown)
+  function shiftFrom(at, dt) {
+    if (!dt) return; var S = H().S, e = 1e-3, mv = function (o) { if (+o.a >= at - e) { o.a = +(+o.a + dt).toFixed(2); o.b = +(+o.b + dt).toFixed(2); } };
+    (window.chars || []).forEach(mv); (window.lines || []).forEach(mv); (window.objs || []).forEach(mv);
+    (S.fx || []).forEach(mv); (S.anims || []).forEach(mv);
+    if (S.sfx && Array.isArray(S.sfx.items)) S.sfx.items.forEach(function (x) { if (+x.t >= at - e) x.t = +(+x.t + dt).toFixed(2); });
+    (S.music || []).forEach(function (m) { if (+m.start >= at - e) { m.start = +(+m.start + dt).toFixed(2); if (m.end != null) m.end = +(+m.end + dt).toFixed(2); } });
+  }
+  // take a built scene out of the timeline; returns where it was ({ i: clip index, t: start time }) or null
+  function removeScene(id) {
+    var h = H(), cl = h.clips(), st = h.starts(), ci = -1, i;
+    for (i = 0; i < cl.length; i++) if (cl[i].ssc === id) { ci = i; break; }
+    var cs = (window.chars || []).filter(function (c) { return c.ssc === id; });
+    if (ci < 0 && !cs.length) return null;
+    var t0, t1;
+    if (ci >= 0) { t0 = st[ci]; t1 = st[ci + 1]; }
+    else { t0 = Math.min.apply(null, cs.map(function (c) { return +c.a; })); t1 = Math.max.apply(null, cs.map(function (c) { return +c.b; })); for (i = 0; i < cl.length; i++) if (Math.abs(st[i] - t0) < 0.06 && cl[i].kind === "blank") { ci = i; t1 = st[i + 1]; break; } }
+    var uids = cs.map(function (c) { return c.uid; });
+    for (i = window.lines.length - 1; i >= 0; i--) if (uids.indexOf(window.lines[i].cid) >= 0) window.lines.splice(i, 1);
+    for (i = window.chars.length - 1; i >= 0; i--) if (window.chars[i].ssc === id) window.chars.splice(i, 1);
+    for (i = window.objs.length - 1; i >= 0; i--) if (window.objs[i].ssc === id) window.objs.splice(i, 1);
+    if (ci >= 0) { var c = cl[ci]; if (c.el && c.el.parentNode) c.el.parentNode.removeChild(c.el); cl.splice(ci, 1); }
+    shiftFrom(t1, -(t1 - t0));
+    return { i: ci >= 0 ? ci : cl.length, t: t0 };
+  }
+  function insertScenes(list, at, V) {
+    var h = H(), S = h.S, cl = h.clips(), parts = [], T = at.t, VL = [];
+    list.forEach(function (s) { var p = partsOf(s, T, V); parts.push(p); T += p.len; });
+    shiftFrom(at.t, T - at.t);
+    parts.forEach(function (p, j) {
+      p.chars.forEach(function (c) { window.chars.push(c); });
+      p.lines.forEach(function (l) { window.lines.push(l); });
+      p.objs.forEach(function (o) { window.objs.push(o); });
+      VL = VL.concat(p.voices);
+      var b = p.blank, c = { id: S.seq++, name: b.name, kind: "blank", url: "", el: null, bg: b.bg, a: 0, b: +b.len.toFixed(2), dur: 600, w: 1920, h: 1080, thumb: null };
+      for (var q in h.TDEF) c[q] = h.TDEF[q];
+      c.env = b.env; c.a = 0; c.b = +b.len.toFixed(2); c.ssc = b.ssc;
+      h.makeThumb(c); cl.splice(Math.min(at.i + j, cl.length), 0, c);
+    });
+    return { t0: at.t, t1: T, voices: VL };
+  }
+  function apply(mode, list, k, V) {
+    var h = H(), S = h.S, cl = h.clips(), res, msg;
+    try { h.editStart(); } catch (e) {}
+    try { if (window.HSvoice && window.HSvoice.stop) window.HSvoice.stop(); } catch (e) {}
+    window.lines = window.lines || []; window.objs = window.objs || []; window.chars = window.chars || [];
+    if (!S.v3) S.v3 = { on: false, env: "park", cam: { angle: "front", zoom: 1, height: 0 } };
+    S.v3.on = !!ST.mode3d;
+    if (mode === "scene") {
+      var s = list[0], at = removeScene(s.sid);
+      if (!at) at = { i: cl.length, t: h.starts()[cl.length] };
+      res = insertScenes([s], at, V); msg = "Scene " + (k + 1) + " updated · rest of the video kept";
+    } else if (mode === "all") {
+      // the story's own scenes (ids from this script); scenes added from another script stay
+      var mine = list.map(function (s) { return s.sid; }), built = [], first = null, anyTag = false, had = !!(cl.length || window.chars.length);
+      cl.forEach(function (c) { if (c.ssc) anyTag = true; if (c.ssc && mine.indexOf(c.ssc) >= 0 && built.indexOf(c.ssc) < 0) built.push(c.ssc); });
+      (window.chars || []).forEach(function (c) { if (c.ssc) anyTag = true; if (c.ssc && mine.indexOf(c.ssc) >= 0 && built.indexOf(c.ssc) < 0) built.push(c.ssc); });
+      if (!anyTag && (cl.length || window.chars.length)) {
+        // a video made before scenes were tagged (or by hand): the story replaces it, music and sounds stay
+        cl.forEach(function (c) { if (c.el && c.el.parentNode) c.el.parentNode.removeChild(c.el); });
+        cl.length = 0; window.chars.length = 0; window.lines.length = 0; window.objs.length = 0; first = { i: 0, t: 0 };
+      }
+      while (built.length) {
+        // take them out in timeline order so the first one's place stays right
+        var st = h.starts(), best = null;
+        built.forEach(function (id) { var i = -1; cl.forEach(function (c, j) { if (i < 0 && c.ssc === id) i = j; }); var t = i >= 0 ? st[i] : Math.min.apply(null, window.chars.filter(function (c) { return c.ssc === id; }).map(function (c) { return +c.a; }).concat([1e9])); if (!best || t < best.t) best = { id: id, t: t }; });
+        built.splice(built.indexOf(best.id), 1);
+        var r = removeScene(best.id); if (r && !first) first = r;
+      }
+      if (!first) first = { i: cl.length, t: h.starts()[cl.length] };
+      res = insertScenes(list, first, V); msg = (had ? "Story updated · " : "Animation built · ") + list.length + " scenes";
+    } else {
+      // add / new: after the end of the current video (empty after "new")
+      list.forEach(function (s) { if (sceneBuilt(s)) s.sid = sid(); });
+      res = insertScenes(list, { i: cl.length, t: h.starts()[cl.length] }, V);
+      msg = mode === "new" ? "New project · " + list.length + " scenes" : list.length + " scenes added at " + Math.round(res.t0) + "s";
+    }
+    save();
+    try { h.setSel(-1); } catch (e) {}
+    if (window.HSvoice) res.voices.forEach(function (p) { try { window.HSvoice.set(p[0], p[1]); if (!p[2]) p[0].vsrc = "ai"; } catch (e) {} });
+    try { h.recompute(); h.drawTimeline(); h.showClip(); } catch (e) {}
     if (window.HS3D) try { window.HS3D.sync(); } catch (e) {}
     if (window.HSpeople) try { window.HSpeople.list(); window.HSpeople.refresh(); } catch (e) {}
+    if (window.HSobjects) try { window.HSobjects.list(); } catch (e) {}
+    if (window.HSdList) try { window.HSdList(); } catch (e) {}
+    try { h.seek(Math.min(S.duration, res.t0)); h.drawNow(); h.layoutTL(); } catch (e) {}
     try { $("tab-edit").click(); window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) {}
-    toast("Animation built · " + ST.scenes.length + " scenes · " + Math.round(T) + "s" + (VL.length ? " · " + VL.length + " voices" : "") + " · press ▶ to watch");
+    toast(msg + (res.voices.length ? " · " + res.voices.length + " voices" : "") + " · press ▶ to watch");
+    return res;
   }
 
   /* ---------- dialogue title box with the character's name ---------- */
@@ -483,5 +632,10 @@
   window.HSdlg = function (ctx, W, Hh, t) { var r = prev ? prev(ctx, W, Hh, t) : undefined; try { nameBox(ctx, W, Hh, t); } catch (e) {} return r; };
   window.MMScript = { parse: parse, state: function () { return ST; }, build: build, view: view };
 
+  var css = document.createElement("style");
+  css.textContent = ".x-scdlg{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:12px}" +
+    ".x-scdlg__box{background:#1b1d26;color:#fff;border-radius:16px;padding:16px;max-width:520px;width:100%;max-height:92vh;overflow:auto;display:flex;flex-direction:column;gap:10px}" +
+    ".x-scdlg__opt{display:flex;flex-direction:column;gap:6px;border:1px solid rgba(255,255,255,.15);border-radius:12px;padding:10px}.x-scdlg__opt select{font-size:15px;padding:6px;border-radius:8px}";
+  document.head.appendChild(css);
   if (root) view();
 })();

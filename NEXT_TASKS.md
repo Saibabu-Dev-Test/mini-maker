@@ -14,7 +14,7 @@ Status: **v49 built (2026-12-09)** – advanced models (body shapes + pro outfit
 - `index.html` – the whole 2D editor (timeline, layers, music lane, drafts, MP4 export). Single file.
 - `3d/mm3d.js` – 3D mode (three.js r170, rigged CC0 Quaternius humans, offscreen WebGL canvas composited into the 2D preview/export). Everything is a pure function of timeline time `t`.
 - `3d/*.glb` – body_m / body_f / anims (CC0). Rebuild steps: `3d/tools/README.md`. Licences: `3d/LICENSES.txt`.
-- `sw.js` – service worker, cache name `mm-v48`. **Bump the cache name on every release** (mm-v49 …).
+- `sw.js` – service worker, cache name `mm-v55` (as of v55). **Bump the cache name on every release**.
 - `MiniMaker.apk` – Android wrapper of the Pages site. README links the release APK.
 - Commit style: one commit per version, message `vNN: what changed`.
 
@@ -79,3 +79,14 @@ Status: **v49 built (2026-12-09)** – advanced models (body shapes + pro outfit
 ## v54 (asked 2026-12-09 13:18)
 - Per-line body controls in Script cards: Hands (wave, point, fold, on hips, clap, raise), Head (nod, shake, tilt, look left/right/up/down), Legs (walk, run, sit, stand, kick, jump), Body (lean, turn, bow, dance). Combine with existing acts/proc in 3d/mm3d.js.
 - Voice modulation per line/character: pitch, speed, emotion tone (happy faster/higher, sad slower/lower, angry louder), echo/robot/radio effects; apply to AI + recorded voices (resample + WebAudio).
+
+## v55 (2026-12-09) Script build choices + voice mute/volume everywhere
+- **Build animation asks what to do** (when the video already has something): Update only this scene (pick the scene), Update all scenes (whole story), Add as new scenes after the current video, Start a new project (current one is saved in Drafts first via `HSdrafts.fresh()`). Empty video → builds straight away.
+- Each scene card in the Script tab has **🔄 Update this scene**.
+- How: every built part is tagged with its script scene id `ssc` (characters, props, the scene's blank clip – `ssc` is saved in project/draft clips) and every built line with its script line id `sl`. Updating a scene removes only that scene's clip/characters/dialogue/voices, rebuilds it (AI voice only for that scene's lines) and shifts everything after it (chars, lines, objects, fx, drawings, SFX, music starts) by the length change. "Update all" replaces only this script's scenes (music, SFX, other clips kept); an old untagged video is replaced like before. Re-making the storyboard keeps scene/line ids, per-line volume/mute and recorded voices when the line text is the same.
+- **Voice mute / volume** (preview = export, saved in drafts/projects):
+  - per line: 🔊 Mute + volume slider in the Script line card, in the Dialogue list (People tab), and on the new **voice bars in the timeline audio lane** (🔊 button on the bar; tap the bar → Line volume, character mute + volume).
+  - per character: "Mute this character's voice" + "Character voice volume" (People tab → Voice), and Mute voice + Voice volume on the Script character cards (also updates the built video).
+  - global: **Mute all voices** + **Voice volume** in the Music tab (next to Mute all music) and in the Script tab bar; stored in `S.vox`.
+  - Implementation: every voice source goes through its own GainNode (`HSvgain(l)` = global × character × line, 0 when any mute) into the master, which is what the export records; browser speech (preview only) uses the same volume.
+- Tested headless (Chromium): sample script → build, update scene 2 only (scenes 1 & 3 kept, scene 3 moved later), add, update all, new project; master-bus loudness check: line muted = 0, 50% = half. Not tested on a real phone.

@@ -192,6 +192,10 @@ body.mm-rdy-open { overflow: hidden; }
       .x-lbar--mus { background: #c8f7c5; padding-left: 14px; }
       .x-lbar--sfx { background: #ffd8f0; padding: 0 4px; min-width: 14px; }
       .x-lbar--mus.is-mute { opacity: 0.5; }
+      .x-lbar--voc { background: #e1d5ff; padding-left: 4px; }
+      .x-lbar--voc.is-mute { opacity: 0.5; }
+      .x-vrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+      .x-vrow input[type=range] { width: 110px; }
       .x-scscene { margin-top: 16px; padding: 12px; border-radius: 16px; background: #1c1c1e; }
       .x-scth { font-weight: 800; font-size: 17px; color: #fff; margin: 0 0 8px; }
       .x-sclooks { display: flex; gap: 8px; overflow-x: auto; padding: 6px 0 10px; align-items: center; }
@@ -551,6 +555,7 @@ fade out last 3 seconds
             <label class="x-btn x-file" for="mfile">+ Add Music<input id="mfile" type="file" accept="audio/*" aria-label="Add music" /></label>
           </div>
           <div class="x-row"><button class="x-btn x-bigall" type="button" id="mmuteall" hidden>🔇 Mute all music</button></div>
+          <div class="x-row x-vrow" id="vxrow"><button class="x-btn x-bigall" type="button" id="vmuteall" aria-pressed="false">🔇 Mute all voices</button><label class="x-slider"><span>Voice volume</span><input type="range" id="vxvol" min="0" max="2" step="0.05" value="1" /><output>100%</output></label></div>
           <ul class="x-list" id="musiclist"></ul>
         </section>
 
@@ -3341,6 +3346,7 @@ fade out last 3 seconds
             clips: h.clips().map(function (c) {
               var o = { name: c.name, kind: c.kind, a: c.a, b: c.b, dur: c.dur };
               if (c.kind === "blank") { o.bg = c.bg; if (c.env) o.env = c.env; }
+              if (c.ssc) o.ssc = c.ssc;
               tk.forEach(function (k) { o[k] = c[k]; });
               return o;
             }),
@@ -3354,6 +3360,7 @@ fade out last 3 seconds
             sky: S.sky ? JSON.parse(JSON.stringify(S.sky)) : null,
             slo: S.slo ? JSON.parse(JSON.stringify(S.slo)) : null,
             sfx: S.sfx ? JSON.parse(JSON.stringify(S.sfx)) : null,
+            vox: S.vox ? JSON.parse(JSON.stringify(S.vox)) : null,
             v3: S.v3 ? JSON.parse(JSON.stringify(S.v3)) : null
           };
         }
@@ -3421,6 +3428,8 @@ fade out last 3 seconds
           S.slo = d.slo && typeof d.slo === "object" ? JSON.parse(JSON.stringify(d.slo)) : null;
           S.sfx = d.sfx && typeof d.sfx === "object" ? JSON.parse(JSON.stringify(d.sfx)) : null;
           S.v3 = d.v3 && typeof d.v3 === "object" ? JSON.parse(JSON.stringify(d.v3)) : null;
+          S.vox = d.vox && typeof d.vox === "object" ? JSON.parse(JSON.stringify(d.vox)) : null;
+          if (window.HSvoxSync) try { window.HSvoxSync(); } catch (e) {}
           if (window.HS3D) try { window.HS3D.sync(); } catch (e) {}
           S.fx = (d.fx || []).map(function (f) { var o = JSON.parse(JSON.stringify(f)); o.id = S.seq++; return o; });
           h.listFx();
@@ -4306,7 +4315,7 @@ fade out last 3 seconds
           u.pitch = p[0]; u.rate = p[1]; if (window.HSmodTTS) window.HSmodTTS(u, c, cap); return u;
         }
         window.HSutt = utt;
-        function speak(l) { if (window.HSvoice && window.HSvoice.has(l)) return; var u = utt(l); if (u) window.speechSynthesis.speak(u); }
+        function speak(l) { if (window.HSvoice && window.HSvoice.has(l)) return; var g = window.HSvgain ? window.HSvgain(l) : 1; if (g <= 0) return; var u = utt(l); if (u) { u.volume = Math.min(1, g); window.speechSynthesis.speak(u); } }
         var lastT = null, was = false;
         function tick() {
           try {
@@ -4487,11 +4496,22 @@ fade out last 3 seconds
             OUT[k] = l.vfx === false ? buf : shift(buf, semiOf(l), !!TREM[v] && !l.vsrc); delete busy[k]; return OUT[k];
           }, function (e) { delete busy[k]; toast("Couldn't read that audio"); throw e; }));
         }
+        // voice loudness: Mute all voices / Voice volume (S.vox), the character's mute + volume, the line's mute + volume
+        function vgain(l) {
+          var S = window.HS && window.HS.S, G = (S && S.vox) || {}, c = l ? chr(l.cid) : null;
+          if (G.mute || (c && c.vmute) || (l && l.mute)) return 0;
+          var g = G.vol == null ? 1 : +G.vol; if (c && c.vvol != null) g *= +c.vvol; if (l && l.vol != null) g *= +l.vol;
+          return Math.max(0, Math.min(3, isFinite(g) ? g : 1));
+        }
+        window.HSvgain = vgain;
         function play(buf, off, l, c) {
           var A = ac(), m = window.HS && window.HS.master && window.HS.master(); if (!A || !buf || off >= buf.duration) return;
           var s = A.createBufferSource(); s.buffer = buf;
-          var rr = 1; if (window.HSfx && (!l || l.vfx !== false)) rr = window.HSfx(A, s, c || (l && chr(l.cid)), m || A.destination, l); else s.connect(m || A.destination);
-          s.start(0, Math.max(0, off * rr)); srcs.push(s); s.onended = function () { var i = srcs.indexOf(s); if (i >= 0) srcs.splice(i, 1); };
+          // every voice goes through its own gain, so mute/volume act the same in preview and export (the export records the master)
+          var vg = A.createGain(); vg.gain.value = l ? vgain(l) : 1; vg.connect(m || A.destination); s._g = vg; s._l = l;
+          var mod = window.HSvmod ? window.HSvmod(l, c || (l && chr(l.cid))) : null;
+          var rr = 1; if (window.HSfx && (!l || l.vfx !== false || mod)) rr = window.HSfx(A, s, c || (l && chr(l.cid)), vg, l, mod); else s.connect(vg);
+          s.start(0, Math.max(0, off * rr)); srcs.push(s); s.onended = function () { var i = srcs.indexOf(s); if (i >= 0) srcs.splice(i, 1); try { vg.disconnect(); } catch (e) {} };
         }
         function stopAll() { srcs.slice().forEach(function (s) { try { s.stop(); } catch (e) {} }); srcs = []; }
         function startLine(l) {
@@ -4509,6 +4529,7 @@ fade out last 3 seconds
               if (jump) { stopAll(); L.forEach(function (l) { if (aud(l) && t >= l.a && t < l.b) startLine(l); }); }
               else L.forEach(function (l) { if (aud(l) && l.a > lastT && l.a <= t) startLine(l); });
               lastT = t;
+              srcs.forEach(function (s) { if (s._l && s._g) { var g = vgain(s._l); if (Math.abs(s._g.gain.value - g) > 1e-3) s._g.gain.value = g; } });
             }
           } catch (e) {}
           requestAnimationFrame(loop);
@@ -4560,13 +4581,19 @@ fade out last 3 seconds
           else return false;
           formSync(); return true;
         }
+        function vctl(l, i) {
+          var v = l.vol == null ? 1 : +l.vol;
+          return b('data-vm="' + i + '" aria-label="' + (l.mute ? "Unmute" : "Mute") + ' this line"', l.mute ? "🔇 Muted" : "🔊 Mute", !!l.mute) +
+            '<label class="x-slider" style="min-width:150px"><span>Line volume</span><input type="range" data-vv="' + i + '" min="0" max="2" step="0.05" value="' + v + '" /><output>' + Math.round(v * 100) + "%</output></label>";
+        }
         function formSync() { var f = $("dlvoice"); if (f) f.innerHTML = '<p class="x-pill">Voice' + (pend ? " · recorded" : "") + "</p>" + ctl("f", !!pend, pendVfx); }
         window.HSvoice = {
           has: function (l) { return !!aud(l); },
           get: function (l) { return aud(l); },
           set: function (l, b) { setAud(l, b); if (b) fit(l, b); refresh(); },
           stop: stopAll,
-          row: function (l, i) { return '<div class="x-row" style="flex-basis:100%;flex-wrap:wrap;gap:6px">' + ctl(String(i), !!aud(l), l.vfx !== false) + "</div>"; },
+          row: function (l, i) { return '<div class="x-row" style="flex-basis:100%;flex-wrap:wrap;gap:6px">' + ctl(String(i), !!aud(l), l.vfx !== false) + vctl(l, i) + "</div>"; },
+          gain: vgain,
           note: function () { return (window.lines || []).some(aud) ? '<li style="background:none;padding:0"><p class="x-pill">voice kept in draft · use Save with media for the file</p></li>' : ""; },
           form: function (l, old) {
             if (old) { if (old.vid) l.vid = old.vid; if (old.vfx === false) l.vfx = false; var ob = aud(old); if (ob && !pend) Object.defineProperty(l, "audio", { value: ob, writable: true, configurable: true, enumerable: false }); }
@@ -4582,7 +4609,15 @@ fade out last 3 seconds
         var row = $("dla") && $("dla").closest(".x-row");
         if (row) row.insertAdjacentHTML("beforebegin", '<div class="x-row" id="dlvoice" style="margin-top:6px;flex-wrap:wrap;gap:6px"></div>');
         $("dlvoice").addEventListener("click", function (e) { act("f", e); });
-        $("dlist").addEventListener("click", function (e) { var bt = e.target.closest("button"); if (bt && /^v[rfpxe]$/.test(Object.keys(bt.dataset)[0] || "")) act("r", e); });
+        $("dlist").addEventListener("click", function (e) {
+          var bt = e.target.closest("button"); if (!bt) return;
+          if (bt.dataset.vm != null) { var l = window.lines[+bt.dataset.vm]; if (l) { if (l.mute) delete l.mute; else l.mute = true; toast(l.mute ? "Line muted" : "Line voice on"); refresh(); } return; }
+          if (/^v[rfpxe]$/.test(Object.keys(bt.dataset)[0] || "")) act("r", e);
+        });
+        $("dlist").addEventListener("input", function (e) {
+          var r = e.target; if (r.dataset.vv == null) return; var l = window.lines[+r.dataset.vv]; if (!l) return;
+          l.vol = +r.value; if (l.vol === 1) delete l.vol; r.nextElementSibling.textContent = Math.round(+r.value * 100) + "%";
+        });
         if ($("dlcancel")) $("dlcancel").addEventListener("click", function () { pend = null; pendVfx = true; formSync(); });
         var st = document.createElement("style"); st.textContent = "#dlist li{flex-wrap:wrap}"; document.head.appendChild(st);
         formSync(); refresh();
@@ -4638,7 +4673,9 @@ fade out last 3 seconds
           '<div class="x-row"><span class="x-pill">Modulation</span>' + chip('data-xlock="1"', "🔒 Lock") + chip('data-xreset="1"', "Reset") + "</div>" +
           '<label class="x-slider"><span>Pitch</span><input type="range" data-xm="pitch" min="-12" max="12" step="1" value="0" /><output></output></label>' +
           '<label class="x-slider"><span>Speed</span><input type="range" data-xm="rate" min="0.5" max="2" step="0.05" value="1" /><output></output></label>' +
-          '<div class="x-row">' + FX.map(function (f) { return chip('data-pmod="' + f[0] + '"', f[1]); }).join("") + "</div></div>");
+          '<div class="x-row">' + FX.map(function (f) { return chip('data-pmod="' + f[0] + '"', f[1]); }).join("") + "</div>" +
+          '<div class="x-row x-vrow" id="xcvol">' + chip('data-xvmute="1"', "🔊 Mute this character's voice") +
+          '<label class="x-slider"><span>Character voice volume</span><input type="range" data-xvv="1" min="0" max="2" step="0.05" value="1" /><output>100%</output></label></div></div>');
         var st = document.createElement("style"); st.textContent = "#xmod input:disabled{opacity:.35}#xmod .x-slider:has(input:disabled) span{opacity:.35}"; document.head.appendChild(st);
         function sync() {
           var c = edc(), m = M(c) || def(c), lk = !!m.locked, vs = (c ? c.vstyle : pvs) || "human";
@@ -4648,14 +4685,21 @@ fade out last 3 seconds
           A$($("xmod"), "[data-xvs]").forEach(function (b) { b.disabled = lk; b.setAttribute("aria-pressed", b.dataset.xvs === vs ? "true" : "false"); });
           var l = $("xmod").querySelector("[data-xlock]"); l.textContent = lk ? "🔓 Unlock" : "🔒 Lock"; l.setAttribute("aria-pressed", lk ? "true" : "false");
           $("xmod").querySelector("[data-xreset]").disabled = lk;
+          var vb = $("xmod").querySelector("[data-xvmute]"), vr = $("xmod").querySelector("[data-xvv]"), cv = c && c.vvol != null ? +c.vvol : 1;
+          $("xcvol").hidden = !c;
+          vb.textContent = c && c.vmute ? "🔇 Character voice muted" : "🔊 Mute this character's voice"; vb.setAttribute("aria-pressed", c && c.vmute ? "true" : "false");
+          if (document.activeElement !== vr) { vr.value = cv; vr.nextElementSibling.textContent = Math.round(cv * 100) + "%"; }
         }
         $("xmod").addEventListener("input", function (e) {
-          var r = e.target; if (!r.dataset.xm) return; var c = edc(), m = mod(c); if (m.locked) return;
+          var r = e.target;
+          if (r.dataset.xvv) { var cc = edc(); if (cc) { cc.vvol = +r.value; if (cc.vvol === 1) delete cc.vvol; r.nextElementSibling.textContent = Math.round(+r.value * 100) + "%"; } return; }
+          if (!r.dataset.xm) return; var c = edc(), m = mod(c); if (m.locked) return;
           m[r.dataset.xm] = +r.value; sync();
         });
         $("xmod").addEventListener("click", function (e) {
           var b = e.target.closest("button"); if (!b || b.disabled) return;
           var c = edc(), m = M(c);
+          if (b.dataset.xvmute) { if (c) { if (c.vmute) delete c.vmute; else c.vmute = true; toast(c.vmute ? (c.name || "Character") + "'s voice muted" : "Voice on"); if (window.HSdList) window.HSdList(); } sync(); return; }
           if (b.dataset.xlock) { m = mod(c); m.locked = !m.locked; if (m.locked) { delete m.locked; m.vt = vn(c); m.locked = true; } else delete m.vt; toast(m.locked ? "Voice locked" : "Voice unlocked"); }
           else if (m && m.locked) return;
           else if (b.dataset.xreset) { if (c) delete c.mod; else pm = null; }
@@ -6140,6 +6184,7 @@ fade out last 3 seconds
                 var c = { id: S.seq++, name: s.name || "Blank Scene", kind: "blank", url: "", el: null, bg: s.bg || "white", a: 0, b: 10, dur: 600, w: 1920, h: 1080, thumb: null };
                 for (var tk in h.TDEF) c[tk] = s[tk] !== undefined ? s[tk] : h.TDEF[tk];
                 if (s.env) c.env = s.env;
+                if (s.ssc) c.ssc = s.ssc;
                 c.a = Math.max(0, +s.a || 0); c.b = Math.max(c.a + 0.1, +s.b || 10);
                 h.makeThumb(c); cl.push(c);
               } else if (s.mid && med[s.mid]) {
@@ -6276,7 +6321,7 @@ fade out last 3 seconds
 
         /* New project: the current one stays in Drafts, then start empty */
         var armed = 0, nb = $("pjnew");
-        function wipe() {
+        function wipe(cb) {
           if (timer) clearTimeout(timer);
           var p0 = ready && !restoring ? (lastKey = null, save()) : null;
           Promise.resolve(p0).catch(function () {}).then(function () {
@@ -6293,6 +6338,7 @@ fade out last 3 seconds
                 d0.pid = nid("p"); d0.name = "Movie " + (n + 1);
                 continueFrom(d0, {}, "New project started · the last one is in Drafts");
                 setTimeout(drList, 600);
+                if (cb) setTimeout(cb, 250);
               });
             }
             idbCleared().then(reset, reset);
@@ -6416,7 +6462,7 @@ fade out last 3 seconds
           f.hidden = true; document.body.style.overflow = "";
           if (!fromPop) try { if (history.state && history.state.mmDr) history.back(); } catch (e) {}
         }
-        window.HSdrafts = { open: drOpen, close: drClose };
+        window.HSdrafts = { open: drOpen, close: drClose, fresh: function () { return new Promise(function (ok) { wipe(ok); }); } };
         $("drfsx").addEventListener("click", function () { drClose(false); });
         $("drfsnew").addEventListener("click", function () { drClose(false); setTimeout(function () { $("pjnew").click(); }, 50); });
         window.addEventListener("popstate", function () { drClose(true); });
@@ -8250,7 +8296,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
         function anything() { var h = H(); return !!(asel || (window.HSlayers && window.HSlayers.sel()) || (h && h.clips().length)); }
         function title() {
           var h = H(), L = window.HSlayers && window.HSlayers.sel();
-          if (asel) return asel.kind === "mus" ? "Music · " + asel.ref.name : "Sound · " + sfxName(asel.ref);
+          if (asel) return asel.kind === "mus" ? "Music · " + asel.ref.name : asel.kind === "voc" ? "Voice · " + (((vch(asel.ref) || {}).name) || "line") : "Sound · " + sfxName(asel.ref);
           if (L) return (L.kind === "char" ? "Character · " + (L.ref.name || "Person") : "Object · " + ((window.HSobjects && window.HSobjects.names[L.ref.type]) || L.ref.type));
           var c = h && h.clips()[h.sel()]; return c ? "Clip · " + c.name : "Edit";
         }
@@ -8296,10 +8342,14 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
         function S() { return H().S; }
         function sfx() { var s = S().sfx; return s && Array.isArray(s.items) ? s.items : []; }
         function sfxName(it) { var L = window.HSsfxLib, g = L && L.GROUPS, n = it.type; if (g) g.forEach(function (gr) { gr[1].forEach(function (x) { if (x[0] === it.type) n = x[1]; }); }); return n; }
-        function rows() { var u = []; S().music.forEach(function (m, i) { var k = m.lane != null ? "L" + m.lane : "i" + i; if (u.indexOf(k) < 0) u.push(k); }); return u.length + (sfx().length ? 1 : 0); }
-        function mrows() { return rows() - (sfx().length ? 1 : 0); }
+        function vls() { return (window.lines || []).filter(function (l) { return l && l.text; }); }
+        function vch(l) { var cs = window.chars || []; for (var i = 0; i < cs.length; i++) if (cs[i].uid === l.cid) return cs[i]; return null; }
+        function vmuted(l) { var c = vch(l), G = S().vox || {}; return !!(l.mute || (c && c.vmute) || G.mute); }
+        function rows() { var u = []; S().music.forEach(function (m, i) { var k = m.lane != null ? "L" + m.lane : "i" + i; if (u.indexOf(k) < 0) u.push(k); }); return u.length + (sfx().length ? 1 : 0) + (vls().length ? 1 : 0); }
+        function mrows() { return rows() - (sfx().length ? 1 : 0) - (vls().length ? 1 : 0); }
         function mlen(m) { return Math.max(0.1, H().mEnd(m) - m.start); }
-        function sigOf() { return JSON.stringify([S().music.map(function (m) { return [m.id, m.name, m.start, m.end, m.off, m.rate, m.mute, m.loop, m.lane]; }), sfx().map(function (x) { return [x.t, x.type]; }), S().duration]); }
+        function sigOf() { var V = window.HSvoice; return JSON.stringify([S().music.map(function (m) { return [m.id, m.name, m.start, m.end, m.off, m.rate, m.mute, m.loop, m.lane]; }), sfx().map(function (x) { return [x.t, x.type]; }), S().duration,
+          vls().map(function (l) { var c = vch(l); return [l.a, l.b, l.text.slice(0, 20), vmuted(l), c && c.name, !!(V && V.has(l))]; })]); }
         function draw() {
           var box = $("tlaudio"); box.innerHTML = "";
           // music pieces sit on rows (m.lane): split parts share a row, a piece can be dragged to another row
@@ -8325,7 +8375,18 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
             });
             box.appendChild(row);
           }
-          if (!S().music.length && !sfx().length) {
+          // voices: one bar per dialogue line, with its own mute button; tap for its volume and the character's
+          if (vls().length) {
+            var vr = document.createElement("div"); vr.className = "x-lrow x-lrow--aud"; vr.style.top = ((used.length + (sfx().length ? 1 : 0)) * ROW) + "px";
+            vls().forEach(function (l) {
+              var c = vch(l), mu = vmuted(l), b = document.createElement("div"); b.className = "x-lbar x-lbar--voc" + (mu ? " is-mute" : ""); b.setAttribute("role", "button"); b.tabIndex = 0;
+              b.setAttribute("aria-label", "Voice " + ((c && c.name) || "") + ": " + l.text);
+              b.innerHTML = '<button type="button" class="x-mmute x-vmute" aria-label="' + (mu ? "Unmute" : "Mute") + ' voice">' + (mu ? "🔇" : "🔊") + '</button><span>🗣 ' + esc(((c && c.name) || "") + ": " + l.text) + "</span>";
+              b._it = { kind: "voc", ref: l }; wire(b); vr.appendChild(b);
+            });
+            box.appendChild(vr);
+          }
+          if (!S().music.length && !sfx().length && !vls().length) {
             var er = document.createElement("div"); er.className = "x-lrow x-lrow--aud"; er.style.top = "0px";
             er.innerHTML = '<button type="button" class="x-addmus">♪ + Add music</button>';
             er.firstChild.addEventListener("click", function (e) { e.stopPropagation(); var g = document.querySelector('[data-go="tab-music"]'); if (g) g.click(); else $("tab-music").click(); });
@@ -8342,6 +8403,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
           Array.prototype.forEach.call(box.querySelectorAll(".x-lbar"), function (b) {
             var it = b._it;
             if (it.kind === "mus") { b.style.left = (LP + it.ref.start * pps) + "px"; b.style.width = Math.max(8, mlen(it.ref) * pps) + "px"; }
+            else if (it.kind === "voc") { b.style.left = (LP + (+it.ref.a || 0) * pps) + "px"; b.style.width = Math.max(18, ((+it.ref.b || 0) - (+it.ref.a || 0)) * pps) + "px"; }
             else { b.style.left = (LP + (+it.ref.t || 0) * pps) + "px"; b.style.width = Math.max(14, 0.6 * pps) + "px"; }
           });
         }
@@ -8357,7 +8419,9 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
         function wire(b) {
           b.addEventListener("pointerdown", function (e) {
             var h = H(); if (!h || (e.button != null && e.button > 0)) return;
+            if (e.target.closest && e.target.closest(".x-vmute")) { e.preventDefault(); e.stopPropagation(); var vl = b._it && b._it.ref; if (vl) { if (vmuted(vl) && !vl.mute) { var vc = vch(vl); if (vc && vc.vmute) delete vc.vmute; else if (S().vox) S().vox.mute = false; } else if (vl.mute) delete vl.mute; else vl.mute = true; changed(); if (window.HSdList) window.HSdList(); if (window.HSvoxSync) window.HSvoxSync(); try { h.toast(vmuted(vl) ? "Voice muted" : "Voice on"); } catch (er) {} } return; }
             if (e.target.closest && e.target.closest(".x-mmute")) { e.preventDefault(); e.stopPropagation(); var mm = b._it && b._it.ref; if (mm) { mm.mute = !mm.mute; changed(); try { h.toast(mm.mute ? "Music muted" : "Music on"); } catch (er) {} } return; }
+            if (b._it && b._it.kind === "voc") { e.preventDefault(); e.stopPropagation(); var vr0 = b._it.ref; setA(b._it); if (!h.S.playing && h.S.kind) h.seek(Math.min(h.S.duration, +vr0.a || 0)); if (tap2(vr0)) openSheet("soft"); return; }
             e.preventDefault(); e.stopPropagation();
             var it = b._it, r = it.ref, p = h.lpt(e), mode = e.target.tagName === "B" ? "in" : e.target.tagName === "I" ? "out" : "move";
             drag = { b: b, it: it, id: e.pointerId, x: p.x, y: e.clientY, dl: 0, s0: r.start, t0: +r.t || 0, off0: +r.off || 0, e0: it.kind === "mus" ? h.mEnd(r) : 0, mode: mode, moved: false };
@@ -8413,6 +8477,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
         function act(cmd) {
           var h = H(), A = asel; if (!A || !h) return;
           var Sx = h.S, r = A.ref;
+          if (A.kind === "voc") return;
           h.editStart();
           if (A.kind === "sfx") {
             var L = sfx(), i = L.indexOf(r);
@@ -8437,7 +8502,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
           changed(); mark();
         }
         function can() { var A = asel, h = H(); return !!(A && A.kind === "mus" && h && inside(A.ref, h.S.time)); }
-        window.HSalane = { h: function () { var n = rows(); return n ? n * ROW + 6 : (H() && H().S.kind ? ROW + 6 : 0); }, layout: layout, sel: function () { if (asel && asel.kind === "mus" && S().music.indexOf(asel.ref) < 0) asel = null; if (asel && asel.kind === "sfx" && sfx().indexOf(asel.ref) < 0) asel = null; return asel; }, act: act, can: can, select: function (m) { setA({ kind: "mus", ref: m }); openSheet("hard"); } };
+        window.HSalane = { h: function () { var n = rows(); return n ? n * ROW + 6 : (H() && H().S.kind ? ROW + 6 : 0); }, layout: layout, sel: function () { if (asel && asel.kind === "mus" && S().music.indexOf(asel.ref) < 0) asel = null; if (asel && asel.kind === "sfx" && sfx().indexOf(asel.ref) < 0) asel = null; if (asel && asel.kind === "voc" && (window.lines || []).indexOf(asel.ref) < 0) asel = null; return asel; }, act: act, can: can, select: function (m) { setA({ kind: "mus", ref: m }); openSheet("hard"); } };
         // keep the lane in step with music added or changed anywhere (Music tab, prompt, sound library, undo, drafts)
         setInterval(function () { var h = H(); if (!h || drag) return; if (sigOf() !== sig) { try { h.layoutTL(); } catch (e) {} if (asel) box(); } }, 500);
 
@@ -8451,6 +8516,15 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
           if (ae.contains(document.activeElement) && document.activeElement.tagName === "INPUT" && document.activeElement.type !== "file" && ae._for === A.ref) { live(A); return; }
           ae._for = A.ref;
           var r = A.ref, h = H(), html;
+          if (A.kind === "voc") {
+            var vc = vch(r), lv = r.vol == null ? 1 : +r.vol, cvv = vc && vc.vvol != null ? +vc.vvol : 1;
+            html = '<p class="x-pill">Voice · ' + esc(((vc && vc.name) || "") + ": " + r.text) + "</p>" +
+              '<div class="x-chips"><button class="x-btn x-btn--small" type="button" data-aa="vmute" aria-pressed="' + !!r.mute + '">' + (r.mute ? "🔇 Line muted" : "🔊 Mute this line") + "</button>" +
+              (vc ? '<button class="x-btn x-btn--small" type="button" data-aa="cmute" aria-pressed="' + !!vc.vmute + '">' + (vc.vmute ? "🔇 " + esc(vc.name || "Character") + " muted" : "Mute " + esc(vc.name || "character") + "'s voice") + "</button>" : "") + "</div>" +
+              sl("vvol", "Line volume", 0, 2, 0.05, lv, FM.vol) + (vc ? sl("cvol", (vc.name || "Character") + " volume", 0, 2, 0.05, cvv, FM.vol) : "") +
+              '<p class="x-note">' + (window.HSvoice && window.HSvoice.has(r) ? "Voice " + r.a.toFixed(1) + "–" + r.b.toFixed(1) + "s · the export uses the same volume" : "No recorded/AI voice yet · the browser voice plays in preview only") + "</p>";
+            ae.innerHTML = html; return;
+          }
           if (A.kind === "sfx") {
             html = '<p class="x-pill">Sound · ' + esc(sfxName(r)) + "</p>" +
               '<div class="x-chips"><button class="x-btn x-btn--small" type="button" data-aa="dup">Duplicate</button><button class="x-btn x-btn--small" type="button" data-aa="del">Delete</button><button class="x-btn x-btn--small" type="button" data-aa="nl">◀ 0.5s</button><button class="x-btn x-btn--small" type="button" data-aa="nr">0.5s ▶</button><button class="x-btn x-btn--small" type="button" data-aa="here">Move to playhead</button></div>' +
@@ -8481,6 +8555,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
           var A = window.HSalane.sel(), k = e.target.getAttribute("data-ae"); if (!A || !k || e.target.value === "") return;
           var r = A.ref, v = +e.target.value, h = H();
           if (e.target.type === "range") e.target.nextElementSibling.textContent = (FM[k] || FM.vol)(v);
+          if (A.kind === "voc") { if (k === "vvol") { r.vol = v; if (v === 1) delete r.vol; } if (k === "cvol") { var vc2 = vch(r); if (vc2) { vc2.vvol = v; if (v === 1) delete vc2.vvol; } } return; }
           if (A.kind === "sfx") { if (k === "t") r.t = Math.max(0, v); if (k === "svol") r.vol = v; layout(); return; }
           if (k === "vol") { r.vol = v; if (r.node) try { r.node.gain.value = v; } catch (er) {} return; }
           if (k === "fin" || k === "fout") { r[k] = v; r.fade = false; }
@@ -8499,6 +8574,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
         ae.addEventListener("click", function (e) {
           var b = e.target.closest("[data-aa]"), A = window.HSalane.sel(); if (!b || !A) return;
           var k = b.getAttribute("data-aa"), r = A.ref, h = H();
+          if (A.kind === "voc") { if (k === "vmute") { if (r.mute) delete r.mute; else r.mute = true; } if (k === "cmute") { var vc3 = vch(r); if (vc3) { if (vc3.vmute) delete vc3.vmute; else vc3.vmute = true; } } changed(); if (window.HSdList) window.HSdList(); return; }
           if (k === "del" || k === "dup" || k === "split") { act(k); return; }
           if (k === "nl" || k === "nr") { var d = k === "nl" ? -0.5 : 0.5; if (A.kind === "sfx") r.t = r2(Math.max(0, +r.t + d)); else { var len = h.mEnd(r) - r.start; r.start = r2(Math.max(0, r.start + d)); if (r.end != null) r.end = r2(r.start + len); } }
           else if (k === "here") { var t = r2(h.S.time); if (A.kind === "sfx") r.t = t; else { var l2 = h.mEnd(r) - r.start; r.start = t; if (r.end != null) r.end = r2(t + l2); } }
@@ -8745,6 +8821,28 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
     })();
   }, true);
 })();
+</script>
+<script>
+  /* v55: every voice can be muted or turned down: Mute all voices + Voice volume (saved with the project, used by the export) */
+  (function () {
+    var $ = function (id) { return document.getElementById(id); };
+    function S() { return window.HS && window.HS.S; }
+    function vox() { var s = S(); if (!s) return { vol: 1, mute: false }; if (!s.vox || typeof s.vox !== "object") s.vox = { vol: 1, mute: false }; return s.vox; }
+    function sync() {
+      var v = vox(), b = $("vmuteall"), r = $("vxvol"); if (!b || !r) return;
+      b.textContent = v.mute ? "🔊 Unmute all voices" : "🔇 Mute all voices"; b.setAttribute("aria-pressed", v.mute ? "true" : "false");
+      var vv = v.vol == null ? 1 : +v.vol; if (document.activeElement !== r) r.value = vv; r.nextElementSibling.textContent = Math.round(vv * 100) + "%";
+      document.querySelectorAll("[data-gvm]").forEach(function (x) { x.textContent = v.mute ? "🔊 Unmute all voices" : "🔇 Mute all voices"; x.setAttribute("aria-pressed", v.mute ? "true" : "false"); });
+      document.querySelectorAll("[data-gvv]").forEach(function (x) { if (document.activeElement !== x) x.value = vv; if (x.nextElementSibling) x.nextElementSibling.textContent = Math.round(vv * 100) + "%"; });
+    }
+    window.HSvox = { get: vox, setVol: function (x) { vox().vol = Math.max(0, Math.min(2, +x)); sync(); }, toggle: function () { var v = vox(); v.mute = !v.mute; sync(); if (window.HS) window.HS.toast(v.mute ? "All voices muted" : "Voices on"); try { window.HS.layoutTL(); } catch (e) {} return v.mute; } };
+    window.HSvoxSync = sync;
+    $("vmuteall").addEventListener("click", function () { window.HSvox.toggle(); });
+    $("vxvol").addEventListener("input", function () { window.HSvox.setVol(this.value); });
+    document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-gvm]"); if (b) window.HSvox.toggle(); });
+    document.addEventListener("input", function (e) { if (e.target.dataset && e.target.dataset.gvv != null) window.HSvox.setVol(e.target.value); });
+    setInterval(sync, 1000); sync();
+  })();
 </script>
 <script src="tts.js"></script>
 <script src="script.js"></script></body>
