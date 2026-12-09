@@ -14,7 +14,7 @@ Status: **v49 built (2026-12-09)** – advanced models (body shapes + pro outfit
 - `index.html` – the whole 2D editor (timeline, layers, music lane, drafts, MP4 export). Single file.
 - `3d/mm3d.js` – 3D mode (three.js r170, rigged CC0 Quaternius humans, offscreen WebGL canvas composited into the 2D preview/export). Everything is a pure function of timeline time `t`.
 - `3d/*.glb` – body_m / body_f / anims (CC0). Rebuild steps: `3d/tools/README.md`. Licences: `3d/LICENSES.txt`.
-- `sw.js` – service worker, cache name `mm-v55` (as of v55). **Bump the cache name on every release**.
+- `sw.js` – service worker, cache name `mm-v56` (as of v56). **Bump the cache name on every release**.
 - `MiniMaker.apk` – Android wrapper of the Pages site. README links the release APK.
 - Commit style: one commit per version, message `vNN: what changed`.
 
@@ -90,3 +90,10 @@ Status: **v49 built (2026-12-09)** – advanced models (body shapes + pro outfit
   - global: **Mute all voices** + **Voice volume** in the Music tab (next to Mute all music) and in the Script tab bar; stored in `S.vox`.
   - Implementation: every voice source goes through its own GainNode (`HSvgain(l)` = global × character × line, 0 when any mute) into the master, which is what the export records; browser speech (preview only) uses the same volume.
 - Tested headless (Chromium): sample script → build, update scene 2 only (scenes 1 & 3 kept, scene 3 moved later), add, update all, new project; master-bus loudness check: line muted = 0, 50% = half. Not tested on a real phone.
+
+## v56 (2026-12-09) Real facial expressions
+- 3D (`3d/mm3d.js`, `accessories()` part `face` + `faceAnim()`, table `FX`): the model's painted Eyes/Eyebrows meshes are hidden and replaced by procedural meshes carried by the Head bone: eye whites, iris + pupil + highlight that look around (slow wander + saccades; scared darts, sad/shy look down), upper and lower eyelids (skin coloured) that blink every ~3–4.6 s per character and narrow/close per expression, brows that lift and tilt, mouth = dark opening (lip-sync from voice + expression opening, teeth for laugh/happy/angry) + lip line that curves (smile/frown), tears running down for Crying, blush for Shy (light for Happy/Laughing).
+- Expressions: Normal, Happy, Sad, Angry, Surprised, Crying, Laughing, Scared, Shy. Lip-sync still opens the mouth on top of the expression. All a pure function of timeline time → export = preview.
+- 2D faces (`HSface`): eyes now have whites + pupils that look around and blink (per-character seed `pp.seed`), lid lines for Angry/Sad/Crying; existing brows/mouths/tears/blush kept.
+- Tested headless (screenshots of all 9 expressions in 2D and 3D, extreme close-up). Not tested on a real phone; at mobile 3D resolution (540p cap) eyes are small – close-ups look best.
+- Still open from Part 1: separate clothes meshes, better gesture clips, real-phone speed test.

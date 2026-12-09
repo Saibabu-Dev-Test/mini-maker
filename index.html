@@ -4188,7 +4188,7 @@ fade out last 3 seconds
           var lt = t - c.a, st = charSteps(c), s = null, i, o;
           for (i = 0; i < st.length; i++) if (lt >= st[i].from && lt < st[i].to) { s = st[i]; break; }
           var L = c.uid ? lineOf(c, t) : null, e = (L && L.emo) || (s && s.emo) || pp.rEmo || c.emo || "Normal";
-          pp.emo = e; pp.et = t;
+          pp.emo = e; pp.et = t; if (pp.seed == null) { var hs = 0, us = String(c.uid || c.name || ""); for (var q = 0; q < us.length; q++) hs = (hs * 31 + us.charCodeAt(q)) % 997; pp.seed = hs / 97; }
           if (L) pp.lip = (window.HSvoice && window.HSvoice.lip(L, t)) || lipAt(L, t);
           if (c.uid && !pp.fall) {
             o = partner(c, t); if (o && !(t >= o.a && t <= o.b)) o = null;
@@ -4216,12 +4216,22 @@ fade out last 3 seconds
           function wave(a, b, y, amp) { ctx.beginPath(); ctx.moveTo(a, y); for (var i = 1; i <= 4; i++) ctx.lineTo(a + (b - a) * i / 4, y + (i % 2 ? -amp : amp)); ctx.lineWidth = R * 0.05; ctx.strokeStyle = LIP; ctx.stroke(); }
           var eyes = mode === 2 ? [ex + R * 0.55] : [ex - R * 0.35 * es, ex + R * 0.35 * es], wide = E === "Surprised" || E === "Scared";
           var BO = { Sad: [-0.09, 0.02], Crying: [-0.09, 0.02], Angry: [0.07, -0.07], Surprised: [-0.12, -0.1], Scared: [-0.12, -0.04], Shy: [-0.05, 0], Happy: [-0.04, -0.04], Laughing: [-0.05, -0.05] }[E];
+          // v56: eyes look around and blink (pure function of t, so the export matches the preview)
+          var sd0 = Pz.seed || 0, per = 2.8 + (sd0 % 1.6), bph = ((t + sd0) % per) / per, blink = bph > 0.955 && !wide;
+          var lk = function (k) { var i = Math.floor(k), f = k - i, a = Math.sin(i * 12.99) * 437.5, b = Math.sin((i + 1) * 12.99) * 437.5; a -= Math.floor(a); b -= Math.floor(b); return (a + (b - a) * f * f * (3 - 2 * f)) * 2 - 1; };
+          var lx = (E === "Shy" ? 0.6 : lk(t * (E === "Scared" ? 3 : 0.7) + sd0) * 0.6), ly = E === "Sad" || E === "Crying" || E === "Shy" ? 0.45 : lk(t * 0.6 + sd0 + 7) * 0.25;
           eyes.forEach(function (x) {
             var inn = mode === 2 ? 1 : ex - x > 0 ? 1 : -1;
-            if (wide) { dot(x, ey, R * 0.15, "#fff"); ctx.lineWidth = R * 0.03; ctx.strokeStyle = "rgba(0,0,0,0.5)"; ctx.stroke(); dot(x, ey, R * 0.08, "#222"); }
+            if (blink && E !== "Laughing" && E !== "Shy") { ctx.beginPath(); ctx.arc(x, ey - R * 0.02, R * 0.11, PI * 0.15, PI * 0.85); ctx.lineWidth = R * 0.045; ctx.strokeStyle = "#222"; ctx.stroke(); }
+            else if (wide) { dot(x, ey, R * 0.15, "#fff"); ctx.lineWidth = R * 0.03; ctx.strokeStyle = "rgba(0,0,0,0.5)"; ctx.stroke(); dot(x + lx * R * 0.05, ey + ly * R * 0.04, R * 0.08, "#222"); }
             else if (E === "Laughing") { ctx.beginPath(); ctx.arc(x, ey + R * 0.06, R * 0.1, PI * 1.1, PI * 1.9); ctx.lineWidth = R * 0.06; ctx.strokeStyle = "#222"; ctx.stroke(); }
             else if (E === "Shy") { dot(x, ey + R * 0.07, R * 0.08, "#222"); line(x - R * 0.11, ey - R * 0.01, x + R * 0.11, ey - R * 0.01, R * 0.04, "#222"); }
-            else dot(x, ey, R * 0.09, "#222");
+            else {
+              ell(x, ey, R * 0.13, R * 0.105, "#fff"); ctx.lineWidth = R * 0.025; ctx.strokeStyle = "rgba(0,0,0,0.45)"; ctx.stroke();
+              dot(x + lx * R * 0.045, ey + ly * R * 0.035, R * 0.075, "#2a1a10"); dot(x + lx * R * 0.045 + R * 0.025, ey + ly * R * 0.035 - R * 0.025, R * 0.02, "#fff");
+              // lids: angry narrows from above, sad droops at the outer side, crying half closed
+              if (E === "Angry" || E === "Sad" || E === "Crying") { ctx.beginPath(); var oy = E === "Angry" ? 0.02 : 0.05; ctx.moveTo(x - inn * R * 0.15, ey - R * (E === "Angry" ? 0.11 : 0.02)); ctx.lineTo(x + inn * R * 0.15, ey - R * (E === "Angry" ? -oy : 0.1)); ctx.lineWidth = R * 0.05; ctx.strokeStyle = "#222"; ctx.stroke(); }
+            }
             if (BO) { var by = ey - R * 0.25; line(x - inn * R * 0.13, by + BO[1] * R, x + inn * R * 0.13, by + BO[0] * R, R * 0.05, BR); }
             if (E === "Shy" || E === "Laughing") ell(x - inn * R * 0.05, ey + R * 0.24, R * 0.13, R * 0.07, E === "Shy" ? "rgba(255,105,135,0.55)" : "rgba(255,105,135,0.3)");
             if (E === "Crying") for (k = 0; k < 2; k++) {

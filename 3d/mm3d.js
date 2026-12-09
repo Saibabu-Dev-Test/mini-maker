@@ -131,8 +131,8 @@ function hairMat(src) {
 
 // bind-pose measurements used by the body-shape shader and the 3D accessories (glasses, caps, watch, bag, tie)
 function bindInfo(scene) {
-  var body = null, eyes = null, v = new THREE.Vector3(), r = { head: new THREE.Box3(), torso: new THREE.Box3(), eyes: new THREE.Box3(), bodyBox: new THREE.Box3() };
-  scene.traverse(function (o) { if (o.isSkinnedMesh) { if (o.geometry.getAttribute("rgA")) body = o; else if (/^Eyes$/.test(o.name)) eyes = o; } });
+  var body = null, eyes = null, brows = null, v = new THREE.Vector3(), r = { head: new THREE.Box3(), torso: new THREE.Box3(), eyes: new THREE.Box3(), brows: new THREE.Box3(), bodyBox: new THREE.Box3() };
+  scene.traverse(function (o) { if (o.isSkinnedMesh || o.isMesh) { if (o.geometry.getAttribute("rgA")) body = o; else if (/^Eyes$/.test(o.name)) eyes = o; else if (/^Eyebrows$/.test(o.name)) brows = o; } });
   if (!body) return null;
   var g = body.geometry, P = g.getAttribute("position"), si = g.getAttribute("skinIndex"), sw = g.getAttribute("skinWeight"), names = body.skeleton.bones.map(function (b) { return b.name; });
   g.computeBoundingBox();
@@ -142,7 +142,8 @@ function bindInfo(scene) {
     for (var k = 0; k < 4; k++) { var n = names[si.getComponent(i, k)], w = sw.getComponent(i, k); if (n === "Head") hw += w; if (/^spine_0[23]$/.test(n)) tw += w; }
     if (hw > 0.6) r.head.expandByPoint(v); if (tw > 0.6) r.torso.expandByPoint(v);
   }
-  if (eyes) { var EP = eyes.geometry.getAttribute("position"); for (i = 0; i < EP.count; i++) { v.fromBufferAttribute(EP, i); eyes.applyBoneTransform(i, v); v.applyMatrix4(eyes.matrixWorld); r.eyes.expandByPoint(v); } }
+  if (eyes) { var EP = eyes.geometry.getAttribute("position"); for (i = 0; i < EP.count; i++) { v.fromBufferAttribute(EP, i); if (eyes.isSkinnedMesh) eyes.applyBoneTransform(i, v); v.applyMatrix4(eyes.matrixWorld); r.eyes.expandByPoint(v); } }
+  if (brows) { var BP = brows.geometry.getAttribute("position"); for (i = 0; i < BP.count; i++) { v.fromBufferAttribute(BP, i); if (brows.isSkinnedMesh) brows.applyBoneTransform(i, v); v.applyMatrix4(brows.matrixWorld); r.brows.expandByPoint(v); } }
   if (r.eyes.isEmpty()) { var hb = r.head; r.eyes.set(new THREE.Vector3(hb.min.x * 0.4, hb.min.y + (hb.max.y - hb.min.y) * 0.5, hb.max.z - 0.03), new THREE.Vector3(hb.max.x * 0.4, hb.min.y + (hb.max.y - hb.min.y) * 0.56, hb.max.z - 0.01)); }
   var gb = g.boundingBox, gh = gb.max.y - gb.min.y, wh = r.bodyBox.max.y - r.bodyBox.min.y;
   r.gy0 = gb.min.y; r.gyH = gh; r.m2g = gh / Math.max(0.01, wh); // metres -> geometry units
@@ -228,11 +229,41 @@ function accessories(it) {
   var r = hw * 0.56, M2 = function (c, rough, met) { return new THREE.MeshStandardMaterial({ color: c, roughness: rough == null ? 0.7 : rough, metalness: met || 0 }); };
   function part(name, bone, build) { var o = new THREE.Group(); o.matrixAutoUpdate = false; o.userData.bone = bone; build(o); o.traverse(function (x) { if (x.isMesh) x.castShadow = true; }); o.visible = false; grp.add(o); A.parts[name] = o; return o; }
   function mesh(o, geo, mat, x, y, z) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); o.add(m); return m; }
-  // mouth: opens with the voice (lip-sync) and curves with the line's expression
-  part("mouth", "Head", function (o) {
-    var ey = (eb.min.y + eb.max.y) / 2, my = ey - (top - ey) * 0.62, mz = hb.max.z - hd * 0.12;
-    var lip = new THREE.MeshStandardMaterial({ color: 0x5a1a1a, roughness: 0.6 }), m = mesh(o, new THREE.SphereGeometry(1, 20, 12), lip, cx, my, mz);
-    m.scale.set(hw * 0.13, hw * 0.022, hw * 0.04); o.userData.m = m; o.userData.base = m.scale.clone(); o.userData.y = my;
+  // v56 face: eyes (whites, pupils, upper + lower lids that blink), brows, mouth (lip-sync + shapes), tears, blush.
+  // Built in the Head bone's bind space and carried by the Head bone; driven only by timeline time t (preview = export).
+  part("face", "Head", function (o) {
+    var ew = eb.max.x - eb.min.x, eh = Math.max(0.014, eb.max.y - eb.min.y), ey = (eb.min.y + eb.max.y) / 2;
+    var er = Math.min(eh * 0.52, ew * 0.17), sep = Math.max(er * 1.4, ew / 2 - er), ez = Math.max(eb.max.z, hb.max.z - hd * 0.2) - er * 0.25;
+    var white = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, emissive: 0x777770 }), iris = new THREE.MeshStandardMaterial({ color: 0x3b2414, roughness: 0.3 }),
+      pupil = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.2 }), lidM = new THREE.MeshStandardMaterial({ color: 0xe8b98f, roughness: 0.8 }),
+      browM = new THREE.MeshStandardMaterial({ color: 0x1b1b1b, roughness: 0.9 }), lipM = new THREE.MeshStandardMaterial({ color: 0x5a1a1a, roughness: 0.6 }),
+      lineM = new THREE.MeshStandardMaterial({ color: 0x7a2e2e, roughness: 0.6 }), toothM = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 }),
+      tearM = new THREE.MeshStandardMaterial({ color: 0x4fc3f7, roughness: 0.1, transparent: true, opacity: 0.85 }), blushM = new THREE.MeshStandardMaterial({ color: 0xff6987, roughness: 0.9, transparent: true, opacity: 0.0, depthWrite: false });
+    A.faceMats = { lid: lidM, brow: browM, blush: blushM };
+    var F = o.userData; F.eyes = []; F.er = er;
+    [-1, 1].forEach(function (sd) {
+      var g = new THREE.Group(); g.position.set(cx + sd * sep, ey, ez); g.scale.set(er, er * 1.08, er * 0.5); o.add(g);
+      var w = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), white); g.add(w);
+      var pg = new THREE.Group(); g.add(pg);
+      var ir = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 10), iris); ir.scale.set(1, 1, 0.5); ir.position.z = 0.78; pg.add(ir);
+      var pu = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 8), pupil); pu.scale.set(1, 1, 0.5); pu.position.z = 0.93; pg.add(pu);
+      var hi = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), white); hi.position.set(0.16, 0.18, 1.0); pg.add(hi);
+      var up = new THREE.Mesh(new THREE.SphereGeometry(1.1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), lidM); g.add(up);
+      var lo = new THREE.Mesh(new THREE.SphereGeometry(1.08, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), lidM); g.add(lo);
+      var tears = [0, 1].map(function () { var m = new THREE.Mesh(new THREE.SphereGeometry(er * 0.28, 8, 6), tearM.clone()); m.scale.set(1, 1.5, 0.7); m.visible = false; o.add(m); return m; });
+      var bl = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), blushM); bl.scale.set(er * 1.4, er * 0.75, er * 0.3); bl.position.set(cx + sd * (sep + er * 0.4), ey - er * 2.1, ez - er * 0.35); o.add(bl);
+      // brow: above the eye; height and tilt follow the expression
+      var bw = new THREE.Mesh(new THREE.BoxGeometry(er * 2.5, er * 0.36, er * 0.5), browM); var BB = g.brows, hasB = BB && !BB.isEmpty(), by0 = hasB ? Math.max(ey + er * 1.5, (BB.min.y + BB.max.y) / 2) : ey + er * 1.75;
+      bw.position.set(cx + sd * sep, by0, (hasB ? BB.max.z : ez + er * 0.6) + er * 0.12); o.add(bw);
+      F.eyes.push({ sd: sd, g: g, pg: pg, up: up, lo: lo, tears: tears, blush: bl, brow: bw, by0: by0, x: cx + sd * sep, y: ey, z: ez });
+    });
+    function g0b(sd) { var b = g.brows; return b && !b.isEmpty() ? (b.min.y + b.max.y) / 2 : -1; }
+    // mouth: a dark opening (voice / laugh / shout) + a lip line that curves (smile, frown, flat)
+    var my = ey - (top - ey) * 0.62, mz = hb.max.z - hd * 0.12, mw = hw * 0.13;
+    var open = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), lipM); open.scale.set(mw, hw * 0.022, hw * 0.04); open.position.set(cx, my, mz); o.add(open);
+    var teeth = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), toothM); teeth.visible = false; o.add(teeth);
+    var arc = new THREE.Mesh(new THREE.TorusGeometry(1, 0.11, 6, 24, Math.PI), lineM); arc.position.set(cx, my, mz + hw * 0.025); o.add(arc);
+    F.mouth = { open: open, teeth: teeth, arc: arc, y: my, z: mz, w: mw, base: open.scale.clone() };
   });
   // glasses
   part("glasses", "Head", function (o) {
@@ -353,7 +384,8 @@ function dress(it, c) {
   it.shape = sh;
   if (it.acc && it.acc.parts) {
     var P = it.acc.parts, hat = OF && OF.hat;
-    if (P.mouth) P.mouth.visible = true;
+    if (P.face) P.face.visible = true;
+    if (it.acc.faceMats) { it.acc.faceMats.lid.color.copy(skin).multiplyScalar(0.92); it.acc.faceMats.brow.color.copy(hexC(old ? "#9e9e9e" : o.hairCol, "#1b1b1b")).multiplyScalar(0.8); }
     if (P.glasses) P.glasses.visible = !!o.glasses;
     if (P.cap) P.cap.visible = !!o.cap && !hat;
     if (P.helmet) P.helmet.visible = hat === "helmet";
@@ -368,6 +400,7 @@ function dress(it, c) {
   var hair = hairFor(o, fem);
   it.meshes.forEach(function (x) {
     if (/^Hair_/.test(x.name)) x.visible = x.name === hair || (x.name === "Hair_Beard" && !!(o.beard || o.mustache));
+    if (/^(Eyes|Eyebrows)$/.test(x.name)) x.visible = !(it.acc && it.acc.parts.face); // replaced by the animated face
     if (x.material && x.material.opacity !== undefined && !it.mats.body.includes(x.material) && !it.mats.hair.includes(x.material)) { x.material.transparent = op < 1; x.material.opacity = op; }
   });
 }
@@ -624,14 +657,7 @@ function pose(it, c, t, W, H) {
   if (pp.emo === "Laughing") turn(it, "Head", X, -0.06 * Math.abs(Math.sin(t * 18)));
   if (pp.emo === "Scared") turn(it, "Head", Y, 0.04 * Math.sin(t * 60));
   it.holder.position.y = (ex.lift || 0) * sc;
-  var mo = it.acc && it.acc.parts.mouth;
-  if (mo && mo.userData.m) {
-    var lo = pp.lip && pp.lip.o != null ? Math.max(0, Math.min(1, pp.lip.o)) : 0, bs = mo.userData.base, m = mo.userData.m;
-    var wide = pp.emo === "Happy" || pp.emo === "Laughing" ? 1.25 : pp.emo === "Sad" ? 0.8 : pp.emo === "Surprised" ? 0.75 : 1;
-    var open = pp.emo === "Surprised" ? 2.6 : pp.emo === "Laughing" ? 1.6 + 1.2 * Math.abs(Math.sin(t * 18)) : 1;
-    m.scale.set(bs.x * wide * (1 - 0.15 * lo), bs.y * (open + lo * 4.5), bs.z);
-    m.position.y = mo.userData.y - bs.y * lo * 1.5;
-  }
+  faceAnim(it, c, pp, t);
   // seat under the hips while sitting
   if (ex.seat) {
     it.holder.updateMatrixWorld(true);
@@ -641,6 +667,59 @@ function pose(it, c, t, W, H) {
   it.holder.updateMatrixWorld(true);
   placeAcc(it);
   return P;
+}
+/* ---------- v56 facial expressions ---------- */
+function hsh(s) { var h = 2166136261; s = String(s || ""); for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 1000) / 1000; }
+function nz(x) { var i = Math.floor(x), f = x - i, a = Math.sin(i * 12.9898) * 43758.5453, b = Math.sin((i + 1) * 12.9898) * 43758.5453; a -= Math.floor(a); b -= Math.floor(b); f = f * f * (3 - 2 * f); return (a + (b - a) * f) * 2 - 1; }
+// per expression: upper lid (0 open..1 shut), lower lid, eye size, brow lift (er units), brow tilt (+ = inner end down/angry), mouth curve (+ smile), mouth open, look y
+var FX = {
+  Normal: [0.12, 0, 1, 0, 0, 0.15, 0, 0], Happy: [0.1, 0.35, 1, 0.25, -0.12, 0.75, 0.1, 0.05], Sad: [0.4, 0, 1, 0.2, -0.45, -0.6, 0, -0.35],
+  Angry: [0.42, 0.12, 1, -0.45, 0.5, -0.35, 0.15, 0], Surprised: [0, 0, 1.25, 0.9, -0.1, 0, 0.85, 0.1], Crying: [0.5, 0.15, 1, 0.25, -0.5, -0.75, 0.25, -0.3],
+  Laughing: [0.72, 0.55, 1, 0.35, -0.15, 0.9, 0.7, 0], Scared: [0, 0, 1.2, 0.7, -0.4, -0.25, 0.35, 0], Shy: [0.45, 0.2, 1, 0.1, -0.2, 0.35, 0, -0.45]
+};
+function faceAnim(it, c, pp, t) {
+  var P = it.acc && it.acc.parts.face; if (!P || !P.visible) return;
+  var F = P.userData, E = FX[pp.emo] || FX.Normal, er = F.er, seed = hsh(c.uid || c.name) * 100, lip = pp.lip && pp.lip.o != null ? Math.max(0, Math.min(1, pp.lip.o)) : 0;
+  // blink: a short close every 2.6–4.6 s (per character), never while surprised/scared
+  var per = 2.6 + (seed % 2), ph = ((t + seed) % per) / per, bl = ph > 0.955 ? Math.sin((ph - 0.955) / 0.045 * Math.PI) : 0;
+  if (pp.emo === "Surprised" || pp.emo === "Scared") bl *= 0.2;
+  // where the eyes look: slow wander + quick saccades; scared darts, shy and sad look down
+  var sp = pp.emo === "Scared" ? 3.2 : 0.7, lx = nz(t * sp + seed) * 0.5 + 0.35 * Math.sign(nz(Math.floor(t * 0.8 + seed) + 0.5)) * (pp.emo === "Shy" ? 1 : 0.4), ly = E[7] + nz(t * sp * 0.8 + seed + 9) * 0.18;
+  if (pp.emo === "Shy") lx = 0.55;
+  lx = Math.max(-0.6, Math.min(0.6, lx)); ly = Math.max(-0.55, Math.min(0.5, ly));
+  var upC = Math.min(1, E[0] + bl * (1 - E[0])), loC = E[1] * (1 - bl * 0.3);
+  if (pp.emo === "Laughing") upC = Math.min(1, upC + 0.12 * Math.abs(Math.sin(t * 18)));
+  F.eyes.forEach(function (e) {
+    var s = E[2]; e.g.scale.set(er * s, er * 1.08 * s, er * 0.5 * s);
+    e.pg.position.set(lx * 0.45, ly * 0.42, 0); e.pg.rotation.set(-ly * 0.45, lx * 0.5, 0);
+    e.up.rotation.x = -Math.PI / 2 + upC * Math.PI * 0.98;
+    e.lo.rotation.x = Math.PI / 2 - loC * Math.PI * 0.5;
+    // brows: lift and tilt (inner end = toward the nose)
+    var inner = -e.sd; e.brow.position.y = e.by0 + E[3] * er + (pp.emo === "Surprised" ? 0.15 * er * Math.sin(t * 3) : 0); e.brow.rotation.z = -inner * E[4] * 0.55;
+    // tears run down the cheek in a loop
+    e.tears.forEach(function (m, k) {
+      if (pp.emo !== "Crying") { m.visible = false; return; }
+      var q = ((t * 0.8 + k * 0.5 + (e.sd > 0 ? 0.25 : 0)) % 1); m.visible = true;
+      m.position.set(e.x + e.sd * er * 0.3, e.y - er * 1.1 - q * er * 5, e.z + er * 0.25 - q * er * 0.8); m.material.opacity = 0.9 * (1 - q * 0.7);
+    });
+    e.blush.material.opacity = pp.emo === "Shy" ? 0.55 : pp.emo === "Laughing" || pp.emo === "Happy" ? 0.22 : 0;
+    e.blush.visible = e.blush.material.opacity > 0;
+  });
+  // mouth: open = voice (lip-sync) + expression opening; curve = smile/frown line
+  var M = F.mouth, B = M.base, ex = E[6], wide = pp.emo === "Happy" || pp.emo === "Laughing" ? 1.25 : pp.emo === "Sad" || pp.emo === "Crying" ? 0.85 : pp.emo === "Surprised" ? 0.6 : 1;
+  if (pp.emo === "Laughing") ex *= 0.7 + 0.5 * Math.abs(Math.sin(t * 18));
+  if (pp.emo === "Crying") ex *= 0.6 + 0.4 * Math.abs(Math.sin(t * 7));
+  var op = Math.max(lip, ex), rnd = pp.lip && pp.lip.r ? 0.7 : 1;
+  M.open.visible = op > 0.06;
+  M.open.scale.set(B.x * wide * rnd * (pp.emo === "Surprised" ? 1 : 1 - 0.15 * lip), B.y * (1 + op * 4), B.z);
+  M.open.position.y = M.y - B.y * op * 2.2;
+  M.teeth.visible = op > 0.3 && (pp.emo === "Laughing" || pp.emo === "Happy" || pp.emo === "Angry");
+  if (M.teeth.visible) { M.teeth.scale.set(B.x * wide * 1.3, B.y * 1.4, B.z * 0.6); M.teeth.position.set(M.open.position.x, M.open.position.y + B.y * (op * 4) * 0.55, M.z + B.z * 0.55); }
+  var cu = E[5]; M.arc.visible = op < 0.5;
+  M.arc.scale.set(M.w * wide * 0.95, M.w * Math.max(0.08, Math.abs(cu)) * 0.6, M.w * 0.3);
+  M.arc.rotation.z = cu >= 0 ? Math.PI : 0; // bottom half = smile, top half = frown
+  M.arc.position.y = M.y + (cu >= 0 ? M.w * Math.abs(cu) * 0.3 : -M.w * Math.abs(cu) * 0.3);
+  if (pp.emo === "Scared") M.arc.rotation.z += 0.08 * Math.sin(t * 40);
 }
 function chars(ctx, W, H, t) {
   var cs = window.chars || [], now = performance.now(), asp = W / H;
