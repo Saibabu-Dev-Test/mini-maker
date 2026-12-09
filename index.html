@@ -192,6 +192,10 @@ body.mm-rdy-open { overflow: hidden; }
       .x-lbar--mus { background: #c8f7c5; padding-left: 14px; }
       .x-lbar--sfx { background: #ffd8f0; padding: 0 4px; min-width: 14px; }
       .x-lbar--mus.is-mute { opacity: 0.5; }
+      .x-mmute { flex: none; height: 20px; min-width: 30px; margin-right: 4px; padding: 0; border: 0; border-radius: 6px; background: #fff; font-size: 15px; line-height: 20px; cursor: pointer; }
+      .x-bigmute { flex: none; width: 48px; height: 48px; border: 0; border-radius: 14px; background: #fff; font-size: 26px; line-height: 48px; padding: 0; margin-right: 8px; cursor: pointer; }
+      .x-bigmute[aria-pressed="true"] { background: #ffcdd2; }
+      .x-bigall { font-size: 17px; min-height: 48px; }
       .x-lbar b.x-lh { position: absolute; top: 0; left: 0; bottom: 0; width: 12px; cursor: ew-resize; background: rgba(0,0,0,0.18); touch-action: none; }
       .x-lrow--aud::before { content: "♪"; position: absolute; left: 2px; top: 3px; font-size: 11px; color: #8e8e93; }
       .x-lstep { position: absolute; top: 14px; bottom: 1px; border-left: 2px solid #000; background: rgba(0,0,0,0.35); pointer-events: none; overflow: hidden; font-size: 0; }
@@ -521,6 +525,7 @@ fade out last 3 seconds
           <div class="x-row">
             <label class="x-btn x-file" for="mfile">+ Add Music<input id="mfile" type="file" accept="audio/*" aria-label="Add music" /></label>
           </div>
+          <div class="x-row"><button class="x-btn x-bigall" type="button" id="mmuteall" hidden>🔇 Mute all music</button></div>
           <ul class="x-list" id="musiclist"></ul>
         </section>
 
@@ -983,7 +988,7 @@ fade out last 3 seconds
           for (i = 0; i < S.anims.length; i++) drawAnim(ctx, W, H, S.anims[i], t);
           // every character on screen at t is drawn, each with its own size, place, flip and opacity
           if (use3) { try { window.HS3D.chars(ctx, W, H, t); } catch (e) { use3 = false; window.HS3D.err(e); } }
-          var cord = use3 ? [] : window.HSorder ? window.HSorder(t, W, H) : chars;
+          var cord = use3 || (window.HS3D && window.HS3D.want && window.HS3D.want()) ? [] : window.HSorder ? window.HSorder(t, W, H) : chars;
           for (i = 0; i < cord.length; i++) if (t >= cord[i].a && t <= cord[i].b) {
             var chr = cord[i], cs = charAt(chr, t, W, H);
             ctx.save();
@@ -2037,12 +2042,22 @@ fade out last 3 seconds
             }, function () { toast("Couldn't play " + f.name + " — that audio format can't play here"); });
           }, function () { toast("Couldn't read " + f.name); });
         }
+        $("mmuteall").addEventListener("click", function () {
+          var any = S.music.some(function (m) { return !m.mute; });
+          S.music.forEach(function (m) { m.mute = any; }); listMusic(); musicSync(); toast(any ? "All music muted" : "All music on");
+        });
         function listMusic() {
           var ul = $("musiclist");
+          var ma = $("mmuteall"); if (ma) { var anyOn = S.music.some(function (m) { return !m.mute; }); ma.textContent = anyOn ? "🔇 Mute all music" : "🔊 Unmute all music"; ma.hidden = !S.music.length; }
           ul.innerHTML = "";
           S.music.forEach(function (m) {
             var li = document.createElement("li"), sp = document.createElement("span"), em = document.createElement("em");
             li.className = "x-mus";
+            var mu = document.createElement("button");
+            mu.type = "button"; mu.className = "x-bigmute"; mu.textContent = m.mute ? "🔇" : "🔊";
+            mu.setAttribute("aria-label", (m.mute ? "Unmute " : "Mute ") + m.name); mu.setAttribute("aria-pressed", m.mute ? "true" : "false");
+            mu.onclick = function () { m.mute = !m.mute; listMusic(); musicSync(); toast(m.mute ? "Music muted" : "Music on"); };
+            li.appendChild(mu);
             sp.textContent = m.name + " ";
             em.textContent = m.end != null ? "until " + m.end.toFixed(1) + "s" : m.loop ? "loops to end" : m.buf.duration.toFixed(1) + "s";
             sp.appendChild(em);
@@ -2856,12 +2871,31 @@ fade out last 3 seconds
           var c = $("pcv"), x = c.getContext("2d"), pp = poseAt(va, pvT == null ? (va === "Stand" || va === "Sit down" ? 0.5 : PREVT[va] || 0.3) : pvT);
           pp.face = pp.side ? sideFace(vf, ss || { dir: pd }) : vf; pp.turn = hdv.turn + (pp.hT || 0); pp.tilt = hdv.tilt + (pp.nod || 0);
           if (pp.rEmo && window.HSprevEmo && window.HSprevEmo() === "Normal") { pp.emo = pp.rEmo; pp.et = pvT || 0.3; }
-          pvScene(c, x, pp);
+          pvScene(c, x, pp, va, vf);
         }
         /* the People preview is a copy of the main screen: the scene at the playhead, with this character
            drawn where it will stand, at its size, playing the chosen action. Done puts it in the video. */
         var pvBg = document.createElement("canvas"), pvKey = "", pvAt = 0;
-        function pvScene(c, x, pp) {
+        var pvC = { a: 0, b: 1, o: {}, act: "Idle", acts: [] };
+        // 3D: the character being made is a real 3D person in the copy of the scene (no 2D drawing on top, no double)
+        function pv3(c, x, va, vf) {
+          var hs = window.HS, mp = document.getElementById("preview"), r = mp && mp.width && mp.height ? mp.width / mp.height : 16 / 9;
+          var W = 480, Hh = Math.max(120, Math.round(W / r)), now = performance.now();
+          if (c.width !== W || c.height !== Hh) { c.width = W; c.height = Hh; }
+          if (now - pvAt < 80) return; pvAt = now; pvKey = "";
+          var ec = editIdx >= 0 ? chars[editIdx] : null, t = hs && hs.S ? +hs.S.time || 0 : 0, keep = window.chars;
+          var px = pz.x != null ? pz.x : ec ? Math.round((+ec.x || 0) * 100) : autoX(), lt = pvT == null ? (va === "Stand" || va === "Sit down" ? 0.5 : PREVT[va] || 0.3) : pvT;
+          pvC.o = JSON.parse(JSON.stringify(o)); pvC.act = va || pa; pvC.acts = []; pvC.dir = pd; pvC.face = vf || pf; pvC.head = { turn: hdv.turn, tilt: hdv.tilt };
+          pvC.x = px / 100; pvC.y = pz.y / 100; pvC.sz = pz.sz; pvC.flip = !!(ec && ec.flip); pvC.op = ec && ec.op != null ? ec.op : 1; pvC.shot = "wide";
+          pvC.a = t - lt; pvC.b = t + 3.4;
+          x.fillStyle = "#000"; x.fillRect(0, 0, W, Hh);
+          try {
+            window.chars = keep.filter(function (q) { return q !== ec; }).concat([pvC]);
+            if (hs && hs.render) hs.render(x, W, Hh, t);
+          } catch (e) {} finally { window.chars = keep; }
+        }
+        function pvScene(c, x, pp, va, vf) {
+          if (window.HS3D && window.HS3D.ready()) return pv3(c, x, va, vf);
           var hs = window.HS, mp = document.getElementById("preview"), r = mp && mp.width && mp.height ? mp.width / mp.height : 16 / 9;
           var W = 480, Hh = Math.max(120, Math.round(W / r));
           if (c.width !== W || c.height !== Hh) { c.width = W; c.height = Hh; pvKey = ""; }
@@ -8252,7 +8286,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
             var row = rws[m.lane];
             var b = document.createElement("div"); b.className = "x-lbar x-lbar--mus" + (m.mute ? " is-mute" : ""); b.setAttribute("role", "button"); b.tabIndex = 0;
             b.setAttribute("aria-label", "Music " + m.name);
-            b.innerHTML = '<b class="x-lh" aria-hidden="true"></b><span>♪ ' + esc(m.name) + '</span><i aria-hidden="true"></i>';
+            b.innerHTML = '<b class="x-lh" aria-hidden="true"></b><button type="button" class="x-mmute" aria-label="' + (m.mute ? "Unmute" : "Mute") + '">' + (m.mute ? "🔇" : "🔊") + '</button><span>♪ ' + esc(m.name) + '</span><i aria-hidden="true"></i>';
             b._it = { kind: "mus", ref: m }; wire(b); row.appendChild(b);
           });
           if (sfx().length) {
@@ -8296,6 +8330,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
         function wire(b) {
           b.addEventListener("pointerdown", function (e) {
             var h = H(); if (!h || (e.button != null && e.button > 0)) return;
+            if (e.target.closest && e.target.closest(".x-mmute")) { e.preventDefault(); e.stopPropagation(); var mm = b._it && b._it.ref; if (mm) { mm.mute = !mm.mute; changed(); try { h.toast(mm.mute ? "Music muted" : "Music on"); } catch (er) {} } return; }
             e.preventDefault(); e.stopPropagation();
             var it = b._it, r = it.ref, p = h.lpt(e), mode = e.target.tagName === "B" ? "in" : e.target.tagName === "I" ? "out" : "move";
             drag = { b: b, it: it, id: e.pointerId, x: p.x, y: e.clientY, dl: 0, s0: r.start, t0: +r.t || 0, off0: +r.off || 0, e0: it.kind === "mus" ? h.mEnd(r) : 0, mode: mode, moved: false };
@@ -8609,7 +8644,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
   /* 3D mode: 2D / 3D switch, camera and set; three.js + models load only when 3D is chosen (3d/mm3d.js) */
   (function () {
     var $ = function (id) { return document.getElementById(id); };
-    var mod = null, loading = null, errs = 0;
+    var mod = null, loading = null, errs = 0, failed = false;
     var ASSETS = ["3d/mm3d.js", "3d/three.module.min.js", "3d/GLTFLoader.min.js", "3d/BufferGeometryUtils.min.js", "3d/SkeletonUtils.min.js", "3d/meshopt_decoder.module.js", "3d/body_m.glb", "3d/body_f.glb", "3d/anims.glb"];
     function S() { return window.HS && window.HS.S; }
     function toast(m) { try { window.HS.toast(m); } catch (e) {} }
@@ -8623,7 +8658,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
       toast("Loading 3D people…");
       var imp; try { imp = new Function("u", "return import(u)"); } catch (e) { toast("3D isn't supported on this browser"); return Promise.reject(e); }
       loading = imp(new URL("3d/mm3d.js", location.href).href).then(function (m) { return m.init().then(function () { mod = m; precache(); ui(); redraw(); if (on()) toast("3D ready"); return m; }); })
-        .catch(function (e) { loading = null; toast("3D couldn't load: " + ((e && e.message) || e)); if (window.console) console.error(e); throw e; });
+        .catch(function (e) { loading = null; failed = true; toast("3D couldn't load: " + ((e && e.message) || e)); if (window.console) console.error(e); throw e; });
       return loading;
     }
     function ui() {
@@ -8643,7 +8678,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
     $("v3env").addEventListener("change", function () { st().env = this.value; redraw(); });
     $("v3reset").addEventListener("click", function () { st().cam = { angle: "front", zoom: 1, height: 0 }; ui(); redraw(); });
     window.HS3D = {
-      on: on, ready: function () { return !!mod && on(); }, load: load,
+      on: on, ready: function () { return !!mod && on(); }, load: load, want: function () { return on() && !failed; },
       chars: function (ctx, W, H, t) { mod.chars(ctx, W, H, t); },
       bg: function (ctx, W, H, t, clip) { return mod.bg(ctx, W, H, t, clip); },
       set: function (ctx, W, H, t, clip) { return mod.set(ctx, W, H, t, clip); },

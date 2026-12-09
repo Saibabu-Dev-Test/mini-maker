@@ -64,3 +64,8 @@ Status: **v49 built (2026-12-09)** – advanced models (body shapes + pro outfit
 - Create Google OAuth Client ID → set `GOOGLE_CLIENT_ID` (Google sign-in does not work inside the Android WebView APK; the owner key works everywhere).
 - Face expressions + lip-sync, sharper 1080p export, better gestures, real-phone speed test (Part 1 items 1, 4, 5, 6).
 - 2D mode: outfits only change 2D colours; shapes are 3D only.
+
+## v50 (2026-12-09)
+- 3D chosen = 3D only: no 2D people on top (main preview, People preview); People preview shows the person being made as a real 3D model.
+- Music: big 🔊/🔇 button per track in the Music tab, "Mute all music" button, and a 🔊 button on each music bar in the timeline.
+- Asked by owner: **auto-approve after payment** – needs a payment gateway (e.g. Razorpay/Cashfree UPI) + a tiny server (e.g. Cloudflare Worker) that checks the gateway's signature and returns the signed unlock code. Waiting for owner's decision/account.

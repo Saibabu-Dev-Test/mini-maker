@@ -635,12 +635,17 @@ function chars(ctx, W, H, t) {
     var live = new Set(), cx = 0, cz = 0, n = 0;
     setRef(asp);
     cs.forEach(function (c) {
-      if (!c || !c.o) return; var it = inst(c); live.add(c);
+      if (!c || !c.o) return; var it = inst(c); live.add(c); it.seen = now;
       var on = t >= c.a && t <= c.b; it.holder.visible = on;
       if (!on) { it.seat.visible = false; if (it.acc) it.acc.group.visible = false; return; }
       dress(it, c); var P = pose(it, c, t, W, H); cx += P.x; cz += P.z; n++;
     });
-    INST.forEach(function (it, c) { if (!live.has(c)) drop(c); });
+    // keep a person that is only briefly off the list (the People preview draws its own copy) instead of rebuilding it
+    INST.forEach(function (it, c) {
+      if (live.has(c)) { it.seen = now; return; }
+      it.holder.visible = false; it.seat.visible = false; if (it.acc) it.acc.group.visible = false;
+      if (now - (it.seen || 0) > 4000) drop(c);
+    });
     if (n) { cx /= n; cz /= n; }
     chL.sun.position.set(cx + 4, 9, cz + 6); chL.sun.target.position.set(cx, 0, cz); chL.sun.target.updateMatrixWorld();
     catcher.position.set(cx, 0.001, cz);
