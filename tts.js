@@ -1,13 +1,23 @@
 /* Mini Maker v52 · real voices for dialogue (no mic, no account).
-   Piper neural TTS (Telugu voices: Venkatesh male, Maya female) runs on the phone with
+   Piper neural TTS (English default + Telugu, Hindi, Tamil, Kannada, Malayalam) runs on the phone with
    onnxruntime-web. Tenglish (Telugu typed in English letters) is converted to Telugu letters
    first, so it sounds Telugu. Voice files download once (~60 MB each) and stay cached. */
 (function () {
   "use strict";
   var ORT = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/";
   var PH = "https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/";
-  var HF = "https://huggingface.co/rhasspy/piper-voices/resolve/main/te/te_IN/";
-  var VOICE = { m: "venkatesh", f: "maya" };
+  var HF = "https://huggingface.co/rhasspy/piper-voices/resolve/main/";
+  function pv(dir, name, sid) { var lc = dir.split("/")[1]; return { path: dir + "/" + name + "/medium/" + lc + "-" + name + "-medium", sid: sid || 0 }; }
+  // language -> male / female voice (Piper, free, MIT/CC voices)
+  var LANG = {
+    en: { label: "English", m: pv("en/en_US", "hfc_male"), f: pv("en/en_US", "hfc_female"), mb: [61, 61] },
+    te: { label: "Telugu", m: pv("te/te_IN", "venkatesh"), f: pv("te/te_IN", "maya"), mb: [61, 61], tr: 0 },
+    hi: { label: "Hindi", m: pv("hi/hi_IN", "pratham"), f: pv("hi/hi_IN", "priyamvada"), mb: [61, 61], tr: -0x300 },
+    ta: { label: "Tamil", m: pv("ta/ta_IN", "google", 23), f: pv("ta/ta_IN", "google", 0), mb: [73, 0] },
+    kn: { label: "Kannada", m: pv("kn/kn_IN", "google", 20), f: pv("kn/kn_IN", "google", 0), mb: [73, 0], tr: 0x80 },
+    ml: { label: "Malayalam", m: pv("ml/ml_IN", "arjun"), f: pv("ml/ml_IN", "meera"), mb: [61, 61], tr: 0x100 }
+  };
+  function vo(lang, g) { var L = LANG[lang] || LANG.en; return L[g] || L.m; }
   var CACHE = "mm-tts-v1";
 
   function script(src) {
@@ -26,7 +36,7 @@
   function ids(text) {
     return phon().then(function (m) {
       phOut = null;
-      m.callMain(["-l", "te", "--input", JSON.stringify([{ text: text }]), "--espeak_data", "/espeak-ng-data"]);
+      m.callMain(["-l", ids.voice || "en-us", "--input", JSON.stringify([{ text: text }]), "--espeak_data", "/espeak-ng-data"]);
       if (!phOut || !phOut.phoneme_ids || !phOut.phoneme_ids.length) throw new Error("no phonemes");
       return phOut.phoneme_ids;
     });
@@ -62,10 +72,10 @@
     });
   }
   var SES = {};
-  function session(g, onp) {
-    var v = VOICE[g] || VOICE.m;
+  function session(lang, g, onp) {
+    var v = vo(lang, g).path;
     if (!SES[v]) {
-      var base = HF + v + "/medium/te_IN-" + v + "-medium.onnx";
+      var base = HF + v + ".onnx";
       SES[v] = ortLib().then(function (ort) {
         return Promise.all([fetchCached(base + ".json"), fetchCached(base, onp)]).then(function (r) {
           var cfg = JSON.parse(new TextDecoder().decode(r[0]));
@@ -76,10 +86,10 @@
     }
     return SES[v];
   }
-  function isCached(g) {
+  function isCached(lang, g) {
     if (!window.caches) return Promise.resolve(false);
-    var v = VOICE[g] || VOICE.m;
-    return caches.open(CACHE).then(function (c) { return c.match(HF + v + "/medium/te_IN-" + v + "-medium.onnx"); }).then(function (r) { return !!r; }, function () { return false; });
+    var v = vo(lang, g).path;
+    return caches.open(CACHE).then(function (c) { return c.match(HF + v + ".onnx"); }).then(function (r) { return !!r; }, function () { return false; });
   }
 
   /* ---------- Tenglish → Telugu letters ---------- */
@@ -118,6 +128,20 @@
   function toTelugu(text) {
     return String(text).replace(/[A-Za-z]+/g, function (w) { return word(w); }).replace(/\.\.\.+/g, ", ");
   }
+  // Indian scripts share one layout: shift Telugu letters into Hindi / Kannada / Malayalam blocks
+  function shift(t, off) {
+    return t.replace(/[\u0C00-\u0C7F]/g, function (ch) {
+      var c = ch.charCodeAt(0) + off;
+      if (off === -0x300) { if (c === 0x946) c = 0x947; else if (c === 0x94A) c = 0x94B; else if (c === 0x90E) c = 0x90F; else if (c === 0x912) c = 0x913; }
+      return String.fromCharCode(c);
+    }).replace(/\u200C/g, "");
+  }
+  function prepText(text, lang) {
+    var L = LANG[lang] || LANG.en, s = String(text).replace(/\.\.\.+/g, ", ");
+    if (L.tr == null) return s;                       // English / Tamil: read as typed
+    if (!/[A-Za-z]/.test(s)) return s;                // already in the language's own letters
+    var te = toTelugu(s); return L.tr ? shift(te, L.tr) : te;
+  }
 
   /* ---------- speak ---------- */
   function wav(f32, sr) {
@@ -134,15 +158,16 @@
   function say(text, opt) {
     opt = opt || {};
     var job = Q.then(function () {
-      return session(opt.g || "m", opt.progress).then(function (S) {
-        var tt = toTelugu(text);
+      var lang = opt.lang || "en", V = vo(lang, opt.g || "m");
+      return session(lang, opt.g || "m", opt.progress).then(function (S) {
+        var tt = prepText(text, lang); ids.voice = (S.cfg.espeak && S.cfg.espeak.voice) || "en-us";
         return ids(tt).then(function (pid) {
           var inf = S.cfg.inference || {}, sp = opt.speed || 1, feeds = {
             input: new S.ort.Tensor("int64", BigInt64Array.from(pid.map(function (v) { return BigInt(v); })), [1, pid.length]),
             input_lengths: new S.ort.Tensor("int64", BigInt64Array.from([BigInt(pid.length)]), [1]),
             scales: new S.ort.Tensor("float32", Float32Array.from([inf.noise_scale || 0.667, (inf.length_scale || 1) / sp, inf.noise_w || 0.8]), [3])
           };
-          if (S.cfg.num_speakers > 1) feeds.sid = new S.ort.Tensor("int64", BigInt64Array.from([0n]), [1]);
+          if (S.cfg.num_speakers > 1) feeds.sid = new S.ort.Tensor("int64", BigInt64Array.from([BigInt(V.sid || 0)]), [1]);
           return S.s.run(feeds).then(function (o) {
             var pcm = resample(o.output.data, opt.rate || 1), sr = S.cfg.audio.sample_rate;
             return { blob: wav(pcm, sr), dur: pcm.length / sr, text: tt };
@@ -155,5 +180,7 @@
   }
   var VT = { man: ["m", 1, 1], woman: ["f", 1, 1], boy: ["m", 1.22, 1.05], girl: ["f", 1.15, 1.05], baby: ["f", 1.3, 1], oldman: ["m", 0.9, 0.92], oldwoman: ["f", 0.92, 0.92] };
   function forType(type) { var v = VT[type] || VT.man; return { g: v[0], rate: v[1], speed: v[2] }; }
-  window.MMTTS = { say: say, toTelugu: toTelugu, forType: forType, isCached: isCached, warm: function (g, p) { return session(g, p); }, MB: 61 };
+  function mb(lang, gs) { var L = LANG[lang] || LANG.en, seen = {}, n = 0; gs.forEach(function (g) { var p = vo(lang, g).path; if (!seen[p]) { seen[p] = 1; n += L.mb[g === "f" ? 1 : 0] || L.mb[0]; } }); return n; }
+  function langs() { return Object.keys(LANG).map(function (k) { return [k, LANG[k].label]; }); }
+  window.MMTTS = { say: say, toTelugu: toTelugu, prepText: prepText, forType: forType, isCached: isCached, mb: mb, langs: langs, same: function (lang, a, b) { return vo(lang, a).path === vo(lang, b).path; } };
 })();

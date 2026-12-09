@@ -69,6 +69,16 @@
     if (type === "woman") return "kurta";
     return "casual";
   }
+  function guessEmo(t) {
+    t = String(t).toLowerCase();
+    if (/haha|hehe|lol|navvu/.test(t)) return "Laughing";
+    if (/sorry|sad|badha|miss you|cry|edupu/.test(t)) return "Sad";
+    if (/angry|kopam|shut up|get out|stop it/.test(t)) return "Angry";
+    if (/wow|what\?!|really\?|nijama|ayyo|oh my/.test(t)) return "Surprised";
+    if (/help|bhayam|scared|ghost|dayyam/.test(t)) return "Scared";
+    if (/super|happy|great|yay|thank|congrat|bagundi|hi\b|hello/.test(t)) return "Happy";
+    return "Normal";
+  }
   function guessAct(text) { for (var i = 0; i < ACT_KW.length; i++) if (ACT_KW[i][1].test(text)) return ACT_KW[i][0]; return ""; }
   function guessShot(text, i, n) {
     if (/cry|angry|kopam|scared|bhayam|ఏడు|కోపం|భయం|love|prema|ప్రేమ|shock/i.test(text)) return "close";
@@ -80,7 +90,9 @@
   function first(kws, txt, def) { for (var i = 0; i < kws.length; i++) if (kws[i][1].test(txt)) return kws[i][0]; return def; }
 
   /* ---------- state ---------- */
-  var ST = { text: "", cast: [], scenes: [], mode3d: true, style: "box", voice: true };
+  var ST = { text: "", cast: [], scenes: [], mode3d: true, style: "box", voice: true, lang: "en" };
+  var EMOS = ["Normal", "Happy", "Sad", "Angry", "Surprised", "Crying", "Laughing", "Scared", "Shy"];
+  var IAUD = new Map(); // script line -> recorded / uploaded voice (this session)
   try { var sv = JSON.parse(localStorage.getItem("mm-script") || "null"); if (sv && typeof sv === "object") ST = Object.assign(ST, sv); } catch (e) {}
   function save() { try { localStorage.setItem("mm-script", JSON.stringify(ST)); } catch (e) {} }
   function castOf(name) { var k = name.toLowerCase(); for (var i = 0; i < ST.cast.length; i++) if (ST.cast[i].name.toLowerCase() === k) return ST.cast[i]; return null; }
@@ -125,7 +137,7 @@
       var who = []; s.items.forEach(function (it) { if (it.kind === "line" && who.indexOf(it.who) < 0) who.push(it.who); });
       s.items.forEach(function (it) { if (it.kind === "action") { cast.forEach(function (c) { if (it.text.toLowerCase().indexOf(c.name.toLowerCase()) >= 0) { it.who = c.name; if (who.indexOf(c.name) < 0) who.push(c.name); } }); it.act = guessAct(it.text) || "Wave"; } });
       s.who = who; s.wear = {}; who.forEach(function (n) { var c = addCast(n); s.wear[n] = c.clothes; });
-      var li = 0; s.items.forEach(function (it) { if (it.kind === "line") { it.act = guessAct(it.text); it.shot = guessShot(it.text, li, s.items.length); li++; } });
+      var li = 0; s.items.forEach(function (it) { if (it.kind === "line") { it.act = guessAct(it.text); it.emo = guessEmo(it.text); it.shot = guessShot(it.text, li, s.items.length); li++; } });
       var keys = (window.HSobjDefs || {}), sug = [];
       PROP_KW.forEach(function (p) { if (p[1].test(s.note) && keys[p[0]] && sug.indexOf(p[0]) < 0) sug.push(p[0]); });
       var kw = sug.length;
@@ -189,7 +201,9 @@
     if (ST.scenes.length) {
       h += '<div class="x-scbar"><p class="x-pill">Build in</p><div class="x-row"><button class="x-btn x-btn--small" type="button" data-scm="3d" aria-pressed="' + !!ST.mode3d + '">3D</button><button class="x-btn x-btn--small" type="button" data-scm="2d" aria-pressed="' + !ST.mode3d + '">2D</button>' +
         '<span style="width:12px"></span><p class="x-pill">Dialogue</p><button class="x-btn x-btn--small" type="button" data-scs="box" aria-pressed="' + (ST.style === "box") + '">Name title box</button><button class="x-btn x-btn--small" type="button" data-scs="bub" aria-pressed="' + (ST.style === "bub") + '">Bubbles</button></div>' +
-        '<div class="x-row" style="margin-top:8px"><p class="x-pill">Voice</p><button class="x-btn x-btn--small" type="button" data-scv="1" aria-pressed="' + (ST.voice !== false) + '">🔊 Telugu voice On</button><button class="x-btn x-btn--small" type="button" data-scv="0" aria-pressed="' + (ST.voice === false) + '">Off</button></div></div>';
+        '<div class="x-row" style="margin-top:8px;flex-wrap:wrap"><p class="x-pill">AI voice</p><button class="x-btn x-btn--small" type="button" data-scv="1" aria-pressed="' + (ST.voice !== false) + '">🔊 On</button><button class="x-btn x-btn--small" type="button" data-scv="0" aria-pressed="' + (ST.voice === false) + '">Off</button>' +
+        '<label class="x-lab">Language <select id="sclang">' + (window.MMTTS ? window.MMTTS.langs() : [["en", "English"]]).map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === (ST.lang || "en") ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></label></div>" +
+        '<p class="x-pill" style="margin-top:6px">Lines you record 🎤 or upload 📁 use your own voice; the rest get the AI voice</p></div>';
       h += '<p class="x-pill" style="margin-top:12px">Characters</p><div class="x-sccast">' + ST.cast.map(function (c, i) {
         return '<div class="x-sccard"><b style="color:' + NAMECOL[i % NAMECOL.length] + '">' + esc(c.name) + '</b><label class="x-lab">Type <select data-cty="' + i + '">' + opts(TYPES, c.type) + '</select></label><label class="x-lab">Clothes <select data-ccl="' + i + '">' + opts(CLOTHES, c.clothes) + "</select></label></div>";
       }).join("") + "</div>";
@@ -202,9 +216,24 @@
         if (s.props.length) h += '<p class="x-pill">Props suggested</p><div class="x-row" style="flex-wrap:wrap">' + s.props.map(function (p) { return '<button class="x-btn x-btn--small" type="button" data-prop="' + si + "|" + p + '" aria-pressed="' + !!s.on[p] + '">' + esc(propName(p)) + "</button>"; }).join("") + "</div>";
         h += '<p class="x-pill">Storyboard · every line</p><ol class="x-sclines">' + s.items.map(function (it, ii) {
           var who = it.who ? '<b style="color:' + NAMECOL[Math.max(0, ST.cast.indexOf(castOf(it.who))) % NAMECOL.length] + '">' + esc(it.who) + "</b> " : "";
-          if (it.kind === "line") return '<li><div class="x-scline">' + who + "“" + esc(it.text) + '”</div><div class="x-row" style="flex-wrap:wrap;margin-top:4px"><label class="x-lab">Shot <select data-ish="' + si + "," + ii + '">' + opts(SHOTS, it.shot) + '</select></label><label class="x-lab">Action <select data-iac="' + si + "," + ii + '">' + opts(ACTS, it.act) + "</select></label></div></li>";
+          var k = si + "," + ii;
+          if (it.kind === "line") {
+            var au = IAUD.get(it), rec = recK === k;
+            return '<li class="x-sccardl"><div class="x-scgrid">' +
+              '<label class="x-lab x-sccell">Character<select data-iwho="' + k + '">' + ST.cast.map(function (c) { return '<option' + (c.name === it.who ? " selected" : "") + ">" + esc(c.name) + "</option>"; }).join("") + "</select></label>" +
+              '<label class="x-lab x-sccell">Expression<select data-iem="' + k + '">' + EMOS.map(function (e) { return "<option" + (e === (it.emo || "Normal") ? " selected" : "") + ">" + e + "</option>"; }).join("") + "</select></label>" +
+              '<label class="x-lab x-sccell x-scwide">Dialogue<textarea data-itx="' + k + '" rows="2">' + esc(it.text) + "</textarea></label>" +
+              '<label class="x-lab x-sccell">Shot<select data-ish="' + k + '">' + opts(SHOTS, it.shot) + "</select></label>" +
+              '<label class="x-lab x-sccell">Action<select data-iac="' + k + '">' + opts(ACTS, it.act) + "</select></label></div>" +
+              '<div class="x-row" style="flex-wrap:wrap;margin-top:6px;gap:6px"><p class="x-pill">Voice: ' + (au ? "your voice ✓" : ST.voice !== false ? "AI" : "none") + "</p>" +
+              '<button class="x-btn x-btn--small" type="button" data-irec="' + k + '" aria-pressed="' + rec + '">' + (rec ? "■ Stop" : "🎤 Record") + "</button>" +
+              '<button class="x-btn x-btn--small" type="button" data-iup="' + k + '">📁 Upload</button>' +
+              '<button class="x-btn x-btn--small" type="button" data-iplay="' + k + '" aria-label="Play voice">▶</button>' +
+              (au ? '<button class="x-btn x-btn--small" type="button" data-ixa="' + k + '">Remove my voice</button>' : "") +
+              '<button class="x-btn x-btn--small" type="button" data-idel="' + k + '" aria-label="Delete line">🗑</button></div></li>';
+          }
           return '<li><div class="x-scline x-scact">' + who + "(" + esc(it.text) + ")</div>" + (it.who ? '<div class="x-row" style="margin-top:4px"><label class="x-lab">Action <select data-iac="' + si + "," + ii + '">' + opts(ACTS.slice(1), it.act) + "</select></label></div>" : "") + "</li>";
-        }).join("") + "</ol></div>";
+        }).join("") + '</ol><button class="x-btn x-btn--small" type="button" data-iadd="' + si + '">＋ Add line</button></div>';
       });
       h += '<div class="x-row"><button class="x-btn x-btn--go" type="button" id="scbuild">▶ Build animation</button></div>';
     }
@@ -240,6 +269,12 @@
     if (b.dataset.scs) { ST.style = b.dataset.scs; save(); view(); return; }
     if (b.dataset.scv) { ST.voice = b.dataset.scv === "1"; save(); view(); return; }
     if (b.id === "scvall") { voiceExisting(); return; }
+    if (b.dataset.irec) { recLine(b.dataset.irec); return; }
+    if (b.dataset.iup) { upK = b.dataset.iup; upIn.click(); return; }
+    if (b.dataset.ixa) { IAUD.delete(item(b.dataset.ixa)); view(); return; }
+    if (b.dataset.iplay) { playLine(item(b.dataset.iplay)); return; }
+    if (b.dataset.idel) { var q0 = b.dataset.idel.split(","), s0 = sc(q0[0]); s0.items.splice(+q0[1], 1); whoSync(s0); save(); view(); return; }
+    if (b.dataset.iadd) { var s4 = sc(b.dataset.iadd), last = s4.items.filter(function (x) { return x.kind === "line"; }).pop(); var nm = (last && last.who) || (ST.cast[0] && ST.cast[0].name) || "Ravi"; if (!castOf(nm)) ST.cast.push({ name: nm, type: "man", clothes: "casual" }); s4.items.push({ kind: "line", who: nm, text: "", act: "", emo: "Normal", shot: "medium" }); whoSync(s4); save(); view(); return; }
     if (b.dataset.look) { var p = b.dataset.look.split(","), s = sc(p[0]), l = s.looks[+p[1]]; s.place = l.place; s.sky = l.sky; s.pick = +p[1]; save(); view(); return; }
     if (b.dataset.more) {
       var s2 = sc(b.dataset.more), pl = PLACES.map(function (x) { return x[0]; }), sk = ["sky", "sunset", "night", "white"];
@@ -258,8 +293,49 @@
     if (d.swr != null) { var q = d.swr.split("|"); sc(q[0]).wear[q[1]] = t.value; save(); view(); return; }
     if (d.ish != null) { item(d.ish).shot = t.value; save(); return; }
     if (d.iac != null) { item(d.iac).act = t.value; save(); return; }
+    if (d.iem != null) { item(d.iem).emo = t.value; save(); return; }
+    if (d.iwho != null) { var q2 = d.iwho.split(","); item(d.iwho).who = t.value; whoSync(sc(q2[0])); save(); view(); return; }
+    if (d.itx != null) { item(d.itx).text = t.value; save(); return; }
+    if (t.id === "sclang") { ST.lang = t.value; save(); return; }
   });
-  root.addEventListener("input", function (e) { if (e.target.id === "sctext") { ST.text = e.target.value; save(); } });
+  root.addEventListener("input", function (e) { if (e.target.id === "sctext") { ST.text = e.target.value; save(); } else if (e.target.dataset.itx != null) { var it = item(e.target.dataset.itx); if (it) { it.text = e.target.value; save(); } } });
+  function whoSync(s) {
+    var who = []; s.items.forEach(function (it) { if (it.who && who.indexOf(it.who) < 0) who.push(it.who); });
+    s.who = who; who.forEach(function (n) { if (s.wear[n] == null) { var c = castOf(n); s.wear[n] = c ? c.clothes : "casual"; } });
+  }
+  /* own voice per line: record or upload */
+  var recK = null, recM = null, upK = null;
+  var upIn = document.createElement("input"); upIn.type = "file"; upIn.accept = "audio/*"; upIn.hidden = true; document.body.appendChild(upIn);
+  upIn.addEventListener("change", function () { var f = upIn.files && upIn.files[0], it = upK && item(upK); if (f && it) { IAUD.set(it, f); toast("Voice added"); view(); } upIn.value = ""; });
+  function recLine(k) {
+    if (recM) { var same = recK === k; recM.stop(); if (same) return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { toast("Recording isn't supported here"); return; }
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (st) {
+      var ch = [], r = new MediaRecorder(st), it = item(k);
+      r.ondataavailable = function (e) { if (e.data && e.data.size) ch.push(e.data); };
+      r.onstop = function () { st.getTracks().forEach(function (x) { x.stop(); }); recM = null; recK = null; if (ch.length && it) IAUD.set(it, new Blob(ch, { type: r.mimeType || "audio/webm" })); view(); };
+      recM = r; recK = k; r.start(); toast("Recording… tap Stop when done"); view();
+    }, function () { toast("Microphone not allowed"); });
+  }
+  var playing = null;
+  function playLine(it) {
+    if (!it) return; if (playing) { try { playing.pause(); } catch (e) {} playing = null; }
+    var b = IAUD.get(it);
+    var go = function (blob) { var a = new Audio(URL.createObjectURL(blob)); playing = a; a.play().catch(function () {}); };
+    if (b) return go(b);
+    if (!it.text) return toast("Write the dialogue first");
+    if (ST.voice === false || !window.MMTTS) return toast("AI voice is Off");
+    var v = window.MMTTS.forType((castOf(it.who) || {}).type || "man"); v.lang = ST.lang || "en";
+    okDownload([(castOf(it.who) || {}).type || "man"]).then(function (y) { if (!y) return; toast("Making voice…"); return window.MMTTS.say(it.text, v).then(function (r) { go(r.blob); }); }).catch(function (e) { toast("Voice failed"); });
+  }
+  function blobDur(b) {
+    return new Promise(function (ok) {
+      var a = new Audio(), u = URL.createObjectURL(b), done = false;
+      function fin(d) { if (done) return; done = true; URL.revokeObjectURL(u); ok(d); }
+      a.preload = "metadata"; a.onloadedmetadata = function () { if (isFinite(a.duration) && a.duration > 0) fin(a.duration); else { a.currentTime = 1e6; a.ontimeupdate = function () { a.ontimeupdate = null; fin(isFinite(a.duration) ? a.duration : 2); }; } };
+      a.onerror = function () { fin(2); }; setTimeout(function () { fin(2.5); }, 4000); a.src = u;
+    });
+  }
 
   /* ---------- build ---------- */
   function uid() { return "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
@@ -267,11 +343,13 @@
   function prog(msg) { var b = $("scbuild"); if (b) b.textContent = msg; }
   function okDownload(types) {
     if (!window.MMTTS) return Promise.resolve(false);
-    var gs = []; types.forEach(function (t) { var g = window.MMTTS.forType(t).g; if (gs.indexOf(g) < 0) gs.push(g); });
-    return Promise.all(gs.map(function (g) { return window.MMTTS.isCached(g); })).then(function (r) {
+    var lg = ST.lang || "en", gs = []; types.forEach(function (t) { var g = window.MMTTS.forType(t).g; if (gs.indexOf(g) < 0) gs.push(g); });
+    if (!gs.length) return Promise.resolve(true);
+    return Promise.all(gs.map(function (g) { return window.MMTTS.isCached(lg, g); })).then(function (r) {
       var need = gs.filter(function (g, i) { return !r[i]; });
       if (!need.length) return true;
-      return confirm("Telugu voice download (one time): about " + need.length * window.MMTTS.MB + " MB" + (need.length > 1 ? " (male + female voice)" : "") + ". Wi-Fi better. Continue?");
+      var nm = ((window.MMTTS.langs().filter(function (x) { return x[0] === lg; })[0]) || [0, "English"])[1];
+      return confirm(nm + " AI voice download (one time): about " + window.MMTTS.mb(lg, need) + " MB. Wi-Fi better. Continue?");
     });
   }
   // speak each line with its character's voice; returns [{blob, dur}] in the same order (null where it failed)
@@ -279,7 +357,7 @@
     var out = [], i = 0, fails = 0;
     return (function next() {
       if (i >= list.length) return Promise.resolve(out);
-      var it = list[i], v = window.MMTTS.forType(it.type);
+      var it = list[i], v = window.MMTTS.forType(it.type); v.lang = ST.lang || "en";
       prog("🔊 Voice " + (i + 1) + "/" + list.length + "…");
       v.progress = function (f) { prog("⬇ Voice download " + Math.round(f * 100) + "%"); };
       return window.MMTTS.say(it.text, v).then(function (r) { out[i] = r; }, function (e) { out[i] = null; fails++; if (window.console) console.error(e); if (fails === 1) toast("Voice: " + ((e && e.message) || "failed")); })
@@ -303,15 +381,17 @@
     var h = H(); if (!h) return;
     var cl = h.clips();
     if ((cl.length || (window.chars || []).length) && !confirm("Replace the current video with this script's animation?")) return;
-    if (ST.voice === false || !window.MMTTS) { buildNow(null); return; }
-    var todo = [];
-    ST.scenes.forEach(function (s) { s.items.forEach(function (it) { if (it.kind === "line" && s.who.indexOf(it.who) >= 0) todo.push(it); }); });
+    var todo = [], own = [], V = new Map();
+    ST.scenes.forEach(function (s) { whoSync(s); s.items.forEach(function (it) { if (it.kind === "line" && it.text && s.who.indexOf(it.who) >= 0) (IAUD.has(it) ? own : todo).push(it); }); });
+    if (ST.voice === false || !window.MMTTS) todo = [];
     var typeOf = function (n) { var c = castOf(n); return c ? c.type : "man"; };
-    okDownload(todo.map(function (it) { return typeOf(it.who); })).then(function (y) {
-      if (!y) { buildNow(null); return; }
-      busy = true;
+    busy = true;
+    Promise.all(own.map(function (it) { var b = IAUD.get(it); return blobDur(b).then(function (d) { V.set(it, { blob: b, dur: d, own: true }); }); })).then(function () {
+      return todo.length ? okDownload(todo.map(function (it) { return typeOf(it.who); })) : false;
+    }).then(function (y) {
+      if (!y) { buildNow(V); return; }
       return voiceLines(todo.map(function (it) { return { text: it.text, type: typeOf(it.who) }; })).then(function (r) {
-        var V = new Map(); todo.forEach(function (it, i) { if (r[i]) V.set(it, r[i]); });
+        todo.forEach(function (it, i) { if (r[i]) V.set(it, r[i]); });
         buildNow(V);
       });
     }).then(function () { busy = false; prog("▶ Build animation"); }, function (e) { busy = false; prog("▶ Build animation"); toast("Voice failed · built without voice"); buildNow(null); });
@@ -332,7 +412,8 @@
           if (vo) d = Math.max(1.2, vo.dur + 0.25);
           if (c) {
             var ln = { cid: c.uid, text: it.text, a: +(t0 + cur).toFixed(2), b: +(t0 + cur + d).toFixed(2), nb: ST.style === "box" ? 1 : undefined };
-            if (vo) { ln.vfx = false; VL.push([ln, vo.blob]); }
+            if (it.emo && it.emo !== "Normal") ln.emo = it.emo;
+            if (vo) { if (!vo.own) ln.vfx = false; VL.push([ln, vo.blob, vo.own]); }
             lines.push(ln);
             if (it.act) c.acts.push({ act: it.act, dir: "lr", from: +cur.toFixed(2), to: +(cur + Math.min(d, 2.6)).toFixed(2) });
             if (it.shot && it.shot !== "wide") c.shots.push({ from: +cur.toFixed(2), to: +(cur + d).toFixed(2), k: it.shot });
@@ -366,7 +447,7 @@
       c.env = b.env; c.a = 0; c.b = +b.len.toFixed(2);
       h.makeThumb(c); cl.push(c);
     });
-    if (window.HSvoice) VL.forEach(function (p) { var l = p[0]; if (window.lines.indexOf(l) < 0) { for (var i = 0; i < window.lines.length; i++) if (window.lines[i].cid === l.cid && window.lines[i].a === l.a) l = window.lines[i]; } try { window.HSvoice.set(l, p[1]); l.vsrc = "ai"; } catch (e) {} });
+    if (window.HSvoice) VL.forEach(function (p) { var l = p[0]; if (window.lines.indexOf(l) < 0) { for (var i = 0; i < window.lines.length; i++) if (window.lines[i].cid === l.cid && window.lines[i].a === l.a) l = window.lines[i]; } try { window.HSvoice.set(l, p[1]); if (!p[2]) l.vsrc = "ai"; } catch (e) {} });
     try { h.recompute(); h.drawTimeline(); h.showClip(); h.seek(0); h.drawNow(); } catch (e) {}
     if (window.HS3D) try { window.HS3D.sync(); } catch (e) {}
     if (window.HSpeople) try { window.HSpeople.list(); window.HSpeople.refresh(); } catch (e) {}

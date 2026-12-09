@@ -228,6 +228,12 @@ function accessories(it) {
   var r = hw * 0.56, M2 = function (c, rough, met) { return new THREE.MeshStandardMaterial({ color: c, roughness: rough == null ? 0.7 : rough, metalness: met || 0 }); };
   function part(name, bone, build) { var o = new THREE.Group(); o.matrixAutoUpdate = false; o.userData.bone = bone; build(o); o.traverse(function (x) { if (x.isMesh) x.castShadow = true; }); o.visible = false; grp.add(o); A.parts[name] = o; return o; }
   function mesh(o, geo, mat, x, y, z) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); o.add(m); return m; }
+  // mouth: opens with the voice (lip-sync) and curves with the line's expression
+  part("mouth", "Head", function (o) {
+    var ey = (eb.min.y + eb.max.y) / 2, my = ey - (top - ey) * 0.62, mz = hb.max.z - hd * 0.12;
+    var lip = new THREE.MeshStandardMaterial({ color: 0x5a1a1a, roughness: 0.6 }), m = mesh(o, new THREE.SphereGeometry(1, 20, 12), lip, cx, my, mz);
+    m.scale.set(hw * 0.13, hw * 0.022, hw * 0.04); o.userData.m = m; o.userData.base = m.scale.clone(); o.userData.y = my;
+  });
   // glasses
   part("glasses", "Head", function (o) {
     var ey = (eb.min.y + eb.max.y) / 2, ez = Math.max(eb.max.z, hb.max.z - 0.015) + 0.012, ew = eb.max.x - eb.min.x, eh = Math.max(0.018, eb.max.y - eb.min.y);
@@ -347,6 +353,7 @@ function dress(it, c) {
   it.shape = sh;
   if (it.acc && it.acc.parts) {
     var P = it.acc.parts, hat = OF && OF.hat;
+    if (P.mouth) P.mouth.visible = true;
     if (P.glasses) P.glasses.visible = !!o.glasses;
     if (P.cap) P.cap.visible = !!o.cap && !hat;
     if (P.helmet) P.helmet.visible = hat === "helmet";
@@ -553,7 +560,7 @@ function envDraw(W, H, kind, bg) {
   if (k === envKey) return envCv;
   if (kind + bg !== envKey.split("|").slice(0, 2).join("")) buildEnv(kind, bg);
   envKey = k;
-  var s = Math.min(1, CAP_H / H), w = Math.max(2, Math.round(W * s)), h = Math.max(2, Math.round(H * s));
+  var S0 = window.HS && window.HS.S, s = Math.min(1, (S0 && S0.recording ? 1080 : CAP_H) / H), w = Math.max(2, Math.round(W * s)), h = Math.max(2, Math.round(H * s));
   if (envCv.width !== w || envCv.height !== h) { envCv.width = w; envCv.height = h; }
   var st = kind === "room" ? ["#2b2622", "#4a3f36"] : SKY[bg] || SKY.sky;
   envCx.clearRect(0, 0, w, h);
@@ -617,6 +624,14 @@ function pose(it, c, t, W, H) {
   if (pp.emo === "Laughing") turn(it, "Head", X, -0.06 * Math.abs(Math.sin(t * 18)));
   if (pp.emo === "Scared") turn(it, "Head", Y, 0.04 * Math.sin(t * 60));
   it.holder.position.y = (ex.lift || 0) * sc;
+  var mo = it.acc && it.acc.parts.mouth;
+  if (mo && mo.userData.m) {
+    var lo = pp.lip && pp.lip.o != null ? Math.max(0, Math.min(1, pp.lip.o)) : 0, bs = mo.userData.base, m = mo.userData.m;
+    var wide = pp.emo === "Happy" || pp.emo === "Laughing" ? 1.25 : pp.emo === "Sad" ? 0.8 : pp.emo === "Surprised" ? 0.75 : 1;
+    var open = pp.emo === "Surprised" ? 2.6 : pp.emo === "Laughing" ? 1.6 + 1.2 * Math.abs(Math.sin(t * 18)) : 1;
+    m.scale.set(bs.x * wide * (1 - 0.15 * lo), bs.y * (open + lo * 4.5), bs.z);
+    m.position.y = mo.userData.y - bs.y * lo * 1.5;
+  }
   // seat under the hips while sitting
   if (ex.seat) {
     it.holder.updateMatrixWorld(true);
@@ -629,7 +644,8 @@ function pose(it, c, t, W, H) {
 }
 function chars(ctx, W, H, t) {
   var cs = window.chars || [], now = performance.now(), asp = W / H;
-  var s = Math.min(1, CAP_H / H), w = Math.max(2, Math.round(W * s)), h = Math.max(2, Math.round(H * s));
+  var S0 = window.HS && window.HS.S, capH = S0 && S0.recording ? 1080 : CAP_H; // export: full 1080p 3D, never upscaled
+  var s = Math.min(1, capH / H), w = Math.max(2, Math.round(W * s)), h = Math.max(2, Math.round(H * s));
   // export draws the same time right after the preview: reuse that frame
   if (!(t === lastT && Math.abs(asp - lastAsp) < 1e-3 && now - lastAt < 40)) {
     var live = new Set(), cx = 0, cz = 0, n = 0;

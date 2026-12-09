@@ -199,6 +199,12 @@ body.mm-rdy-open { overflow: hidden; }
       .x-sclook canvas { width: 168px; height: 94px; display: block; border-radius: 9px; }
       .x-sclook[aria-pressed="true"] { border-color: #ffd60a; }
       .x-sccast { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+      .x-sccardl { list-style: none; background: #1c1c1e; border-radius: 14px; padding: 10px; margin: 8px 0; }
+      .x-scgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+      .x-sccell { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #c7c7cc; }
+      .x-sccell select, .x-sccell textarea { width: 100%; box-sizing: border-box; font-size: 15px; }
+      .x-sccell textarea { min-height: 54px; background: #fff; color: #000; border-radius: 10px; padding: 8px; border: 0; }
+      .x-scwide { grid-column: 1 / -1; }
       .x-sccard { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 12px; background: #2c2c2e; }
       .x-sclines { margin: 6px 0 0; padding-left: 22px; color: #fff; }
       .x-sclines li { margin-bottom: 10px; }
@@ -635,8 +641,7 @@ fade out last 3 seconds
           <div class="x-row x-row--tight">
             <label class="x-lab">Size
               <select id="res">
-                <option value="720">720p</option>
-                <option value="1080" selected>1080p</option>
+                                <option value="1080" selected>1080p</option>
                 <option value="2160">4K</option>
               </select>
             </label>
