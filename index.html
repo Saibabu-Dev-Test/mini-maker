@@ -230,7 +230,7 @@ body.mm-rdy-open { overflow: hidden; }
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v43</p>
+        <p class="x-note" id="appver">Mini Maker v44</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -3432,8 +3432,15 @@ fade out last 3 seconds
           var box = $("tllayers"), had = !!cur;
           valid();
           box.innerHTML = "";
-          items().forEach(function (it, i) {
-            var row = document.createElement("div"); row.className = "x-lrow"; row.style.top = (i * ROW) + "px";
+          // each layer sits on a row (ref.lane); split parts share their row, a bar can be dragged to another row
+          var all = items(), mx = -1, used = [], rows = {};
+          all.forEach(function (it) { if (it.ref.lane != null && isFinite(+it.ref.lane)) mx = Math.max(mx, +it.ref.lane); });
+          all.forEach(function (it) { if (it.ref.lane == null || !isFinite(+it.ref.lane)) it.ref.lane = ++mx; if (used.indexOf(+it.ref.lane) < 0) used.push(+it.ref.lane); });
+          used.sort(function (x, y) { return x - y; });
+          all.forEach(function (it) { it.ref.lane = used.indexOf(+it.ref.lane); }); // no empty rows
+          used.forEach(function (u, i) { var rw = document.createElement("div"); rw.className = "x-lrow"; rw.style.top = (i * ROW) + "px"; box.appendChild(rw); rows[i] = rw; });
+          all.forEach(function (it) {
+            var row = rows[it.ref.lane];
             var b = document.createElement("div");
             b.className = "x-lbar x-lbar--" + it.kind + (cur && cur.ref === it.ref ? " is-sel" : "");
             b.setAttribute("role", "button"); b.tabIndex = 0;
@@ -3442,7 +3449,7 @@ fade out last 3 seconds
             var hd = document.createElement("i"); hd.setAttribute("aria-hidden", "true");
             b.appendChild(sp); b.appendChild(hd);
             b._it = it; wire(b);
-            row.appendChild(b); box.appendChild(row);
+            row.appendChild(b);
           });
           if (had && !cur && H()) H().showClip(); else box2();
           if (H()) H().layoutTL(); else layout();
@@ -3472,25 +3479,36 @@ fade out last 3 seconds
             var h = H(); if (!h || (e.button != null && e.button > 0)) return;
             e.preventDefault(); e.stopPropagation();
             var it = b._it, p = h.lpt(e);
-            drag = { b: b, it: it, id: e.pointerId, x: p.x, a0: it.ref.a, b0: it.ref.b, mode: e.target.tagName === "I" ? "dur" : "move", moved: false, sp: e.target.tagName === "SPAN" };
+            drag = { b: b, it: it, id: e.pointerId, x: p.x, y: e.clientY, dl: 0, a0: it.ref.a, b0: it.ref.b, mode: e.target.tagName === "I" ? "dur" : "move", moved: false, sp: e.target.tagName === "SPAN" };
             try { b.setPointerCapture(e.pointerId); } catch (er) {}
             if (!cur || cur.ref !== it.ref) select(it.kind, it.ref);
           });
           b.addEventListener("pointermove", function (e) {
             if (!drag || drag.b !== b || e.pointerId !== drag.id) return;
             e.preventDefault();
-            var h = H(), p = h.lpt(e), dx = p.x - drag.x;
-            if (!drag.moved && Math.abs(dx) < 4) return;
+            var h = H(), p = h.lpt(e), dx = p.x - drag.x, dy = e.clientY - drag.y;
+            if (!drag.moved && Math.abs(dx) < 4 && (drag.mode !== "move" || Math.abs(dy) < 8)) return;
             if (!drag.moved) { drag.moved = true; b.classList.add("is-drag"); h.editStart(); }
             var dt = dx / h.pps(), r = drag.it.ref;
-            if (drag.mode === "move") { r.a = Math.max(0, drag.a0 + dt); r.b = r.a + (drag.b0 - drag.a0); }
+            if (drag.mode === "move") {
+              r.a = Math.max(0, drag.a0 + dt); r.b = r.a + (drag.b0 - drag.a0);
+              // up or down: snap to a row, one past the last makes a new row
+              var nr = $("tllayers").children.length, l0 = +r.lane || 0, tl = Math.max(0, Math.min(nr, l0 + Math.round(dy / ROW)));
+              drag.dl = tl - l0; b.style.transform = drag.dl ? "translateY(" + (drag.dl * ROW) + "px)" : "";
+              b.style.zIndex = drag.dl ? "3" : "";
+            }
             else r.b = Math.min(r.a + 600, Math.max(r.a + minDur(drag.it), drag.b0 + dt));
             layout(); box2(); h.drawNow();
           });
           function end(e) {
             if (!drag || drag.b !== b || e.pointerId !== drag.id) return;
             var moved = drag.moved, it = drag.it, h = H(), sp = drag.sp;
-            drag = null; b.classList.remove("is-drag");
+            var dl = drag.dl; drag = null; b.classList.remove("is-drag"); b.style.transform = ""; b.style.zIndex = "";
+            if (moved && dl) {
+              var to = (+it.ref.lane || 0) + dl, busy = items().some(function (o) { return o.ref !== it.ref && +o.ref.lane === to && o.ref.a < it.ref.b - 1e-6 && o.ref.b > it.ref.a + 1e-6; });
+              if (busy) say("That row is busy at this time · kept on its row"); else it.ref.lane = to;
+              draw();
+            }
             if (moved) { refreshKind(it.kind); return; }
             if (sp && it.kind === "char" && window.HSopenChar) { window.HSopenChar(it.ref); return; }
             // a plain tap on a bar the playhead is outside of brings its start into view
@@ -3609,7 +3627,7 @@ fade out last 3 seconds
         function dupLayer() {
           var c = valid(); if (!c) return;
           var r = c.ref, n = JSON.parse(JSON.stringify(r)), d = r.b - r.a;
-          n.a = r.b; n.b = r.b + d;
+          n.a = r.b; n.b = r.b + d; n.lane = r.lane;
           place(c, n); say(name(c) + " duplicated · starts " + n.a.toFixed(1) + "s");
         }
         function splitLayer() {
@@ -3623,7 +3641,7 @@ fade out last 3 seconds
             r.acts = (r.acts || []).filter(function (s) { return s.from < cut; }).map(function (s) { s.to = Math.min(s.to, cut); return s; });
             n.acts = (n.acts || []).filter(function (s) { return s.to > cut; }).map(function (s) { s.from = Math.max(0, +(s.from - cut).toFixed(3)); s.to = +(s.to - cut).toFixed(3); return s; });
           } else n.off = (+r.off || 0) + cut; // animation carries on without a jump
-          n.a = t; r.b = t;
+          n.a = t; r.b = t; n.lane = r.lane; // both parts stay on the same row
           place(c, n); say("Split into two at " + t.toFixed(1) + "s");
         }
         function aud() { return window.HSalane && window.HSalane.sel(); }
