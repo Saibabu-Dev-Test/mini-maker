@@ -267,7 +267,7 @@ body.mm-rdy-open { overflow: hidden; }
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v59</p>
+        <p class="x-note" id="appver">Mini Maker v60</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -1001,6 +1001,7 @@ fade out last 3 seconds
         /* ---------- full frame ---------- */
         function render(ctx, W, H, t) {
           if (work.width !== W || work.height !== H) { work.width = W; work.height = H; }
+          if (window.HSpro) window.HSpro.pre(t);
           drawSource(wctx, W, H, t);
           var use3 = !!(window.HS3D && window.HS3D.ready());
           if (use3 && clips.length) { try { window.HS3D.bg(wctx, W, H, t, clips[locate(t).i]); } catch (e) { window.HS3D.err(e); } }
@@ -1025,7 +1026,8 @@ fade out last 3 seconds
           for (i = 0; i < cord.length; i++) if (t >= cord[i].a && t <= cord[i].b) {
             var chr = cord[i], cs = charAt(chr, t, W, H);
             ctx.save();
-            ctx.globalAlpha = chr.op == null ? 1 : clamp(+chr.op, 0, 1);
+            ctx.globalAlpha = (chr.op == null ? 1 : clamp(+chr.op, 0, 1)) * (cs.ko == null ? 1 : clamp(+cs.ko, 0, 1));
+            if (cs.kr) { var kpy = cs.pz.fy - cs.pz.U * 0.5; ctx.translate(cs.pz.cx, kpy); ctx.rotate(cs.kr * Math.PI / 180); ctx.translate(-cs.pz.cx, -kpy); }
             if (chr.flip) { ctx.translate(cs.pz.cx, 0); ctx.scale(-1, 1); ctx.translate(-cs.pz.cx, 0); }
             drawPerson(ctx, chr.o, cs.pz.cx, cs.pz.fy, cs.pz.U, cs.pp);
             ctx.restore();
@@ -1060,6 +1062,7 @@ fade out last 3 seconds
             ctx.fillStyle = "rgba(0,0,0," + clamp(f.dir === "in" ? 1 - p : p, 0, 1) + ")";
             ctx.fillRect(0, 0, W, H);
           }
+          if (window.HSpro) try { window.HSpro.post(ctx, W, H, t); } catch (e) {}
         }
 
         /* ---------- sources & transport ---------- */
@@ -3793,10 +3796,11 @@ fade out last 3 seconds
           h.editStart();
           var n = JSON.parse(JSON.stringify(r)), cut = t - r.a;
           if (c.kind === "char") {
-            n.x = charAt(r, t, 1, 1).pz.cx; // the second part carries on from where the first stops
+            window.HSproNoKF = true; try { n.x = charAt(r, t, 1, 1).pz.cx; } finally { window.HSproNoKF = false; } // the second part carries on from where the first stops (keyframes are split separately)
             r.acts = (r.acts || []).filter(function (s) { return s.from < cut; }).map(function (s) { s.to = Math.min(s.to, cut); return s; });
             n.acts = (n.acts || []).filter(function (s) { return s.to > cut; }).map(function (s) { s.from = Math.max(0, +(s.from - cut).toFixed(3)); s.to = +(s.to - cut).toFixed(3); return s; });
           } else n.off = (+r.off || 0) + cut; // animation carries on without a jump
+          if (window.HSpro) window.HSpro.split(r, n, cut);
           n.a = t; r.b = t; n.lane = r.lane; // both parts stay on the same row
           place(c, n); say("Split into two at " + t.toFixed(1) + "s");
         }
@@ -3846,10 +3850,11 @@ fade out last 3 seconds
             slo: h.S.slo ? JSON.parse(JSON.stringify(h.S.slo)) : null,
             sfx: h.S.sfx ? JSON.parse(JSON.stringify(h.S.sfx)) : null,
             mmu: (h.S.music || []).map(function (m) { return [m.id, !!m.mute]; }),
+            ck: h.S.v3 && h.S.v3.ck ? JSON.parse(JSON.stringify(h.S.v3.ck)) : null,
             sel: h.sel()
           };
         }
-        function ser(s) { return JSON.stringify({ c: s.clips, h: s.chars, o: s.objs, l: s.lines, s: s.sky, q: s.slo, x: s.sfx, mm: s.mmu }, plain); }
+        function ser(s) { return JSON.stringify({ c: s.clips, h: s.chars, o: s.objs, l: s.lines, s: s.sky, q: s.slo, x: s.sfx, mm: s.mmu, ck: s.ck }, plain); }
         function sync() { bU.disabled = !undo.length; bR.disabled = !redo.length; }
         function take() { lastSnap = snapshot(); last = ser(lastSnap); }
         function check() {
@@ -3886,6 +3891,7 @@ fade out last 3 seconds
           if (s.sky) h.S.sky = JSON.parse(JSON.stringify(s.sky));
           h.S.slo = s.slo ? JSON.parse(JSON.stringify(s.slo)) : null;
           h.S.sfx = s.sfx ? JSON.parse(JSON.stringify(s.sfx)) : null;
+          if (h.S.v3 || s.ck) { if (!h.S.v3) h.S.v3 = { on: false, env: "park", cam: { angle: "front", zoom: 1, height: 0 } }; h.S.v3.ck = s.ck ? JSON.parse(JSON.stringify(s.ck)) : {}; }
           if (s.mmu) { var mmap = {}; s.mmu.forEach(function (x) { mmap[x[0]] = x[1]; }); (h.S.music || []).forEach(function (m) { if (m.id in mmap) m.mute = mmap[m.id]; }); try { h.listMusic(); h.musicSync(); } catch (e) {} try { if (window.HSalane) window.HSalane.layout(); } catch (e) {} }
           h.setSel(Math.min(s.sel, clips.length - 1));
           redraw();
@@ -8907,5 +8913,6 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
   })();
 </script>
 <script src="tts.js"></script>
-<script src="script.js"></script></body>
+<script src="script.js"></script>
+<script src="pro.js"></script></body>
 </html>

@@ -537,9 +537,30 @@ function groundAt(nx, ny, out) {
 }
 var CAMS = { front: [0, 0], tql: [-40, 6], tqr: [40, 6], side: [90, 4], high: [0, 28], top: [0, 62], low: [0, -8] };
 function v3() { var S = window.HS && window.HS.S; return (S && S.v3) || {}; }
+// v60 Pro mode: camera keyframes (zoom / height / orbit) override the static camera at the current time
+function camNow() { var k = null; try { k = window.HSproCam && window.HSproCam(); } catch (e) {} return k || v3().cam || {}; }
+// v60 Pro mode: Light layers become real point / directional lights in both 3D scenes
+var PROL = new Map();
+function proLights(scene) {
+  var L = []; try { L = (window.HSproLights && window.HSproLights()) || []; } catch (e) {}
+  var pool = PROL.get(scene); if (!pool) { pool = []; PROL.set(scene, pool); }
+  // grow only (changing the number of lights recompiles shaders); unused ones are switched to intensity 0
+  while (pool.length < L.length) {
+    var it = { p: new THREE.PointLight(0xffffff, 0, 0, 2), d: new THREE.DirectionalLight(0xffffff, 0) };
+    scene.add(it.p); scene.add(it.d); scene.add(it.d.target); pool.push(it);
+  }
+  pool.forEach(function (it, i) {
+    var l = L[i]; if (!l) { it.p.intensity = 0; it.d.intensity = 0; return; }
+    // screen X → left/right, screen Y → depth (top = behind the people, bottom = in front, toward the camera)
+    var P = { x: (l.x - 0.5) * 6, z: (l.y - 0.5) * 5 };
+    if (l.kind === "dir") { it.p.intensity = 0; it.d.color.set(l.col); it.d.intensity = 2.2 * l.int; it.d.position.set((l.x - 0.5) * 14, Math.max(0.5, l.h) * 2, 6 - l.y * 4); it.d.target.position.set(0, 0, 0); it.d.target.updateMatrixWorld(); }
+    else { it.d.intensity = 0; it.p.color.set(l.col); it.p.intensity = 14 * l.int; it.p.position.set(P.x, Math.max(0.1, l.h), P.z + 0.6); }
+  });
+  return JSON.stringify(L);
+}
 function setCam(aspect) {
-  var c = v3().cam || {}, a = CAMS[c.angle] || CAMS.front, z = Math.max(0.3, +c.zoom || 1), h = +c.height || 0;
-  var yaw = a[0] * Math.PI / 180, pit = a[1] * Math.PI / 180, d = REF.d / z, ty = REF.y * (1 - Math.min(0.6, pit / 1.6));
+  var c = camNow(), a = CAMS[c.angle] || CAMS.front, z = Math.max(0.3, +c.zoom || 1), h = +c.height || 0;
+  var yaw = (a[0] + (+c.orbit || 0)) * Math.PI / 180, pit = a[1] * Math.PI / 180, d = REF.d / z, ty = REF.y * (1 - Math.min(0.6, pit / 1.6));
   cam.aspect = aspect; cam.fov = REF.fov;
   cam.position.set(Math.sin(yaw) * Math.cos(pit) * d, ty + Math.sin(pit) * d + h, Math.cos(yaw) * Math.cos(pit) * d);
   cam.lookAt(0, ty, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
@@ -601,7 +622,7 @@ function buildEnv(kind, bg) {
 }
 var envCv = document.createElement("canvas"), envCx = envCv.getContext("2d");
 function envDraw(W, H, kind, bg) {
-  var k = [kind, bg, W, H, JSON.stringify(v3().cam || {})].join("|");
+  var k = [kind, bg, W, H, JSON.stringify(camNow()), proLights(envScene)].join("|");
   if (k === envKey) return envCv;
   if (kind + bg !== envKey.split("|").slice(0, 2).join("")) buildEnv(kind, bg);
   envKey = k;
@@ -650,8 +671,9 @@ function pose(it, c, t, W, H) {
   it.bl.forEach(function (b, i) { b.quaternion.toArray(it.sv, i * 7); b.position.toArray(it.sv, i * 7 + 4); });
   // place: same spot as the 2D figure, seen through the reference camera
   var P = groundAt(pz.cx / W, pz.fy / H, new THREE.Vector3());
-  var sz = (+c.sz || 100) / 100, hgt = 1.78 * (P_SZ[o.type] || 1) * sz, sc = hgt / it.h;
+  var sz = (+c.sz || 100) / 100 * (r.ks > 0 ? r.ks : 1), hgt = 1.78 * (P_SZ[o.type] || 1) * sz, sc = hgt / it.h;
   var yaw = FACE[pp.face] != null ? FACE[pp.face] : 0; if (c.flip) yaw = -yaw;
+  if (r.kr) yaw += r.kr * Math.PI / 180; // Pro keyframe rotation turns the 3D person around its vertical axis
   var ex = cur.ex;
   it.holder.position.set(P.x, 0, P.z); it.holder.rotation.set(0, yaw, 0); it.holder.scale.setScalar(sc);
   it.root.position.y = ex.fly ? 1.1 : 0; // the swim clip is already face-down: lifted, it reads as flying
@@ -919,7 +941,7 @@ function chars(ctx, W, H, t) {
     chL.sun.position.set(cx + 4, 9, cz + 6); chL.sun.target.position.set(cx, 0, cz); chL.sun.target.updateMatrixWorld();
     catcher.position.set(cx, 0.001, cz);
     if (cv.width !== w || cv.height !== h) R.setSize(w, h, false);
-    setCam(asp);
+    setCam(asp); proLights(charScene);
     FXL = []; cs.forEach(function (c) { var it = INST.get(c); if (it && it.holder.visible) collectFx(it); });
     R.render(charScene, cam);
     if (window.__mm3dProbe) { window.__mm3dProbeLive = 1; cs.forEach(function (c) { var it = INST.get(c); if (it) { it.pr = null; it.pr = probe(c); } }); window.__mm3dProbeLive = 0; }
