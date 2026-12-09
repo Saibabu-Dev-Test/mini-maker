@@ -201,6 +201,10 @@ body.mm-rdy-open { overflow: hidden; }
       /* phones held sideways: preview on the left stays put, tools scroll on the right */
       body.x-auto .x-sticky { box-shadow: none; }
       .x-ebox input[type="text"] { background: #e5e5ea; color: #000; min-height: 30px; padding: 4px 8px; border-radius: 9px; width: 150px; }
+          .x-v3 { flex-wrap: wrap; gap: 6px; align-items: center; }
+      .x-v3opts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; width: 100%; }
+      .x-v3opts[hidden] { display: none; }
+      .x-v3opts input[type=range] { width: 90px; }
     </style>
   <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#111111"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>html,body{overscroll-behavior:none;overscroll-behavior-y:none}</style></head>
   <body>
@@ -232,7 +236,7 @@ body.mm-rdy-open { overflow: hidden; }
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v47</p>
+        <p class="x-note" id="appver">Mini Maker v48</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -249,10 +253,23 @@ body.mm-rdy-open { overflow: hidden; }
           <input id="scrub" type="range" min="0" max="0" step="0.01" value="0" aria-label="Scrubber" />
           <span class="x-time" id="clock">0:00 / 0:00</span>
         </div>
+
       </div>
       </div>
 
       <div class="x-right">
+        <div class="x-row x-v3" id="v3row">
+        <span class="x-pill" style="font-size:13px">View</span>
+        <button class="x-btn x-btn--small" id="v3_2d" type="button" aria-pressed="true">2D</button>
+        <button class="x-btn x-btn--small" id="v3_3d" type="button" aria-pressed="false">3D</button>
+        <span class="x-v3opts" id="v3opts" hidden>
+          <label class="x-lab">Camera <select id="v3ang" aria-label="3D camera angle"><option value="front">Front</option><option value="tql">Left 3/4</option><option value="tqr">Right 3/4</option><option value="side">Side</option><option value="high">High</option><option value="top">Top</option><option value="low">Low</option></select></label>
+          <label class="x-lab">Zoom <input type="range" id="v3zoom" min="0.5" max="2.5" step="0.05" value="1" aria-label="3D camera zoom" /></label>
+          <label class="x-lab">Height <input type="range" id="v3h" min="-1" max="4" step="0.1" value="0" aria-label="3D camera height" /></label>
+          <label class="x-lab">Set <select id="v3env" aria-label="3D background for blank scenes"><option value="park">Park</option><option value="road">Road</option><option value="room">Room</option><option value="studio">Studio</option><option value="none">None (2D colour)</option></select></label>
+          <button class="x-btn x-btn--small" id="v3reset" type="button">Reset camera</button>
+        </span>
+      </div>
       <div class="x-row">
         <label class="x-btn x-file" for="file">+ Add Video<input id="file" type="file" accept="video/*,image/*" multiple aria-label="Add videos" /></label>
         <button class="x-btn" id="blank" type="button">+ Blank Scene</button>
@@ -945,12 +962,15 @@ fade out last 3 seconds
         function render(ctx, W, H, t) {
           if (work.width !== W || work.height !== H) { work.width = W; work.height = H; }
           drawSource(wctx, W, H, t);
+          var use3 = !!(window.HS3D && window.HS3D.ready());
+          if (use3 && clips.length) { try { window.HS3D.bg(wctx, W, H, t, clips[locate(t).i]); } catch (e) { window.HS3D.err(e); } }
           var i, f, r, sh = null;
           for (i = chars.length - 1; i >= 0; i--) if (t >= chars[i].a && t <= chars[i].b && chars[i].shot && chars[i].shot !== "wide") { sh = charAt(chars[i], t, W, H).shot; if (sh) break; }
           ctx.save();
           if (sh) { var sz = sh.z, stx = Math.min(0, Math.max(W - W * sz, W / 2 - sh.fx * sz)), sty = Math.min(0, Math.max(H - H * sz, H / 2 - sh.fy * sz)); ctx.translate(stx, sty); ctx.scale(sz, sz); }
           applyGrade(ctx, W, H, gradeAt(t));
           if (window.HSskyBack) try { window.HSskyBack(ctx, W, H, t); } catch (e) {}
+          if (use3 && clips.length) { try { window.HS3D.set(ctx, W, H, t, clips[locate(t).i]); } catch (e) { window.HS3D.err(e); } }
           if (window.objs && typeof window.drawObj === "function") for (i = 0; i < window.objs.length; i++) { var ob = window.objs[i]; if (ob.layer !== "front" && t >= ob.a && t < ob.b) window.drawObj(ctx, W, H, ob, t); }
           for (i = 0; i < S.fx.length; i++) {
             f = S.fx[i];
@@ -960,7 +980,8 @@ fade out last 3 seconds
           }
           for (i = 0; i < S.anims.length; i++) drawAnim(ctx, W, H, S.anims[i], t);
           // every character on screen at t is drawn, each with its own size, place, flip and opacity
-          var cord = window.HSorder ? window.HSorder(t, W, H) : chars;
+          if (use3) { try { window.HS3D.chars(ctx, W, H, t); } catch (e) { use3 = false; window.HS3D.err(e); } }
+          var cord = use3 ? [] : window.HSorder ? window.HSorder(t, W, H) : chars;
           for (i = 0; i < cord.length; i++) if (t >= cord[i].a && t <= cord[i].b) {
             var chr = cord[i], cs = charAt(chr, t, W, H);
             ctx.save();
@@ -3233,7 +3254,8 @@ fade out last 3 seconds
             music: S.music.map(plain),
             sky: S.sky ? JSON.parse(JSON.stringify(S.sky)) : null,
             slo: S.slo ? JSON.parse(JSON.stringify(S.slo)) : null,
-            sfx: S.sfx ? JSON.parse(JSON.stringify(S.sfx)) : null
+            sfx: S.sfx ? JSON.parse(JSON.stringify(S.sfx)) : null,
+            v3: S.v3 ? JSON.parse(JSON.stringify(S.v3)) : null
           };
         }
         function fileName() { return (($("pjname").value || "my-movie").trim().replace(/[^\w\- ]+/g, "").replace(/\s+/g, "-") || "my-movie") + ".hsp.json"; }
@@ -3299,6 +3321,8 @@ fade out last 3 seconds
           S.sky = d.sky && typeof d.sky === "object" ? JSON.parse(JSON.stringify(d.sky)) : window.HSskyDef ? window.HSskyDef() : S.sky;
           S.slo = d.slo && typeof d.slo === "object" ? JSON.parse(JSON.stringify(d.slo)) : null;
           S.sfx = d.sfx && typeof d.sfx === "object" ? JSON.parse(JSON.stringify(d.sfx)) : null;
+          S.v3 = d.v3 && typeof d.v3 === "object" ? JSON.parse(JSON.stringify(d.v3)) : null;
+          if (window.HS3D) try { window.HS3D.sync(); } catch (e) {}
           S.fx = (d.fx || []).map(function (f) { var o = JSON.parse(JSON.stringify(f)); o.id = S.seq++; return o; });
           h.listFx();
           S.anims = (d.anims || []).map(function (a) { return { id: S.seq++, type: a.type, a: a.a, b: a.b, cx: a.cx, cy: a.cy, pw: a.pw, ph: a.ph, strokes: a.strokes || [], img: animImg(a) }; });
@@ -8542,5 +8566,54 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
         window.addEventListener("resize", function () { unpin(); pinCheck(); });
       })();
     </script>
+<script>
+  /* 3D mode: 2D / 3D switch, camera and set; three.js + models load only when 3D is chosen (3d/mm3d.js) */
+  (function () {
+    var $ = function (id) { return document.getElementById(id); };
+    var mod = null, loading = null, errs = 0;
+    var ASSETS = ["3d/mm3d.js", "3d/three.module.min.js", "3d/GLTFLoader.min.js", "3d/BufferGeometryUtils.min.js", "3d/SkeletonUtils.min.js", "3d/meshopt_decoder.module.js", "3d/body_m.glb", "3d/body_f.glb", "3d/anims.glb"];
+    function S() { return window.HS && window.HS.S; }
+    function toast(m) { try { window.HS.toast(m); } catch (e) {} }
+    function st() { var s = S(); if (!s) return null; if (!s.v3) s.v3 = { on: false, env: "park", cam: { angle: "front", zoom: 1, height: 0 } }; if (!s.v3.cam) s.v3.cam = { angle: "front", zoom: 1, height: 0 }; return s.v3; }
+    function on() { var s = S(); return !!(s && s.v3 && s.v3.on); }
+    function redraw() { try { if (mod) mod.invalidate(); window.HS.drawNow(); } catch (e) {} }
+    function precache() { try { if (window.caches) caches.keys().then(function (k) { var c = k.filter(function (n) { return /^mm-v/.test(n); }).sort().pop(); if (c) caches.open(c).then(function (cc) { ASSETS.forEach(function (u) { cc.match(u).then(function (r) { if (!r) cc.add(u).catch(function () {}); }); }); }); }); } catch (e) {} }
+    function load() {
+      if (mod) return Promise.resolve(mod);
+      if (loading) return loading;
+      toast("Loading 3D people…");
+      var imp; try { imp = new Function("u", "return import(u)"); } catch (e) { toast("3D isn't supported on this browser"); return Promise.reject(e); }
+      loading = imp(new URL("3d/mm3d.js", location.href).href).then(function (m) { return m.init().then(function () { mod = m; precache(); ui(); redraw(); if (on()) toast("3D ready"); return m; }); })
+        .catch(function (e) { loading = null; toast("3D couldn't load: " + ((e && e.message) || e)); if (window.console) console.error(e); throw e; });
+      return loading;
+    }
+    function ui() {
+      var v = st(), o = on();
+      if (!v) return;
+      $("v3_2d").setAttribute("aria-pressed", String(!o)); $("v3_3d").setAttribute("aria-pressed", String(o));
+      $("v3opts").hidden = !o;
+      $("v3ang").value = v.cam.angle || "front"; $("v3zoom").value = v.cam.zoom || 1; $("v3h").value = v.cam.height || 0; $("v3env").value = v.env || "park";
+      $("v3_3d").textContent = o && !mod ? "3D …" : "3D";
+    }
+    function setOn(x) { var v = st(); if (!v) return; v.on = !!x; ui(); if (x) load().then(redraw, function () {}); redraw(); }
+    $("v3_2d").addEventListener("click", function () { setOn(false); });
+    $("v3_3d").addEventListener("click", function () { setOn(true); });
+    $("v3ang").addEventListener("change", function () { st().cam.angle = this.value; redraw(); });
+    $("v3zoom").addEventListener("input", function () { st().cam.zoom = +this.value; redraw(); });
+    $("v3h").addEventListener("input", function () { st().cam.height = +this.value; redraw(); });
+    $("v3env").addEventListener("change", function () { st().env = this.value; redraw(); });
+    $("v3reset").addEventListener("click", function () { st().cam = { angle: "front", zoom: 1, height: 0 }; ui(); redraw(); });
+    window.HS3D = {
+      on: on, ready: function () { return !!mod && on(); }, load: load,
+      chars: function (ctx, W, H, t) { mod.chars(ctx, W, H, t); },
+      bg: function (ctx, W, H, t, clip) { return mod.bg(ctx, W, H, t, clip); },
+      set: function (ctx, W, H, t, clip) { return mod.set(ctx, W, H, t, clip); },
+      err: function (e) { if (errs++ < 5 && window.console) console.error("3D:", e); },
+      sync: function () { ui(); if (on()) load().then(redraw, function () {}); else redraw(); },
+      mod: function () { return mod; }
+    };
+    (function wait() { if (!window.HS) { setTimeout(wait, 100); return; } ui(); if (on()) load().catch(function () {}); })();
+  })();
+  </script>
 <script>if("serviceWorker" in navigator&&location.protocol==="https:"){navigator.serviceWorker.register("sw.js").catch(function(){});}var mmDP;window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();mmDP=e;var b=document.createElement("button");b.textContent="Install app";b.style.cssText="position:fixed;right:12px;bottom:12px;z-index:99999;background:#fff;color:#000;border:0;border-radius:12px;padding:10px 16px;font:600 15px system-ui";b.onclick=function(){mmDP.prompt();mmDP.userChoice.finally(function(){b.remove();});};document.body.appendChild(b);});</script><script>(function(){var b=document.getElementById("appshare");if(!b)return;var u="https://saibabu-dev-test.github.io/mini-maker/";b.addEventListener("click",function(){if(navigator.share){navigator.share({title:"Mini Maker",text:"Mini Maker animation app",url:u}).catch(function(){});}else if(navigator.clipboard){navigator.clipboard.writeText(u).then(function(){alert("Link copied");});}else{prompt("Copy link",u);}});})();</script></body>
 </html>

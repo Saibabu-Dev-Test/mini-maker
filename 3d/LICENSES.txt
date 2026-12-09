@@ -1,0 +1,10 @@
+Mini Maker 3D mode - third-party files
+
+three.js r170 (three.module.min.js, GLTFLoader, BufferGeometryUtils, SkeletonUtils, meshopt_decoder)
+  MIT License, Copyright 2010-2024 three.js authors - https://github.com/mrdoob/three.js/blob/dev/LICENSE
+
+body_m.glb, body_f.glb - built from Quaternius "Universal Base Characters" (Standard), incl. hairstyles
+  CC0 1.0 - https://quaternius.itch.io/universal-base-characters
+anims.glb - built from Quaternius "Universal Animation Library" (Standard) and "Universal Animation Library 2" (Standard)
+  CC0 1.0 - https://opengameart.org/content/universal-animation-library , https://quaternius.com/packs/universalanimationlibrary2.html
+  UAL1 clips were retargeted from its Rigify (DEF-*) rig onto the UE-style rig the base characters use (tools/retarget.mjs).

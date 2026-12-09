@@ -1,0 +1,507 @@
+/* Mini Maker 3D mode (phase 1).
+   three.js renders rigged CC0 Quaternius humans into an offscreen WebGL canvas that index.html composites onto the
+   2D preview/export canvas. Everything is a pure function of timeline time t, so seek, scrub and export match.
+   Assets: Quaternius Universal Base Characters + Universal Animation Library 1 & 2 (CC0). three.js (MIT). */
+import * as THREE from "./three.module.min.js";
+import { GLTFLoader } from "./GLTFLoader.min.js";
+import { clone as skClone } from "./SkeletonUtils.min.js";
+import { MeshoptDecoder } from "./meshopt_decoder.module.js";
+
+var BASE = new URL(".", import.meta.url).href;
+var MOBILE = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || "");
+var CAP_H = MOBILE ? 540 : 720;          // internal WebGL height cap (upscaled when exporting bigger)
+var SHADOW = MOBILE ? 512 : 1024;
+var REF = { y: 1.27, d: 3.88, fov: 40 }; // reference camera: an adult (1.78 m) at the 2D default spot is ~62% of frame height
+var P_SZ = { baby: 0.45, boy: 0.72, girl: 0.72, man: 1, woman: 0.94, oldman: 0.95, oldwoman: 0.9 };
+var FEM = { girl: 1, woman: 1, oldwoman: 1 };
+
+/* ---------- renderer ---------- */
+var cv = document.createElement("canvas");
+var R = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: !MOBILE, preserveDrawingBuffer: true, powerPreference: "default" });
+R.setPixelRatio(1);
+R.outputColorSpace = THREE.SRGBColorSpace;
+R.shadowMap.enabled = true;
+R.shadowMap.type = THREE.PCFShadowMap;
+R.setClearColor(0x000000, 0);
+
+var cam = new THREE.PerspectiveCamera(REF.fov, 16 / 9, 0.1, 200);
+var refCam = new THREE.PerspectiveCamera(REF.fov, 16 / 9, 0.1, 200);
+var ray = new THREE.Raycaster(), GROUND = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+function lights(scene, sun) {
+  var hemi = new THREE.HemisphereLight(0xdfefff, 0x6b5a45, 1.25); scene.add(hemi);
+  var d = new THREE.DirectionalLight(0xfff3e0, 2.1); d.position.set(4, 9, 6); scene.add(d); scene.add(d.target);
+  if (sun) {
+    d.castShadow = true; d.shadow.mapSize.set(SHADOW, SHADOW);
+    var sc = d.shadow.camera; sc.left = -7; sc.right = 7; sc.top = 7; sc.bottom = -7; sc.near = 0.5; sc.far = 30;
+    d.shadow.bias = -0.0008; d.shadow.normalBias = 0.02;
+  }
+  return { hemi: hemi, sun: d };
+}
+var envScene = new THREE.Scene(), charScene = new THREE.Scene();
+var envL = lights(envScene, false), chL = lights(charScene, true);
+var catcher = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.ShadowMaterial({ opacity: 0.32 }));
+catcher.rotation.x = -Math.PI / 2; catcher.receiveShadow = true; charScene.add(catcher);
+var seatMat = new THREE.MeshStandardMaterial({ color: 0x8a5a3a, roughness: 0.8 });
+
+/* ---------- assets ---------- */
+var loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+function load(f) { return new Promise(function (ok, no) { loader.load(BASE + f, ok, undefined, no); }); }
+var BODY = {}, CLIPS = {}, MANN_PELVIS = 0.9167;
+
+// per-vertex body regions from the skin weights: head, torso, upper arm, lower arm | hand, hips+thigh, calf, foot
+var GROUP = function (n) {
+  if (/^(Head|neck_01)$/.test(n)) return 0;
+  if (/^(spine_0\d|clavicle_)/.test(n)) return 1;
+  if (/^upperarm_/.test(n)) return 2;
+  if (/^lowerarm_/.test(n)) return 3;
+  if (/^(hand_|index_|middle_|pinky_|ring_|thumb_)/.test(n)) return 4;
+  if (/^(pelvis|thigh_|root)/.test(n)) return 5;
+  if (/^calf_/.test(n)) return 6;
+  if (/^(foot_|ball_)/.test(n)) return 7;
+  return 1;
+};
+function addRegions(mesh) {
+  var g = mesh.geometry; if (g.getAttribute("rgA")) return;
+  var si = g.getAttribute("skinIndex"), sw = g.getAttribute("skinWeight"), n = si.count, A = new Float32Array(n * 4), B = new Float32Array(n * 4);
+  var bones = mesh.skeleton.bones, gm = bones.map(function (b) { return GROUP(b.name); });
+  for (var i = 0; i < n; i++) for (var k = 0; k < 4; k++) {
+    var w = sw.getComponent(i, k); if (!w) continue; var gi = gm[si.getComponent(i, k)];
+    if (gi < 4) A[i * 4 + gi] += w; else B[i * 4 + gi - 4] += w;
+  }
+  g.setAttribute("rgA", new THREE.BufferAttribute(A, 4)); g.setAttribute("rgB", new THREE.BufferAttribute(B, 4));
+}
+// body material: skin re-tinted to the character's skin colour, clothes painted per region (keeps a little texture shading)
+function bodyMat(src) {
+  var m = new THREE.MeshStandardMaterial({ map: src.map, roughness: 0.82, metalness: 0 });
+  var U = { uSkin: { value: new THREE.Color(1, 1, 1) }, uRef: { value: new THREE.Vector3(0.37, 0.17, 0.08) },
+    uG: { value: [0, 1, 2, 3, 4, 5, 6, 7].map(function () { return new THREE.Vector4(1, 1, 1, 0); }) }, uEmo: { value: new THREE.Vector4(1, 1, 1, 0) } };
+  m.userData.U = U;
+  m.onBeforeCompile = function (sh) {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 rgA; attribute vec4 rgB; varying vec4 vA; varying vec4 vB;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvA = rgA; vB = rgB;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uSkin; uniform vec3 uRef; uniform vec4 uG[8]; uniform vec4 uEmo; varying vec4 vA; varying vec4 vB;")
+      .replace("#include <map_fragment>", [
+        "#include <map_fragment>",
+        "vec3 tx = diffuseColor.rgb; float tl = dot(tx, vec3(0.2126,0.7152,0.0722)); float rl = dot(uRef, vec3(0.2126,0.7152,0.0722));",
+        "vec3 sk = uSkin * clamp(tx / uRef, 0.35, 1.8);",
+        "float w[8]; w[0]=vA.x; w[1]=vA.y; w[2]=vA.z; w[3]=vA.w; w[4]=vB.x; w[5]=vB.y; w[6]=vB.z; w[7]=vB.w; float ws = 0.0;",
+        "for (int i = 0; i < 8; i++) { w[i] = pow(w[i] + 0.02, 6.0); ws += w[i]; } for (int i = 0; i < 8; i++) w[i] /= ws;",
+        "float ca = 0.0; vec3 cc = vec3(0.0);",
+        "for (int i = 0; i < 8; i++) { ca += w[i] * uG[i].a; cc += w[i] * uG[i].a * uG[i].rgb; }",
+        "cc /= max(ca, 1e-3); vec3 cl = cc * clamp(0.9 + 0.9 * (tl - rl), 0.65, 1.15);",
+        "diffuseColor.rgb = mix(sk, cl, clamp(ca, 0.0, 1.0));",
+        "diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * uEmo.rgb, uEmo.a * w[0]);"
+      ].join("\n"));
+  };
+  m.customProgramCacheKey = function () { return "mm3d-body"; };
+  return m;
+}
+function hairMat(src) {
+  var m = new THREE.MeshStandardMaterial({ map: src.map, roughness: 0.7, metalness: 0, alphaTest: src.alphaTest || 0, transparent: false, side: src.side });
+  var U = { uHair: { value: new THREE.Color(0.1, 0.1, 0.1) } }; m.userData.U = U;
+  m.onBeforeCompile = function (sh) {
+    Object.assign(sh.uniforms, U);
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uHair;")
+      .replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.rgb = uHair * clamp(diffuseColor.rgb / 0.27, 0.3, 2.2);");
+  };
+  m.customProgramCacheKey = function () { return "mm3d-hair"; };
+  return m;
+}
+
+var ready = null;
+function init() {
+  if (ready) return ready;
+  ready = Promise.all([load("body_m.glb"), load("body_f.glb"), load("anims.glb")]).then(function (r) {
+    var an = r[2];
+    an.scene.traverse(function (o) { if (o.name === "pelvis") MANN_PELVIS = o.position.length(); });
+    [["m", r[0]], ["f", r[1]]].forEach(function (p) {
+      var g = p[1], pel = null, top = 0;
+      g.scene.traverse(function (o) {
+        if (o.name === "pelvis" && o.isBone) pel = o;
+        if (o.isSkinnedMesh) { o.frustumCulled = false; o.castShadow = true; if (/Superhero|Retopology/.test(o.name) || /Superhero/.test(o.material.name)) addRegions(o); }
+      });
+      g.scene.updateMatrixWorld(true);
+      var box = new THREE.Box3().setFromObject(g.scene); top = box.max.y;
+      var k = pel ? pel.position.length() / MANN_PELVIS : 1;
+      CLIPS[p[0]] = {};
+      an.animations.forEach(function (c) {
+        var cc = c.clone();
+        cc.tracks.forEach(function (t) { if (/^(pelvis|root)\.position$/.test(t.name) && t.name.indexOf("pelvis") === 0) for (var i = 0; i < t.values.length; i++) t.values[i] *= k; });
+        CLIPS[p[0]][c.name] = cc;
+      });
+      BODY[p[0]] = { gltf: g, h: top };
+    });
+    return true;
+  });
+  return ready;
+}
+
+/* ---------- character instances ---------- */
+var INST = new Map();
+function hexC(h, d) { var c = new THREE.Color(); try { c.set(h || d); } catch (e) { c.set(d); } return c; }
+function hairFor(o, fem) {
+  var h = o.hair || "short";
+  if (h === "bald") return null;
+  if (fem) return h === "long" ? "Hair_Long" : h === "ponytail" || h === "curly" ? "Hair_Buns" : "Hair_BuzzedFemale";
+  return h === "long" ? "Hair_SimpleParted" : h === "curly" ? "Hair_Buzzed" : "Hair_SimpleParted";
+}
+function make(c) {
+  var o = c.o || {}, fem = !!FEM[o.type], key = (fem ? "f" : "m");
+  var B = BODY[key], root = skClone(B.gltf.scene), bones = {}, mats = { body: [], hair: [] }, meshes = [];
+  root.traverse(function (x) {
+    if (x.isBone) bones[x.name] = x;
+    if (x.isSkinnedMesh) {
+      x.frustumCulled = false; x.castShadow = true; meshes.push(x);
+      var nm = x.material.name || "";
+      if (x.geometry.getAttribute("rgA")) { x.material = bodyMat(x.material); mats.body.push(x.material); }
+      else if (/Hair/.test(nm)) { x.material = hairMat(x.material); mats.hair.push(x.material); }
+      else x.material = x.material.clone();
+    }
+  });
+  var holder = new THREE.Group(); holder.add(root);
+  var seat = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1, 0.34), seatMat); seat.castShadow = true; seat.visible = false;
+  var rest = {}; Object.keys(bones).forEach(function (k) { rest[k] = bones[k].quaternion.clone(); });
+  var it = { rest: rest, key: key, holder: holder, root: root, bones: bones, mats: mats, meshes: meshes, mixer: new THREE.AnimationMixer(root), acts: {}, on: {}, seat: seat, h: B.h, look: "" };
+  return it;
+}
+function inst(c) {
+  var o = c.o || {}, key = FEM[o.type] ? "f" : "m", it = INST.get(c);
+  if (!it || it.key !== key) { if (it) drop(c); it = make(c); INST.set(c, it); charScene.add(it.holder); charScene.add(it.seat); }
+  return it;
+}
+function drop(c) { var it = INST.get(c); if (!it) return; charScene.remove(it.holder); charScene.remove(it.seat); it.mixer.stopAllAction(); INST.delete(c); }
+function dress(it, c) {
+  var o = c.o || {}, sig = JSON.stringify(o) + "|" + (c.op == null ? 1 : c.op); if (sig === it.look) return; it.look = sig;
+  var fem = it.key === "f", old = o.type === "oldman" || o.type === "oldwoman";
+  var skin = hexC(o.skin, "#e8b98f"), top = hexC(o.topCol, "#1e88e5"), bot = hexC(o.botCol, "#fafafa");
+  var shoe = o.shoes === "formal" ? hexC("#2a1d15") : o.shoes === "sandals" ? hexC("#7a4a2a") : hexC("#eeeeee");
+  var T = o.top || "tshirt", Bt = o.bottom || "pants", long = T === "shirt" || T === "kurta" || T === "saree";
+  var G = [[skin, 0], [top, 1], [top, 1], [top, long ? 1 : 0], [skin, 0], [bot, 1], [bot, Bt === "pants" || Bt === "dhoti" ? 1 : 0], [shoe, o.shoes === "sandals" ? 0.55 : 1]];
+  if (T === "dress" || T === "saree") { G[5] = [top, 1]; G[6] = [top, T === "saree" ? 1 : 0]; G[3] = [top, T === "saree" ? 0 : 0]; }
+  if (T === "kurta") { G[5] = [top, 1]; }
+  if (Bt === "skirt" && T !== "dress" && T !== "saree") G[6] = [skin, 0];
+  if (Bt === "dhoti") { G[6] = [bot, 1]; }
+  var op = c.op == null ? 1 : Math.max(0, Math.min(1, +c.op));
+  it.mats.body.forEach(function (m) {
+    var U = m.userData.U; U.uSkin.value.copy(skin);
+    G.forEach(function (g, i) { U.uG.value[i].set(g[0].r, g[0].g, g[0].b, g[1]); });
+    m.transparent = op < 1; m.opacity = op; m.depthWrite = op >= 1;
+  });
+  var hc = hexC(old ? "#c8c8c8" : o.hairCol, "#1b1b1b");
+  it.mats.hair.forEach(function (m) { m.userData.U.uHair.value.copy(hc); m.transparent = op < 1; m.opacity = op; });
+  var hair = hairFor(o, fem);
+  it.meshes.forEach(function (x) {
+    if (/^Hair_/.test(x.name)) x.visible = x.name === hair || (x.name === "Hair_Beard" && !!(o.beard || o.mustache));
+    if (x.material && x.material.opacity !== undefined && !it.mats.body.includes(x.material) && !it.mats.hair.includes(x.material)) { x.material.transparent = op < 1; x.material.opacity = op; }
+  });
+}
+
+/* ---------- actions → clips (+ procedural layers) ---------- */
+// each entry: list of [clip, seconds-or-null(loop)] played in order; loop:true repeats the whole sequence
+var Q = function (seq, opt) { return Object.assign({ seq: seq }, opt || {}); };
+var ACT = {
+  Idle: Q([["Idle_Loop"]]), Stand: Q([["Sitting_Exit", 1.03], ["Idle_Loop"]], { seatTill: 0.55 }), "Stand up": null,
+  Walk: Q([["Walk_Loop"]], { rate: 1.15 }), Run: Q([["Jog_Fwd_Loop"]]),
+  Jump: Q([["Jump_Start", 0.42, 0], ["Jump_Loop", 0.3, 0], ["Jump_Land", 0.75, 0]], { loop: true, jump: true }),
+  Dance: Q([["Dance_Loop"]]),
+  Sit: Q([["Sitting_Idle_Loop"]], { seat: 1 }), "Sit down": Q([["Sitting_Enter", 1.3], ["Sitting_Idle_Loop"]], { seatFrom: 0.5 }),
+  Wave: Q([["Idle_Loop"]], { proc: "wave" }), Hi: Q([["Idle_Loop"]], { proc: "wave" }),
+  Clap: Q([["Idle_Loop"]], { proc: "clap" }), Point: Q([["Idle_Loop"]], { proc: "point" }),
+  Nod: Q([["Yes"]]), "Shake head": Q([["Idle_No_Loop"]]),
+  "Pick up": Q([["PickUp_Table", 0.83], ["Idle_Loop"]]), "Phone call": Q([["Idle_TalkingPhone_Loop"]]),
+  Think: Q([["Idle_Loop"]], { proc: "think" }), "Shake hands": Q([["Idle_Loop"]], { proc: "shake" }),
+  Fly: Q([["Swim_Fwd_Loop"]], { fly: true }),
+  "Collide & fall": Q([["Hit_Chest", 0.33], ["Death01", 2.4]]), Fall: Q([["Death01", 2.4]]),
+  Laugh: Q([["Idle_Talking_Loop"]], { proc: "laugh" }), Cry: Q([["Idle_Loop"]], { proc: "cry" }),
+  "Angry stomp": Q([["Idle_FoldArms_Loop"]], { proc: "stomp" }), Surprised: Q([["Idle_Loop"]], { proc: "surprised" }),
+  Shy: Q([["Idle_Loop"]], { proc: "shy" }), Scared: Q([["Crouch_Idle_Loop"]], { proc: "scared" }),
+  Celebrate: Q([["Idle_Loop"]], { proc: "celebrate" }),
+  Punch: Q([["Punch_Jab", 0.87], ["Punch_Cross", 1.0]], { loop: true }), "Punch R": Q([["Punch_Cross", 1.0]], { loop: true }), "Punch L": Q([["Punch_Jab", 0.87]], { loop: true }),
+  Kick: Q([["Idle_Shield_Loop"]], { proc: "kick" }), Block: Q([["Idle_Shield_Loop"]]), Dodge: Q([["Roll", 1.47], ["Idle_Loop"]]),
+  Hit: Q([["Hit_Chest", 0.33], ["Idle_Loop"]]), "Hit reaction": null, Knockback: Q([["Hit_Knockback", 0.83], ["Idle_Loop"]]),
+  "Fall down": Q([["Death01", 2.4]]), "Get up": Q([["LayToIdle", 1.53], ["Idle_Loop"]]),
+  Fight: Q([["Punch_Jab", 0.87], ["Punch_Cross", 1.0], ["Melee_Hook", 0.47], ["Idle_Shield_Loop", 0.6]], { loop: true })
+};
+ACT["Stand up"] = ACT.Stand; ACT["Hit reaction"] = ACT.Hit;
+var APPROX = ["Wave/Hi", "Clap", "Point", "Think", "Shake hands", "Laugh", "Cry", "Surprised", "Shy", "Celebrate", "Kick", "Angry stomp", "Scared", "Pick up", "Dodge", "Jump", "Fly"];
+
+function clipDur(g, n) { var c = CLIPS[g][n]; return c ? c.duration : 1; }
+// which clip(s) and times for action name at local time u (seconds); returns [[clip, time, weight]], extra
+function sample(g, name, u, rate) {
+  var A = ACT[name] || ACT.Idle, s = A.seq, i, d, tot = 0, ex = { lift: 0, seat: 0 };
+  u = Math.max(0, u) * (rate || 1) * (A.rate || 1);
+  if (A.loop) { for (i = 0; i < s.length; i++) tot += s[i][1]; u = u % tot; }
+  var acc = 0;
+  for (i = 0; i < s.length; i++) {
+    d = s[i][1];
+    if (d == null || u < acc + d || i === s.length - 1) {
+      var lu = u - acc, cd = clipDur(g, s[i][0]), tm;
+      if (A.jump) { var st = s[i][2] || 0, span = Math.min(cd - st, d); tm = st + Math.min(span, lu / d * span); }
+      else if (d == null) tm = lu % cd; else tm = Math.min(lu, cd);
+      if (A.jump && i === 1) ex.lift = Math.sin(Math.PI * Math.min(1, lu / d)) * 0.12;
+      if (A.seat) ex.seat = 1;
+      if (A.seatFrom != null) ex.seat = u > A.seatFrom ? 1 : 0;
+      if (A.seatTill != null) ex.seat = u < A.seatTill ? 1 : 0;
+      if (A.fly) ex.fly = 1;
+      return { list: [[s[i][0], Math.min(tm, cd - 1e-4)]], ex: ex, proc: A.proc };
+    }
+    acc += d;
+  }
+  return { list: [["Idle_Loop", 0]], ex: ex };
+}
+
+/* ---------- procedural layers (aim a bone at a direction given in the character's own space) ---------- */
+var _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _p = new THREE.Vector3();
+function aim(it, bn, cn, dir, w) {
+  var b = it.bones[bn], ch = it.bones[cn]; if (!b || !ch || w <= 0) return;
+  b.updateWorldMatrix(true, true);
+  var a = b.getWorldPosition(_p), cur = ch.getWorldPosition(_v).sub(a).normalize();
+  var tgt = _w.copy(dir).normalize().applyQuaternion(it.holder.quaternion);
+  _q.setFromUnitVectors(cur, tgt); _q2.identity().slerp(_q, w);
+  b.getWorldQuaternion(_q3); _q3.premultiply(_q2);
+  b.parent.getWorldQuaternion(_q); b.quaternion.copy(_q.invert().multiply(_q3));
+  b.updateWorldMatrix(false, true);
+}
+function turn(it, bn, axis, ang) {
+  var b = it.bones[bn]; if (!b || !ang) return;
+  b.updateWorldMatrix(true, false);
+  var ax = _w.copy(axis).applyQuaternion(it.holder.quaternion).normalize();
+  _q2.setFromAxisAngle(ax, ang); b.getWorldQuaternion(_q3); _q3.premultiply(_q2);
+  b.parent.getWorldQuaternion(_q); b.quaternion.copy(_q.invert().multiply(_q3)); b.updateWorldMatrix(false, true);
+}
+var V = function (x, y, z) { return new THREE.Vector3(x, y, z); }, X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1);
+// character space: +z forward, +x the character's left, +y up
+function arm(it, side, up, lo, w) { var s = side === "l" ? 1 : -1; aim(it, "upperarm_" + side, "lowerarm_" + side, V(up[0] * s, up[1], up[2]), w); aim(it, "lowerarm_" + side, "hand_" + side, V(lo[0] * s, lo[1], lo[2]), w); }
+// open a hand (fingers back to the relaxed rest pose); only: limit to one finger name, e.g. index
+function openHand(it, side, w, only) {
+  for (var k in it.bones) if (/^(index|middle|ring|pinky|thumb)_0[123]_/.test(k) && k.slice(-1) === side && (!only || k.indexOf(only) === 0)) {
+    var b = it.bones[k]; b.quaternion.slerp(it.rest[k], w); b.updateMatrixWorld(true);
+  }
+}
+function proc(it, kind, u, w, ex) {
+  var PI = Math.PI, sn = Math.sin;
+  if (kind === "wave" || kind === "shake") openHand(it, "r", w);
+  if (kind === "point") openHand(it, "r", w, "index");
+  if (kind === "clap" || kind === "shy" || kind === "surprised" || kind === "celebrate" || kind === "cry") { openHand(it, "r", w); openHand(it, "l", w); }
+  switch (kind) {
+    case "wave": arm(it, "r", [0.8, 0.6, 0.2], [0.1 + 0.45 * sn(u * PI * 4.4), 1, 0.12], w); break;
+    case "point": arm(it, "r", [0.15, 0.08, 1], [0.08, 0.1, 1], w); break;
+    case "shake": var k = 0.08 * sn(u * PI * 5); arm(it, "r", [0.12, -0.55, 0.8], [0.02, -0.08 + k, 1], w); break;
+    case "clap": var c = 0.35 + 0.5 * Math.abs(sn(u * PI * 3)); arm(it, "l", [0.3, -0.5, 0.8], [-c, 0.25, 0.8], w); arm(it, "r", [0.3, -0.5, 0.8], [-c, 0.25, 0.8], w); break;
+    case "think": arm(it, "r", [0.25, -0.65, 0.55], [-0.25, 0.95, 0.3], w); arm(it, "l", [0.15, -0.8, 0.45], [-0.75, 0.1, 0.5], w * 0.8); turn(it, "Head", X, 0.12 * w); turn(it, "Head", Z, 0.12 * w); break;
+    case "cry": arm(it, "l", [0.25, -0.45, 0.75], [-0.3, 0.9, 0.25], w); arm(it, "r", [0.25, -0.45, 0.75], [-0.3, 0.9, 0.25], w); turn(it, "spine_03", X, (0.25 + 0.04 * sn(u * PI * 7)) * w); turn(it, "Head", X, 0.3 * w); break;
+    case "laugh": arm(it, "l", [0.2, -0.9, 0.35], [-0.7, 0.1, 0.6], w); arm(it, "r", [0.2, -0.9, 0.35], [-0.7, 0.1, 0.6], w); turn(it, "spine_03", X, (-0.12 + 0.07 * Math.abs(sn(u * PI * 6))) * w); turn(it, "Head", X, -0.25 * w); break;
+    case "surprised": var e = Math.min(1, u / 0.25); arm(it, "l", [0.6, 0.55, 0.35], [0.1, 1, 0.25], w * e); arm(it, "r", [0.6, 0.55, 0.35], [0.1, 1, 0.25], w * e); turn(it, "spine_03", X, -0.18 * w * e); turn(it, "Head", X, -0.15 * w * e); break;
+    case "shy": arm(it, "l", [0.1, -1, 0.3], [-0.45, -0.55, 0.6], w); arm(it, "r", [0.1, -1, 0.3], [-0.45, -0.55, 0.6], w); turn(it, "Head", X, 0.35 * w); turn(it, "Head", Y, 0.3 * w); break;
+    case "scared": var tr = 0.03 * sn(u * PI * 22); arm(it, "l", [0.25, -0.15, 0.9], [-0.25, 0.9, 0.35], w); arm(it, "r", [0.25, -0.15, 0.9], [-0.25, 0.9, 0.35], w); turn(it, "spine_03", Y, tr * w); break;
+    case "celebrate": arm(it, "l", [0.5, 0.85, 0.1], [0.3, 1, 0.05], w); arm(it, "r", [0.5, 0.85, 0.1], [0.3, 1, 0.05], w); ex.lift = Math.max(ex.lift, 0.12 * Math.abs(sn(u * PI * 1.6))); break;
+    case "stomp": var p = Math.max(0, sn(u * PI * 3)); aim(it, "thigh_r", "calf_r", V(-0.1, -0.75, 0.6 * p + 0.05), w * p); aim(it, "calf_r", "foot_r", V(-0.05, -1, -0.1 * p), w * p); break;
+    case "kick": var f = (u % 1.1) / 1.1, kk = Math.pow(Math.sin(PI * Math.min(1, f / 0.7)), 2) * (f < 0.7 ? 1 : 0);
+      aim(it, "thigh_r", "calf_r", V(-0.08, -0.15, 1), w * kk); aim(it, "calf_r", "foot_r", V(-0.05, 0.15, 1), w * kk); turn(it, "spine_01", X, -0.2 * kk * w); break;
+  }
+}
+var EMO = { Happy: [1.06, 1.0, 0.97, 0.3, -0.08], Sad: [0.9, 0.93, 1.05, 0.35, 0.3], Angry: [1.35, 0.78, 0.72, 0.55, 0.12], Surprised: [1, 1, 1, 0, -0.18],
+  Crying: [0.92, 0.94, 1.08, 0.4, 0.32], Laughing: [1.08, 0.98, 0.95, 0.3, -0.2], Scared: [0.88, 0.95, 1.05, 0.45, 0.05], Shy: [1.2, 0.88, 0.88, 0.45, 0.25] };
+
+/* ---------- placing ---------- */
+var FACE = { front: 0, right: Math.PI / 2, left: -Math.PI / 2, back: Math.PI, tqr: Math.PI / 4, tql: -Math.PI / 4 };
+function setRef(aspect) { refCam.aspect = aspect; refCam.fov = REF.fov; refCam.position.set(0, REF.y, REF.d); refCam.lookAt(0, REF.y, 0); refCam.updateProjectionMatrix(); refCam.updateMatrixWorld(); }
+function groundAt(nx, ny, out) {
+  // screen fractions → point on the ground through the reference (front) camera; feet above the horizon go far back
+  var yy = Math.min(ny, 0.999), hy = 0.5 + 0.002; if (yy < hy + 0.01) yy = hy + 0.01;
+  ray.setFromCamera({ x: nx * 2 - 1, y: -(yy * 2 - 1) }, refCam);
+  if (!ray.ray.intersectPlane(GROUND, out)) out.set((nx - 0.5) * 5, 0, -40);
+  if (out.z < -40) out.z = -40;
+  return out;
+}
+var CAMS = { front: [0, 0], tql: [-40, 6], tqr: [40, 6], side: [90, 4], high: [0, 28], top: [0, 62], low: [0, -8] };
+function v3() { var S = window.HS && window.HS.S; return (S && S.v3) || {}; }
+function setCam(aspect) {
+  var c = v3().cam || {}, a = CAMS[c.angle] || CAMS.front, z = Math.max(0.3, +c.zoom || 1), h = +c.height || 0;
+  var yaw = a[0] * Math.PI / 180, pit = a[1] * Math.PI / 180, d = REF.d / z, ty = REF.y * (1 - Math.min(0.6, pit / 1.6));
+  cam.aspect = aspect; cam.fov = REF.fov;
+  cam.position.set(Math.sin(yaw) * Math.cos(pit) * d, ty + Math.sin(pit) * d + h, Math.cos(yaw) * Math.cos(pit) * d);
+  cam.lookAt(0, ty, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+}
+
+/* ---------- environments (built from simple geometry) ---------- */
+var env = new THREE.Group(); envScene.add(env); var envKey = "";
+var SKY = { sky: ["#3a7bd5", "#a8d8ff"], sunset: ["#ff5e3a", "#ffb347"], night: ["#060a24", "#1d2a5c"], white: ["#cfd8e3", "#f4f6f8"], black: ["#111", "#2a2a2a"] };
+function M(c, r) { return new THREE.MeshStandardMaterial({ color: c, roughness: r == null ? 0.9 : r }); }
+function box(w, h, d, m, x, y, z, ry) { var o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y + h / 2, z); if (ry) o.rotation.y = ry; env.add(o); return o; }
+function rnd(i, k) { var x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); }
+function buildEnv(kind, bg) {
+  env.clear();
+  var night = bg === "night";
+  envL.hemi.intensity = night ? 0.45 : 1.25; envL.sun.intensity = night ? 0.5 : 2.1; chL.hemi.intensity = envL.hemi.intensity; chL.sun.intensity = envL.sun.intensity;
+  if (kind === "none") return;
+  var gm, plane = function (w, d, m, y) { var p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m); p.rotation.x = -Math.PI / 2; p.position.y = y || 0; env.add(p); return p; };
+  if (kind === "studio") { plane(200, 200, M(night ? "#20263a" : bg === "black" ? "#262626" : "#d9dde3")); return; }
+  if (kind === "park" || kind === "road") {
+    plane(300, 300, M(night ? "#1f3a22" : "#5d9b45"));
+    var trunk = M("#6b4a2b"), leaf = M(night ? "#1d4a26" : "#3f8a3a"), leaf2 = M(night ? "#24502a" : "#5aa548");
+    for (var i = 0; i < 26; i++) {
+      var x = (rnd(i, 1) - 0.5) * 44, z = -7 - rnd(i, 2) * 30; if (kind === "road" && z > -14) z -= 9;
+      var s = 0.8 + rnd(i, 3) * 0.7; box(0.25 * s, 1.6 * s, 0.25 * s, trunk, x, 0, z);
+      var cn = new THREE.Mesh(new THREE.IcosahedronGeometry(1.1 * s, 0), i % 2 ? leaf : leaf2); cn.position.set(x, 2.2 * s, z); env.add(cn);
+    }
+    if (kind === "park") {
+      plane(300, 1.6, M("#c9b48a"), 0.005).position.z = -2.2;
+      var wood = M("#8a5a3a"); box(1.6, 0.08, 0.45, wood, -3.2, 0.42, -3.6); box(0.08, 0.42, 0.4, wood, -3.9, 0, -3.6); box(0.08, 0.42, 0.4, wood, -2.5, 0, -3.6); box(1.6, 0.45, 0.06, wood, -3.2, 0.5, -3.85);
+      for (i = 0; i < 10; i++) { var b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.45 + rnd(i, 5) * 0.3, 0), leaf2); b.position.set((rnd(i, 6) - 0.5) * 24, 0.3, -4.5 - rnd(i, 7) * 3); env.add(b); }
+    } else {
+      plane(300, 7, M("#3b3d42", 0.95), 0.004).position.z = -5.6;
+      plane(300, 4, M("#b9b4aa"), 0.006).position.z = 0;
+      plane(300, 3, M("#b9b4aa"), 0.006).position.z = -10.6;
+      var dash = M("#f2f2f2");
+      for (i = -30; i < 30; i++) plane(1.6, 0.14, dash, 0.008).position.set(i * 3.2, 0.008, -5.6);
+      var cols = ["#c9a27e", "#9aa7b8", "#d9cfc0", "#b07a5a", "#7f8c99"], win = M(night ? "#ffe08a" : "#3a4a5e", 0.4);
+      for (i = 0; i < 16; i++) {
+        var w = 4 + rnd(i, 8) * 4, h = 5 + rnd(i, 9) * 12, bx = -36 + i * 4.8 + rnd(i, 10);
+        box(w, h, 6, M(cols[i % 5]), bx, 0, -16.5);
+        for (var r = 1; r < h / 2.4; r++) for (var q = 0; q < Math.floor(w / 1.6); q++) box(0.7, 1, 0.05, win, bx - w / 2 + 0.8 + q * 1.6, r * 2.4 - 1, -13.47);
+      }
+      var pole = M("#555"), lamp = M(night ? "#fff2b0" : "#ddd", 0.3);
+      for (i = -4; i <= 4; i++) { box(0.1, 3.4, 0.1, pole, i * 6, 0, -1.8); box(0.5, 0.15, 0.25, lamp, i * 6 + 0.2, 3.4, -1.8); }
+    }
+    return;
+  }
+  if (kind === "room") {
+    plane(14, 12, M("#a87b52", 0.75));
+    var wall = M(night ? "#6b6f86" : "#e9e1d3"), wall2 = M(night ? "#5e6278" : "#ddd3c2");
+    box(14, 4, 0.2, wall, 0, 0, -4.5); box(0.2, 4, 12, wall2, -6.5, 0, 0); box(0.2, 4, 12, wall2, 6.5, 0, 0);
+    box(2.4, 1.5, 0.05, M(night ? "#1b2550" : "#9fd3ff", 0.2), 2.6, 1.2, -4.38); box(2.6, 0.1, 0.12, M("#fff"), 2.6, 1.15, -4.35);
+    var sofa = M("#6d5b9e"); box(2.6, 0.45, 0.9, sofa, -2.6, 0, -3.8); box(2.6, 0.55, 0.22, sofa, -2.6, 0.45, -4.2); box(0.25, 0.65, 0.9, sofa, -3.85, 0, -3.8); box(0.25, 0.65, 0.9, sofa, -1.35, 0, -3.8);
+    var tw = M("#7a5232"); box(1.2, 0.06, 0.6, tw, -2.6, 0.42, -2.6); box(0.06, 0.42, 0.06, tw, -3.1, 0, -2.4); box(0.06, 0.42, 0.06, tw, -2.1, 0, -2.4); box(0.06, 0.42, 0.06, tw, -3.1, 0, -2.8); box(0.06, 0.42, 0.06, tw, -2.1, 0, -2.8);
+    box(0.08, 1.5, 0.08, M("#333"), 4.8, 0, -3.9); var sh = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.4, 12, 1, true), M("#f5e6c4")); sh.position.set(4.8, 1.65, -3.9); env.add(sh);
+    var rug = new THREE.Mesh(new THREE.CircleGeometry(1.8, 24), M("#b34d4d")); rug.rotation.x = -Math.PI / 2; rug.position.set(0, 0.006, -1.2); env.add(rug);
+    return;
+  }
+}
+var envCv = document.createElement("canvas"), envCx = envCv.getContext("2d");
+function envDraw(W, H, kind, bg) {
+  var k = [kind, bg, W, H, JSON.stringify(v3().cam || {})].join("|");
+  if (k === envKey) return envCv;
+  if (kind + bg !== envKey.split("|").slice(0, 2).join("")) buildEnv(kind, bg);
+  envKey = k;
+  var s = Math.min(1, CAP_H / H), w = Math.max(2, Math.round(W * s)), h = Math.max(2, Math.round(H * s));
+  if (envCv.width !== w || envCv.height !== h) { envCv.width = w; envCv.height = h; }
+  var st = kind === "room" ? ["#2b2622", "#4a3f36"] : SKY[bg] || SKY.sky;
+  envCx.clearRect(0, 0, w, h);
+  if (kind !== "none") {
+    envScene.fog = kind === "room" ? null : new THREE.Fog(new THREE.Color(st[1]), 25, 110);
+    R.setSize(w, h, false); setCam(W / H); R.shadowMap.enabled = false;
+    R.render(envScene, cam); envCx.drawImage(cv, 0, 0, w, h); R.shadowMap.enabled = true;
+    lastT = -1; // the shared WebGL canvas now holds the set, not the people
+  }
+  return envCv;
+}
+
+/* ---------- per-frame ---------- */
+var lastT = -1, lastAt = 0, lastAsp = 0;
+function stepAt(c, lt) {
+  var st = window.charSteps ? window.charSteps(c) : [{ act: c.act || "Idle", from: 0, to: c.b - c.a }], i;
+  for (i = 0; i < st.length; i++) if (lt >= st[i].from && lt < st[i].to) return { s: st[i], p: st[i - 1] || null };
+  return { s: st[st.length - 1], p: null };
+}
+function pose(it, c, t, W, H) {
+  var o = c.o || {}, r = window.charAt(c, t, W, H), pz = r.pz, pp = r.pp || {}, lt = t - c.a, sp = stepAt(c, lt), s = sp.s || { act: "Idle", from: 0 };
+  var g = it.key, rate = o.type === "oldman" || o.type === "oldwoman" ? 0.85 : 1, act = s.act || "Idle", u = lt - s.from;
+  var cur = sample(g, act, u, rate), list = [], fade = 0.25, w = 1, prev = null;
+  if (sp.p && u < fade && sp.p.act !== act) { w = u / fade; w = w * w * (3 - 2 * w); prev = sample(g, sp.p.act, sp.p.to - sp.p.from + u, rate); }
+  cur.list.forEach(function (x) { list.push([x[0], x[1], w]); });
+  if (prev) prev.list.forEach(function (x) { list.push([x[0], x[1], 1 - w]); });
+  // drive the mixer straight from timeline time (no wall clock)
+  var used = {};
+  list.forEach(function (x) {
+    var clip = CLIPS[g][x[0]]; if (!clip) return;
+    var a = it.acts[x[0]] || (it.acts[x[0]] = it.mixer.clipAction(clip));
+    if (!it.on[x[0]]) { a.reset(); a.play(); it.on[x[0]] = 1; }
+    a.enabled = true; a.setEffectiveTimeScale(1); a.setEffectiveWeight((used[x[0]] || 0) + x[2]); a.time = x[1]; used[x[0]] = (used[x[0]] || 0) + x[2];
+  });
+  for (var k in it.on) if (!used[k]) { it.acts[k].stop(); delete it.on[k]; }
+  it.mixer.update(0);
+  // the mixer only writes a bone when its sampled value changes, so keep the pure clip pose and put it back after
+  // drawing; otherwise procedural layers (waving arm, head tilt) would pile up while paused on one frame
+  if (!it.bl) it.bl = Object.keys(it.bones).map(function (k) { return it.bones[k]; });
+  if (!it.sv) it.sv = new Float32Array(it.bl.length * 7);
+  it.bl.forEach(function (b, i) { b.quaternion.toArray(it.sv, i * 7); b.position.toArray(it.sv, i * 7 + 4); });
+  // place: same spot as the 2D figure, seen through the reference camera
+  var P = groundAt(pz.cx / W, pz.fy / H, new THREE.Vector3());
+  var sz = (+c.sz || 100) / 100, hgt = 1.78 * (P_SZ[o.type] || 1) * sz, sc = hgt / it.h;
+  var yaw = FACE[pp.face] != null ? FACE[pp.face] : 0; if (c.flip) yaw = -yaw;
+  var ex = cur.ex;
+  it.holder.position.set(P.x, 0, P.z); it.holder.rotation.set(0, yaw, 0); it.holder.scale.setScalar(sc);
+  it.root.position.y = ex.fly ? 1.1 : 0; // the swim clip is already face-down: lifted, it reads as flying
+  // kids and babies: bigger heads; old: a little stoop
+  var hb = it.bones.Head; if (hb) hb.scale.setScalar(o.type === "baby" ? 1.45 : o.type === "boy" || o.type === "girl" ? 1.18 : 1);
+  it.holder.updateMatrixWorld(true);
+  if (o.type === "oldman" || o.type === "oldwoman") turn(it, "spine_03", X, 0.16);
+  if (cur.proc) proc(it, cur.proc, u, w, ex);
+  if (prev && prev.proc) proc(it, prev.proc, sp.p.to - sp.p.from + u, 1 - w, ex);
+  var e = EMO[pp.emo]; var em = it.mats.body[0] && it.mats.body[0].userData.U.uEmo.value;
+  if (e) { turn(it, "Head", X, e[4]); if (em) em.set(e[0], e[1], e[2], e[3]); } else if (em) em.set(1, 1, 1, 0);
+  if (pp.emo === "Laughing") turn(it, "Head", X, -0.06 * Math.abs(Math.sin(t * 18)));
+  if (pp.emo === "Scared") turn(it, "Head", Y, 0.04 * Math.sin(t * 60));
+  it.holder.position.y = (ex.lift || 0) * sc;
+  // seat under the hips while sitting
+  if (ex.seat) {
+    it.holder.updateMatrixWorld(true);
+    var pv = it.bones.pelvis.getWorldPosition(new THREE.Vector3()), back = new THREE.Vector3(0, 0, -0.16 * sc).applyAxisAngle(Y, yaw);
+    var top = Math.max(0.1, pv.y - 0.09 * sc); it.seat.visible = true; it.seat.scale.set(sc, top, sc); it.seat.position.set(pv.x + back.x, top / 2, pv.z + back.z); it.seat.rotation.y = yaw;
+  } else it.seat.visible = false;
+  return P;
+}
+function chars(ctx, W, H, t) {
+  var cs = window.chars || [], now = performance.now(), asp = W / H;
+  var s = Math.min(1, CAP_H / H), w = Math.max(2, Math.round(W * s)), h = Math.max(2, Math.round(H * s));
+  // export draws the same time right after the preview: reuse that frame
+  if (!(t === lastT && Math.abs(asp - lastAsp) < 1e-3 && now - lastAt < 40)) {
+    var live = new Set(), cx = 0, cz = 0, n = 0;
+    setRef(asp);
+    cs.forEach(function (c) {
+      if (!c || !c.o) return; var it = inst(c); live.add(c);
+      var on = t >= c.a && t <= c.b; it.holder.visible = on;
+      if (!on) { it.seat.visible = false; return; }
+      dress(it, c); var P = pose(it, c, t, W, H); cx += P.x; cz += P.z; n++;
+    });
+    INST.forEach(function (it, c) { if (!live.has(c)) drop(c); });
+    if (n) { cx /= n; cz /= n; }
+    chL.sun.position.set(cx + 4, 9, cz + 6); chL.sun.target.position.set(cx, 0, cz); chL.sun.target.updateMatrixWorld();
+    catcher.position.set(cx, 0.001, cz);
+    if (cv.width !== w || cv.height !== h) R.setSize(w, h, false);
+    setCam(asp);
+    R.render(charScene, cam);
+    if (window.__mm3dProbe) { window.__mm3dProbeLive = 1; cs.forEach(function (c) { var it = INST.get(c); if (it) { it.pr = null; it.pr = probe(c); } }); window.__mm3dProbeLive = 0; }
+    INST.forEach(function (it) { if (it.sv) it.bl.forEach(function (b, i) { b.quaternion.fromArray(it.sv, i * 7); b.position.fromArray(it.sv, i * 7 + 4); }); });
+    lastT = t; lastAt = now; lastAsp = asp;
+  }
+  ctx.drawImage(cv, 0, 0, cv.width, cv.height, 0, 0, W, H);
+}
+// blank scenes: a sky gradient into the work canvas (graded like 2D), then the 2D sky layer (sun, clouds, weather)
+// draws over it, then the 3D set (ground, trees, buildings) on top with a see-through sky
+function useSet(clip) { if (!clip || clip.kind !== "blank" || clip.bg === "green") return null; var k = v3().env || "park"; return k === "none" ? null : k; }
+function bg(ctx, W, H, t, clip) {
+  var k = useSet(clip); if (!k) return false;
+  var st = k === "room" ? ["#2b2622", "#4a3f36"] : SKY[clip.bg] || SKY.sky, g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, st[0]); g.addColorStop(1, st[1]);
+  ctx.save(); ctx.globalAlpha = clip.op == null ? 1 : Math.max(0, Math.min(1, +clip.op)); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore();
+  return true;
+}
+function set(ctx, W, H, t, clip) {
+  var k = useSet(clip); if (!k) return false;
+  var c = envDraw(W, H, k, clip.bg || "white");
+  ctx.save(); ctx.globalAlpha = clip.op == null ? 1 : Math.max(0, Math.min(1, +clip.op)); ctx.drawImage(c, 0, 0, c.width, c.height, 0, 0, W, H); ctx.restore();
+  return true;
+}
+function invalidate() { lastT = -1; envKey = ""; }
+function info() { return { approx: APPROX, clips: Object.keys(CLIPS.m || {}), mobile: MOBILE, cap: CAP_H, gl: !!R.getContext() }; }
+// debug: world-space feet/head of a character (for tests)
+function probe(c) {
+  var it = INST.get(c); if (!it) return null; if (it.pr && !window.__mm3dProbeLive) return it.pr; it.holder.updateMatrixWorld(true);
+  var f = function (n) { var b = it.bones[n]; return b ? b.getWorldPosition(new THREE.Vector3()).toArray().map(function (v) { return +v.toFixed(3); }) : null; };
+  return { ball_l: f("ball_l"), ball_r: f("ball_r"), head: f("Head"), hand_r: f("hand_r"), pelvis: f("pelvis"), yaw: +it.holder.rotation.y.toFixed(3), acts: Object.keys(it.on) };
+}
+export { init, chars, bg, set, invalidate, info, probe, ACT };
