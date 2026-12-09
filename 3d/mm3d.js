@@ -75,13 +75,28 @@ function addRegions(mesh) {
 function bodyMat(src) {
   var m = new THREE.MeshStandardMaterial({ map: src.map, roughness: 0.82, metalness: 0 });
   var U = { uSkin: { value: new THREE.Color(1, 1, 1) }, uRef: { value: new THREE.Vector3(0.37, 0.17, 0.08) },
-    uG: { value: [0, 1, 2, 3, 4, 5, 6, 7].map(function () { return new THREE.Vector4(1, 1, 1, 0); }) }, uEmo: { value: new THREE.Vector4(1, 1, 1, 0) } };
+    uG: { value: [0, 1, 2, 3, 4, 5, 6, 7].map(function () { return new THREE.Vector4(1, 1, 1, 0); }) }, uEmo: { value: new THREE.Vector4(1, 1, 1, 0) },
+    uInfA: { value: new THREE.Vector4() }, uInfB: { value: new THREE.Vector4() }, uShp: { value: new THREE.Vector4() }, uGeo: { value: new THREE.Vector4(-1, 2, 1, 0) },
+    uCamo: { value: new THREE.Vector4(0, 12, 0, 0) } };
   m.userData.U = U;
   m.onBeforeCompile = function (sh) {
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 rgA; attribute vec4 rgB; varying vec4 vA; varying vec4 vB;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvA = rgA; vB = rgB;");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uSkin; uniform vec3 uRef; uniform vec4 uG[8]; uniform vec4 uEmo; varying vec4 vA; varying vec4 vB;")
+    // advanced body shapes: push the skin out/in along the normal per body region (before skinning, so it moves with the bones)
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 rgA; attribute vec4 rgB; varying vec4 vA; varying vec4 vB; varying vec3 vP;\nuniform vec4 uInfA; uniform vec4 uInfB; uniform vec4 uShp; uniform vec4 uGeo;")
+      .replace("#include <begin_vertex>", [
+        "#include <begin_vertex>",
+        "vA = rgA; vB = rgB; vP = position;",
+        "float hy = (position.y - uGeo.x) / uGeo.y; vec3 nn = normalize(objectNormal);",
+        "float inf = dot(rgA, uInfA) + dot(rgB, uInfB);",
+        "float tor = rgA.y + rgB.x;",
+        "inf += uShp.x * tor * smoothstep(0.44, 0.53, hy) * (1.0 - smoothstep(0.62, 0.71, hy)) * max(nn.z, 0.0);",
+        "inf += uShp.y * rgA.y * smoothstep(0.66, 0.71, hy) * (1.0 - smoothstep(0.77, 0.81, hy)) * max(nn.z, 0.0);",
+        "inf += uShp.z * rgB.x * smoothstep(0.43, 0.48, hy) * (1.0 - smoothstep(0.54, 0.6, hy)) * abs(nn.x);",
+        "transformed += nn * inf * uGeo.z;"
+      ].join("\n"));
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uSkin; uniform vec3 uRef; uniform vec4 uG[8]; uniform vec4 uEmo; uniform vec4 uCamo; varying vec4 vA; varying vec4 vB; varying vec3 vP;\n" +
+        "float mmH(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }\n" +
+        "float mmN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(mmH(i), mmH(i + vec3(1,0,0)), f.x), mix(mmH(i + vec3(0,1,0)), mmH(i + vec3(1,1,0)), f.x), f.y), mix(mix(mmH(i + vec3(0,0,1)), mmH(i + vec3(1,0,1)), f.x), mix(mmH(i + vec3(0,1,1)), mmH(i + vec3(1,1,1)), f.x), f.y), f.z); }")
       .replace("#include <map_fragment>", [
         "#include <map_fragment>",
         "vec3 tx = diffuseColor.rgb; float tl = dot(tx, vec3(0.2126,0.7152,0.0722)); float rl = dot(uRef, vec3(0.2126,0.7152,0.0722));",
@@ -91,6 +106,10 @@ function bodyMat(src) {
         "float ca = 0.0; vec3 cc = vec3(0.0);",
         "for (int i = 0; i < 8; i++) { ca += w[i] * uG[i].a; cc += w[i] * uG[i].a * uG[i].rgb; }",
         "cc /= max(ca, 1e-3); vec3 cl = cc * clamp(0.9 + 0.9 * (tl - rl), 0.65, 1.15);",
+        // military camouflage on the clothes (not on shoes/boots), fixed to the body so it moves with it
+        "if (uCamo.x > 0.0) { float cn = mmN(vP * uCamo.y) * 0.65 + mmN(vP * uCamo.y * 2.3 + 7.0) * 0.35;",
+        "  vec3 cm = cn < 0.4 ? vec3(0.36,0.42,0.21) : cn < 0.5 ? vec3(0.23,0.27,0.14) : cn < 0.6 ? vec3(0.43,0.34,0.22) : vec3(0.61,0.56,0.37);",
+        "  cl = mix(cl, cm * clamp(0.9 + 0.9 * (tl - rl), 0.65, 1.15), uCamo.x * (1.0 - w[7]) * (1.0 - w[0]) * (1.0 - w[4])); }",
         "diffuseColor.rgb = mix(sk, cl, clamp(ca, 0.0, 1.0));",
         "diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * uEmo.rgb, uEmo.a * w[0]);"
       ].join("\n"));
@@ -110,6 +129,26 @@ function hairMat(src) {
   return m;
 }
 
+// bind-pose measurements used by the body-shape shader and the 3D accessories (glasses, caps, watch, bag, tie)
+function bindInfo(scene) {
+  var body = null, eyes = null, v = new THREE.Vector3(), r = { head: new THREE.Box3(), torso: new THREE.Box3(), eyes: new THREE.Box3(), bodyBox: new THREE.Box3() };
+  scene.traverse(function (o) { if (o.isSkinnedMesh) { if (o.geometry.getAttribute("rgA")) body = o; else if (/^Eyes$/.test(o.name)) eyes = o; } });
+  if (!body) return null;
+  var g = body.geometry, P = g.getAttribute("position"), si = g.getAttribute("skinIndex"), sw = g.getAttribute("skinWeight"), names = body.skeleton.bones.map(function (b) { return b.name; });
+  g.computeBoundingBox();
+  for (var i = 0; i < P.count; i++) {
+    v.fromBufferAttribute(P, i); body.applyBoneTransform(i, v); v.applyMatrix4(body.matrixWorld); r.bodyBox.expandByPoint(v);
+    var hw = 0, tw = 0;
+    for (var k = 0; k < 4; k++) { var n = names[si.getComponent(i, k)], w = sw.getComponent(i, k); if (n === "Head") hw += w; if (/^spine_0[23]$/.test(n)) tw += w; }
+    if (hw > 0.6) r.head.expandByPoint(v); if (tw > 0.6) r.torso.expandByPoint(v);
+  }
+  if (eyes) { var EP = eyes.geometry.getAttribute("position"); for (i = 0; i < EP.count; i++) { v.fromBufferAttribute(EP, i); eyes.applyBoneTransform(i, v); v.applyMatrix4(eyes.matrixWorld); r.eyes.expandByPoint(v); } }
+  if (r.eyes.isEmpty()) { var hb = r.head; r.eyes.set(new THREE.Vector3(hb.min.x * 0.4, hb.min.y + (hb.max.y - hb.min.y) * 0.5, hb.max.z - 0.03), new THREE.Vector3(hb.max.x * 0.4, hb.min.y + (hb.max.y - hb.min.y) * 0.56, hb.max.z - 0.01)); }
+  var gb = g.boundingBox, gh = gb.max.y - gb.min.y, wh = r.bodyBox.max.y - r.bodyBox.min.y;
+  r.gy0 = gb.min.y; r.gyH = gh; r.m2g = gh / Math.max(0.01, wh); // metres -> geometry units
+  return r;
+}
+
 var ready = null;
 function init() {
   if (ready) return ready;
@@ -124,6 +163,7 @@ function init() {
       });
       g.scene.updateMatrixWorld(true);
       var box = new THREE.Box3().setFromObject(g.scene); top = box.max.y;
+      var geo = bindInfo(g.scene);
       var k = pel ? pel.position.length() / MANN_PELVIS : 1;
       CLIPS[p[0]] = {};
       an.animations.forEach(function (c) {
@@ -131,7 +171,7 @@ function init() {
         cc.tracks.forEach(function (t) { if (/^(pelvis|root)\.position$/.test(t.name) && t.name.indexOf("pelvis") === 0) for (var i = 0; i < t.values.length; i++) t.values[i] *= k; });
         CLIPS[p[0]][c.name] = cc;
       });
-      BODY[p[0]] = { gltf: g, h: top };
+      BODY[p[0]] = { gltf: g, h: top, geo: geo };
     });
     return true;
   });
@@ -163,15 +203,116 @@ function make(c) {
   var holder = new THREE.Group(); holder.add(root);
   var seat = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1, 0.34), seatMat); seat.castShadow = true; seat.visible = false;
   var rest = {}; Object.keys(bones).forEach(function (k) { rest[k] = bones[k].quaternion.clone(); });
-  var it = { rest: rest, key: key, holder: holder, root: root, bones: bones, mats: mats, meshes: meshes, mixer: new THREE.AnimationMixer(root), acts: {}, on: {}, seat: seat, h: B.h, look: "" };
+  var it = { rest: rest, key: key, holder: holder, root: root, bones: bones, mats: mats, meshes: meshes, mixer: new THREE.AnimationMixer(root), acts: {}, on: {}, seat: seat, h: B.h, look: "", geo: B.geo };
+  root.updateMatrixWorld(true);
+  it.restInv = {}; it.restPos = {};
+  ["Head", "spine_03", "lowerarm_l"].forEach(function (n) { if (bones[n]) it.restInv[n] = bones[n].matrixWorld.clone().invert(); });
+  ["upperarm_l", "upperarm_r", "thigh_l", "thigh_r"].forEach(function (n) { if (bones[n]) it.restPos[n] = bones[n].position.clone(); });
+  var gi = B.geo; if (gi) it.mats.body.forEach(function (m) { m.userData.U.uGeo.value.set(gi.gy0, gi.gyH, gi.m2g, 0); });
+  it.acc = accessories(it);
   return it;
 }
 function inst(c) {
   var o = c.o || {}, key = FEM[o.type] ? "f" : "m", it = INST.get(c);
-  if (!it || it.key !== key) { if (it) drop(c); it = make(c); INST.set(c, it); charScene.add(it.holder); charScene.add(it.seat); }
+  if (!it || it.key !== key) { if (it) drop(c); it = make(c); INST.set(c, it); charScene.add(it.holder); charScene.add(it.seat); charScene.add(it.acc.group); }
   return it;
 }
-function drop(c) { var it = INST.get(c); if (!it) return; charScene.remove(it.holder); charScene.remove(it.seat); it.mixer.stopAllAction(); INST.delete(c); }
+function drop(c) { var it = INST.get(c); if (!it) return; charScene.remove(it.holder); charScene.remove(it.seat); if (it.acc) charScene.remove(it.acc.group); it.mixer.stopAllAction(); INST.delete(c); }
+
+/* ---------- 3D accessories + outfit hats (built in the bind pose, then carried by a bone every frame) ---------- */
+function accessories(it) {
+  var g = it.geo, grp = new THREE.Group(), A = { group: grp, parts: {} };
+  grp.matrixAutoUpdate = false;
+  if (!g) return A;
+  var hb = g.head, eb = g.eyes, tb = g.torso, hw = hb.max.x - hb.min.x, hd = hb.max.z - hb.min.z, cx = (hb.min.x + hb.max.x) / 2, cz = (hb.min.z + hb.max.z) / 2, top = hb.max.y;
+  var r = hw * 0.56, M2 = function (c, rough, met) { return new THREE.MeshStandardMaterial({ color: c, roughness: rough == null ? 0.7 : rough, metalness: met || 0 }); };
+  function part(name, bone, build) { var o = new THREE.Group(); o.matrixAutoUpdate = false; o.userData.bone = bone; build(o); o.traverse(function (x) { if (x.isMesh) x.castShadow = true; }); o.visible = false; grp.add(o); A.parts[name] = o; return o; }
+  function mesh(o, geo, mat, x, y, z) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); o.add(m); return m; }
+  // glasses
+  part("glasses", "Head", function (o) {
+    var ey = (eb.min.y + eb.max.y) / 2, ez = Math.max(eb.max.z, hb.max.z - 0.015) + 0.012, ew = eb.max.x - eb.min.x, eh = Math.max(0.018, eb.max.y - eb.min.y);
+    var sep = Math.max(0.03, (ew - eh) / 2), rr = Math.max(0.016, eh * 0.62), mat = M2("#111111", 0.4, 0.3), lens = new THREE.MeshStandardMaterial({ color: 0x223344, transparent: true, opacity: 0.35, roughness: 0.1 });
+    [-1, 1].forEach(function (sd) {
+      var ring = mesh(o, new THREE.TorusGeometry(rr, 0.0028, 8, 24), mat, cx + sd * sep, ey, ez);
+      mesh(o, new THREE.CircleGeometry(rr, 20), lens, cx + sd * sep, ey, ez - 0.001);
+      var tmp = mesh(o, new THREE.BoxGeometry(0.006, 0.006, hd * 0.62), mat, cx + sd * (hw / 2 + 0.004), ey + 0.004, ez - hd * 0.31); tmp.rotation.x = 0;
+      mesh(o, new THREE.BoxGeometry(Math.max(0.004, hw / 2 - sep - rr + 0.004), 0.006, 0.006), mat, cx + sd * (sep + rr + (hw / 2 - sep - rr) / 2), ey + 0.004, ez);
+    });
+    mesh(o, new THREE.BoxGeometry(Math.max(0.006, sep * 2 - rr * 2 + 0.004), 0.005, 0.006), mat, cx, ey + rr * 0.35, ez);
+  });
+  // baseball cap
+  part("cap", "Head", function (o) {
+    var m = M2("#e53935", 0.8); A.capMat = m;
+    var d = mesh(o, new THREE.SphereGeometry(r, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), m, cx, top - r * 0.55, cz); d.scale.set(1.02, 0.85, 1.12);
+    var b = mesh(o, new THREE.CylinderGeometry(r * 0.95, r * 0.95, 0.01, 24, 1, false, -Math.PI / 2, Math.PI), m, cx, top - r * 0.52, cz + r * 0.62); b.scale.set(1, 1, 0.9);
+  });
+  // military helmet
+  part("helmet", "Head", function (o) {
+    var m = M2("#4b5a2a", 0.9);
+    var d = mesh(o, new THREE.SphereGeometry(r * 1.16, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), m, cx, top - r * 0.72, cz); d.scale.set(1, 0.9, 1.1);
+    mesh(o, new THREE.CylinderGeometry(r * 1.22, r * 1.24, 0.02, 24), m, cx, top - r * 0.72, cz).scale.set(1, 1, 1.1);
+  });
+  // police peaked cap
+  part("police", "Head", function (o) {
+    var m = M2("#1f2a44", 0.8), bl = M2("#111111", 0.4), gold = M2("#d4af37", 0.3, 0.6);
+    mesh(o, new THREE.CylinderGeometry(r * 1.08, r * 0.92, r * 0.55, 24), m, cx, top - r * 0.12, cz).scale.set(1, 1, 1.08);
+    var b = mesh(o, new THREE.CylinderGeometry(r * 0.8, r * 0.8, 0.01, 24, 1, false, -Math.PI / 2, Math.PI), bl, cx, top - r * 0.38, cz + r * 0.55); b.scale.set(1, 1, 0.75); b.rotation.x = 0.15;
+    mesh(o, new THREE.BoxGeometry(r * 0.35, r * 0.2, 0.01), gold, cx, top - r * 0.05, hb.max.z + r * 0.05);
+  });
+  // chef hat
+  part("chef", "Head", function (o) {
+    var m = M2("#ffffff", 0.9);
+    mesh(o, new THREE.CylinderGeometry(r * 0.95, r * 0.9, r * 1.1, 24), m, cx, top + r * 0.3, cz);
+    mesh(o, new THREE.SphereGeometry(r * 1.15, 20, 12), m, cx, top + r * 0.95, cz).scale.set(1, 0.6, 1);
+  });
+  // watch on the left wrist (rides the forearm)
+  part("watch", "lowerarm_l", function (o) {
+    var la = it.bones.lowerarm_l, hd2 = it.bones.hand_l; if (!la || !hd2) return;
+    var a = la.getWorldPosition(new THREE.Vector3()), b = hd2.getWorldPosition(new THREE.Vector3()), p = a.clone().lerp(b, 0.86), dir = b.clone().sub(a).normalize();
+    var band = new THREE.Mesh(new THREE.TorusGeometry(0.031, 0.007, 8, 20), M2("#222222", 0.6)); band.position.copy(p); band.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir); o.add(band);
+    var face = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.008, 20), M2("#cfd8dc", 0.2, 0.8)); face.position.copy(p).add(new THREE.Vector3(0, 0.034, 0)); o.add(face);
+  });
+  // backpack
+  part("bag", "spine_03", function (o) {
+    var m = M2("#5d4037", 0.85), tw = tb.max.x - tb.min.x, y = (tb.min.y + tb.max.y) / 2 - 0.02;
+    mesh(o, new THREE.BoxGeometry(tw * 0.78, 0.38, 0.13), m, (tb.min.x + tb.max.x) / 2, y, tb.min.z - 0.07);
+    mesh(o, new THREE.BoxGeometry(tw * 0.6, 0.14, 0.05), m, (tb.min.x + tb.max.x) / 2, y - 0.08, tb.min.z - 0.155);
+  });
+  // tie (suit)
+  part("tie", "spine_03", function (o) {
+    var m = M2("#b71c1c", 0.6), x = (tb.min.x + tb.max.x) / 2;
+    var t = mesh(o, new THREE.BoxGeometry(0.055, 0.28, 0.012), m, x, tb.max.y - 0.2, tb.max.z + 0.004); t.rotation.x = -0.12;
+    mesh(o, new THREE.BoxGeometry(0.04, 0.035, 0.02), m, x, tb.max.y - 0.045, tb.max.z - 0.01);
+  });
+  return A;
+}
+function placeAcc(it) {
+  var A = it.acc; if (!A) return;
+  A.group.visible = it.holder.visible;
+  for (var k in A.parts) {
+    var o = A.parts[k]; if (!o.visible) continue;
+    var b = it.bones[o.userData.bone], inv = it.restInv[o.userData.bone]; if (!b || !inv) { o.visible = false; continue; }
+    o.matrix.multiplyMatrices(b.matrixWorld, inv); o.matrixWorldNeedsUpdate = true;
+  }
+  A.group.updateMatrixWorld(true);
+}
+
+/* ---------- advanced: body shapes + pro outfits ---------- */
+var SHAPE_PRESETS = {
+  normal: {}, slim: { weight: -0.9, height: 0.25 }, fat: { weight: 1, belly: 1, hips: 0.4 }, muscular: { muscle: 1, shoulders: 0.7, weight: 0.15 },
+  tall: { height: 1 }, short: { height: -1 }, bodybuilder: { muscle: 1, shoulders: 1, weight: 0.4 }, curvy: { hips: 1, weight: 0.3 }
+};
+function shapeOf(o) {
+  var s = Object.assign({}, SHAPE_PRESETS[o.shapePreset] || {}, o.shape || {}), c = function (v) { return Math.max(-1, Math.min(1, +v || 0)); };
+  return { height: c(s.height), weight: c(s.weight), belly: Math.max(0, c(s.belly)), muscle: Math.max(0, c(s.muscle)), shoulders: c(s.shoulders), hips: c(s.hips), head: c(s.head) };
+}
+var OUTFITS = {
+  military: { top: "#5b6b35", bot: "#5b6b35", shoe: "#1a1a1a", camo: 1, long: 1, hat: "helmet" },
+  police: { top: "#c2a46e", bot: "#c2a46e", shoe: "#111111", long: 1, hat: "police" },
+  doctor: { top: "#f5f7f8", bot: "#5c8fc7", shoe: "#eeeeee", long: 1, coat: 1 },
+  chef: { top: "#fafafa", bot: "#222222", shoe: "#111111", long: 1, hat: "chef" },
+  suit: { top: "#1f2937", bot: "#1f2937", shoe: "#2a1d15", long: 1, tie: 1 }
+};
 function dress(it, c) {
   var o = c.o || {}, sig = JSON.stringify(o) + "|" + (c.op == null ? 1 : c.op); if (sig === it.look) return; it.look = sig;
   var fem = it.key === "f", old = o.type === "oldman" || o.type === "oldwoman";
@@ -183,14 +324,40 @@ function dress(it, c) {
   if (T === "kurta") { G[5] = [top, 1]; }
   if (Bt === "skirt" && T !== "dress" && T !== "saree") G[6] = [skin, 0];
   if (Bt === "dhoti") { G[6] = [bot, 1]; }
+  var OF = OUTFITS[o.outfit];
+  if (OF) {
+    var t2 = hexC(OF.top), b2 = hexC(OF.bot), s2 = hexC(OF.shoe);
+    G = [[skin, 0], [t2, 1], [t2, 1], [t2, OF.long ? 1 : 0], [skin, 0], [OF.coat ? t2 : b2, 1], [b2, 1], [s2, 1]];
+  }
+  var sh = shapeOf(o), mu = sh.muscle, wt = sh.weight, fat = Math.max(0, wt), thin = Math.min(0, wt);
+  // metres pushed out (+) or in (-) per region: head, torso, upper arm, lower arm | hand, hips+thigh, calf, foot
+  var IA = [0, 0.055 * fat + 0.016 * thin + 0.008 * mu, 0.016 * fat + 0.007 * thin + 0.02 * mu, 0.01 * fat + 0.005 * thin + 0.011 * mu];
+  var IB = [0, 0.045 * fat + 0.013 * thin + 0.012 * mu, 0.013 * fat + 0.006 * thin + 0.009 * mu, 0];
   var op = c.op == null ? 1 : Math.max(0, Math.min(1, +c.op));
   it.mats.body.forEach(function (m) {
     var U = m.userData.U; U.uSkin.value.copy(skin);
     G.forEach(function (g, i) { U.uG.value[i].set(g[0].r, g[0].g, g[0].b, g[1]); });
+    U.uInfA.value.set(IA[0], IA[1], IA[2], IA[3]); U.uInfB.value.set(IB[0], IB[1], IB[2], IB[3]);
+    U.uShp.value.set(0.12 * sh.belly, 0.03 * mu, sh.hips > 0 ? 0.035 * sh.hips : 0.018 * sh.hips, 0);
+    U.uCamo.value.set(OF && OF.camo ? 1 : 0, 12, 0, 0);
     m.transparent = op < 1; m.opacity = op; m.depthWrite = op >= 1;
   });
   var hc = hexC(old ? "#c8c8c8" : o.hairCol, "#1b1b1b");
   it.mats.hair.forEach(function (m) { m.userData.U.uHair.value.copy(hc); m.transparent = op < 1; m.opacity = op; });
+  it.shape = sh;
+  if (it.acc && it.acc.parts) {
+    var P = it.acc.parts, hat = OF && OF.hat;
+    if (P.glasses) P.glasses.visible = !!o.glasses;
+    if (P.cap) P.cap.visible = !!o.cap && !hat;
+    if (P.helmet) P.helmet.visible = hat === "helmet";
+    if (P.police) P.police.visible = hat === "police";
+    if (P.chef) P.chef.visible = hat === "chef";
+    if (P.watch) P.watch.visible = !!o.watch;
+    if (P.bag) P.bag.visible = !!o.bag;
+    if (P.tie) P.tie.visible = !!(OF && OF.tie);
+    if (it.acc.capMat) it.acc.capMat.color.copy(hexC(o.capCol, "#e53935"));
+    it.acc.group.traverse(function (x) { if (x.isMesh) { var mt = x.material; if (mt.userData.base == null) mt.userData.base = mt.opacity; mt.opacity = mt.userData.base * op; mt.transparent = mt.opacity < 1; } });
+  }
   var hair = hairFor(o, fem);
   it.meshes.forEach(function (x) {
     if (/^Hair_/.test(x.name)) x.visible = x.name === hair || (x.name === "Hair_Beard" && !!(o.beard || o.mustache));
@@ -436,7 +603,11 @@ function pose(it, c, t, W, H) {
   it.holder.position.set(P.x, 0, P.z); it.holder.rotation.set(0, yaw, 0); it.holder.scale.setScalar(sc);
   it.root.position.y = ex.fly ? 1.1 : 0; // the swim clip is already face-down: lifted, it reads as flying
   // kids and babies: bigger heads; old: a little stoop
-  var hb = it.bones.Head; if (hb) hb.scale.setScalar(o.type === "baby" ? 1.45 : o.type === "boy" || o.type === "girl" ? 1.18 : 1);
+  var sh = it.shape || shapeOf(o);
+  var hb = it.bones.Head; if (hb) hb.scale.setScalar((o.type === "baby" ? 1.45 : o.type === "boy" || o.type === "girl" ? 1.18 : 1) * (1 + 0.16 * sh.head));
+  it.holder.scale.y = sc * (1 + 0.1 * sh.height);
+  ["upperarm_l", "upperarm_r"].forEach(function (n) { var b = it.bones[n], r0 = it.restPos[n]; if (b && r0) b.position.copy(r0).multiplyScalar(1 + 0.32 * sh.shoulders); });
+  ["thigh_l", "thigh_r"].forEach(function (n) { var b = it.bones[n], r0 = it.restPos[n]; if (b && r0) b.position.copy(r0).multiplyScalar(1 + 0.18 * sh.hips + 0.08 * Math.max(0, sh.weight)); });
   it.holder.updateMatrixWorld(true);
   if (o.type === "oldman" || o.type === "oldwoman") turn(it, "spine_03", X, 0.16);
   if (cur.proc) proc(it, cur.proc, u, w, ex);
@@ -452,6 +623,8 @@ function pose(it, c, t, W, H) {
     var pv = it.bones.pelvis.getWorldPosition(new THREE.Vector3()), back = new THREE.Vector3(0, 0, -0.16 * sc).applyAxisAngle(Y, yaw);
     var top = Math.max(0.1, pv.y - 0.09 * sc); it.seat.visible = true; it.seat.scale.set(sc, top, sc); it.seat.position.set(pv.x + back.x, top / 2, pv.z + back.z); it.seat.rotation.y = yaw;
   } else it.seat.visible = false;
+  it.holder.updateMatrixWorld(true);
+  placeAcc(it);
   return P;
 }
 function chars(ctx, W, H, t) {
@@ -464,7 +637,7 @@ function chars(ctx, W, H, t) {
     cs.forEach(function (c) {
       if (!c || !c.o) return; var it = inst(c); live.add(c);
       var on = t >= c.a && t <= c.b; it.holder.visible = on;
-      if (!on) { it.seat.visible = false; return; }
+      if (!on) { it.seat.visible = false; if (it.acc) it.acc.group.visible = false; return; }
       dress(it, c); var P = pose(it, c, t, W, H); cx += P.x; cz += P.z; n++;
     });
     INST.forEach(function (it, c) { if (!live.has(c)) drop(c); });
@@ -504,4 +677,4 @@ function probe(c) {
   var f = function (n) { var b = it.bones[n]; return b ? b.getWorldPosition(new THREE.Vector3()).toArray().map(function (v) { return +v.toFixed(3); }) : null; };
   return { ball_l: f("ball_l"), ball_r: f("ball_r"), head: f("Head"), hand_r: f("hand_r"), pelvis: f("pelvis"), yaw: +it.holder.rotation.y.toFixed(3), acts: Object.keys(it.on) };
 }
-export { init, chars, bg, set, invalidate, info, probe, ACT };
+export { init, chars, bg, set, invalidate, info, probe, ACT, SHAPE_PRESETS, OUTFITS };

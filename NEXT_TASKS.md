@@ -1,7 +1,14 @@
 # Mini Maker – next tasks (written 2026-12-09, after v48)
 
 Read this first before continuing work on this repo. It holds what the owner asked for and the agreed design.
-Status: **planned, nothing below is built yet.** Current code = v48 (3D mode phase 1).
+Status: **v49 built (2026-12-09)** – advanced models (body shapes + pro outfits incl. Military), 3D accessories, paid export, UPI/unlock-code system in `pay.js`, owner unlock. Still open: see "Still to do" at the bottom.
+
+## Done in v49
+- `pay.js` – all paid logic + config (UPI_ID, OWNER_EMAIL, GOOGLE_CLIENT_ID, prices, public key). **Test mode** while `UPI_ID` is empty: pay sheet shows "Test mode: unlock free".
+- Advanced models in the character editor (Characters → bottom): **Body shape** presets Normal/Slim/Fat/Muscular/Bodybuilder/Curvy/Tall/Short + sliders Height, Weight, Belly, Muscle, Shoulders, Hips, Head size (₹150), **Pro outfits** Military (camouflage + helmet + boots), Police (khaki + peaked cap), Doctor (white coat), Chef (chef hat), Suit (tie) (₹300). Normal shape and no outfit stay free.
+- 3D: shapes = per-region inflate in the body shader (uInfA/uInfB/uShp, metres → geometry via bindInfo) + bone offsets (upperarm = shoulders, thigh = hips) + holder Y scale (height) + Head scale. Camo = procedural noise on clothes (uCamo). Accessories glasses/cap/watch/bag now show in 3D; hats/tie carried by bones (`accessories()`, `placeAcc()` in mm3d.js).
+- Export: price on the Export tab, Render asks for payment first (₹1,000/hour, min ₹50, max 3 h); advanced models used in the project must be unlocked before export.
+- Owner: "Owner" button on Export tab → Owner panel. Owner = Google sign-in with saibabu8870@gmail.com (needs GOOGLE_CLIENT_ID) **or** the owner key imported once on the owner's phone (key file given privately to the owner, never in this repo). Owner panel makes unlock codes: device (8 chars) + item (`shapes`, `outfits`, `all`, `exp:<minutes>:<order>`).
 
 ## Where the code is
 - `index.html` – the whole 2D editor (timeline, layers, music lane, drafts, MP4 export). Single file.
@@ -51,3 +58,9 @@ Status: **planned, nothing below is built yet.** Current code = v48 (3D mode pha
 2. v50: accessories in 3D + sharper export.
 3. v51: face expressions + lip-sync (advanced/paid).
 4. After owner testing: put real `UPI_ID`, Google Client ID, rebuild APK, bump `sw.js` cache.
+
+## Still to do (after v49)
+- Owner gives **UPI ID** after testing → set `UPI_ID` in pay.js (test mode turns off automatically). Optional `OWNER_WHATSAPP`.
+- Create Google OAuth Client ID → set `GOOGLE_CLIENT_ID` (Google sign-in does not work inside the Android WebView APK; the owner key works everywhere).
+- Face expressions + lip-sync, sharper 1080p export, better gestures, real-phone speed test (Part 1 items 1, 4, 5, 6).
+- 2D mode: outfits only change 2D colours; shapes are 3D only.
