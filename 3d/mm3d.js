@@ -12,7 +12,7 @@ var MOBILE = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || "");
 var CAP_H = MOBILE ? 540 : 720;          // internal WebGL height cap for the live preview
 var EXP_CAP = MOBILE ? 1440 : 2160;      // v61: export renders 3D at the export size (up to this), so 4K and close-ups stay sharp
 // v61: pixel height to render 3D at: the frame height times any zoom on the 2D canvas (close-up shots), capped
-function capFor(H, z) { var S0 = window.HS && window.HS.S, cap = S0 && S0.recording ? EXP_CAP : CAP_H; return Math.min(cap, H * Math.max(1, z || 1)); }
+function capFor(H, z) { var S0 = window.HS && window.HS.S, cap = S0 && S0.recording && !S0.draft ? EXP_CAP : CAP_H; /* v62: Quick draft keeps 3D at preview resolution */ return Math.min(cap, H * Math.max(1, z || 1)); }
 function zoomOf(ctx) { try { var m = ctx.getTransform(); return Math.max(1, Math.hypot(m.a, m.b)); } catch (e) { return 1; } }
 var SHADOW = MOBILE ? 512 : 1024;
 var REF = { y: 1.27, d: 3.88, fov: 40 }; // reference camera: an adult (1.78 m) at the 2D default spot is ~62% of frame height
@@ -149,6 +149,16 @@ function bindInfo(scene) {
   if (eyes) { var EP = eyes.geometry.getAttribute("position"); for (i = 0; i < EP.count; i++) { v.fromBufferAttribute(EP, i); if (eyes.isSkinnedMesh) eyes.applyBoneTransform(i, v); v.applyMatrix4(eyes.matrixWorld); r.eyes.expandByPoint(v); } }
   if (brows) { var BP = brows.geometry.getAttribute("position"); for (i = 0; i < BP.count; i++) { v.fromBufferAttribute(BP, i); if (brows.isSkinnedMesh) brows.applyBoneTransform(i, v); v.applyMatrix4(brows.matrixWorld); r.brows.expandByPoint(v); } }
   if (r.eyes.isEmpty()) { var hb = r.head; r.eyes.set(new THREE.Vector3(hb.min.x * 0.4, hb.min.y + (hb.max.y - hb.min.y) * 0.5, hb.max.z - 0.03), new THREE.Vector3(hb.max.x * 0.4, hb.min.y + (hb.max.y - hb.min.y) * 0.56, hb.max.z - 0.01)); }
+  // v62: front (chest) and back profile of the body near the centre line, per height: places the emblem and keeps the cape off the back
+  var NB = 120, y0 = r.bodyBox.min.y, yh = Math.max(1e-3, r.bodyBox.max.y - y0), cxb = (r.bodyBox.min.x + r.bodyBox.max.x) / 2, fz = [], bz = [];
+  for (i = 0; i < NB; i++) { fz.push(-1e9); bz.push(1e9); }
+  for (i = 0; i < P.count; i++) {
+    v.fromBufferAttribute(P, i); body.applyBoneTransform(i, v); v.applyMatrix4(body.matrixWorld);
+    var dx = Math.abs(v.x - cxb), bi = Math.max(0, Math.min(NB - 1, Math.floor((v.y - y0) / yh * NB)));
+    if (dx < yh * 0.03 && v.z > fz[bi]) fz[bi] = v.z;
+    if (dx < yh * 0.075 && v.z < bz[bi]) bz[bi] = v.z;
+  }
+  r.prof = { y0: y0, yh: yh, NB: NB, fz: fz, bz: bz };
   var gb = g.boundingBox, gh = gb.max.y - gb.min.y, wh = r.bodyBox.max.y - r.bodyBox.min.y;
   r.gy0 = gb.min.y; r.gyH = gh; r.m2g = gh / Math.max(0.01, wh); // metres -> geometry units
   return r;
@@ -210,8 +220,8 @@ function make(c) {
   var rest = {}; Object.keys(bones).forEach(function (k) { rest[k] = bones[k].quaternion.clone(); });
   var it = { rest: rest, key: key, holder: holder, root: root, bones: bones, mats: mats, meshes: meshes, mixer: new THREE.AnimationMixer(root), acts: {}, on: {}, seat: seat, h: B.h, look: "", geo: B.geo };
   root.updateMatrixWorld(true);
-  it.restInv = {}; it.restPos = {};
-  ["Head", "spine_03", "lowerarm_l"].forEach(function (n) { if (bones[n]) it.restInv[n] = bones[n].matrixWorld.clone().invert(); });
+  it.restInv = {}; it.restPos = {}; it.rootInv = root.matrixWorld.clone().invert();
+  ["Head", "spine_03", "lowerarm_l", "pelvis"].forEach(function (n) { if (bones[n]) it.restInv[n] = bones[n].matrixWorld.clone().invert(); });
   ["upperarm_l", "upperarm_r", "thigh_l", "thigh_r"].forEach(function (n) { if (bones[n]) it.restPos[n] = bones[n].position.clone(); });
   var gi = B.geo; if (gi) it.mats.body.forEach(function (m) { m.userData.U.uGeo.value.set(gi.gy0, gi.gyH, gi.m2g, 0); });
   it.acc = accessories(it);
@@ -224,6 +234,12 @@ function inst(c) {
 }
 function drop(c) { var it = INST.get(c); if (!it) return; charScene.remove(it.holder); charScene.remove(it.seat); if (it.acc) charScene.remove(it.acc.group); it.mixer.stopAllAction(); INST.delete(c); }
 
+// v62: body profile lookups (z of the chest / back at a height, bind pose); NaN where the body has no vertex near the centre
+function profZ(g, y, back) {
+  var P = g && g.prof; if (!P) return NaN; var b = Math.floor((y - P.y0) / P.yh * P.NB), best = NaN;
+  for (var k = 0; k <= 2; k++) [b - k, b + k].forEach(function (j) { if (j < 0 || j >= P.NB) return; var z = back ? P.bz[j] : P.fz[j]; if (Math.abs(z) > 1e8) return; if (isNaN(best) || (back ? z < best : z > best)) best = z; });
+  return best;
+}
 /* ---------- 3D accessories + outfit hats (built in the bind pose, then carried by a bone every frame) ---------- */
 function accessories(it) {
   var g = it.geo, grp = new THREE.Group(), A = { group: grp, parts: {} };
@@ -319,6 +335,41 @@ function accessories(it) {
     mesh(o, new THREE.BoxGeometry(tw * 0.78, 0.38, 0.13), m, (tb.min.x + tb.max.x) / 2, y, tb.min.z - 0.07);
     mesh(o, new THREE.BoxGeometry(tw * 0.6, 0.14, 0.05), m, (tb.min.x + tb.max.x) / 2, y - 0.08, tb.min.z - 0.155);
   });
+  // v62 hero costume: chest emblem (canvas texture), cape (a cloth sheet re-shaped every frame by capeAnim), eye mask
+  part("emblem", "spine_03", function (o) {
+    var tw = tb.max.x - tb.min.x, es = tw * 0.5, x = (tb.min.x + tb.max.x) / 2, y = tb.max.y - es * 0.8, z = profZ(g, y, false);
+    if (isNaN(z)) z = tb.max.z;
+    var cvs = document.createElement("canvas"); cvs.width = cvs.height = 256;
+    var tex = new THREE.CanvasTexture(cvs); tex.colorSpace = THREE.SRGBColorSpace;
+    var m = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.35, transparent: false, alphaTest: 0.35, roughness: 0.45, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    var pl = mesh(o, new THREE.PlaneGeometry(es, es), m, x, y, z + 0.012); pl.castShadow = false; pl.rotation.x = -0.12;
+    A.emb = { cv: cvs, tex: tex, key: "" };
+  });
+  part("cape", "spine_03", function (o) {
+    var NX = 8, NY = 16, geo = new THREE.PlaneGeometry(1, 1, NX, NY), m = new THREE.MeshStandardMaterial({ color: 0xc62828, roughness: 0.62, side: THREE.DoubleSide });
+    var cp = new THREE.Mesh(geo, m); cp.frustumCulled = false; o.add(cp); o.userData.pin = 1; // pinned at the shoulders, hangs in the body frame (not the spine's tilt)
+    var tw = tb.max.x - tb.min.x, top = tb.max.y + 0.005, z0 = profZ(g, top, true); if (isNaN(z0)) z0 = tb.min.z;
+    A.capeMat = m;
+    A.cape = { mesh: cp, NX: NX, NY: NY, x: (tb.min.x + tb.max.x) / 2, top: top, z0: z0 - 0.035, w0: tw * 0.5, L: Math.max(0.3, (top - g.bodyBox.min.y) * 0.62), g: g };
+    capeAnim(A, 0, [0.12, 0.012, 0]);
+  });
+  part("mask", "Head", function (o) {
+    var ew = eb.max.x - eb.min.x, eh = Math.max(0.014, eb.max.y - eb.min.y), ey = (eb.min.y + eb.max.y) / 2;
+    var er = Math.min(eh * 0.52, ew * 0.17), sep = Math.max(er * 1.4, ew / 2 - er), ez = Math.max(eb.max.z, hb.max.z - hd * 0.2) - er * 0.25;
+    var ax = hw / 2 * 1.04, th = Math.asin(Math.min(0.95, sep / ax)), az = Math.max(hd * 0.3, (ez + er * 0.75 - cz) / Math.cos(th)), L = 3.7, bh = er * 4.4;
+    var cvs = document.createElement("canvas"); cvs.width = 512; cvs.height = 128; var x = cvs.getContext("2d");
+    x.fillStyle = "#ffffff";
+    x.beginPath(); x.moveTo(0, 50); x.bezierCurveTo(130, 44, 180, 6, 256, 22); x.bezierCurveTo(332, 6, 382, 44, 512, 50); x.lineTo(512, 78); x.bezierCurveTo(382, 84, 330, 124, 280, 104); x.lineTo(256, 84); x.lineTo(232, 104); x.bezierCurveTo(182, 124, 130, 84, 0, 78); x.closePath(); x.fill();
+    var hu = function (sd) { return ((sd * th) + L / 2) / L * 512; }, hwp = er * 1.3 / ((ax + az) / 2) / L * 512, hhp = er * 1.05 / bh * 128;
+    [-1, 1].forEach(function (sd) {
+      x.save(); x.globalCompositeOperation = "destination-out"; x.beginPath(); x.ellipse(hu(sd), 62, hwp, hhp, sd * 0.12, 0, Math.PI * 2); x.fill(); x.restore();
+      x.strokeStyle = "#9a9a9a"; x.lineWidth = 3; x.beginPath(); x.ellipse(hu(sd), 62, hwp + 3, hhp + 3, sd * 0.12, 0, Math.PI * 2); x.stroke();
+    });
+    var tex = new THREE.CanvasTexture(cvs); tex.colorSpace = THREE.SRGBColorSpace;
+    var m = new THREE.MeshStandardMaterial({ color: 0x111111, map: tex, alphaTest: 0.5, roughness: 0.5, side: THREE.DoubleSide });
+    var band = mesh(o, new THREE.CylinderGeometry(1, 1, 1, 48, 1, true, -L / 2, L), m, cx, ey + er * 0.15, cz); band.scale.set(ax, bh, az); band.castShadow = false;
+    A.maskMat = m;
+  });
   // tie (suit)
   part("tie", "spine_03", function (o) {
     var m = M2("#b71c1c", 0.6), x = (tb.min.x + tb.max.x) / 2;
@@ -327,13 +378,67 @@ function accessories(it) {
   });
   return A;
 }
+// v62 cape: rows hang from the shoulders along a bent centre line (angle a0 back from straight down), ripple with time and
+// never go inside the body's back (bind-pose profile). p = [a0, slow ripple, fast ripple]; all from timeline time t.
+function capeAnim(A, t, p, prof) {
+  var C = A.cape; if (!C) return;
+  function backAt(y) { var r = NaN; if (prof) for (var i = 0; i < prof.length; i++) if (Math.abs(prof[i][0] - y) < 0.035 && !(prof[i][1] >= r)) r = prof[i][1]; return isNaN(r) ? profZ(C.g, y, true) : r; }
+  var pos = C.mesh.geometry.attributes.position, NX = C.NX, NY = C.NY, seg = C.L / NY, y = C.top, z = C.z0, a, ix, iy, v, u;
+  for (iy = 0; iy <= NY; iy++) {
+    v = iy / NY;
+    if (iy) {
+      a = p[0] + p[0] * 0.25 * v + Math.sin(t * 2.1 - v * 3) * p[1] * 2 * v + Math.sin(t * 8.5 - v * 5) * p[2] * 1.5 * v;
+      y -= Math.cos(a) * seg; z -= Math.sin(a) * seg;
+      var lim = backAt(y), gap = 0.035 + 0.04 * Math.min(1, v * 3); if (!isNaN(lim) && z > lim - gap) z = lim - gap;
+    }
+    for (ix = 0; ix <= NX; ix++) {
+      u = ix / NX * 2 - 1;
+      var hw = C.w0 * (1 + 0.85 * v) * (1 - 0.15 * Math.min(1, p[0]) * v), wav = Math.sin(t * 2.1 - v * 5 + u * 2.2) * p[1] + Math.sin(t * 8.5 - v * 7 + u * 3.1) * p[2];
+      var curl = (0.1 * (1 - v) * (1 - v) + 0.07 * v) * u * u, fold = Math.sin(u * Math.PI * 2.5 + t * 1.3 + v * 2) * (0.012 + 0.6 * p[2]) * v;
+      pos.setXYZ(iy * (NX + 1) + ix, C.x + u * hw, y + Math.abs(u) * 0.015 * v, z + curl + fold + wav * v);
+    }
+  }
+  pos.needsUpdate = true; C.mesh.geometry.computeVertexNormals(); C.mesh.geometry.computeBoundingSphere();
+}
+// cape motion from the step: hanging, walking, running, jumping, flying (pitch: body tilts, so the cape trails along it)
+function capeOf(act, ex) {
+  ex = ex || {};
+  if (ex.fp) return ex.fp.lift > 0.2 || ex.fp.speed ? [0.22, 0.03, 0.06] : [0.25, 0.025, 0.03];
+  if (ex.jp) return [0.55, 0.03, 0.045];
+  if (/^(Run|Jog)/.test(act) || act === "Fly") return [0.9, 0.03, 0.045];
+  if (act === "Walk" || act === "Collide & fall") return [0.38, 0.03, 0.02];
+  if (/Dance|Fight|Punch|Kick|Dodge|Celebrate/.test(act)) return [0.25, 0.03, 0.015];
+  return [0.12, 0.014, 0];
+}
+var PIN = { m: new THREE.Matrix4(), m2: new THREE.Matrix4(), mi: new THREE.Matrix4(), c1: new THREE.Matrix4(), c2: new THREE.Matrix4(), a: new THREE.Vector3(), b: new THREE.Vector3(), v: new THREE.Vector3() };
+// v62 cape frame: the body's frame (root: yaw, flying pitch, scale), moved so the shoulder point follows the spine bone
+function pinMat(it, out) {
+  var C = it.acc.cape, b = it.bones.spine_03, inv = it.restInv.spine_03;
+  var RM = out.multiplyMatrices(it.root.matrixWorld, it.rootInv), anc = PIN.a.set(C.x, C.top, C.z0);
+  var pw = PIN.b.copy(anc).applyMatrix4(PIN.c1.multiplyMatrices(b.matrixWorld, inv)), pr = anc.applyMatrix4(RM);
+  RM.elements[12] += pw.x - pr.x; RM.elements[13] += pw.y - pr.y; RM.elements[14] += pw.z - pr.z;
+  return RM;
+}
+// the body's back as it is posed now (upper back carried by spine_03, lower by the pelvis), in the cape's frame
+function capeProf(it) {
+  var C = it.acc.cape, P = C.g.prof, tb = C.g.torso, out = []; if (!P || !it.bones.spine_03) return out;
+  var Mi = PIN.mi.copy(pinMat(it, PIN.m2)).invert(), A1 = PIN.c1.multiplyMatrices(it.bones.spine_03.matrixWorld, it.restInv.spine_03);
+  var A2 = it.bones.pelvis && it.restInv.pelvis ? PIN.c2.multiplyMatrices(it.bones.pelvis.matrixWorld, it.restInv.pelvis) : A1;
+  for (var j = 0; j < P.NB; j++) {
+    var z = P.bz[j]; if (z > 1e8) continue; var y = P.y0 + (j + 0.5) / P.NB * P.yh; if (y > C.top + 0.03 || y < C.top - C.L * 1.15) continue;
+    var v = PIN.v.set(C.x, y, z).applyMatrix4(y > tb.min.y - 0.03 ? A1 : A2).applyMatrix4(Mi); out.push([v.y, v.z]);
+  }
+  return out;
+}
 function placeAcc(it) {
   var A = it.acc; if (!A) return;
   A.group.visible = it.holder.visible;
   for (var k in A.parts) {
     var o = A.parts[k]; if (!o.visible) continue;
     var b = it.bones[o.userData.bone], inv = it.restInv[o.userData.bone]; if (!b || !inv) { o.visible = false; continue; }
-    o.matrix.multiplyMatrices(b.matrixWorld, inv); o.matrixWorldNeedsUpdate = true;
+    o.matrix.multiplyMatrices(b.matrixWorld, inv);
+    if (o.userData.pin && A.cape && it.rootInv) o.matrix.copy(pinMat(it, PIN.m));
+    o.matrixWorldNeedsUpdate = true;
   }
   A.group.updateMatrixWorld(true);
 }
@@ -370,6 +475,10 @@ function dress(it, c) {
     var t2 = hexC(OF.top), b2 = hexC(OF.bot), s2 = hexC(OF.shoe);
     G = [[skin, 0], [t2, 1], [t2, 1], [t2, OF.long ? 1 : 0], [skin, 0], [OF.coat ? t2 : b2, 1], [b2, 1], [s2, 1]];
   }
+  // v62 hero suit: one colour, gloves and knee boots in the accent colour; a full mask paints the head and hides the hair
+  var HS0 = !!o.suit, FM = o.mask === "full";
+  if (HS0) { var sc0 = hexC(o.suitCol, "#1565c0"), ac0 = hexC(o.suitAcc, "#c62828"); G = [[skin, 0], [sc0, 1], [sc0, 1], [sc0, 1], [ac0, 1], [sc0, 1], [ac0, 1], [ac0, 1]]; }
+  if (FM) G[0] = [hexC(o.maskCol, "#c62828"), 1];
   var sh = shapeOf(o), mu = sh.muscle, wt = sh.weight, fat = Math.max(0, wt), thin = Math.min(0, wt);
   // metres pushed out (+) or in (-) per region: head, torso, upper arm, lower arm | hand, hips+thigh, calf, foot
   var IA = [0, 0.055 * fat + 0.016 * thin + 0.008 * mu, 0.016 * fat + 0.007 * thin + 0.02 * mu, 0.01 * fat + 0.005 * thin + 0.011 * mu];
@@ -380,7 +489,7 @@ function dress(it, c) {
     G.forEach(function (g, i) { U.uG.value[i].set(g[0].r, g[0].g, g[0].b, g[1]); });
     U.uInfA.value.set(IA[0], IA[1], IA[2], IA[3]); U.uInfB.value.set(IB[0], IB[1], IB[2], IB[3]); it.infA = IA; it.infB = IB;
     U.uShp.value.set(0.12 * sh.belly, 0.03 * mu, sh.hips > 0 ? 0.035 * sh.hips : 0.018 * sh.hips, 0);
-    U.uCamo.value.set(OF && OF.camo ? 1 : 0, 12, 0, 0);
+    U.uCamo.value.set(OF && OF.camo && !HS0 ? 1 : 0, 12, 0, 0);
     m.transparent = op < 1; m.opacity = op; m.depthWrite = op >= 1;
   });
   var hc = hexC(old ? "#c8c8c8" : o.hairCol, "#1b1b1b");
@@ -389,7 +498,15 @@ function dress(it, c) {
   if (it.acc && it.acc.parts) {
     var P = it.acc.parts, hat = OF && OF.hat;
     if (P.face) P.face.visible = true;
-    if (it.acc.faceMats) { it.acc.faceMats.lid.color.copy(skin).multiplyScalar(0.92); it.acc.faceMats.brow.color.copy(hexC(old ? "#9e9e9e" : o.hairCol, "#1b1b1b")).multiplyScalar(0.8); }
+    if (it.acc.faceMats) { it.acc.faceMats.lid.color.copy(FM ? hexC(o.maskCol, "#c62828") : skin).multiplyScalar(0.92); it.acc.faceMats.brow.color.copy(hexC(old ? "#9e9e9e" : o.hairCol, "#1b1b1b")).multiplyScalar(0.8); }
+    if (P.face && P.face.userData.eyes) P.face.userData.eyes.forEach(function (e) { e.brow.visible = !FM; });
+    if (P.emblem) P.emblem.visible = HS0 && !!o.emblem;
+    if (P.cape) P.cape.visible = !!o.cape;
+    if (P.mask) P.mask.visible = o.mask === "eye";
+    if (it.acc.capeMat) it.acc.capeMat.color.copy(hexC(o.capeCol, "#c62828"));
+    if (it.acc.maskMat) it.acc.maskMat.color.copy(hexC(o.maskCol, "#111111"));
+    var EB = it.acc.emb, ek = [o.emblem, o.embCol, o.suitCol, o.embTxt].join("|");
+    if (EB && HS0 && o.emblem && EB.key !== ek && window.MMHERO) { var ex2 = EB.cv.getContext("2d"); ex2.clearRect(0, 0, 256, 256); window.MMHERO.emblem(ex2, o.emblem, 128, 128, 112, o.embCol, o.suitCol || "#1565c0", o.embTxt); EB.tex.needsUpdate = true; EB.key = ek; }
     if (P.glasses) P.glasses.visible = !!o.glasses;
     if (P.cap) P.cap.visible = !!o.cap && !hat;
     if (P.helmet) P.helmet.visible = hat === "helmet";
@@ -397,13 +514,13 @@ function dress(it, c) {
     if (P.chef) P.chef.visible = hat === "chef";
     if (P.watch) P.watch.visible = !!o.watch;
     if (P.bag) P.bag.visible = !!o.bag;
-    if (P.tie) P.tie.visible = !!(OF && OF.tie);
+    if (P.tie) P.tie.visible = !!(OF && OF.tie) && !HS0;
     if (it.acc.capMat) it.acc.capMat.color.copy(hexC(o.capCol, "#e53935"));
     it.acc.group.traverse(function (x) { if (x.isMesh) { var mt = x.material; if (mt.userData.base == null) mt.userData.base = mt.opacity; mt.opacity = mt.userData.base * op; mt.transparent = mt.opacity < 1; } });
   }
   var hair = hairFor(o, fem);
   it.meshes.forEach(function (x) {
-    if (/^Hair_/.test(x.name)) x.visible = x.name === hair || (x.name === "Hair_Beard" && !!(o.beard || o.mustache));
+    if (/^Hair_/.test(x.name)) x.visible = !FM && (x.name === hair || (x.name === "Hair_Beard" && !!(o.beard || o.mustache)));
     if (/^(Eyes|Eyebrows)$/.test(x.name)) x.visible = !(it.acc && it.acc.parts.face); // replaced by the animated face
     if (x.material && x.material.opacity !== undefined && !it.mats.body.includes(x.material) && !it.mats.hair.includes(x.material)) { x.material.transparent = op < 1; x.material.opacity = op; }
   });
@@ -709,6 +826,11 @@ function pose(it, c, t, W, H) {
     var top = Math.max(0.1, pv.y - 0.09 * sc); it.seat.visible = true; it.seat.scale.set(sc, top, sc); it.seat.position.set(pv.x + back.x, top / 2, pv.z + back.z); it.seat.rotation.y = yaw;
   } else it.seat.visible = false;
   it.holder.updateMatrixWorld(true);
+  if (it.acc && it.acc.cape && it.acc.parts.cape && it.acc.parts.cape.visible) {
+    var cpa = capeOf(act, ex);
+    if (prev && sp.p) { var cpb = capeOf(sp.p.act, prev.ex); cpa = cpa.map(function (q, i) { return cpb[i] + (q - cpb[i]) * w; }); }
+    capeAnim(it.acc, t, cpa, capeProf(it));
+  }
   placeAcc(it);
   return P;
 }

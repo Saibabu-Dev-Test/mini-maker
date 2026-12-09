@@ -661,6 +661,10 @@ fade out last 3 seconds
             <button class="x-btn" id="stop" type="button" disabled>Stop</button>
             <span class="x-time" id="pct">0%</span>
           </div>
+          <div class="x-row x-row--tight">
+            <button class="x-btn" id="renderdraft" type="button" aria-describedby="draftnote">Quick draft (480p)</button>
+            <span class="x-time" id="draftnote">DRAFT · 480p, 15 fps, low quality, free · to check timing fast</span>
+          </div>
           <div class="x-bar2"><i id="prog"></i></div>
           <div class="x-row" id="dlrow"></div>
         </section>
@@ -1002,6 +1006,7 @@ fade out last 3 seconds
         function render(ctx, W, H, t) {
           if (work.width !== W || work.height !== H) { work.width = W; work.height = H; }
           if (window.HSpro) window.HSpro.pre(t);
+          if (window.MMHERO) window.MMHERO.t = t; // v62: capes sway with timeline time (preview = export)
           drawSource(wctx, W, H, t);
           var use3 = !!(window.HS3D && window.HS3D.ready());
           if (use3 && clips.length) { try { window.HS3D.bg(wctx, W, H, t, clips[locate(t).i]); } catch (e) { window.HS3D.err(e); } }
@@ -2253,25 +2258,41 @@ fade out last 3 seconds
             startExport();
           });
         });
-        function startExport() {
+        // v62: Quick draft = 480p, 15 fps, low bitrate, 3D at preview resolution, "DRAFT" mark; free (no export price)
+        $("renderdraft").addEventListener("click", function () {
           if (!S.kind) { toast("Add a video first"); return; }
+          if (S.recording) return;
+          startExport(true);
+        });
+        var draftLast = -1;
+        function draftMark(ctx, W, H) {
+          ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+          var fz = Math.max(12, Math.round(H * 0.05)); ctx.font = "800 " + fz + "px system-ui, Roboto, sans-serif"; ctx.textBaseline = "top";
+          var tw = ctx.measureText("DRAFT").width; ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(fz * 0.4, fz * 0.4, tw + fz * 0.8, fz * 1.4);
+          ctx.fillStyle = "#ffd60a"; ctx.fillText("DRAFT", fz * 0.8, fz * 0.6); ctx.restore();
+        }
+        function startExport(draft) {
+          if (!S.kind) { toast("Add a video first"); return; }
+          draft = draft === true;
           var mime = pickMime();
           ex = document.createElement("canvas");
           if (mime === null || !ex.captureStream) { toast("Recording isn't supported in this browser"); return; }
-          var h = +$("res").value, z = exportSize(h);
+          var h = draft ? 480 : +$("res").value, z = exportSize(h);
           ex.width = z[0]; ex.height = z[1];
           exCtx = ex.getContext("2d");
           if (!exCtx) { toast(h >= 2160 ? "Not enough memory for 4K · try 1080p" : "Couldn't make the export canvas"); return; }
           exCtx.imageSmoothingEnabled = true; exCtx.imageSmoothingQuality = "high";
           try { if (document.fonts && document.fonts.load) window.HSlangFonts && window.HSlangFonts(); } catch (e) {}
+          S.draft = draft; draftLast = -1;
           render(exCtx, ex.width, ex.height, S.trimA);
-          var stream = ex.captureStream(30);
+          if (draft) draftMark(exCtx, ex.width, ex.height);
+          var stream = ex.captureStream(draft ? 15 : 30);
           if (audio() && dest) { var at = dest.stream.getAudioTracks()[0]; if (at) stream.addTrack(at); }
-          var bits = h >= 2160 ? 35e6 : h >= 1080 ? 12e6 : 6e6;
-          var opts = { videoBitsPerSecond: bits, audioBitsPerSecond: 128000 };
+          var bits = draft ? 1.2e6 : h >= 2160 ? 35e6 : h >= 1080 ? 12e6 : 6e6;
+          var opts = { videoBitsPerSecond: bits, audioBitsPerSecond: draft ? 64000 : 128000 };
           if (mime) opts.mimeType = mime;
           try { rec = new MediaRecorder(stream, opts); }
-          catch (e) { toast("Couldn't start the recorder"); return; }
+          catch (e) { S.draft = false; toast("Couldn't start the recorder"); return; }
           chunks = [];
           var recErr = "", recT0 = 0, myRec = rec;
           rec.onerror = function (e) {
@@ -2294,9 +2315,9 @@ fade out last 3 seconds
             if (lastDlUrl) { try { URL.revokeObjectURL(lastDlUrl); } catch (e) {} } // v61: don't keep every old export in memory
             a.href = lastDlUrl = URL.createObjectURL(blob);
             var dn = new Date(), p2 = function (n) { return (n < 10 ? "0" : "") + n; };
-            var fname = "MiniMaker-" + dn.getFullYear() + p2(dn.getMonth() + 1) + p2(dn.getDate()) + "-" + p2(dn.getHours()) + p2(dn.getMinutes()) + "." + ext;
+            var fname = "MiniMaker-" + (draft ? "DRAFT-" : "") + dn.getFullYear() + p2(dn.getMonth() + 1) + p2(dn.getDate()) + "-" + p2(dn.getHours()) + p2(dn.getMinutes()) + "." + ext;
             a.download = fname;
-            a.textContent = "Download " + ext.toUpperCase() + " · " + (blob.size / 1048576).toFixed(1) + " MB";
+            a.textContent = "Download " + (draft ? "DRAFT " : "") + ext.toUpperCase() + " · " + (blob.size / 1048576).toFixed(1) + " MB";
             var row = $("dlrow"); row.innerHTML = ""; row.appendChild(a);
             var shb = document.createElement("button");
             shb.type = "button"; shb.className = "x-btn x-btn--small"; shb.textContent = "Share / Save to gallery";
@@ -2308,21 +2329,22 @@ fade out last 3 seconds
               catch (e) { toast("Share failed: " + (e.name || "error") + " — use Download instead"); }
             });
             if (navigator.share) row.appendChild(shb);
-            S.recording = false;
-            $("render").disabled = false; $("stop").disabled = true;
+            S.recording = false; S.draft = false;
+            $("render").disabled = false; $("renderdraft").disabled = false; $("stop").disabled = true;
             progress(1);
-            toast(blob.size ? "Export ready" : "Recording empty — export failed");
+            toast(blob.size ? (draft ? "Draft ready (480p, low quality)" : "Export ready") : "Recording empty — export failed");
             try { if (window.HSexport) window.HSexport.show(blob, fname, false, { dur: recDur, err: recErr, chunks: chunks.length }); } catch (e) {}
+            try { if ($("rdyh")) $("rdyh").textContent = draft ? "Your DRAFT is ready (480p, low quality)" : "Your video is ready"; } catch (e) {}
           };
           $("dlrow").innerHTML = "";
-          $("render").disabled = true; $("stop").disabled = false;
+          $("render").disabled = true; $("renderdraft").disabled = true; $("stop").disabled = false;
           progress(0);
           S.recording = true;
           stopPreview();
           seek(S.trimA);
           rec.start(250);
           setPlaying(true);
-          toast("Rendering " + ex.width + "×" + ex.height);
+          toast((draft ? "Rendering DRAFT " : "Rendering ") + ex.width + "×" + ex.height);
         }
         function finishRecording() {
           setPlaying(false);
@@ -2356,8 +2378,13 @@ fade out last 3 seconds
               // v61: while exporting, draw the full-size export frame once and show a scaled copy in the preview
               // (the preview used to be drawn first at preview size and its 3D frame reused for the export = blurry MP4)
               if (S.recording && exCtx) {
-                render(exCtx, ex.width, ex.height, Math.min(S.time, S.trimB));
-                pctx.imageSmoothingQuality = "high"; pctx.drawImage(ex, 0, 0, ex.width, ex.height, 0, 0, preview.width, preview.height);
+                // v62 draft: draw at most 15 frames a second (half the work on slow phones), with the DRAFT mark
+                if (!S.draft || draftLast < 0 || now - draftLast >= 1000 / 15 - 4 || S.time >= S.trimB) {
+                  draftLast = now;
+                  render(exCtx, ex.width, ex.height, Math.min(S.time, S.trimB));
+                  if (S.draft) draftMark(exCtx, ex.width, ex.height);
+                  pctx.imageSmoothingQuality = "high"; pctx.drawImage(ex, 0, 0, ex.width, ex.height, 0, 0, preview.width, preview.height);
+                }
               } else render(pctx, preview.width, preview.height, S.time);
             }
             if (S.recording) progress((S.time - S.trimA) / Math.max(0.01, S.trimB - S.trimA));
@@ -2578,6 +2605,8 @@ fade out last 3 seconds
       }
       function drawPerson(ctx, o, x, y, h, pose) {
         var P = pose || {};
+        if (window.MMHERO && o && (o.suit || o.mask === "full")) o = window.MMHERO.look2d(o); // v62 hero suit / full mask
+        var HR = window.MMHERO && o && (o.cape || o.mask || o.suit) ? window.MMHERO : null, hcol = o && o.mask === "full" ? (o.maskCol || "#1565c0") : o.skin;
         function rot(px, py, a) { ctx.save(); ctx.translate(px, py); ctx.rotate(a || 0); ctx.translate(-px, -py); }
         var T = o.type, baby = T === "baby", kid = T === "boy" || T === "girl", old = T === "oldman" || T === "oldwoman";
         var fem = T === "girl" || T === "woman" || T === "oldwoman";
@@ -2617,6 +2646,7 @@ fade out last 3 seconds
         var gOff = pose && P.gnd && !sit ? (ankle - Math.max(J[0].ay, J[1].ay)) * Math.min(1, P.gnd) : 0;
         if (pose) { ctx.translate(x + (P.dx || 0) * h * mir, y + (P.by || 0) * h + gOff); ctx.rotate((P.lean || 0) + (P.leanF || 0) * mir * (side || Math.abs(P.leanF || 0) > 1 ? 1 : 0.35)); ctx.translate(-x, -y); }
         if (mir < 0) { ctx.translate(x, 0); ctx.scale(-1, 1); ctx.translate(-x, 0); }
+        if (HR && o.cape && !back) HR.cape2d(ctx, o, { x: x, sy: sy, sw: sw, hip: hip, ankle: ankle, h: h, view: side ? "side" : tq ? "tq" : "front" }, P);
         var sth = sit * Math.PI / 2, sL1 = knee - hip, sAnk = y + ((P.flo || 0) - (P.by || 0)) * h - h * 0.03;
         // chair-seated legs: thigh swings forward to horizontal, shin hangs straight down to a flat foot on the floor
         function sitJ(k) { var sp = side ? 0 : (k ? 1 : -1) * legW * 0.35 * sit, kx = feet[k] + sp + (side ? Math.sin(sth) * sL1 : 0), ky = hip + Math.cos(sth) * sL1 + (side ? 0 : sit * sL1 * 0.12); return [kx, ky, kx + (side ? sL1 * 0.06 * sit : 0), Math.max(ky + h * 0.02, sAnk)]; }
@@ -2659,6 +2689,7 @@ fade out last 3 seconds
           var fx = feet[i] + (i ? 1 : -1) * legW * 0.2, fy = y - h * 0.018;
           if (o.shoes === "sneakers") { ell(fx, fy, legW * 0.95, h * 0.022, 0, "#f5f5f5"); ln(fx - legW * 0.8, y - h * 0.002, fx + legW * 0.8, y - h * 0.002, h * 0.008, "#e53935"); }
           if (o.shoes === "sandals") { ell(fx, fy, legW * 0.85, h * 0.015, 0, skin); ln(fx - legW * 0.9, y - h * 0.002, fx + legW * 0.9, y - h * 0.002, h * 0.007, "#6d4c41"); ln(fx - legW * 0.4, fy - h * 0.012, fx + legW * 0.4, fy, h * 0.006, "#6d4c41"); }
+          if (o.shoes === "boots") poly([fx - legW * 0.8, fy - h * 0.075, fx + legW * 0.7, fy - h * 0.075, fx + legW * 1.3, y, fx - legW * 0.85, y], o.suitAcc || "#c62828");
           if (o.shoes === "formal") { poly([fx - legW * 0.7, fy - h * 0.02, fx + legW * 0.5, fy - h * 0.02, fx + legW * 1.3, y, fx - legW * 0.7, y], "#111"); circ(fx + legW * 0.2, fy - h * 0.008, h * 0.005, "rgba(255,255,255,0.7)"); }
           ctx.restore();
         }
@@ -2667,7 +2698,7 @@ fade out last 3 seconds
         if (o.hair === "long") poly([hx - R * 1.1, hy - R * 0.3, hx + R * 1.1, hy - R * 0.3, hx + R * 1.15, sy + rem * 0.12, hx - R * 1.15, sy + rem * 0.12], hair);
         var pt = side ? -1 : 1;
         if (o.hair === "ponytail" && !back) { ell(hx + pt * R * 1.05, hy + R * 0.25, R * 0.32, R * 0.75, -0.3 * pt, hair); circ(hx + pt * R * 0.9, hy - R * 0.3, R * 0.15, tc); }
-        var longS = o.top === "shirt" || o.top === "kurta";
+        var longS = o.top === "shirt" || o.top === "kurta" || o.top === "suit";
         // two-segment arms: upper arm from the shoulder, forearm from the elbow; a hand can reach a body point (IK)
         function rv(vx, vy, an) { var c0 = Math.cos(an), s0 = Math.sin(an); return [vx * c0 - vy * s0, vx * s0 + vy * c0]; }
         function mark(r, s, dx, dy) {
@@ -2706,13 +2737,13 @@ fade out last 3 seconds
           ctx.save();
           if (dark && "filter" in ctx) ctx.filter = "brightness(0.7)";
           ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ex, ey2); ctx.lineTo(qx, qy); ctx.lineWidth = armW; ctx.strokeStyle = skin; ctx.stroke();
-          var f = longS ? 0.9 : o.top === "dress" ? 0.15 : 0.35;
+          var f = o.top === "suit" ? 1 : longS ? 0.9 : o.top === "dress" ? 0.15 : 0.35;
           ctx.beginPath(); ctx.moveTo(ax, ay);
           if (f <= 0.5) ctx.lineTo(ax + (ex - ax) * f * 2, ay + (ey2 - ay) * f * 2);
           else { ctx.lineTo(ex, ey2); ctx.lineTo(ex + (qx - ex) * (f - 0.5) * 2, ey2 + (qy - ey2) * (f - 0.5) * 2); }
           ctx.lineWidth = armW * 1.15; ctx.strokeStyle = tc; ctx.stroke();
           var fl2 = Math.hypot(qx - ex, qy - ey2) || 1, ux = (qx - ex) / fl2, uy = (qy - ey2) / fl2, hx2 = qx + ux * armW * 0.3, hy2 = qy + uy * armW * 0.3;
-          circ(hx2, hy2, armW * 0.6, skin);
+          circ(hx2, hy2, armW * 0.6, o.top === "suit" ? o.suitAcc || "#c62828" : skin);
           if (s < 0 && o.watch && !dark) { var wx = qx - ux * armW * 0.6, wy = qy - uy * armW * 0.6; ln(wx - uy * armW * 0.55, wy + ux * armW * 0.55, wx + uy * armW * 0.55, wy - ux * armW * 0.55, armW * 0.45, "#222"); circ(wx, wy, armW * 0.32, "#cfd8dc"); }
           if (P.prop && s > 0) {
             if (P.prop === "phone") { ctx.save(); ctx.translate(hx2, hy2); ctx.rotate(Math.atan2(uy, ux) - Math.PI / 2); ctx.fillStyle = "#222"; ctx.fillRect(-h * 0.012, -h * 0.03, h * 0.024, h * 0.05); ctx.fillStyle = "#4fc3f7"; ctx.fillRect(-h * 0.009, -h * 0.026, h * 0.018, h * 0.03); ctx.restore(); }
@@ -2722,7 +2753,7 @@ fade out last 3 seconds
           ctx.restore();
         }
         if (side) arm(-1, true);
-        ln(x, hy + R * 0.8, x, sy + 2, sw * 0.22 / (side ? 0.55 : 1), skin);
+        ln(x, hy + R * 0.8, x, sy + 2, sw * 0.22 / (side ? 0.55 : 1), hcol);
         var tb = o.top === "kurta" ? knee - (knee - hip) * 0.25 : hip + h * 0.01;
         poly([x - sw / 2, sy, x + sw / 2, sy, x + hw * (o.top === "kurta" ? 1.25 : 1), tb, x - hw * (o.top === "kurta" ? 1.25 : 1), tb], tc);
         if (back) {
@@ -2735,18 +2766,21 @@ fade out last 3 seconds
         if (o.top === "kurta" && !back) { ln(x, sy, x, sy + (hip - sy) * 0.45, h * 0.008, "#d4a017"); ln(x - hw * 1.2, tb - h * 0.005, x + hw * 1.2, tb - h * 0.005, h * 0.012, "#d4a017"); }
         if (o.top === "saree" && !back) { poly([x - sw / 2, sy, x - sw * 0.2, sy, x + hw, hip, x + hw * 0.6, hip + h * 0.03], "rgba(255,255,255,0.25)"); ln(x - sw * 0.35, sy, x + hw * 0.8, hip + h * 0.015, h * 0.01, "#d4a017"); }
         if (o.top === "dress") ln(x - hw * 0.95, hip - h * 0.02, x + hw * 0.95, hip - h * 0.02, h * 0.012, "rgba(0,0,0,0.35)");
+        if (o.top === "suit") { ln(x - hw * 1.02, hip - h * 0.012, x + hw * 1.02, hip - h * 0.012, h * 0.022, o.suitAcc || "#c62828"); if (!back && o.emblem && HR) HR.emblem(ctx, o.emblem, x + (side ? sw * 0.22 : 0), sy + (hip - sy) * 0.32, sw * (side ? 0.2 : 0.24), o.embCol, o.suitCol, o.embTxt); }
         if (side) arm(1, false); else for (s = -1; s <= 1; s += 2) arm(s, false);
+        if (HR && o.cape && back) HR.cape2d(ctx, o, { x: x, sy: sy, sw: sw, hip: hip, ankle: ankle, h: h, view: "back" }, P);
         if (o.bag) { ln(x + sw * 0.4, sy, x - hw * 1.3, hip - h * 0.01, h * 0.01, "#5d4037"); poly([x - hw * 1.7, hip - h * 0.04, x - hw * 0.9, hip - h * 0.04, x - hw * 0.9, hip + h * 0.05, x - hw * 1.7, hip + h * 0.05], "#795548"); }
         var tr = (P.turn || 0) * mir, prof = !back && (side || Math.abs(tr) > 60), ey = hy + R * 0.05;
         var hasH = o.hair === "short" || o.hair === "long" || o.hair === "ponytail";
         rot(x, hy + R * 0.85, (P.tilt || 0) * Math.PI / 180 * mir);
         if (prof) {
           if (!side && tr < 0) { ctx.translate(hx, 0); ctx.scale(-1, 1); ctx.translate(-hx, 0); }
-          circ(hx, hy, R, skin); ell(hx + R * 0.95, ey + R * 0.15, R * 0.17, R * 0.2, 0, skin);
+          circ(hx, hy, R, hcol); ell(hx + R * 0.95, ey + R * 0.15, R * 0.17, R * 0.2, 0, hcol);
           if (hasH) { ctx.beginPath(); ctx.arc(hx, hy, R * 1.05, Math.PI * 0.6, Math.PI * 1.85); ctx.quadraticCurveTo(hx + R * 0.2, hy - R * 0.6, hx - R * 0.1, hy - R * 0.2); ctx.quadraticCurveTo(hx - R * 0.35, hy + R * 0.4, hx - R * 0.3, hy + R); ctx.closePath(); ctx.fillStyle = hair; ctx.fill(); }
           if (o.hair === "curly") for (i = 0; i <= 8; i++) { var an2 = Math.PI * (0.65 + i / 8 * 1.2); circ(hx + Math.cos(an2) * R * 0.95, hy + Math.sin(an2) * R * 0.95, R * 0.3, hair); }
           if (o.hair === "bald") { ctx.beginPath(); ctx.arc(hx - R * 0.2, hy - R * 0.2, R * 0.6, Math.PI * 1.15, Math.PI * 1.5); ctx.lineWidth = R * 0.12; ctx.strokeStyle = "rgba(255,255,255,0.45)"; ctx.stroke(); }
-          circ(hx - R * 0.05, hy + R * 0.1, R * 0.2, skin); circ(hx - R * 0.05, hy + R * 0.1, R * 0.08, "rgba(0,0,0,0.15)");
+          circ(hx - R * 0.05, hy + R * 0.1, R * 0.2, hcol); circ(hx - R * 0.05, hy + R * 0.1, R * 0.08, "rgba(0,0,0,0.15)");
+          if (HR && o.mask) HR.mask2d(ctx, o, 2, hx, hy, hx, ey, R, 1);
           if (window.HSface) window.HSface(ctx, P, hx, ey, R, 1, 2); else {
           circ(hx + R * 0.55, ey, R * 0.09, "#222");
           ln(hx + R * 0.6, ey + R * 0.42, hx + R * 0.85, ey + R * 0.4, R * 0.06, "#7a2e2e"); }
@@ -2757,21 +2791,23 @@ fade out last 3 seconds
           if (o.bindi) circ(hx + R * 0.82, hy - R * 0.3, R * 0.08, "#d50000");
           if (o.cap) { ctx.beginPath(); ctx.arc(hx, hy - R * 0.1, R * 1.05, Math.PI, 0); ctx.closePath(); ctx.fillStyle = "#d32f2f"; ctx.fill(); ell(hx + R * 1.1, hy - R * 0.12, R * 0.6, R * 0.13, 0, "#b71c1c"); }
         } else if (back) {
-          circ(hx - R * 0.95, hy + R * 0.1, R * 0.18, skin); circ(hx + R * 0.95, hy + R * 0.1, R * 0.18, skin);
-          circ(hx, hy, R, skin);
+          circ(hx - R * 0.95, hy + R * 0.1, R * 0.18, hcol); circ(hx + R * 0.95, hy + R * 0.1, R * 0.18, hcol);
+          circ(hx, hy, R, hcol);
           if (hasH) { ctx.beginPath(); ctx.arc(hx, hy, R * 1.05, Math.PI * 0.85, Math.PI * 2.15); ctx.closePath(); ctx.fillStyle = hair; ctx.fill(); }
           if (o.hair === "curly") { circ(hx, hy - R * 0.05, R * 0.9, hair); for (i = 0; i <= 10; i++) { var an3 = Math.PI * (0.8 + i / 10 * 1.4); circ(hx + Math.cos(an3) * R * 0.95, hy + Math.sin(an3) * R * 0.95, R * 0.3, hair); } }
           if (o.hair === "bald") { ctx.beginPath(); ctx.arc(hx, hy - R * 0.2, R * 0.6, Math.PI * 1.25, Math.PI * 1.75); ctx.lineWidth = R * 0.12; ctx.strokeStyle = "rgba(255,255,255,0.45)"; ctx.stroke(); }
           if (o.cap) { ctx.beginPath(); ctx.arc(hx, hy - R * 0.1, R * 1.05, Math.PI, 0); ctx.closePath(); ctx.fillStyle = "#d32f2f"; ctx.fill(); }
+          if (HR && o.mask) HR.mask2d(ctx, o, 3, hx, hy, hx, ey, R, 1);
         } else {
           var d = R * ((tq ? 0.25 : 0) + tr / 90 * 0.45);
-          if (d > -R * 0.3) circ(hx - R * 0.95, hy + R * 0.1, R * 0.18, skin);
-          if (d < R * 0.3) circ(hx + R * 0.95, hy + R * 0.1, R * 0.18, skin);
-          circ(hx, hy, R, skin);
+          if (d > -R * 0.3) circ(hx - R * 0.95, hy + R * 0.1, R * 0.18, hcol);
+          if (d < R * 0.3) circ(hx + R * 0.95, hy + R * 0.1, R * 0.18, hcol);
+          circ(hx, hy, R, hcol);
           if (hasH) { ctx.beginPath(); ctx.arc(hx, hy, R * 1.05, Math.PI * 1.02, Math.PI * 1.98); ctx.quadraticCurveTo(hx + d * 0.5, hy - R * 0.55, hx - R * 1.05, hy - R * 0.05); ctx.fillStyle = hair; ctx.fill(); }
           if (o.hair === "curly") for (i = 0; i <= 8; i++) { var an = Math.PI * (1.0 + i / 8); circ(hx + Math.cos(an) * R * 0.95, hy + Math.sin(an) * R * 0.95, R * 0.3, hair); }
           if (o.hair === "bald") { ctx.beginPath(); ctx.arc(hx - R * 0.2, hy - R * 0.2, R * 0.6, Math.PI * 1.15, Math.PI * 1.5); ctx.lineWidth = R * 0.12; ctx.strokeStyle = "rgba(255,255,255,0.45)"; ctx.stroke(); }
           var ex = hx + d, es = 1 - Math.abs(d) / R * 0.35;
+          if (HR && o.mask) HR.mask2d(ctx, o, 1, hx, hy, ex, ey, R, es);
           if (window.HSface) window.HSface(ctx, P, ex, ey, R, es, 1); else { circ(ex - R * 0.35 * es, ey, R * 0.09, "#222"); circ(ex + R * 0.35 * es, ey, R * 0.09, "#222"); }
           ln(ex, ey + R * 0.1, ex + R * 0.06 + d * 0.2, ey + R * 0.28, R * 0.05, "rgba(0,0,0,0.35)");
           if (!window.HSface) { ctx.beginPath(); ctx.arc(ex, ey + R * 0.3, R * 0.25 * es, 0.2 * Math.PI, 0.8 * Math.PI); ctx.lineWidth = R * 0.07; ctx.strokeStyle = "#7a2e2e"; ctx.stroke(); }
@@ -2814,6 +2850,24 @@ fade out last 3 seconds
         });
         h += grp("Clothing colour", btn('data-tg="topCol"', "Top") + btn('data-tg="botCol"', "Bottom") + CC.map(function (c) { return btn('data-cc="' + c + '"', "", c); }).join(""));
         TG.forEach(function (g) { h += grp(g[0], g[1].map(function (t) { return btn('data-t="' + t[0] + '"', t[1]); }).join("")); });
+        /* v62 hero costume (free): suit + chest emblem, cape, mask; same in 2D, 3D, preview and export */
+        var HCOL = ["#1565c0", "#c62828", "#2e7d32", "#111111", "#6a1b9a", "#f9a825", "#ef6c00", "#eceff1"];
+        function hsub(label, inner) { return '<p class="x-note" style="margin:10px 0 0">' + label + '</p><div class="x-row" style="flex-wrap:wrap;margin-top:4px">' + inner + "</div>"; }
+        function hcg(label, key) { return hsub(label, HCOL.map(function (c) { return btn('data-hk="' + key + '" data-hv="' + c + '"', "", c); }).join("")); }
+        function hopt(key, L) { return L.map(function (v) { return btn('data-hk="' + key + '" data-hv="' + v[0] + '"', v[1]); }).join(""); }
+        h += '<div id="phero"><p class="x-pill">Hero costume (free)</p>' +
+          hsub("Hero suit", hopt("suit", [["", "None"], ["hero", "Hero suit"]])) + hcg("Suit colour", "suitCol") + hcg("Gloves, boots &amp; belt", "suitAcc") +
+          hsub("Chest emblem", hopt("emblem", [["", "None"], ["star", "Star"], ["bolt", "Bolt"], ["diamond", "Diamond"], ["shield", "Shield"], ["circle", "Circle"], ["letter", "Letter"]]) + '<label class="x-lab">Letter <input type="text" data-hktxt="embTxt" maxlength="2" size="2" value="H" aria-label="Emblem letter" style="width:3em" /></label>') +
+          hcg("Emblem colour", "embCol") +
+          hsub("Cape", hopt("cape", [["", "None"], ["on", "Cape"]])) + hcg("Cape colour", "capeCol") +
+          hsub("Mask", hopt("mask", [["", "None"], ["eye", "Eye mask"], ["full", "Full mask"]])) + hcg("Mask colour", "maskCol") + "</div>";
+        var HDEF = { suitCol: "#1565c0", suitAcc: "#c62828", emblem: "star", embCol: "#f9a825", capeCol: "#c62828" };
+        function heroOn(k, v) {
+          o[k] = v;
+          if (k === "suit" && v) Object.keys(HDEF).forEach(function (q) { if (o[q] == null) o[q] = HDEF[q]; });
+          if (k === "cape" && v && !o.capeCol) o.capeCol = HDEF.capeCol;
+          if (k === "mask" && v && !o.maskCol) o.maskCol = v === "full" ? "#c62828" : "#111111";
+        }
         h += '<div id="padv"><p class="x-pill" style="margin-top:10px">Advanced models · best in 3D</p></div>';
         h += grp('Body shape<span data-lock="shapes"></span>', SHP.map(function (v) { return btn('data-sp="' + v[0] + '"', v[1]); }).join(""));
         h += '<div id="pshs">' + SHS.map(function (v) { return '<label class="x-slider" style="margin-top:6px"><span>' + v[1] + '</span><input type="range" min="-1" max="1" step="0.05" value="0" data-shs="' + v[0] + '" /><output></output></label>'; }).join("") + "</div>";
@@ -2822,6 +2876,7 @@ fade out last 3 seconds
         function locks() { Array.prototype.forEach.call($("popts").querySelectorAll("[data-lock]"), function (x) { x.textContent = lockTxt(x.dataset.lock); }); }
         if (window.MMPay) window.MMPay.onChange(locks);
         $("popts").addEventListener("input", function (e) {
+          var tx = e.target.closest("input[data-hktxt]"); if (tx) { o[tx.dataset.hktxt] = tx.value.slice(0, 2); if (o.emblem !== "letter") o.emblem = "letter"; if (!o.suit) heroOn("suit", "hero"); sync(); return; }
           var r = e.target.closest("input[data-shs]"); if (!r) return;
           if (!payOk("shapes")) { r.value = (o.shape && o.shape[r.dataset.shs]) || 0; window.MMPay.need("shapes", function () { sync(); }); return; }
           o.shape = o.shape || {}; o.shape[r.dataset.shs] = +r.value; o.shapePreset = o.shapePreset || "normal"; sync();
@@ -2831,9 +2886,11 @@ fade out last 3 seconds
             var on = b.dataset.k ? o[b.dataset.k] === b.dataset.v : b.dataset.t ? !!o[b.dataset.t] : b.dataset.tg ? tgt === b.dataset.tg : o[tgt] === b.dataset.cc;
             if (b.dataset.sp) on = (o.shapePreset || "normal") === b.dataset.sp;
             if (b.dataset.of != null) on = (o.outfit || "") === b.dataset.of;
+            if (b.dataset.hk) on = (o[b.dataset.hk] || "") === b.dataset.hv;
             b.setAttribute("aria-pressed", on ? "true" : "false");
           });
           Array.prototype.forEach.call($("popts").querySelectorAll("input[data-shs]"), function (r) { var v = (o.shape && +o.shape[r.dataset.shs]) || 0; r.value = v; r.nextElementSibling.textContent = (v > 0 ? "+" : "") + Math.round(v * 100); });
+          var et = $("popts").querySelector("input[data-hktxt]"); if (et && document.activeElement !== et) et.value = o.embTxt || "H";
           locks();
           $("pbot").hidden = o.top === "saree" || o.top === "dress";
           var c = $("pcv"), x = c.getContext("2d");
@@ -2841,6 +2898,7 @@ fade out last 3 seconds
         }
         $("popts").addEventListener("click", function (e) {
           var b = e.target.closest("button"); if (!b) return;
+          if (b.dataset.hk) { heroOn(b.dataset.hk, b.dataset.hv); if ((b.dataset.hk === "suitCol" || b.dataset.hk === "suitAcc" || b.dataset.hk === "emblem" || b.dataset.hk === "embCol") && !o.suit) heroOn("suit", "hero"); if (b.dataset.hk === "capeCol" && !o.cape) heroOn("cape", "on"); if (b.dataset.hk === "maskCol" && !o.mask) heroOn("mask", "eye"); sync(); return; }
           if (b.dataset.sp) {
             var sp = b.dataset.sp, doSp = function () { o.shapePreset = sp; o.shape = {}; sync(); };
             if (sp === "normal" || payOk("shapes")) doSp(); else window.MMPay.need("shapes", doSp);
@@ -2866,7 +2924,7 @@ fade out last 3 seconds
           CH.forEach(function (g) { o[g[1]] = pick(g[2])[0]; });
           o.skin = pick(SK); o.hairCol = pick(HC); o.topCol = pick(CC); o.botCol = pick(CC);
           TG.forEach(function (g) { g[1].forEach(function (t) { o[t[0]] = Math.random() < 0.3; }); });
-          o.outfit = ""; o.shapePreset = "normal"; o.shape = {};
+          o.outfit = ""; o.shapePreset = "normal"; o.shape = {}; o.suit = ""; o.cape = ""; o.mask = "";
           sync();
         });
         $("preset").addEventListener("click", function () { reset(); sync(); });
@@ -8973,5 +9031,6 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
 <script src="lang.js"></script>
 <script src="tts.js"></script>
 <script src="script.js"></script>
+<script src="hero.js"></script>
 <script src="pro.js"></script></body>
 </html>

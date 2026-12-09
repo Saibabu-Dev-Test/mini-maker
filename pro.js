@@ -101,6 +101,10 @@
     pro_glow: "Glow", pro_leak: "Light leak", pro_flare: "Lens flare", pro_shake: "Shake", pro_flash: "Flash", pro_glitch: "Glitch", pro_speed: "Speed lines", pro_burst: "Explosion burst",
     pro_light: "Light", pro_vig: "Vignette", pro_grade: "Colour grade"
   };
+  // v62: hero / cartoon VFX presets (hero.js) are Pro layers too: type "pro_hx_<id>"
+  var HX = window.MMHERO || null;
+  if (HX) for (var hxn in HX.NAMES) NAMES[hxn] = HX.NAMES[hxn];
+  function isHx(ob) { return !!(HX && ob && HX.isHx(ob.type)); }
   var PARTS = ["pro_rain", "pro_snow", "pro_sparks", "pro_smoke", "pro_confetti", "pro_fire", "pro_dust"];
   var VFX = ["pro_glow", "pro_leak", "pro_flare", "pro_shake", "pro_flash", "pro_glitch", "pro_speed", "pro_burst"];
   var POST = { pro_glow: 1, pro_leak: 1, pro_flare: 1, pro_shake: 1, pro_flash: 1, pro_glitch: 1, pro_speed: 1, pro_burst: 1, pro_light: 1, pro_vig: 1, pro_grade: 1 };
@@ -113,7 +117,7 @@
   function pa(ob) {
     var p = ob.pa || (ob.pa = {});
     if (p.amt == null) p.amt = 50; if (p.size == null) p.size = 1; if (p.spd == null) p.spd = 1; if (p.int == null) p.int = 1;
-    if (!p.col) p.col = DEFC[ob.type] || "#ffffff";
+    if (!p.col) p.col = DEFC[ob.type] || (HX && HX.col(ob.type)) || "#ffffff";
     if (ob.type === "pro_light") { if (!p.kind) p.kind = "point"; if (p.h == null) p.h = 2.2; }
     if (ob.type === "pro_grade" && !p.preset) p.preset = "warm";
     return p;
@@ -204,6 +208,7 @@
   if (typeof window.drawObj === "function") {
     var baseObj = window.drawObj;
     window.drawObj = function (ctx, W, Hh, ob, t) {
+      if (isHx(ob)) { try { HX.draw(ctx, W, Hh, ob, t, look(ob, t), pa(ob)); } catch (e) {} return; }
       if (isPro(ob)) { if (!POST[ob.type]) { try { drawParticles(ctx, W, Hh, ob, t); } catch (e) {} } else if (ob.b > 1e8) previewPost(ctx, W, Hh, ob, t); return; }
       var k = ob && ob.kf ? kfAt(ob, t) : null;
       if (!k) return baseObj.apply(this, arguments);
@@ -443,7 +448,7 @@
 
   var panel = document.createElement("section");
   panel.className = "mm-pro-panel"; panel.id = "mmpro"; panel.setAttribute("aria-label", "Pro tools");
-  var TABS = [["keys", "Keys"], ["graph", "Graph"], ["lights", "Lights"], ["parts", "Particles"], ["vfx", "VFX"], ["layer", "Layer"]];
+  var TABS = [["keys", "Keys"], ["graph", "Graph"], ["lights", "Lights"], ["parts", "Particles"], ["vfx", "VFX"], ["hero", "Hero FX"], ["layer", "Layer"]];
   panel.innerHTML =
     '<div class="mm-pro-row" style="justify-content:space-between"><span class="x-pill">Pro tools</span><span class="mm-pro-note" id="mmptgt">Select a layer</span></div>' +
     '<div class="mm-pro-tabs" role="tablist">' + TABS.map(function (t, i) { return '<button type="button" role="tab" data-pt="' + t[0] + '" aria-selected="' + (i ? "false" : "true") + '">' + t[1] + "</button>"; }).join("") + "</div>" +
@@ -470,6 +475,7 @@
     "</div>" +
     '<div class="mm-pro-sec" data-ps="parts"><div class="mm-pro-grid">' + PARTS.map(function (k) { return '<button type="button" data-add="' + k + '">+ ' + NAMES[k] + "</button>"; }).join("") + '</div><p class="mm-pro-note">Each emitter is a timeline layer: drag, trim, split, duplicate. Tune it in the Layer tab.</p></div>' +
     '<div class="mm-pro-sec" data-ps="vfx"><div class="mm-pro-grid">' + VFX.map(function (k) { return '<button type="button" data-add="' + k + '">+ ' + NAMES[k] + "</button>"; }).join("") + '</div><p class="mm-pro-note">Effects are timeline layers too and are drawn over the finished frame, in the preview and the MP4 export.</p></div>' +
+    '<div class="mm-pro-sec" data-ps="hero"><div class="mm-pro-grid mm-pro-hx">' + (HX ? HX.buttons() : "") + '</div><p class="mm-pro-note">Hero and cartoon effects as one-tap layers at the playhead. With a character selected on the timeline the effect follows that character (blast from the hand, laser from the eyes, stars over the head). Tune colour, size, speed and direction in the Layer tab.</p></div>' +
     '<div class="mm-pro-sec" data-ps="layer"><div id="mmplay"></div></div>';
 
   var right = document.querySelector(".x-right");
@@ -676,6 +682,7 @@
     changed(); toast(NAMES[type] + (kind === "dir" ? " (directional)" : "") + " added at " + t.toFixed(1) + "s");
     showTab("layer");
   }
+  if (HX) HX.onAdd = function () { if (proOn) { layKey = ""; showTab("layer"); } };
   panel.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("[data-add]"); if (!b) return;
     addLayer(b.dataset.add, b.dataset.k);
@@ -690,6 +697,18 @@
     var p = pa(ob), rows = [];
     function rg(key, nm, min, max, st) { rows.push('<label class="mm-pro-ch"><b>' + nm + '</b><input type="range" data-pa="' + key + '" min="' + min + '" max="' + max + '" step="' + st + '" value="' + p[key] + '" aria-label="' + nm + '" /><em data-pv="' + key + '">' + (+p[key]).toFixed(2) + "</em><i></i></label>"); }
     var isP = PARTS.indexOf(ob.type) >= 0;
+    if (isHx(ob)) {
+      rg("size", "Size", 0.2, 4, 0.05); rg("spd", "Speed", 0.1, 4, 0.05); rg("int", "Strength", 0, 3, 0.05);
+      var hid = HX.idOf(ob.type), cs = window.chars || [];
+      rows.push('<div class="mm-pro-row">' + (p.col === "multi" ? '<label class="x-lab">Colours <select data-pa="col"><option value="multi">Party mix</option><option value="#ffd23f">Gold</option><option value="#ffffff">White</option><option value="#ff4d6d">Pink</option></select></label>' : '<label class="x-lab">Colour <input type="color" data-pa="col" value="' + (/^#[0-9a-f]{6}$/i.test(p.col) ? p.col : "#ffffff") + '" /></label>') +
+        '<label class="x-lab">Direction <select data-pa="dir"><option value="auto">Facing</option><option value="r">Right →</option><option value="l">← Left</option></select></label>' +
+        (hid === "impact" ? '<label class="x-lab">Text <select data-pa="txt">' + HX.TXT.map(function (x) { return '<option value="' + esc(x) + '">' + esc(x) + "</option>"; }).join("") + "</select></label>" : "") + "</div>");
+      rows.push('<div class="mm-pro-row"><label class="x-lab">Follow <select data-pa="fol"><option value="">No one (use X / Y)</option>' + cs.map(function (c) { return c.uid ? '<option value="' + esc(c.uid) + '">' + esc(c.name || "Character") + "</option>" : ""; }).join("") + "</select></label></div>");
+      rows.push('<p class="mm-pro-note">' + esc(NAMES[ob.type]) + " · follows the chosen character (or sits at the object's X / Y). Keys move, scale and fade it.</p>");
+      box.innerHTML = rows.join("");
+      Array.prototype.forEach.call(box.querySelectorAll("select[data-pa]"), function (s) { s.value = p[s.dataset.pa] == null ? "" : p[s.dataset.pa]; });
+      return;
+    }
     if (isP || ob.type === "pro_speed") rg("amt", "Amount", 1, 100, 1);
     if (ob.type !== "pro_grade") rg("size", "Size", 0.2, 4, 0.05);
     if (isP || /leak|shake|flash|glitch|speed|burst/.test(ob.type)) rg("spd", "Speed", 0.1, 4, 0.05);
