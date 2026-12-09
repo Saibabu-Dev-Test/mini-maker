@@ -180,6 +180,24 @@ body.mm-rdy-open { overflow: hidden; }
       .x-acc[aria-expanded="true"]::after { content: "▾"; }
       .x-acc-shut, .x-acc-lab { display: none !important; }
       body:not(.x-land):not(.x-rot) { overflow: visible; }
+      /* inline edit sheet under the timeline, audio lane, steps inside character bars */
+      .x-tlsheet { display: flex; flex-direction: column; gap: 10px; background: #2c2c2e; border-radius: 14px; padding: 10px; box-shadow: 0 0 0 2px #fff; }
+      .x-tlsheet[hidden] { display: none !important; }
+      .x-sheethd .x-sp { flex: 1; }
+      .x-tlsheet.is-aud #clipbar, .x-tlsheet.is-aud #cebox, .x-tlsheet.is-aud #oebox, .x-tlsheet.is-aud #xseg { display: none !important; }
+      .x-tlsheet:not(.is-aud) #aebox { display: none !important; }
+      .x-tlaudio { position: absolute; left: 0; right: 0; }
+      .x-lbar--mus { background: #c8f7c5; padding-left: 14px; }
+      .x-lbar--sfx { background: #ffd8f0; padding: 0 4px; min-width: 14px; }
+      .x-lbar--mus.is-mute { opacity: 0.5; }
+      .x-lbar b.x-lh { position: absolute; top: 0; left: 0; bottom: 0; width: 12px; cursor: ew-resize; background: rgba(0,0,0,0.18); touch-action: none; }
+      .x-lrow--aud::before { content: "♪"; position: absolute; left: 2px; top: 3px; font-size: 11px; color: #8e8e93; }
+      .x-lstep { position: absolute; top: 14px; bottom: 1px; border-left: 2px solid #000; background: rgba(0,0,0,0.35); pointer-events: none; overflow: hidden; font-size: 0; }
+      .x-ebox .x-qa { display: flex; flex-direction: column; gap: 6px; }
+      #drlist .x-sv__name b { font-weight: 700; }
+      #drlist li.is-cur { box-shadow: 0 0 0 2px #fff; }
+      /* phones held sideways: preview on the left stays put, tools scroll on the right */
+      body.x-auto .x-sticky { box-shadow: none; }
       .x-ebox input[type="text"] { background: #e5e5ea; color: #000; min-height: 30px; padding: 4px 8px; border-radius: 9px; width: 150px; }
     </style>
   <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#111111"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>html,body{overscroll-behavior:none;overscroll-behavior-y:none}</style></head>
@@ -192,6 +210,7 @@ body.mm-rdy-open { overflow: hidden; }
       </div>
       <nav class="x-home" id="home" aria-label="Home">
         <button class="x-btn x-btn--small" type="button" data-go="projects" aria-expanded="false" aria-controls="proj">My Projects</button>
+        <button class="x-btn x-btn--small" type="button" data-go="drafts" id="godrafts">Drafts</button>
         <button class="x-btn x-btn--small" type="button" data-go="tab-people">Characters</button>
         <button class="x-btn x-btn--small" type="button" data-go="tab-draw">Draw</button>
         <button class="x-btn x-btn--small" type="button" data-go="timeline">Timeline</button>
@@ -207,6 +226,11 @@ body.mm-rdy-open { overflow: hidden; }
           <button class="x-btn x-btn--small" id="pjsavemedia" type="button">Save with media</button>
           <button class="x-btn x-btn--small" id="pjnew" type="button">New project</button>
         </div>
+        <div class="x-sv" id="drwrap">
+          <p class="x-note">Drafts (saved automatically on this device)</p>
+          <ul class="x-sv__list" id="drlist"></ul>
+        </div>
+        <p class="x-note" id="appver">Mini Maker v42</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -232,7 +256,7 @@ body.mm-rdy-open { overflow: hidden; }
         <button class="x-btn" id="blank" type="button">+ Blank Scene</button>
       </div>
 
-      <div class="x-tlbox" aria-label="Timeline">
+      <div class="x-tlbox" id="tlbox" aria-label="Timeline">
         <div class="x-tlbar">
           <button class="x-btn x-btn--icon" id="zout" type="button" aria-label="Zoom timeline out">−</button>
           <span class="x-time" id="zoomv">40 px/s</span>
@@ -250,10 +274,15 @@ body.mm-rdy-open { overflow: hidden; }
             <div class="x-tltrack" id="tltrack">
               <div class="x-tlclips" id="tlclips"></div>
               <div class="x-tllayers" id="tllayers"></div>
+              <div class="x-tlaudio" id="tlaudio"></div>
               <p class="x-pill x-tlempty" id="tlempty">Timeline empty</p>
               <i class="x-ph" id="ph"></i>
             </div>
           </div>
+        </div>
+        <div class="x-tlsheet" id="tlsheet" hidden>
+          <div class="x-row x-sheethd"><p class="x-pill" id="tlshtitle">Edit</p><span class="x-sp"></span><button class="x-btn x-btn--small" id="tlshclose" type="button">Done</button></div>
+          <div class="x-clipbar x-ebox" id="aebox" hidden></div>
         </div>
       </div>
 
@@ -282,8 +311,20 @@ body.mm-rdy-open { overflow: hidden; }
             </label>
           </div>
           <p class="x-pill" id="noclip">Add a clip or Blank Scene</p>
+          <p class="x-note" id="edhint">Tap a video clip, music block, character or object on the timeline: all its tools open right under the timeline.</p>
+          <div class="x-row"><button class="x-btn x-btn--go" id="edopen" type="button">Show edit tools</button></div>
           <div class="x-clipbar" id="clipbar" hidden>
             <p class="x-pill" id="clipname"></p>
+            <div class="x-chips" id="cquick">
+              <button class="x-btn x-btn--small" id="csplit" type="button">Split</button>
+              <button class="x-btn x-btn--small" id="cdup" type="button">Duplicate</button>
+              <button class="x-btn x-btn--small" id="cleft" type="button" aria-label="Move clip left">◀ Move</button>
+              <button class="x-btn x-btn--small" id="cright" type="button" aria-label="Move clip right">Move ▶</button>
+              <button class="x-btn x-btn--small" id="cdel" type="button">Delete</button>
+              <button class="x-btn x-btn--small" id="cmute" type="button" aria-pressed="false">Mute</button>
+              <button class="x-btn x-btn--small" id="cfreeze" type="button">Freeze frame</button>
+              <label class="x-btn x-btn--small x-file" for="crepl">Replace<input id="crepl" type="file" accept="video/*,image/*" aria-label="Replace clip" /></label>
+            </div>
             <div class="x-row">
               <label class="x-lab">Start <input id="trimA" type="number" min="0" step="0.1" value="0" /></label>
               <label class="x-lab">End <input id="trimB" type="number" min="0" step="0.1" value="0" /></label>
@@ -312,6 +353,7 @@ body.mm-rdy-open { overflow: hidden; }
             <label class="x-slider"><span>Rotate</span><input type="range" data-k="rot" min="-180" max="180" step="1" value="0" /><output></output></label>
             <label class="x-slider"><span>Opacity</span><input type="range" data-k="op" min="0" max="1" step="0.01" value="1" /><output></output></label>
             <label class="x-slider"><span>Speed</span><input type="range" data-k="spd" min="0.25" max="4" step="0.05" value="1" /><output></output></label>
+            <label class="x-slider"><span>Volume</span><input type="range" data-k="vol" min="0" max="2" step="0.05" value="1" /><output></output></label>
             <div class="x-chips">
               <button class="x-btn x-btn--small" id="rot90" type="button">Rotate 90°</button>
               <button class="x-btn x-btn--small" id="flipH" type="button" aria-pressed="false">Flip H</button>
@@ -323,12 +365,29 @@ body.mm-rdy-open { overflow: hidden; }
             <label class="x-slider"><span>Right</span><input type="range" data-k="cr" min="0" max="45" step="1" value="0" /><output></output></label>
             <label class="x-slider"><span>Top</span><input type="range" data-k="ct" min="0" max="45" step="1" value="0" /><output></output></label>
             <label class="x-slider"><span>Bottom</span><input type="range" data-k="cb" min="0" max="45" step="1" value="0" /><output></output></label>
+            <p class="x-pill">Colour &amp; filter (this clip)</p>
+            <label class="x-slider"><span>Brightness</span><input type="range" data-k="cbr" min="0.4" max="1.8" step="0.01" value="1" /><output></output></label>
+            <label class="x-slider"><span>Contrast</span><input type="range" data-k="cct" min="0.4" max="2" step="0.01" value="1" /><output></output></label>
+            <label class="x-slider"><span>Saturation</span><input type="range" data-k="csat" min="0" max="2.5" step="0.01" value="1" /><output></output></label>
+            <div class="x-chips" id="cfls">
+              <button class="x-btn x-btn--small" type="button" data-cfl="none" aria-pressed="true">No filter</button>
+              <button class="x-btn x-btn--small" type="button" data-cfl="vivid" aria-pressed="false">Vivid</button>
+              <button class="x-btn x-btn--small" type="button" data-cfl="warm" aria-pressed="false">Warm</button>
+              <button class="x-btn x-btn--small" type="button" data-cfl="cool" aria-pressed="false">Cool</button>
+              <button class="x-btn x-btn--small" type="button" data-cfl="sepia" aria-pressed="false">Sepia</button>
+              <button class="x-btn x-btn--small" type="button" data-cfl="bw" aria-pressed="false">B&amp;W</button>
+              <button class="x-btn x-btn--small" type="button" data-cfl="fade" aria-pressed="false">Faded</button>
+            </div>
+            <p class="x-pill">Transitions &amp; fade</p>
+            <div class="x-row">
+              <label class="x-lab">In <select id="ctin"><option value="none">None</option><option value="fade">Fade from black</option><option value="white">Fade from white</option><option value="dissolve">Dissolve</option><option value="slide">Slide in</option><option value="zoom">Zoom in</option><option value="wipe">Wipe</option></select></label>
+              <label class="x-lab">Out <select id="ctout"><option value="none">None</option><option value="fade">Fade to black</option><option value="white">Fade to white</option><option value="dissolve">Dissolve</option><option value="slide">Slide out</option><option value="zoom">Zoom out</option><option value="wipe">Wipe</option></select></label>
+            </div>
+            <label class="x-slider"><span>Length</span><input type="range" data-k="td" min="0.2" max="3" step="0.1" value="0.6" /><output></output></label>
             <div class="x-chips">
-              <button class="x-btn x-btn--small" id="csplit" type="button">Split</button>
-              <button class="x-btn x-btn--small" id="cdup" type="button">Duplicate</button>
-              <button class="x-btn x-btn--small" id="cleft" type="button" aria-label="Move clip left">◀ Move</button>
-              <button class="x-btn x-btn--small" id="cright" type="button" aria-label="Move clip right">Move ▶</button>
-              <button class="x-btn x-btn--small" id="cdel" type="button">Delete</button>
+              <button class="x-btn x-btn--small" id="cfin" type="button">Fade in</button>
+              <button class="x-btn x-btn--small" id="cfout" type="button">Fade out</button>
+              <button class="x-btn x-btn--small" id="ctrx" type="button">No transitions</button>
             </div>
           </div>
           <div class="x-clipbar x-ebox" id="cebox" hidden>
@@ -664,8 +723,19 @@ fade out last 3 seconds
           ctx.fillRect(0, 0, W, H);
         }
         // one clip with its crop, fit, scale, position, rotation, flips and opacity
-        function drawClip(ctx, c, W, H) {
-          if (c.kind === "blank" || !c.el) { ctx.save(); ctx.globalAlpha = clamp(c.op, 0, 1); fillBg(ctx, c.bg, W, H); ctx.restore(); return; }
+        var CFL = { vivid: "saturate(1.6) contrast(1.1)", warm: "sepia(0.3) saturate(1.3) hue-rotate(-8deg)", cool: "saturate(1.1) hue-rotate(12deg) brightness(1.03)", sepia: "sepia(0.85)", bw: "grayscale(1) contrast(1.1)", fade: "contrast(0.8) brightness(1.1) saturate(0.7)" };
+        function clipFilter(c) {
+          var f = "";
+          if (c.cbr != null && c.cbr !== 1) f += " brightness(" + c.cbr + ")";
+          if (c.cct != null && c.cct !== 1) f += " contrast(" + c.cct + ")";
+          if (c.csat != null && c.csat !== 1) f += " saturate(" + c.csat + ")";
+          if (c.cfl && CFL[c.cfl]) f += " " + CFL[c.cfl];
+          return f.trim();
+        }
+        function drawClip(ctx, c, W, H, ka) {
+          ka = ka == null ? 1 : ka;
+          var cf = hasFilter ? clipFilter(c) : "";
+          if (c.kind === "blank" || !c.el) { ctx.save(); ctx.globalAlpha = clamp(c.op, 0, 1) * ka; if (cf) ctx.filter = cf; fillBg(ctx, c.bg, W, H); ctx.restore(); return; }
           var z = srcSize(c), iw = z[0], ih = z[1];
           var sx = iw * c.cl / 100, sy = ih * c.ct / 100;
           var sw = iw * (1 - (c.cl + c.cr) / 100), sh = ih * (1 - (c.ct + c.cb) / 100);
@@ -676,7 +746,8 @@ fade out last 3 seconds
             dw = sw * s; dh = sh * s;
           }
           ctx.save();
-          ctx.globalAlpha = clamp(c.op, 0, 1);
+          ctx.globalAlpha = clamp(c.op, 0, 1) * ka;
+          if (cf) ctx.filter = cf;
           ctx.translate(W / 2 + c.x / 100 * W, H / 2 + c.y / 100 * H);
           if (c.rot) ctx.rotate(c.rot * Math.PI / 180);
           var st = c.fit === "stretch"; // per-axis stretch only applies in Stretch mode
@@ -688,9 +759,27 @@ fade out last 3 seconds
           ctx.fillStyle = "#000";
           ctx.fillRect(0, 0, W, H);
           if (!clips.length) return;
-          var c = clips[locate(t).i];
+          var L = locate(t), c = clips[L.i];
           if (!c || !c.w) return;
-          try { drawClip(ctx, c, W, H); } catch (e) {}
+          try { drawTrans(ctx, c, W, H, L.off, L.i); } catch (e) {}
+        }
+        // transitions in and out of a clip: fade (black/white), dissolve, slide, zoom, wipe
+        function drawTrans(ctx, c, W, H, off, i) {
+          var d = cdur(c), td = Math.min(Math.max(0.1, +c.td || 0.6), d / 2), ti = c.tin && c.tin !== "none" && off < td ? c.tin : null, to = c.tout && c.tout !== "none" && d - off < td ? c.tout : null;
+          if (!ti && !to) { drawClip(ctx, c, W, H); return; }
+          var k = ti ? off / td : (d - off) / td, kind = ti || to, dir = ti ? 1 : -1;
+          k = clamp(k, 0, 1); k = k * k * (3 - 2 * k);
+          ctx.save();
+          if (kind === "dissolve") {
+            var nb = clips[i + dir] || null;
+            if (nb && nb.w && nb.kind !== "video") drawClip(ctx, nb, W, H, 1 - k);
+            drawClip(ctx, c, W, H, k);
+          } else if (kind === "slide") { ctx.translate(dir * (1 - k) * W, 0); drawClip(ctx, c, W, H); }
+          else if (kind === "zoom") { var z = ti ? 1 + 0.35 * (1 - k) : 1 + 0.35 * (1 - k); ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-W / 2, -H / 2); drawClip(ctx, c, W, H, k); }
+          else if (kind === "wipe") { ctx.beginPath(); if (ti) ctx.rect(0, 0, W * k, H); else ctx.rect(W * (1 - k), 0, W * k, H); ctx.clip(); drawClip(ctx, c, W, H); }
+          else if (kind === "white") { drawClip(ctx, c, W, H); ctx.fillStyle = "rgba(255,255,255," + (1 - k) + ")"; ctx.fillRect(0, 0, W, H); }
+          else drawClip(ctx, c, W, H, k);
+          ctx.restore();
         }
 
         /* ---------- effect ranges ---------- */
@@ -923,7 +1012,13 @@ fade out last 3 seconds
         }
         function hookAudio(el) {
           if (!AC || !el || el.tagName !== "VIDEO" || el._node) return;
-          try { el._node = AC.createMediaElementSource(el); el._node.connect(master); } catch (e) {}
+          try { el._node = AC.createMediaElementSource(el); el._g = AC.createGain(); el._node.connect(el._g); el._g.connect(master); } catch (e) {}
+        }
+        // a clip's own volume (0–200%) and mute, through its gain node
+        function clipVol(c) {
+          if (!c || !c.el || c.kind !== "video") return;
+          var v = c.mute ? 0 : c.vol == null ? 1 : +c.vol;
+          try { if (c.el._g) c.el._g.gain.value = v; else c.el.volume = clamp(v, 0, 1); } catch (e) {}
         }
         function pauseAll(except) { clips.forEach(function (c) { if (c.kind === "video" && c.el && c.el !== except) c.el.pause(); }); }
         function activate(i, off) {
@@ -936,8 +1031,9 @@ fade out last 3 seconds
           var rv = !!c.rev;
           if (rv) c.el.pause();
           try { c.el.currentTime = rv ? Math.max(c.a, c.b - off * (c.spd || 1) - 0.001) : c.a + off * (c.spd || 1); } catch (e) {}
+          clipVol(c);
           if (S.playing && !rv) {
-            c.el.muted = false; hookAudio(c.el);
+            c.el.muted = false; hookAudio(c.el); clipVol(c);
             var pr = c.el.play(); if (pr && pr.catch) pr.catch(function () {});
           }
         }
@@ -1099,13 +1195,14 @@ fade out last 3 seconds
         }, { passive: false });
         var TK = { sc: function (v) { return v.toFixed(2) + "×"; }, x: function (v) { return Math.round(v) + "%"; }, y: function (v) { return Math.round(v) + "%"; },
           rot: function (v) { return Math.round(v) + "°"; }, op: function (v) { return Math.round(v * 100) + "%"; }, spd: function (v) { return v.toFixed(2) + "×"; },
-          cl: function (v) { return v + "%"; }, cr: function (v) { return v + "%"; }, ct: function (v) { return v + "%"; }, cb: function (v) { return v + "%"; } };
-        var TDEF = { fit: "fit", sc: 1, ax: 1, ay: 1, x: 0, y: 0, rot: 0, fh: false, fv: false, cl: 0, cr: 0, ct: 0, cb: 0, op: 1, spd: 1, rev: false };
+          cl: function (v) { return v + "%"; }, cr: function (v) { return v + "%"; }, ct: function (v) { return v + "%"; }, cb: function (v) { return v + "%"; },
+          vol: function (v) { return Math.round(v * 100) + "%"; }, cbr: function (v) { return v.toFixed(2); }, cct: function (v) { return v.toFixed(2); }, csat: function (v) { return v.toFixed(2); }, td: function (v) { return v.toFixed(1) + "s"; } };
+        var TDEF = { fit: "fit", sc: 1, ax: 1, ay: 1, x: 0, y: 0, rot: 0, fh: false, fv: false, cl: 0, cr: 0, ct: 0, cb: 0, op: 1, spd: 1, rev: false, vol: 1, mute: false, cbr: 1, cct: 1, csat: 1, cfl: "none", tin: "none", tout: "none", td: 0.6 };
         function showTransform(c) {
           Array.prototype.forEach.call(document.querySelectorAll("input[type=range][data-k]"), function (r) {
-            var k = r.getAttribute("data-k");
-            r.value = c[k];
-            r.nextElementSibling.textContent = TK[k](+c[k]);
+            var k = r.getAttribute("data-k"), v = c[k] == null ? TDEF[k] : c[k];
+            r.value = v;
+            r.nextElementSibling.textContent = TK[k](+v);
           });
           Array.prototype.forEach.call(document.querySelectorAll("[data-fit]"), function (b) {
             b.setAttribute("aria-pressed", b.getAttribute("data-fit") === c.fit ? "true" : "false");
@@ -1113,6 +1210,10 @@ fade out last 3 seconds
           $("flipH").setAttribute("aria-pressed", c.fh ? "true" : "false");
           $("flipV").setAttribute("aria-pressed", c.fv ? "true" : "false");
           $("bgbox").hidden = c.kind !== "blank";
+          $("cmute").setAttribute("aria-pressed", c.mute ? "true" : "false"); $("cmute").textContent = c.mute ? "Muted" : "Mute";
+          $("ctin").value = c.tin || "none"; $("ctout").value = c.tout || "none";
+          Array.prototype.forEach.call(document.querySelectorAll("[data-cfl]"), function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-cfl") === (c.cfl || "none") ? "true" : "false"); });
+          $("cfreeze").disabled = !c.el;
           Array.prototype.forEach.call(document.querySelectorAll("[data-bg]"), function (b) {
             b.setAttribute("aria-pressed", b.getAttribute("data-bg") === c.bg ? "true" : "false");
           });
@@ -1300,9 +1401,18 @@ fade out last 3 seconds
               recompute(); seek(starts()[sel] + off / v);
               return;
             }
-            c[k] = v; drawNow();
+            c[k] = v; if (k === "vol") clipVol(c); drawNow();
           });
         });
+        $("cmute").addEventListener("click", function () { var c = clips[sel]; if (!c) return; c.mute = !c.mute; clipVol(c); showTransform(c); toast(c.mute ? "Clip muted" : "Clip sound on"); });
+        Array.prototype.forEach.call(document.querySelectorAll("[data-cfl]"), function (b) {
+          b.addEventListener("click", function () { var c = clips[sel]; if (!c) return; c.cfl = b.getAttribute("data-cfl"); showTransform(c); drawNow(); });
+        });
+        $("ctin").addEventListener("change", function () { var c = clips[sel]; if (!c) return; c.tin = this.value; drawNow(); });
+        $("ctout").addEventListener("change", function () { var c = clips[sel]; if (!c) return; c.tout = this.value; drawNow(); });
+        $("cfin").addEventListener("click", function () { var c = clips[sel]; if (!c) return; c.tin = "fade"; showTransform(c); seek(starts()[sel]); drawNow(); toast("Fade in added"); });
+        $("cfout").addEventListener("click", function () { var c = clips[sel]; if (!c) return; c.tout = "fade"; showTransform(c); seek(Math.max(starts()[sel], starts()[sel + 1] - (+c.td || 0.6) / 2)); drawNow(); toast("Fade out added"); });
+        $("ctrx").addEventListener("click", function () { var c = clips[sel]; if (!c) return; c.tin = "none"; c.tout = "none"; showTransform(c); drawNow(); toast("Transitions removed"); });
         $("rot90").addEventListener("click", function () {
           var c = clips[sel]; if (!c) return;
           var r = c.rot + 90; if (r > 180) r -= 360;
@@ -1312,9 +1422,10 @@ fade out last 3 seconds
         $("flipV").addEventListener("click", function () { var c = clips[sel]; if (!c) return; c.fv = !c.fv; showTransform(c); drawNow(); });
         $("treset").addEventListener("click", function () {
           var c = clips[sel]; if (!c) return;
-          var spd = c.spd, rv = c.rev;
+          var spd = c.spd, rv = c.rev, keep = {};
+          ["vol", "mute", "cbr", "cct", "csat", "cfl", "tin", "tout", "td"].forEach(function (q) { keep[q] = c[q]; });
           for (var k in TDEF) c[k] = TDEF[k];
-          c.rev = rv;
+          c.rev = rv; for (var q in keep) c[q] = keep[q];
           if (spd !== 1) { editStart(); recompute(); seek(starts()[sel]); } else { showTransform(c); drawNow(); }
         });
         $("cdup").addEventListener("click", function () {
@@ -1432,6 +1543,7 @@ fade out last 3 seconds
           var nc = {}; for (var k in c) nc[k] = c[k];
           nc.id = S.seq++;
           if (c.rev) { nc.b = cut; c.a = cut; } else { nc.a = cut; c.b = cut; }
+          c.tout = "none"; nc.tin = "none";
           clips.splice(sel + 1, 0, nc);
           recompute(); seek(S.time);
           toast("Split into two clips at " + fmt(S.time));
@@ -1459,9 +1571,12 @@ fade out last 3 seconds
 
         /* ---------- layout: split view in landscape, or forced by the Rotate button ---------- */
         /* split view only when the Landscape button is on; rotation and uploads never change it */
-        var landOn = false, rotOn = false, fsOn = false, busy = false;
+        var landOn = false, rotOn = false, fsOn = false, busy = false, autoOn = false;
+        function autoLand() { return !landOn && window.innerWidth > window.innerHeight && window.innerHeight < 600 && window.innerWidth >= 560; }
         function layout() {
-          document.body.classList.toggle("x-land", landOn);
+          autoOn = autoLand();
+          document.body.classList.toggle("x-land", landOn || autoOn);
+          document.body.classList.toggle("x-auto", autoOn);
           document.body.classList.toggle("x-rot", landOn && rotOn);
           var b = $("rotate");
           b.textContent = landOn ? "Normal" : "Landscape";
@@ -1925,32 +2040,46 @@ fade out last 3 seconds
             li.appendChild(sp); li.appendChild(st); li.appendChild(vi); li.appendChild(fl); li.appendChild(del); ul.appendChild(li);
           });
         }
+        // a music block on the timeline: start, trim-in (off), end (null = to the end of the file, or the video when looping), speed, fades, mute
+        function mEnd(m) {
+          var r = +m.rate || 1, off = +m.off || 0;
+          if (m.end != null) return +m.end;
+          if (m.loop) return Math.max(S.trimB, m.start + 0.5);
+          return m.start + Math.max(0.1, (m.buf.duration - off) / r);
+        }
         function musicSync() {
           live.forEach(function (n) { try { n.stop(); } catch (e) {} });
           live = [];
           if (!S.playing || !AC || !S.music.length) return;
           var t = S.time, now = AC.currentTime + 0.03;
           S.music.forEach(function (m) {
-            var a = m.start, b = Math.min(m.end != null ? m.end : m.loop ? S.trimB : a + m.buf.duration, S.trimB);
-            if (t >= b || b <= a) return;
+            if (!m.buf || m.mute) return;
+            var r = +m.rate || 1, off = Math.max(0, +m.off || 0), a = m.start, b = Math.min(mEnd(m), S.trimB), D = m.buf.duration;
+            if (t >= b || b <= a || off >= D) return;
             var from = Math.max(t, a), when = now + (from - t), dur = b - from;
+            var pos = off + (from - a) * r;
+            if (m.loop) pos = off + ((from - a) * r) % Math.max(0.05, D - off); else if (pos >= D) return;
             var src = AC.createBufferSource(), fg = AC.createGain(), vg = AC.createGain();
-            src.buffer = m.buf; src.loop = m.loop;
+            src.buffer = m.buf; src.loop = !!m.loop;
+            if (m.loop) { src.loopStart = off; src.loopEnd = D; }
+            try { src.playbackRate.value = r; } catch (e) {}
             vg.gain.value = m.vol; m.node = vg;
             src.connect(fg); fg.connect(vg); vg.connect(master);
-            if (m.fade) {
-              var fd = Math.min(1.5, (b - a) / 3), lv = function (x) { return Math.max(0, Math.min(1, (x - a) / fd, (b - x) / fd)); };
-              var fs = Math.max(from, b - fd);
+            var fi = m.fin != null ? +m.fin : m.fade ? Math.min(1.5, (b - a) / 3) : 0, fo = m.fout != null ? +m.fout : m.fade ? Math.min(1.5, (b - a) / 3) : 0;
+            fi = Math.min(fi, (b - a) / 2); fo = Math.min(fo, (b - a) / 2);
+            if (fi > 0 || fo > 0) {
+              var lv = function (x) { return Math.max(0, Math.min(1, fi > 0 ? (x - a) / fi : 1, fo > 0 ? (b - x) / fo : 1)); };
               fg.gain.setValueAtTime(lv(from), when);
-              if (from < a + fd) fg.gain.linearRampToValueAtTime(lv(a + fd), when + (a + fd - from));
-              fg.gain.setValueAtTime(lv(fs), when + (fs - from));
-              fg.gain.linearRampToValueAtTime(0, when + dur);
+              if (fi > 0 && from < a + fi) fg.gain.linearRampToValueAtTime(lv(a + fi), when + (a + fi - from));
+              if (fo > 0) { var fs = Math.max(from, b - fo); fg.gain.setValueAtTime(lv(fs), when + (fs - from)); fg.gain.linearRampToValueAtTime(0, when + dur); }
             }
-            src.start(when, (from - a) % m.buf.duration);
+            src.start(when, pos);
             src.stop(when + dur);
             live.push(src);
           });
         }
+        // carry the timeline fields of a saved music block onto a restored one
+        window.HSmusX = function (m, src) { ["off", "rate", "mute", "fin", "fout"].forEach(function (k) { if (src && src[k] != null) m[k] = src[k]; }); return m; };
 
         /* ---------- project frame (never taken from a clip) ---------- */
         function even(v) { return Math.max(2, Math.round(v / 2) * 2); }
@@ -1965,7 +2094,7 @@ fade out last 3 seconds
         // the preview always shows the whole frame: full width of its area, height by ratio, centred
         function fitPreview() {
           var st = $("stage"), r = FR(), aw = st.clientWidth;
-          var ah = landOn ? st.clientHeight : window.innerHeight * 0.45 - 66;
+          var ah = landOn || autoOn ? st.clientHeight : window.innerHeight * 0.45 - 66;
           if (!aw || !ah) return;
           var w = Math.max(1, Math.floor(Math.min(aw, ah * r)));
           preview.style.width = w + "px"; preview.style.height = Math.round(w / r) + "px";
@@ -1981,8 +2110,8 @@ fade out last 3 seconds
         }
         $("frame").addEventListener("change", function () { setFrame(this.value); toast("Frame " + this.selectedOptions[0].textContent); });
         $("res").addEventListener("change", showExportSize);
-        window.addEventListener("resize", function () { fitPreview(); layoutTL(); });
-        window.addEventListener("orientationchange", function () { setTimeout(function () { fitPreview(); layoutTL(); }, 300); });
+        window.addEventListener("resize", function () { if (autoLand() !== autoOn) layout(); fitPreview(); layoutTL(); });
+        window.addEventListener("orientationchange", function () { setTimeout(function () { if (autoLand() !== autoOn) layout(); fitPreview(); layoutTL(); }, 300); });
         if (window.ResizeObserver) new ResizeObserver(function () { fitPreview(); }).observe($("stage"));
         setFrame("16:9");
 
@@ -2113,6 +2242,7 @@ fade out last 3 seconds
           sel: function () { return sel; }, setSel: function (v) { sel = v; }, locate: locate, seek: seek, editStart: editStart, layoutTL: layoutTL,
           pps: function () { return PPS; }, LP: LP, lpt: lpt, lrect: lrect, cdur: cdur,
           master: function () { audio(); return master; }, dest: function () { audio(); return dest; },
+          mEnd: mEnd, starts: starts, clipVol: clipVol, setPlaying: setPlaying, readBuffer: readBuffer,
           addClip: addClip, makeThumb: makeThumb
         };
         showGrade();
@@ -2126,25 +2256,140 @@ fade out last 3 seconds
       var P_SZ = { baby: 0.45, boy: 0.72, girl: 0.72, man: 1, woman: 0.94, oldman: 0.95, oldwoman: 0.9 };
       // c.x and c.y are fractions of the frame (y is where the feet stand); c.sz is a percent, 100 = normal
       function charPos(c, W, H) { var sz = (+c.sz || 100) / 100; return { cx: W * c.x, fy: H * (c.y != null ? +c.y : 0.95), U: H * 0.62 * (P_SZ[c.o.type] || 1) * sz }; }
+      /* poses: limb angles (aL/aR shoulders, lL/lR hips), elbows eL/eR, knees kL/kR, keyframed with ease in/out.
+         Side view facing right: a negative angle swings a limb forward; a positive knee bends the shin back.
+         gnd keeps the lowest foot on the floor, leanF and dx are facing-relative, bend tips the upper body at the hips,
+         tL/tR + wL/wR reach a hand to a body point (two-bone IK), side asks for a profile view. */
+      var MMP = (function () {
+        var PI = Math.PI, W2 = PI * 2;
+        function cl(v, a, b) { return v < a ? a : v > b ? b : v; }
+        function ez(u) { u = cl(u, 0, 1); return u * u * (3 - 2 * u); }
+        function bump(ph, c, w) { var d = ph - c; d -= Math.round(d); return Math.exp(-(d * d) / (w * w)); }
+        var STAND = { aL: 0.06, aR: -0.06, eL: -0.06, eR: -0.06, lL: 0, lR: 0, kL: 0, kR: 0, by: 0, lean: 0, leanF: 0, dx: 0, bend: 0, gnd: 1, wL: 0, wR: 0, nod: 0, hT: 0, uL: 1, uR: 1 };
+        var GUARD = Object.assign({}, STAND, { aL: -0.55, eL: -1.9, aR: -0.3, eR: -2.15, lL: -0.28, kL: 0.4, lR: 0.32, kR: 0.32, leanF: 0.06 });
+        function K(base, list) { return list.map(function (k) { return [k[0], Object.assign({}, base, k[1])]; }); }
+        // keyframes: loop by period or hold the last frame
+        function KF(t, keys, loop) {
+          var T = keys[keys.length - 1][0], i, a, b, u, o = {}, k;
+          if (loop) t = ((t % T) + T) % T;
+          if (t <= keys[0][0]) return Object.assign({}, keys[0][1]);
+          if (t >= T) return Object.assign({}, keys[keys.length - 1][1]);
+          for (i = 0; i < keys.length - 1 && !(t < keys[i + 1][0]); i++);
+          a = keys[i]; b = keys[i + 1]; u = ez((t - a[0]) / Math.max(1e-6, b[0] - a[0]));
+          for (k in a[1]) o[k] = a[1][k] + ((b[1][k] == null ? a[1][k] : b[1][k]) - a[1][k]) * u;
+          return o;
+        }
+        // walk / run gait: one phase per leg, the right leg half a cycle later
+        function gait(t, run) {
+          var f = run ? 1.55 : 0.95, p = Object.assign({}, STAND), ph = [(t * f) % 1, (t * f + 0.5) % 1], th = [], kn = [];
+          for (var i = 0; i < 2; i++) {
+            var q = ph[i];
+            th[i] = run ? -0.62 * Math.cos(W2 * q) - 0.12 : -0.36 * Math.cos(W2 * q) - 0.04;
+            kn[i] = run ? 0.25 + 0.45 * bump(q, 0.15, 0.1) + 1.75 * bump(q, 0.68, 0.17) : 0.06 + 0.22 * bump(q, 0.13, 0.08) + 1.0 * bump(q, 0.7, 0.13);
+          }
+          p.lL = th[0]; p.lR = th[1]; p.kL = kn[0]; p.kR = kn[1];
+          // arms swing against the legs, elbows bend more as the arm comes forward
+          p.aL = -th[0] * (run ? 1.3 : 1.05); p.aR = -th[1] * (run ? 1.3 : 1.05);
+          p.eL = run ? -1.45 : -0.18 - 0.5 * Math.max(0, -p.aL); p.eR = run ? -1.45 : -0.18 - 0.5 * Math.max(0, -p.aR);
+          p.by = run ? -0.035 * Math.abs(Math.sin(W2 * f * t)) : 0;
+          p.leanF = run ? 0.16 : 0.03; p.travel = true; p.gait = 1; p.sag = 1;
+          return p;
+        }
+        var A = {};
+        A.Jump = K(STAND, [[0, {}], [0.3, { kL: 1.1, kR: 1.1, lL: -0.55, lR: -0.55, bend: 0.25, aL: 0.4, aR: -0.4, eL: -0.3, eR: -0.3 }], [0.42, { by: -0.05, aL: 2.7, aR: -2.7 }], [0.65, { by: -0.3, kL: 0.9, kR: 0.9, lL: -0.6, lR: -0.6, aL: 2.5, aR: -2.5 }], [0.9, { by: -0.02, kL: 0.15, kR: 0.15, aL: 1.4, aR: -1.4 }], [1.08, { kL: 0.95, kR: 0.95, lL: -0.5, lR: -0.5, bend: 0.2, aL: 0.5, aR: -0.5 }], [1.45, {}]]);
+        A.Wave = K(STAND, [[0, {}], [0.35, { aR: -2.05, eR: 1.0 }], [0.6, { aR: -2.05, eR: 0.45 }], [0.85, { aR: -2.05, eR: 1.1 }], [1.1, { aR: -2.05, eR: 0.45 }], [1.35, { aR: -2.05, eR: 1.1 }], [1.6, { aR: -2.05, eR: 0.45 }]]);
+        A.Point = K(STAND, [[0, {}], [0.2, { aR: -1.0, eR: 0.7, leanF: -0.03 }], [0.42, { aR: -1.55, eR: 0.04, leanF: 0.05, nod: 3 }], [2, { aR: -1.5, eR: 0.04, leanF: 0.04 }]]);
+        A.Nod = K(STAND, [[0, {}], [0.25, { nod: 13 }], [0.5, { nod: -3 }], [0.75, { nod: 12 }], [1.0, { nod: -2 }], [1.25, { nod: 0 }]]);
+        A["Shake head"] = K(STAND, [[0, {}], [0.2, { hT: -38 }], [0.45, { hT: 38 }], [0.7, { hT: -34 }], [0.95, { hT: 30 }], [1.2, { hT: 0 }]]);
+        A.Clap = K(STAND, [[0, { wL: 0, wR: 0, sep: 0.06 }], [0.3, { wL: 1, wR: 1, sep: 0.06 }], [0.45, { wL: 1, wR: 1, sep: 0.004 }], [0.6, { wL: 1, wR: 1, sep: 0.06 }], [0.75, { wL: 1, wR: 1, sep: 0.004 }], [0.9, { wL: 1, wR: 1, sep: 0.06 }], [1.05, { wL: 1, wR: 1, sep: 0.004 }], [1.2, { wL: 1, wR: 1, sep: 0.06 }]]);
+        A["Pick up"] = K(STAND, [[0, {}], [0.6, { bend: 1.05, kL: 0.75, kR: 0.75, lL: -0.45, lR: -0.45, leanF: -0.08, wL: 1, wR: 1, nod: 8 }], [1.0, { bend: 1.05, kL: 0.8, kR: 0.8, lL: -0.48, lR: -0.48, leanF: -0.08, wL: 1, wR: 1, nod: 8 }], [1.7, { wL: 1, wR: 1, hold: 1 }], [3, { wL: 1, wR: 1, hold: 1 }]]);
+        A["Phone call"] = K(STAND, [[0, {}], [0.45, { wR: 1, nod: 5, hT: 8 }], [1.6, { wR: 1, nod: -3, hT: 12, aL: 0.12 }], [2.8, { wR: 1, nod: 6, hT: 6 }]]);
+        A.Think = K(STAND, [[0, {}], [0.5, { wR: 1, wL: 1, nod: -7, hT: 14 }], [1.6, { wR: 1, wL: 1, nod: -10, hT: 18 }], [2.8, { wR: 1, wL: 1, nod: -6, hT: 12 }]]);
+        A.Dance = null;
+        A.Laugh = K(STAND, [[0, {}], [0.25, { wL: 1, wR: 1, leanF: -0.16, nod: -8, kL: 0.15, kR: 0.15 }], [0.4, { wL: 1, wR: 1, leanF: -0.08, nod: -3, kL: 0.08, kR: 0.08 }], [0.55, { wL: 1, wR: 1, leanF: -0.18, nod: -9, kL: 0.16, kR: 0.16 }], [0.7, { wL: 1, wR: 1, leanF: -0.08, nod: -3, kL: 0.08, kR: 0.08 }]]);
+        A.Cry = K(STAND, [[0, {}], [0.4, { wL: 1, wR: 1, nod: 12, kL: 0.12, kR: 0.12, leanF: 0.06 }], [0.55, { wL: 1, wR: 1, nod: 14, by: 0.008, kL: 0.15, kR: 0.15, leanF: 0.07 }], [0.7, { wL: 1, wR: 1, nod: 12, kL: 0.12, kR: 0.12, leanF: 0.06 }]]);
+        A["Angry stomp"] = K(STAND, [[0, { aL: 0.3, aR: -0.3, eL: 0.35, eR: 0.35, leanF: 0.08 }], [0.3, { aL: 0.35, aR: -0.35, eL: 0.4, eR: 0.4, lR: -0.75, kR: 1.3, leanF: 0.05, by: -0.01 }], [0.42, { aL: 0.25, aR: -0.25, eL: 0.3, eR: 0.3, lR: 0, kR: 0.05, leanF: 0.12, by: 0.012 }], [0.55, { aL: 0.3, aR: -0.3, eL: 0.35, eR: 0.35, leanF: 0.08 }], [0.85, { aL: 0.35, aR: -0.35, eL: 0.4, eR: 0.4, lL: -0.75, kL: 1.3, leanF: 0.05, by: -0.01 }], [0.97, { aL: 0.25, aR: -0.25, eL: 0.3, eR: 0.3, lL: 0, kL: 0.05, leanF: 0.12, by: 0.012 }], [1.1, { aL: 0.3, aR: -0.3, eL: 0.35, eR: 0.35, leanF: 0.08 }]]);
+        A.Surprised = K(STAND, [[0, {}], [0.1, { kL: 0.5, kR: 0.5, bend: 0.1 }], [0.25, { by: -0.1, dx: -0.06, aL: 2.0, aR: -2.0, eL: 0.7, eR: 0.7, leanF: -0.22, kL: 0.6, kR: 0.6, lL: -0.3, lR: -0.3 }], [0.48, { dx: -0.12, kL: 0.55, kR: 0.55, aL: 1.6, aR: -1.6, eL: 0.9, eR: 0.9, leanF: -0.12 }], [1.2, { dx: -0.12, wL: 0.9, wR: 0.9, leanF: -0.06, kL: 0.1, kR: 0.1 }]]);
+        A.Shy = K(STAND, [[0, {}], [0.6, { wL: 1, wR: 1, nod: 12, hT: -18, kL: 0.22, lL: -0.12 }], [1.6, { wL: 1, wR: 1, nod: 14, hT: -24, kL: 0.25, lL: -0.14 }], [2.6, { wL: 1, wR: 1, nod: 11, hT: -16, kL: 0.2, lL: -0.1 }]]);
+        A.Scared = K(STAND, [[0, {}], [0.3, { wL: 1, wR: 1, leanF: -0.12, kL: 0.35, kR: 0.35, bend: 0.12, nod: 6, dx: -0.03 }], [0.36, { wL: 1, wR: 1, leanF: -0.1, kL: 0.38, kR: 0.38, bend: 0.12, nod: 6, dx: -0.034 }], [0.42, { wL: 1, wR: 1, leanF: -0.12, kL: 0.35, kR: 0.35, bend: 0.12, nod: 6, dx: -0.03 }]]);
+        A.Celebrate = K(STAND, [[0, { aL: 2.6, aR: -2.6, eL: 0.25, eR: 0.25 }], [0.22, { kL: 0.9, kR: 0.9, lL: -0.45, lR: -0.45, bend: 0.15, aL: 2.4, aR: -2.4, eL: 1.0, eR: 1.0 }], [0.45, { by: -0.22, kL: 0.5, kR: 0.9, lL: -0.3, lR: 0.1, aL: 2.75, aR: -2.75, eL: 0.1, eR: 0.1 }], [0.7, { kL: 0.8, kR: 0.8, lL: -0.4, lR: -0.4, bend: 0.12, aL: 2.5, aR: -2.5, eL: 0.6, eR: 0.6 }], [0.95, { aL: 2.6, aR: -2.6, eL: 0.25, eR: 0.25 }]]);
+        /* fights: guard stance, then anticipation, action and follow-through */
+        function punch(fr) {
+          var o = {};
+          o["a" + fr] = 0.18; o["e" + fr] = -2.35;
+          var w = Object.assign({ leanF: -0.06, dx: -0.015, kL: 0.5 }, o);
+          o = {}; o["a" + fr] = -1.52; o["e" + fr] = -0.05; o["u" + fr] = 1.06;
+          var x = Object.assign({ leanF: 0.2, dx: 0.05, lL: -0.42, kL: 0.5, lR: 0.4, kR: 0.12, nod: -3 }, o);
+          var y = Object.assign({}, x, { leanF: 0.18, dx: 0.05 });
+          o = {}; o["a" + fr] = -0.65; o["e" + fr] = -1.7;
+          var z = Object.assign({ leanF: 0.06, dx: 0.015 }, o);
+          return K(GUARD, [[0, {}], [0.22, w], [0.34, x], [0.46, y], [0.72, z], [1.0, {}]]);
+        }
+        A["Punch R"] = punch("R"); A["Punch L"] = punch("L");
+        A.Kick = K(GUARD, [[0, {}], [0.28, { lR: -1.25, kR: 2.0, leanF: -0.08, kL: 0.45, aL: -0.9, eL: -1.0, aR: 0.4, eR: -1.4 }], [0.42, { lR: -1.5, kR: 0.04, leanF: -0.32, kL: 0.3, aL: -1.1, eL: -0.6, aR: 0.7, eR: -0.8, dx: 0.02 }], [0.58, { lR: -1.45, kR: 0.08, leanF: -0.3, kL: 0.3, aL: -1.1, eL: -0.6, aR: 0.7, eR: -0.8, dx: 0.02 }], [0.82, { lR: -0.9, kR: 1.7, leanF: -0.1, kL: 0.4 }], [1.05, { lR: -0.2, kR: 0.5 }], [1.35, {}]]);
+        A.Block = K(GUARD, [[0, {}], [0.25, { aL: -1.05, eL: -2.0, aR: -1.35, eR: -1.55, kL: 0.5, kR: 0.45, nod: 8 }], [0.55, { aL: -1.05, eL: -2.0, aR: -1.35, eR: -1.55, kL: 0.62, kR: 0.55, leanF: -0.12, dx: -0.035, nod: 12 }], [0.85, { aL: -1.05, eL: -2.0, aR: -1.35, eR: -1.55, kL: 0.5, kR: 0.45, nod: 8 }], [1.2, { aL: -1.05, eL: -2.0, aR: -1.35, eR: -1.55, kL: 0.5, kR: 0.45, nod: 8 }]]);
+        A.Dodge = K(GUARD, [[0, {}], [0.18, { leanF: -0.42, kL: 0.85, kR: 0.8, dx: -0.08, nod: 6, aL: -0.8, aR: -0.6 }], [0.55, { leanF: -0.4, kL: 0.85, kR: 0.8, dx: -0.08, nod: 6, aL: -0.8, aR: -0.6 }], [0.95, {}]]);
+        A.Hit = K(GUARD, [[0, {}], [0.07, { nod: -16, leanF: -0.36, dx: -0.06, aL: 0.4, eL: -0.2, aR: 0.25, eR: -0.3, kL: 0.3 }], [0.35, { nod: -6, leanF: -0.16, dx: -0.12, lR: 0.4, kR: 0.45, aL: -0.2, eL: -1.0 }], [0.75, { dx: -0.05 }], [1.0, {}]]);
+        A.Knockback = K(STAND, [[0, GUARD], [0.08, Object.assign({}, GUARD, { leanF: -0.3, nod: -14, aL: -0.6, eL: 0, aR: -0.9, eR: 0 })], [0.45, { by: -0.1, leanF: -1.0, dx: -0.32, lL: -0.5, lR: -0.3, kL: 0.6, kR: 0.4, aL: -1.4, aR: -1.6, eL: -0.2, eR: -0.2, gnd: 0.4 }], [0.8, { by: -0.09, leanF: -1.57, dx: -0.46, aL: -0.5, aR: -0.4, gnd: 0 }], [1.3, { by: -0.09, leanF: -1.57, dx: -0.46, aL: -0.3, aR: -0.3, gnd: 0 }]]);
+        A["Fall down"] = K(STAND, [[0, {}], [0.35, { kL: 1.0, kR: 1.0, lL: -0.5, lR: -0.45, leanF: 0.1, bend: 0.15, aL: 0.6, aR: -0.6, nod: 8 }], [0.85, { by: -0.09, leanF: -1.57, kL: 0.25, kR: 0.1, aL: 0.4, aR: 0.3, gnd: 0 }], [1.3, { by: -0.09, leanF: -1.57, gnd: 0, aL: 0.25, aR: 0.2 }]]);
+        A["Get up"] = K(STAND, [[0, { by: -0.09, leanF: -1.57, gnd: 0, aL: 0.25, aR: 0.2 }], [0.55, { leanF: -0.32, lL: -2.1, lR: -2.0, kL: 2.2, kR: 2.0, aL: 0.6, aR: 0.55, eL: -0.2, eR: -0.2 }], [1.0, { leanF: 0.2, bend: 0.5, lL: -1.2, lR: -1.1, kL: 2.3, kR: 2.2, aL: -0.4, aR: -0.5 }], [1.5, { kL: 0.2, kR: 0.2, bend: 0.1 }], [1.8, {}]]);
+        // target for hand IK by action: [landmark, dx (outward or forward, x height), dy]
+        var TG = { Clap: ["chest", "sep", 0], "Pick up": ["floor", 0.1, 0], "Phone call": [null, ["ear", 0, 0.01]], Think: [["belly", -0.05, 0], ["chin", 0.01, 0.01]], Laugh: ["belly", 0.01, 0], Cry: ["eye", 0, 0.02], Shy: ["hip", -0.03, 0.02], Scared: ["chest", 0.06, -0.04], Surprised: ["chest", 0.05, -0.03] };
+        var SIDE = { "Punch R": 1, "Punch L": 1, Punch: 1, Kick: 1, Block: 1, Dodge: 1, Hit: 1, Knockback: 1, Fight: 1, "Pick up": 1, "Fall down": 1, "Get up": 1 };
+        var LOOP = { Wave: 0, Clap: 1, Nod: 1, "Shake head": 1, Laugh: 1, Cry: 1, "Angry stomp": 1, Scared: 1, Celebrate: 1, Jump: 1, "Punch R": 1, "Punch L": 1, Kick: 1, Block: 1 };
+        var EMO = { Laugh: "Laughing", Cry: "Crying", "Angry stomp": "Angry", Surprised: "Surprised", Shy: "Shy", Scared: "Scared", Celebrate: "Happy", Hit: "Sad", Knockback: "Scared", "Fall down": "Sad", Punch: "Angry", Kick: "Angry", Fight: "Angry" };
+        // the displacement a finished step leaves behind (x height, facing-relative)
+        var KEEP = { Surprised: -0.12, Knockback: -0.46 };
+        function pose(act, t) {
+          var p, k, s, w;
+          if (act === "Walk") return gait(t, false);
+          if (act === "Run") return gait(t, true);
+          if (act === "Punch") { k = Math.floor(t / 1.0) % 2 ? "Punch L" : "Punch R"; p = KF(t, A[k], true); }
+          else if (act === "Fight") {
+            s = Math.sin(t * W2 * 1.6);
+            p = Object.assign({}, GUARD);
+            p.kL += 0.1 * Math.abs(s); p.kR += 0.1 * Math.abs(s); p.by = -0.01 * Math.abs(Math.sin(t * W2 * 3.2));
+            var c = t % 1.6;
+            if (c > 0.6 && c < 1.0) { w = Math.sin((c - 0.6) / 0.4 * PI); p.aR = -0.3 - 1.2 * w; p.eR = -2.15 + 2.0 * w; p.leanF = 0.06 + 0.12 * w; p.dx = 0.03 * w; }
+            if (c > 1.1 && c < 1.45) { w = Math.sin((c - 1.1) / 0.35 * PI); p.aL = -0.55 - 0.95 * w; p.eL = -1.9 + 1.8 * w; p.leanF = 0.06 + 0.08 * w; }
+          }
+          else if (act === "Dance") {
+            s = Math.sin(t * W2 * 1.5); var b = Math.abs(Math.sin(t * W2 * 1.5));
+            p = Object.assign({}, STAND, { aL: 2.1 + 0.45 * s, aR: -2.1 + 0.45 * s, eL: 0.5 + 0.4 * s, eR: 0.5 - 0.4 * s, lL: 0.18 * s, lR: 0.18 * s, kL: 0.15 + 0.35 * b, kR: 0.15 + 0.35 * (1 - b), dx: 0.03 * s, leanF: 0.06 * s, nod: 5 * s });
+          }
+          else if (A[act]) p = KF(t, A[act], !!LOOP[act]);
+          else return null;
+          if (act === "Wave" && t > 1.6) p = KF(0.6 + ((t - 1.6) % 1.0), A.Wave, false);
+          p.travel = false; p.sag = 1;
+          if (SIDE[act]) p.side = 1;
+          if (EMO[act]) p.rEmo = EMO[act];
+          var tg = TG[act];
+          if (tg) {
+            var two = Array.isArray(tg[0]) || tg[0] === null, L = two ? tg[0] : tg, R = two ? tg[1] : tg;
+            function mk(x) { return x ? { r: x[0], dx: x[1] === "sep" ? p.sep || 0 : x[1], dy: x[2] || 0 } : null; }
+            p.tL = mk(L); p.tR = mk(R);
+            if (!p.tL) p.wL = 0; if (!p.tR) p.wR = 0;
+          }
+          if (act === "Phone call") p.prop = "phone";
+          if (act === "Pick up" && t > 1.0) { p.prop = "box"; p.tL = { r: "chest", dx: 0.08, dy: 0.05 }; p.tR = { r: "chest", dx: 0.08, dy: 0.05 }; }
+          if (act === "Pick up" && t > 1.0 && t < 1.7) { var u = ez((t - 1.0) / 0.7); p.tL = p.tR = { r: "lift", u: u }; }
+          if (act === "Point") p.prop = "finger";
+          return p;
+        }
+        return { pose: pose, KEEP: KEEP, SIDE: SIDE, EMO: EMO, STAND: STAND, GUARD: GUARD, ez: ez };
+      })();
       function poseAt(act, t) {
-        var S = Math.sin, w = Math.PI * 2, p = { aL: 0, aR: 0, lL: 0, lR: 0, by: 0, lean: 0, travel: false }, s, e, ph;
+        var S = Math.sin, w = Math.PI * 2, p = { aL: 0, aR: 0, lL: 0, lR: 0, by: 0, lean: 0, travel: false }, s, e;
         t = Math.max(0, t || 0);
+        if (act === "Stand up") act = "Stand";
+        var np = MMP.pose(act, t); if (np) return np;
         switch (act) {
-          case "Walk": s = S(t * w * 1.2); p.aL = 0.5 * s; p.aR = -0.5 * s; p.lL = -0.4 * s; p.lR = 0.4 * s; p.by = -0.012 * Math.abs(s); p.travel = true; break;
-          case "Run": s = S(t * w * 2.2); p.aL = s; p.aR = -s; p.lL = -0.7 * s; p.lR = 0.7 * s; p.by = -0.04 * Math.abs(s); p.lean = 0.12; p.travel = true; break;
-          case "Jump": e = Math.abs(S(t * Math.PI * 1.4)); p.by = -0.3 * e; p.aL = 2.6 * e; p.aR = -2.6 * e; p.lL = 0.3 * (1 - e); p.lR = -0.3 * (1 - e); break;
-          case "Dance": s = S(t * w * 1.5); p.aL = 2.2 + 0.5 * s; p.aR = -2.2 + 0.5 * s; p.lL = 0.25 * s; p.lR = 0.25 * s; p.lean = 0.12 * s; p.by = -0.03 * Math.abs(S(t * w * 3)); break;
-          case "Punch": ph = (t * 2) % 1; e = ph < 0.3 ? ph / 0.3 : ph < 0.5 ? 1 : (1 - ph) / 0.5;
-            if (Math.floor(t * 2) % 2) { p.aR = -0.2 - 1.4 * e; p.aL = 0.6; } else { p.aL = 0.2 + 1.4 * e; p.aR = -0.6; } p.lL = 0.15; p.lR = -0.15; break;
-          case "Kick": e = S(((t * 1.5) % 1) * Math.PI); p.lR = -1.4 * e; p.aL = 0.5 * e; p.aR = -0.3 * e; p.lean = -0.15 * e; break;
-          case "Fight": s = S(t * w * 1.8); p.aL = 0.5 + 0.9 * Math.max(0, s); p.aR = -0.5 - 0.9 * Math.max(0, -s); p.lL = 0.2; p.lR = -0.2; p.by = -0.02 * Math.abs(S(t * w * 3.6)); p.lean = 0.06 * s; break;
-          case "Wave": p.aR = -2.7 + 0.35 * S(t * w * 1.8); p.aL = 0.05; break;
-          case "Sit": p.by = 0.27; p.aL = 0.15; p.aR = -0.15; p.sit = 1; break;
+          case "Sit": p.by = 0.27; p.aL = 0.15; p.aR = -0.15; p.eL = -0.45; p.eR = -0.45; p.sit = 1; break;
           case "Stand": case "Sit down": e = Math.min(1, t); e = e * e * (3 - 2 * e); if (act === "Stand") e = 1 - e;
             p.by = 0.27 * e; p.lL = 1.25 * e; p.lR = -1.25 * e; p.aL = 0.3 * e; p.aR = -0.3 * e; p.sit = e; p.lean = (act === "Stand" ? 0.12 : 0.08) * Math.sin(e * Math.PI);
             if (act === "Stand" && t > 1) { s = S((t - 1) * w * 0.4); p.aL = 0.04 * s; p.aR = -0.04 * s; p.by = 0.004 * s; p.lean = 0; } break;
-          case "Fly": p.aL = 2.9; p.aR = -2.9; p.lL = -0.1; p.lR = 0.1; p.by = -0.35 + 0.03 * S(t * w * 0.8); p.lean = 0.1; p.travel = true; break;
-          default: s = S(t * w * 0.4); p.aL = 0.04 * s; p.aR = -0.04 * s; p.by = 0.004 * s;
+          case "Fly": p.aL = 2.9; p.aR = -2.9; p.lL = -0.1; p.lR = 0.1; p.kL = 0.25; p.kR = 0.4; p.by = -0.35 + 0.03 * S(t * w * 0.8); p.lean = 0.1; p.travel = true; break;
+          default: s = S(t * w * 0.4); p.aL = 0.04 * s; p.aR = -0.04 * s; p.by = 0.004 * s; p.eL = -0.06; p.eR = -0.06;
         }
         return p;
       }
@@ -2163,18 +2408,23 @@ fade out last 3 seconds
         if (at < span) out.push(base(at, span));
         return out;
       }
+      function sideFace(f, s) { return f === "left" || f === "right" ? f : f === "tql" || (s && s.dir === "rl") ? "left" : "right"; }
+      function faceSign(c, s) { var f = s.face || c.face || "front"; if (MMP.SIDE[s.act]) f = sideFace(f, s); return (f === "left" || f === "tql" ? -1 : 1) * (c.flip ? -1 : 1); }
       function charAt(c, t, W, H) {
-        var lt = t - c.a, st = charSteps(c), off = 0, cur = null, i, s, d;
+        var lt = t - c.a, st = charSteps(c), off = 0, kept = 0, cur = null, i, s, d;
         for (i = 0; i < st.length; i++) {
           s = st[i]; d = s.dir === "rl" ? -1 : s.dir === "in" ? 0 : 1;
           if (lt >= s.from && lt < s.to) { cur = s; if (d && poseAt(s.act, 0).travel) off += d * (lt - s.from) * 0.12 * W; break; }
           if (s.to <= lt && d && poseAt(s.act, 0).travel) off += d * (s.to - s.from) * 0.12 * W;
+          if (s.to <= lt && MMP.KEEP[s.act]) kept += MMP.KEEP[s.act] * faceSign(c, s);
         }
         var pz = charPos(c, W, H), pp = poseAt(cur ? cur.act : "Idle", cur ? lt - cur.from : lt);
+        off += kept * pz.U;
         pz.cx = (((pz.cx + off) % W) + W) % W;
         if (cur && cur.dir === "rl" && pp.travel) pp.lean = -pp.lean;
         pp.face = cur && cur.face ? cur.face : cur && pp.travel && cur.dir === "lr" ? "right" : cur && pp.travel && cur.dir === "rl" ? "left" : c.face || "front";
-        pp.turn = (c.head && c.head.turn) || 0; pp.tilt = (c.head && c.head.tilt) || 0;
+        if (pp.side) pp.face = sideFace(pp.face, cur);
+        pp.turn = ((c.head && c.head.turn) || 0) + (pp.hT || 0); pp.tilt = (c.head && c.head.tilt) || 0;
         var shot = null, k = c.shot || "wide";
         if (k !== "wide") {
           var U = pz.U, hd = U * (c.o.type === "baby" ? 0.34 : c.o.type === "boy" || c.o.type === "girl" ? 0.2 : 0.14), top = pz.fy - U + (pp.by || 0) * U;
@@ -2205,27 +2455,57 @@ fade out last 3 seconds
         function circ(a, b, r, col) { ctx.beginPath(); ctx.arc(a, b, r, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill(); }
         function ell(a, b, rx, ry, rot, col) { ctx.beginPath(); ctx.ellipse(a, b, rx, ry, rot, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill(); }
         ctx.save(); ctx.lineCap = "round"; ctx.lineJoin = "round";
-        if (pose) { ctx.translate(x, y + (P.by || 0) * h); ctx.rotate(P.lean || 0); ctx.translate(-x, -y); }
-        if (mir < 0) { ctx.translate(x, 0); ctx.scale(-1, 1); ctx.translate(-x, 0); }
         var sit = P.sit || 0, feet = side ? [x - hw * 0.12, x + hw * 0.12] : [x - hw * 0.5, x + hw * 0.5];
-        var LA = [P.lL, P.lR], sth = sit * Math.PI / 2, sL1 = knee - hip, sAnk = y + ((P.flo || 0) - (P.by || 0)) * h - h * 0.03;
-        // chair-seated legs: thigh swings forward to horizontal, shin hangs straight down to a flat foot on the floor
-        function sitJ(k) { var sp = side ? 0 : (k ? 1 : -1) * legW * 0.35 * sit, kx = feet[k] + sp + (side ? Math.sin(sth) * sL1 : 0), ky = hip + Math.cos(sth) * sL1 + (side ? 0 : sit * sL1 * 0.12); return [kx, ky, kx, Math.max(ky + h * 0.02, sAnk)]; }
-        function sitLeg(k, dx, w, col, toKnee, lift) { var J = sitJ(k); ctx.beginPath(); ctx.moveTo(feet[k] + dx, hip); ctx.lineTo(J[0] + dx, J[1]); if (!toKnee) ctx.lineTo(J[2] + dx, J[3] - (lift || 0)); ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke(); }
+        var LA = [P.lL || 0, P.lR || 0], KN = [P.kL || 0, P.kR || 0], L1 = knee - hip, L2 = ankle - knee, J = [];
+        // two-segment legs: thigh from the hip, shin from the knee; front views foreshorten the bend
         for (i = 0; i < 2; i++) {
+          var th = LA[i], kk = Math.max(-0.1, KN[i]), jj = {};
+          if (side) {
+            jj.kx = feet[i] - L1 * Math.sin(th); jj.ky = hip + L1 * Math.cos(th);
+            jj.ax = jj.kx - L2 * Math.sin(th + kk); jj.ay = jj.ky + L2 * Math.cos(th + kk); jj.fa = Math.max(-0.45, Math.min(0.75, (th + kk) * 0.42 + (th < -0.5 ? -0.2 : 0)));
+          } else if (P.sag) {
+            // front view of a forward/back leg: the thigh and shin foreshorten, the knee shows a little to the side
+            var bw = (i ? 1 : -1) * legW * 0.35 * Math.sin(Math.min(Math.abs(kk), 1.3));
+            jj.kx = feet[i] + bw - L1 * Math.sin(th) * 0.12; jj.ky = hip + L1 * Math.max(0.12, Math.cos(th));
+            jj.ax = feet[i] + bw * 0.4; jj.ay = jj.ky + L2 * Math.max(0.1, Math.cos(th + kk)); jj.fa = 0;
+          } else {
+            var lt2 = P.gait ? th * 0.22 : th, ks = Math.sin(Math.min(kk, 1.6)), l1 = L1 * (1 - 0.22 * ks), l2 = L2 * Math.max(0.42, Math.cos(kk * 0.75)) * (P.gait ? 1 : 1);
+            if (P.gait) l1 *= 1 - 0.1 * Math.max(0, -th) * 2;
+            jj.kx = feet[i] - l1 * Math.sin(lt2) + (i ? 1 : -1) * legW * 0.45 * Math.sin(Math.min(kk, 1.2)); jj.ky = hip + l1 * Math.cos(lt2);
+            jj.ax = jj.kx - l2 * Math.sin(lt2) - (i ? 1 : -1) * legW * 0.3 * Math.sin(Math.min(kk, 1.2)); jj.ay = jj.ky + l2 * Math.cos(lt2); jj.fa = 0;
+          }
+          J.push(jj);
+        }
+        var gOff = pose && P.gnd && !sit ? (ankle - Math.max(J[0].ay, J[1].ay)) * Math.min(1, P.gnd) : 0;
+        if (pose) { ctx.translate(x + (P.dx || 0) * h * mir, y + (P.by || 0) * h + gOff); ctx.rotate((P.lean || 0) + (P.leanF || 0) * mir * (side || Math.abs(P.leanF || 0) > 1 ? 1 : 0.35)); ctx.translate(-x, -y); }
+        if (mir < 0) { ctx.translate(x, 0); ctx.scale(-1, 1); ctx.translate(-x, 0); }
+        var sth = sit * Math.PI / 2, sL1 = knee - hip, sAnk = y + ((P.flo || 0) - (P.by || 0)) * h - h * 0.03;
+        // chair-seated legs: thigh swings forward to horizontal, shin hangs straight down to a flat foot on the floor
+        function sitJ(k) { var sp = side ? 0 : (k ? 1 : -1) * legW * 0.35 * sit, kx = feet[k] + sp + (side ? Math.sin(sth) * sL1 : 0), ky = hip + Math.cos(sth) * sL1 + (side ? 0 : sit * sL1 * 0.12); return [kx, ky, kx + (side ? sL1 * 0.06 * sit : 0), Math.max(ky + h * 0.02, sAnk)]; }
+        function sitLeg(k, dx, w, col, toKnee, lift) { var J2 = sitJ(k); ctx.beginPath(); ctx.moveTo(feet[k] + dx, hip); ctx.lineTo(J2[0] + dx, J2[1]); if (!toKnee) ctx.lineTo(J2[2] + dx, J2[3] - (lift || 0)); ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke(); }
+        function leg(k, dx, w, col, toKnee, lift) {
+          var j = J[k]; ctx.beginPath(); ctx.moveTo(feet[k] + dx, hip); ctx.lineTo(j.kx + dx, j.ky);
+          if (toKnee) ctx.lineTo(j.kx + dx + (j.ax - j.kx) * 0.12, j.ky + (j.ay - j.ky) * 0.12);
+          else { var f = lift ? Math.max(0, 1 - lift / Math.max(1, L2)) : 1; ctx.lineTo(j.kx + dx + (j.ax - j.kx) * f, j.ky + (j.ay - j.ky) * f); }
+          ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke();
+        }
+        // the far leg in profile is drawn a little darker
+        for (i = 0; i < 2; i++) {
+          var dk = side && i === 0 && "filter" in ctx;
+          if (dk) ctx.filter = "brightness(0.85)";
           if (sit) {
             sitLeg(i, 0, legW, skin);
             if (!full && o.bottom === "pants") sitLeg(i, 0, legW * 1.2, bc);
             if (!full && o.bottom === "shorts") sitLeg(i, 0, legW * 1.4, bc, true);
             if (!full && o.bottom === "dhoti") sitLeg(i, (i ? 1 : -1) * legW * 0.3, legW * 2, bc, false, h * 0.05);
-            continue;
+            if (!side) { var KS = sitJ(i); circ(KS[0], KS[1], legW * (!full && (o.bottom === "pants" || o.bottom === "shorts" || o.bottom === "dhoti") ? 0.75 : 0.55), !full && o.bottom !== "skirt" ? bc : skin); }
+          } else {
+            leg(i, 0, legW, skin);
+            if (!full && o.bottom === "pants") leg(i, 0, legW * 1.2, bc);
+            if (!full && o.bottom === "shorts") leg(i, 0, legW * 1.4, bc, true);
+            if (!full && o.bottom === "dhoti") leg(i, (i ? 1 : -1) * legW * 0.3, legW * 2, bc, false, h * 0.05);
           }
-          rot(feet[i], hip, LA[i]);
-          ln(feet[i], hip, feet[i], ankle, legW, skin);
-          if (!full && o.bottom === "pants") ln(feet[i], hip, feet[i], ankle, legW * 1.2, bc);
-          if (!full && o.bottom === "shorts") ln(feet[i], hip, feet[i], knee, legW * 1.4, bc);
-          if (!full && o.bottom === "dhoti") ln(feet[i] + (i ? 1 : -1) * legW * 0.3, hip, feet[i] + (i ? 1 : -1) * legW * 0.3, ankle - h * 0.05, legW * 2, bc);
-          ctx.restore();
+          if (dk) ctx.filter = "none";
         }
         if (!full) {
           if (o.bottom === "skirt") poly([x - hw, hip, x + hw, hip, x + hw * 1.6, knee + h * 0.02, x - hw * 1.6, knee + h * 0.02], bc);
@@ -2237,30 +2517,70 @@ fade out last 3 seconds
         if (o.top === "dress") poly([x - hw, hip - h * 0.02, x + hw, hip - h * 0.02, x + hw * 1.8, knee + h * 0.03, x - hw * 1.8, knee + h * 0.03], tc);
         if (o.top === "saree") { poly([x - hw * 1.05, hip - h * 0.02, x + hw * 1.05, hip - h * 0.02, x + hw * 1.4, ankle, x - hw * 1.4, ankle], tc); ln(x - hw * 1.38, ankle - h * 0.015, x + hw * 1.38, ankle - h * 0.015, h * 0.02, "#d4a017"); }
         for (i = 0; i < 2; i++) {
-          if (sit) { var SJ = sitJ(i); ctx.save(); ctx.translate(SJ[2] - feet[i], SJ[3] - ankle); } else rot(feet[i], hip, LA[i]);
+          if (sit) { var SJ = sitJ(i); ctx.save(); ctx.translate(SJ[2] - feet[i], SJ[3] - ankle); } else { ctx.save(); ctx.translate(J[i].ax, J[i].ay); ctx.rotate(J[i].fa); ctx.translate(-feet[i], -ankle); }
           var fx = feet[i] + (i ? 1 : -1) * legW * 0.2, fy = y - h * 0.018;
           if (o.shoes === "sneakers") { ell(fx, fy, legW * 0.95, h * 0.022, 0, "#f5f5f5"); ln(fx - legW * 0.8, y - h * 0.002, fx + legW * 0.8, y - h * 0.002, h * 0.008, "#e53935"); }
           if (o.shoes === "sandals") { ell(fx, fy, legW * 0.85, h * 0.015, 0, skin); ln(fx - legW * 0.9, y - h * 0.002, fx + legW * 0.9, y - h * 0.002, h * 0.007, "#6d4c41"); ln(fx - legW * 0.4, fy - h * 0.012, fx + legW * 0.4, fy, h * 0.006, "#6d4c41"); }
           if (o.shoes === "formal") { poly([fx - legW * 0.7, fy - h * 0.02, fx + legW * 0.5, fy - h * 0.02, fx + legW * 1.3, y, fx - legW * 0.7, y], "#111"); circ(fx + legW * 0.2, fy - h * 0.008, h * 0.005, "rgba(255,255,255,0.7)"); }
           ctx.restore();
         }
-        ctx.save(); ctx.translate(x, hip); ctx.transform(1, 0, old ? -0.2 : 0, 1, 0, 0); ctx.translate(-x, -hip);
+        ctx.save(); ctx.translate(x, hip); if (P.bend) ctx.rotate(P.bend * (side ? 1 : 0.08)); ctx.transform(1, 0, old ? -0.2 : 0, 1, 0, 0); ctx.translate(-x, -hip);
         var hx = x, hy = top + R;
         if (o.hair === "long") poly([hx - R * 1.1, hy - R * 0.3, hx + R * 1.1, hy - R * 0.3, hx + R * 1.15, sy + rem * 0.12, hx - R * 1.15, sy + rem * 0.12], hair);
         var pt = side ? -1 : 1;
         if (o.hair === "ponytail" && !back) { ell(hx + pt * R * 1.05, hy + R * 0.25, R * 0.32, R * 0.75, -0.3 * pt, hair); circ(hx + pt * R * 0.9, hy - R * 0.3, R * 0.15, tc); }
         var longS = o.top === "shirt" || o.top === "kurta";
+        // two-segment arms: upper arm from the shoulder, forearm from the elbow; a hand can reach a body point (IK)
+        function rv(vx, vy, an) { var c0 = Math.cos(an), s0 = Math.sin(an); return [vx * c0 - vy * s0, vx * s0 + vy * c0]; }
+        function mark(r, s, dx, dy) {
+          var p, fw = side ? 1 : s, bc0 = P.bend || 0;
+          if (r === "ear") p = side ? [hx - R * 0.05, hy + R * 0.15] : [hx + s * R * 0.92, hy + R * 0.12];
+          else if (r === "chin") p = side ? [hx + R * 0.75, hy + R * 0.95] : [hx + s * R * 0.2, hy + R * 1.08];
+          else if (r === "eye") p = side ? [hx + R * 0.7, hy + R * 0.1] : [hx + s * R * 0.36, hy + R * 0.18];
+          else if (r === "chest") p = side ? [x + sw * 0.65, sy + (hip - sy) * 0.3] : [x + s * sw * 0.1, sy + (hip - sy) * 0.32];
+          else if (r === "belly") p = side ? [x + sw * 0.6, sy + (hip - sy) * 0.72] : [x + s * sw * 0.16, sy + (hip - sy) * 0.72];
+          else if (r === "hip") p = side ? [x + sw * 0.35, hip] : [x + s * sw * 0.2, hip + h * 0.01];
+          else if (r === "floor") { var fl = rv(x + sw * 0.6 - x, y - h * 0.02 - hip, -bc0); p = [x + fl[0], hip + fl[1]]; }
+          else p = [x, sy];
+          return [p[0] + fw * (dx || 0) * h * (side && s < 0 ? 0.85 : 1), p[1] + (dy || 0) * h];
+        }
+        function target(tg, s) {
+          if (!tg) return null;
+          if (tg.r === "lift") { var A0 = mark("floor", s, 0.1, 0), B0 = mark("chest", s, 0.08, 0.05); return [A0[0] + (B0[0] - A0[0]) * tg.u, A0[1] + (B0[1] - A0[1]) * tg.u]; }
+          return mark(tg.r, s, tg.dx, tg.dy);
+        }
         function arm(s, dark) {
           var ax = side ? x + s * sw * 0.08 : x + s * sw * 0.45, ay = sy + armW * 0.4, bx = side ? ax : x + s * (sw / 2 + armW * 0.7), by = hip + (baby ? -h * 0.02 : h * 0.03);
           var a = (s < 0 ? P.aL : P.aR) || 0; if (side && Math.abs(a) > 1.2) a = -Math.abs(a);
-          rot(ax, ay, a);
+          var e = ((s < 0 ? P.eL : P.eR) || 0) * (!side && s > 0 ? -1 : 1) * (!side && P.gait ? 0.35 : 1); if (!side && P.gait) a *= 0.3;
+          var us = (s < 0 ? P.uL : P.uR) || 1, w = (s < 0 ? P.wL : P.wR) || 0;
+          var mx = ax + (bx - ax) * 0.5, my = ay + (by - ay) * 0.5, u1 = rv((mx - ax) * us, (my - ay) * us, a);
+          var ex = ax + u1[0], ey2 = ay + u1[1], u2 = rv((bx - mx) * us, (by - my) * us, a + e), qx = ex + u2[0], qy = ey2 + u2[1];
+          var T = w > 0.001 ? target(s < 0 ? P.tL : P.tR, s) : null;
+          if (T) {
+            var tx2 = qx + (T[0] - qx) * Math.min(1, w), ty2 = qy + (T[1] - qy) * Math.min(1, w);
+            var La = Math.hypot(mx - ax, my - ay) * us, Lb = Math.hypot(bx - mx, by - my) * us, dx0 = tx2 - ax, dy0 = ty2 - ay, dd = Math.hypot(dx0, dy0) || 1;
+            var dc = Math.max(Math.abs(La - Lb) + 0.01, Math.min(La + Lb - 0.01, dd)), ca = Math.max(-1, Math.min(1, (La * La + dc * dc - Lb * Lb) / (2 * La * dc))), al = Math.acos(ca), be = Math.atan2(dy0, dx0);
+            var e1 = [ax + La * Math.cos(be + al), ay + La * Math.sin(be + al)], e2 = [ax + La * Math.cos(be - al), ay + La * Math.sin(be - al)];
+            var pick = side ? (e1[1] > e2[1] ? e1 : e2) : (s * (e1[0] - x) > s * (e2[0] - x) ? e1 : e2);
+            ex = pick[0]; ey2 = pick[1]; qx = ax + dx0 / dd * dc; qy = ay + dy0 / dd * dc;
+          }
+          ctx.save();
           if (dark && "filter" in ctx) ctx.filter = "brightness(0.7)";
-          ln(ax, ay, bx, by, armW, skin);
+          ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ex, ey2); ctx.lineTo(qx, qy); ctx.lineWidth = armW; ctx.strokeStyle = skin; ctx.stroke();
           var f = longS ? 0.9 : o.top === "dress" ? 0.15 : 0.35;
-          ln(ax, ay, ax + (bx - ax) * f, ay + (by - ay) * f, armW * 1.15, tc);
-          circ(bx, by + armW * 0.3, armW * 0.6, skin);
-          if (s < 0 && o.watch && !dark) { ln(bx - armW * 0.05, by - armW * 0.6, bx + armW * 0.05, by - armW * 0.6, armW * 1.15, "#222"); circ(bx, by - armW * 0.6, armW * 0.32, "#cfd8dc"); }
-          if (dark && "filter" in ctx) ctx.filter = "none";
+          ctx.beginPath(); ctx.moveTo(ax, ay);
+          if (f <= 0.5) ctx.lineTo(ax + (ex - ax) * f * 2, ay + (ey2 - ay) * f * 2);
+          else { ctx.lineTo(ex, ey2); ctx.lineTo(ex + (qx - ex) * (f - 0.5) * 2, ey2 + (qy - ey2) * (f - 0.5) * 2); }
+          ctx.lineWidth = armW * 1.15; ctx.strokeStyle = tc; ctx.stroke();
+          var fl2 = Math.hypot(qx - ex, qy - ey2) || 1, ux = (qx - ex) / fl2, uy = (qy - ey2) / fl2, hx2 = qx + ux * armW * 0.3, hy2 = qy + uy * armW * 0.3;
+          circ(hx2, hy2, armW * 0.6, skin);
+          if (s < 0 && o.watch && !dark) { var wx = qx - ux * armW * 0.6, wy = qy - uy * armW * 0.6; ln(wx - uy * armW * 0.55, wy + ux * armW * 0.55, wx + uy * armW * 0.55, wy - ux * armW * 0.55, armW * 0.45, "#222"); circ(wx, wy, armW * 0.32, "#cfd8dc"); }
+          if (P.prop && s > 0) {
+            if (P.prop === "phone") { ctx.save(); ctx.translate(hx2, hy2); ctx.rotate(Math.atan2(uy, ux) - Math.PI / 2); ctx.fillStyle = "#222"; ctx.fillRect(-h * 0.012, -h * 0.03, h * 0.024, h * 0.05); ctx.fillStyle = "#4fc3f7"; ctx.fillRect(-h * 0.009, -h * 0.026, h * 0.018, h * 0.03); ctx.restore(); }
+            else if (P.prop === "box") { var bs = h * 0.1; ctx.fillStyle = "#b07a45"; ctx.fillRect(hx2 - bs * (side ? 0.2 : 0.75), hy2 - bs * 0.55, bs, bs * 0.8); ctx.strokeStyle = "rgba(0,0,0,0.35)"; ctx.lineWidth = h * 0.004; ctx.strokeRect(hx2 - bs * (side ? 0.2 : 0.75), hy2 - bs * 0.55, bs, bs * 0.8); }
+            else if (P.prop === "finger") ln(hx2, hy2, hx2 + ux * armW * 1.2, hy2 + uy * armW * 1.2, armW * 0.35, skin);
+          }
           ctx.restore();
         }
         if (side) arm(-1, true);
@@ -2440,11 +2760,11 @@ fade out last 3 seconds
         function startAtHead() { if (editIdx < 0 && document.activeElement !== $("pstart")) $("pstart").value = +((window.HS && window.HS.S.time) || 0).toFixed(2); }
         $("tab-people").addEventListener("click", startAtHead);
         $("scrub").addEventListener("change", startAtHead);
-        var pa = "Idle", pd = "lr", ACTS = ["Idle", "Walk", "Run", "Jump", "Dance", "Punch", "Kick", "Fight", "Wave", "Sit", "Sit down", "Stand", "Fly", "Hi", "Shake hands", "Collide & fall", "Fall"], DIRS = [["lr", "Left→Right"], ["rl", "Right→Left"], ["in", "In place"]];
+        var pa = "Idle", pd = "lr", ACTS = ["Idle", "Walk", "Run", "Jump", "Dance", "Wave", "Clap", "Point", "Nod", "Shake head", "Sit", "Sit down", "Stand", "Pick up", "Phone call", "Think", "Fly", "Hi", "Shake hands", "Collide & fall", "Fall"], REACTS = ["Laugh", "Cry", "Angry stomp", "Surprised", "Shy", "Scared", "Celebrate"], FIGHTS = ["Punch", "Kick", "Block", "Dodge", "Hit", "Knockback", "Fall down", "Get up", "Fight"], DIRS = [["lr", "Left→Right"], ["rl", "Right→Left"], ["in", "In place"]];
         var pf = "front", pfStep = false, hdv = { turn: 0, tilt: 0 }, FACES = [["front", "Front"], ["left", "Left side"], ["right", "Right side"], ["back", "Back"], ["tql", "Three-quarter left"], ["tqr", "Three-quarter right"]];
         function fName(f) { return (FACES.filter(function (x) { return x[0] === f; })[0] || ["", ""])[1]; }
         var steps = [], sel = -1, ps = "wide", SHOTS = [["wide", "Wide"], ["full", "Full"], ["mid", "Mid shot"], ["close", "Close-up"], ["xclose", "Extreme close-up"], ["zin", "Zoom In"], ["zout", "Zoom Out"]];
-        $("popts").insertAdjacentHTML("beforebegin", '<div class="x-clipbar" id="pact">' + grp("Action", ACTS.map(function (a) { return btn('data-pa="' + a + '"', a); }).join("") + btn('data-pat="1" aria-pressed="false"', "Auto talk: Off") + btn('data-pwa="1" aria-pressed="true"', "Walk around: On") + btn('data-pac="1" aria-pressed="false"', "Auto communication: Off")) + grp("Direction", DIRS.map(function (d) { return btn('data-pd="' + d[0] + '"', d[1]); }).join("")) +
+        $("popts").insertAdjacentHTML("beforebegin", '<div class="x-clipbar" id="pact">' + grp("Action", ACTS.map(function (a) { return btn('data-pa="' + a + '"', a === "Stand" ? "Stand up" : a); }).join("") + btn('data-pat="1" aria-pressed="false"', "Auto talk: Off") + btn('data-pwa="1" aria-pressed="true"', "Walk around: On") + btn('data-pac="1" aria-pressed="false"', "Auto communication: Off")) + grp("Reactions", REACTS.map(function (a) { return btn('data-pa="' + a + '"', a); }).join("")) + grp("Fight moves", FIGHTS.map(function (a) { return btn('data-pa="' + a + '"', a === "Hit" ? "Hit reaction" : a); }).join("")) + grp("Direction", DIRS.map(function (d) { return btn('data-pd="' + d[0] + '"', d[1]); }).join("")) +
           grp("Face", FACES.map(function (f) { return btn('data-pf="' + f[0] + '"', f[1]); }).join("")) +
           grp("Head", '<label class="x-lab">Head turn <input type="range" data-ph="turn" min="-90" max="90" step="1" value="0" /> <span id="phturn">0°</span></label><label class="x-lab">Head tilt <input type="range" data-ph="tilt" min="-30" max="30" step="1" value="0" /> <span id="phtilt">0°</span></label>') +
           grp("Action steps", '<label class="x-lab">From <input type="number" id="psf" min="0" step="0.5" value="0" /></label><label class="x-lab">To <input type="number" id="pst" min="0" step="0.5" value="3" /></label><button class="x-btn x-btn--small" type="button" id="pstadd">+ Add Action</button>') +
@@ -2470,11 +2790,22 @@ fade out last 3 seconds
           Array.prototype.forEach.call($("pact").querySelectorAll("button[data-pa],button[data-pd],button[data-ps],button[data-pf]"), function (b) {
             b.setAttribute("aria-pressed", (b.dataset.pa ? b.dataset.pa === va : b.dataset.pd ? b.dataset.pd === vd : b.dataset.pf ? b.dataset.pf === vf : b.dataset.ps === ps) ? "true" : "false");
           });
-          var c = $("pcv"), x = c.getContext("2d"), pp = poseAt(va, va === "Stand" || va === "Sit down" ? 0.5 : 0.3);
-          pp.face = vf; pp.turn = hdv.turn; pp.tilt = hdv.tilt;
+          var c = $("pcv"), x = c.getContext("2d"), pp = poseAt(va, pvT == null ? (va === "Stand" || va === "Sit down" ? 0.5 : PREVT[va] || 0.3) : pvT);
+          pp.face = pp.side ? sideFace(vf, ss || { dir: pd }) : vf; pp.turn = hdv.turn + (pp.hT || 0); pp.tilt = hdv.tilt + (pp.nod || 0);
+          if (pp.rEmo && window.HSprevEmo && window.HSprevEmo() === "Normal") { pp.emo = pp.rEmo; pp.et = pvT || 0.3; }
           x.clearRect(0, 0, c.width, c.height);
           drawPerson(x, o, c.width / 2, c.height - 16, (c.height - 40) * (P_SZ[o.type] || 1) * (va === "Jump" || va === "Fly" ? 0.7 : 1), pp);
         }
+        var pvT = null, PREVT = { Punch: 0.4, Kick: 0.5, Clap: 0.45, "Pick up": 0.9, Knockback: 1.2, "Fall down": 1.2, "Get up": 0.6, Surprised: 0.3, Wave: 0.6, Point: 1, Think: 1, "Phone call": 1, Cry: 0.5, Laugh: 0.3, Shy: 1, Scared: 0.35, Celebrate: 0.45, Block: 0.5, Dodge: 0.4, Hit: 0.1, "Angry stomp": 0.3, Nod: 0.25, "Shake head": 0.2, Jump: 0.65, Walk: 0.3, Run: 0.3, Dance: 0.3, Fight: 0.8 };
+        // the preview plays the chosen action while the People tab is open
+        (function anim() {
+          var pn = $("panel-people"), t0 = anim.t0 || (anim.t0 = performance.now());
+          if (pn && pn.classList.contains("is-on") && !document.hidden) {
+            var now = performance.now();
+            if (!anim.last || now - anim.last > 45) { anim.last = now; pvT = ((now - t0) / 1000) % 3.2; try { paSync(); } catch (e) {} pvT = null; }
+          }
+          requestAnimationFrame(anim);
+        })();
         function phSync() {
           Array.prototype.forEach.call($("pact").querySelectorAll("input[data-ph]"), function (r) { r.value = hdv[r.dataset.ph]; $("ph" + r.dataset.ph).textContent = hdv[r.dataset.ph] + "°"; });
         }
@@ -2955,7 +3286,7 @@ fade out last 3 seconds
             var md = moodOf(m.name);
             if (!md || !h.audio()) { skipped.push(m.name); return; }
             h.genTrack(md[0], md[1]).then(function (buf) {
-              S.music.push({ id: S.seq++, name: m.name, buf: buf, start: m.start || 0, end: m.end == null ? null : m.end, vol: m.vol == null ? 0.7 : m.vol, fade: !!m.fade, loop: !!m.loop });
+              S.music.push(window.HSmusX({ id: S.seq++, name: m.name, buf: buf, start: m.start || 0, end: m.end == null ? null : m.end, vol: m.vol == null ? 0.7 : m.vol, fade: !!m.fade, loop: !!m.loop }, m));
               h.listMusic(); h.musicSync();
             });
           });
@@ -3035,11 +3366,25 @@ fade out last 3 seconds
         function layout() {
           var h = H(); if (!h) return;
           var pps = h.pps(), LP = h.LP, box = $("tllayers"), n = box.children.length;
-          $("tltrack").style.height = (100 + (n ? n * ROW + 6 : 0)) + "px";
+          var lh = n ? n * ROW + 6 : 0, A = window.HSalane;
+          $("tltrack").style.height = (100 + lh + (A ? A.h() : 0)) + "px";
+          if (A) A.layout(104 + lh);
           Array.prototype.forEach.call(box.querySelectorAll(".x-lbar"), function (b) {
             var r = b._it.ref;
             b.style.left = (LP + r.a * pps) + "px";
             b.style.width = Math.max(6, (r.b - r.a) * pps) + "px";
+            if (b._it.kind === "char") steps(b, r);
+          });
+        }
+        // a character's action steps show as marked blocks inside its bar
+        function steps(b, r) {
+          var span = Math.max(0.01, r.b - r.a), key = JSON.stringify([r.acts || [], span]);
+          if (b._sk === key) return; b._sk = key;
+          Array.prototype.forEach.call(b.querySelectorAll(".x-lstep"), function (x) { x.remove(); });
+          (r.acts || []).forEach(function (s) {
+            var e = document.createElement("u"); e.className = "x-lstep";
+            e.style.left = (Math.max(0, s.from) / span * 100) + "%"; e.style.width = (Math.max(0, Math.min(span, s.to) - Math.max(0, s.from)) / span * 100) + "%";
+            e.textContent = s.act + (s.emo ? " · " + s.emo : ""); b.appendChild(e);
           });
         }
         function mark() {
@@ -3244,13 +3589,15 @@ fade out last 3 seconds
           n.a = t; r.b = t;
           place(c, n); say("Split into two at " + t.toFixed(1) + "s");
         }
-        $("tldel").addEventListener("click", function () { if (valid()) removeSel(); else if (clipSel() >= 0) $("cdel").click(); upd(); });
-        $("tldup").addEventListener("click", function () { if (valid()) dupLayer(); else if (clipSel() >= 0) $("cdup").click(); upd(); });
-        $("tlsplit").addEventListener("click", function () { if (valid()) splitLayer(); else if (clipSel() >= 0) $("csplit").click(); upd(); });
+        function aud() { return window.HSalane && window.HSalane.sel(); }
+        $("tldel").addEventListener("click", function () { if (aud()) { window.HSalane.act("del"); upd(); return; } if (valid()) removeSel(); else if (clipSel() >= 0) $("cdel").click(); upd(); });
+        $("tldup").addEventListener("click", function () { if (aud()) { window.HSalane.act("dup"); upd(); return; } if (valid()) dupLayer(); else if (clipSel() >= 0) $("cdup").click(); upd(); });
+        $("tlsplit").addEventListener("click", function () { if (aud()) { window.HSalane.act("split"); upd(); return; } if (valid()) splitLayer(); else if (clipSel() >= 0) $("csplit").click(); upd(); });
         function setDis(id, off) { var b = $(id); if (b.disabled !== off) b.disabled = off; }
         function upd() {
           var h = H(); if (!h) return;
           var c = valid(), t = h.S.time, del = false, dup = false, sp = false;
+          if (aud()) { setDis("tldel", false); setDis("tldup", false); setDis("tlsplit", !window.HSalane.can()); return; }
           if (c) { del = dup = true; sp = t >= c.ref.a + MIN - 1e-6 && t <= c.ref.b - MIN + 1e-6; }
           else {
             var s = clipSel(), cl = s >= 0 ? h.clips()[s] : null;
@@ -3648,7 +3995,7 @@ fade out last 3 seconds
           var r = C1(c, t, W, H), pp = r && r.pp; if (!pp || !c.o) return r;
           var lt = t - c.a, st = charSteps(c), s = null, i, o;
           for (i = 0; i < st.length; i++) if (lt >= st[i].from && lt < st[i].to) { s = st[i]; break; }
-          var L = c.uid ? lineOf(c, t) : null, e = (L && L.emo) || (s && s.emo) || c.emo || "Normal";
+          var L = c.uid ? lineOf(c, t) : null, e = (L && L.emo) || (s && s.emo) || pp.rEmo || c.emo || "Normal";
           pp.emo = e; pp.et = t;
           if (L) pp.lip = (window.HSvoice && window.HSvoice.lip(L, t)) || lipAt(L, t);
           if (c.uid && !pp.fall) {
@@ -4064,7 +4411,7 @@ fade out last 3 seconds
         var $ = function (id) { return document.getElementById(id); }, A$ = function (r, s) { return Array.prototype.slice.call(r.querySelectorAll(s)); };
         var SEMI = { baby: 7, girl: 5, boy: 3, woman: 2, man: 0, oldwoman: -1, oldman: -4 }, F0 = { baby: 380, girl: 290, boy: 240, woman: 210, man: 120, oldwoman: 180, oldman: 100 };
         var FX = [["none", "None"], ["echo", "Echo"], ["robot", "Robot"], ["radio", "Radio"], ["deep", "Deep"], ["chipmunk", "Chipmunk"]];
-        var OPEN = ["Action", "Action steps", "Skin", "Hair colour", "Clothing colour", "Top", "Bottom", "Shoes", "Size & Position", "Direction", "Face", "Head", "Emotion", "Voice"];
+        var OPEN = ["Action", "Reactions", "Fight moves", "Action steps", "Skin", "Hair colour", "Clothing colour", "Top", "Bottom", "Shoes", "Size & Position", "Direction", "Face", "Head", "Emotion", "Voice"];
         var pm = null, pvs = "human", busy = [];
         function P() { return window.HSpeople; }
         function toast(m) { if (window.HS && window.HS.toast) window.HS.toast(m); }
@@ -5417,7 +5764,7 @@ fade out last 3 seconds
         function say(m) { try { if (H()) H().toast(m); } catch (e) {} }
         var DBN = "hark-studio", ST = "draft", MAXW = 150 * 1048576;
         var MAP = {}, UM = {}, BL = {}, SAVED = {}, WAIT = [], MISS = [];
-        var DEF = null, ready = false, restoring = false, off = false, lastKey = null, timer = 0, hasDraft = false, dbp = null, musicBusy = 0;
+        var DEF = null, ready = false, restoring = false, off = false, lastKey = null, timer = 0, hasDraft = false, dbp = null, musicBusy = 0, curId = null;
         function nid(p) { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
         /* remember the Blob behind every object URL, so imported clips can be stored */
@@ -5462,14 +5809,14 @@ fade out last 3 seconds
             });
           });
         }
-        function idbPut(json, med) {
+        function idbPut(json, med, pid, meta) {
           return db().then(function (d) {
             return new Promise(function (ok, no) {
               try {
                 var tx = d.transaction(ST, "readwrite"), st = tx.objectStore(ST), id;
                 st.put(json, "snapshot");
+                if (pid) { st.put(json, "d:" + pid); st.put(JSON.stringify(meta || {}), "i:" + pid); }
                 for (id in med) if (SAVED[id] !== med[id]) st.put(med[id], "m:" + id);
-                for (id in SAVED) if (!med[id]) st.delete("m:" + id);
                 tx.oncomplete = function () { SAVED = Object.assign({}, med); ok(); };
                 tx.onerror = tx.onabort = function () { no(tx.error); };
               } catch (e) { no(e); }
@@ -5535,9 +5882,12 @@ fade out last 3 seconds
           var k = JSON.stringify(d); d.saved = saved;
           if (k === lastKey && !mediaChanged(med)) return;
           lastKey = k;
-          var json = JSON.stringify(d);
+          if (!curId) curId = nid("p");
+          d.pid = curId;
+          var json = JSON.stringify(d), h = H();
+          var meta = { name: d.name, saved: d.saved, clips: (d.clips || []).length, chars: (d.chars || []).length, music: (d.music || []).length, dur: h ? +(+h.S.duration || 0).toFixed(1) : 0 };
           try { localStorage.setItem(P().KEY, json); } catch (e) {}
-          idbPut(json, med).then(function () { hasDraft = true; showRestore(); }, function () { /* storage unavailable: skip silently */ });
+          return idbPut(json, med, curId, meta).then(function () { hasDraft = true; showRestore(); drList(); }, function () { /* storage unavailable: skip silently */ });
         }
         function schedule(ms) { if (off) return; if (timer) clearTimeout(timer); timer = setTimeout(save, ms == null ? 1500 : ms); }
         ["pointerup", "change", "input", "click", "keyup", "drop"].forEach(function (t) { document.addEventListener(t, function () { schedule(); }, true); });
@@ -5573,6 +5923,7 @@ fade out last 3 seconds
         /* restore a snapshot and its media: clips, imported music, voice lines */
         function continueFrom(d, med, msg) {
           var h = H(), S = h.S, cl = h.clips(), V = window.HSvoice;
+          curId = d.pid || nid("p");
           med = med || {};
           restoring = true; WAIT = [];
           try { h.editStart(); } catch (e) {}
@@ -5608,7 +5959,7 @@ fade out last 3 seconds
             var b = m.mid && med[m.mid], A = b && h.audio(); if (!A) return;
             musicBusy++;
             readAB(b).then(function (ab) { return new Promise(function (ok, no) { var p = A.decodeAudioData(ab, ok, no); if (p && p.then) p.then(ok, no); }); }).then(function (buf) {
-              S.music.push({ id: S.seq++, name: m.name, buf: buf, start: m.start || 0, end: m.end == null ? null : m.end, vol: m.vol == null ? 0.8 : m.vol, fade: !!m.fade, loop: !!m.loop, blob: b, mid: m.mid });
+              S.music.push(window.HSmusX({ id: S.seq++, name: m.name, buf: buf, start: m.start || 0, end: m.end == null ? null : m.end, vol: m.vol == null ? 0.8 : m.vol, fade: !!m.fade, loop: !!m.loop, blob: b, mid: m.mid }, m));
               h.listMusic(); h.musicSync();
             }, function () { if (missing.indexOf(m.name) < 0) missing.push(m.name); }).then(function () { musicBusy--; });
           });
@@ -5727,25 +6078,154 @@ fade out last 3 seconds
           })();
         });
 
-        /* New project: confirm, clear the draft, start empty */
+        /* New project: the current one stays in Drafts, then start empty */
         var armed = 0, nb = $("pjnew");
         function wipe() {
-          off = true; ready = false; if (timer) clearTimeout(timer);
-          try { localStorage.removeItem(P().KEY); } catch (e) {}
-          var fired = false, t = setTimeout(reset, 1500);
-          function reset() {
-            if (fired) return; fired = true; clearTimeout(t);
-            SAVED = {}; hasDraft = false; MISS = [];
-            var b = $("pjrestore"); if (b) b.hidden = true;
-            off = false;
-            continueFrom(JSON.parse(JSON.stringify(DEF || { app: "hark-studio", name: "my-movie", clips: [], fx: [], anims: [], chars: [], objs: [], lines: [], music: [] })), {}, "New project started");
-          }
-          idbClear().then(reset, reset);
+          if (timer) clearTimeout(timer);
+          var p0 = ready && !restoring ? (lastKey = null, save()) : null;
+          Promise.resolve(p0).catch(function () {}).then(function () {
+            off = true; ready = false;
+            try { localStorage.removeItem(P().KEY); } catch (e) {}
+            var fired = false, t = setTimeout(reset, 1500);
+            function reset() {
+              if (fired) return; fired = true; clearTimeout(t);
+              MISS = [];
+              var b = $("pjrestore"); if (b) b.hidden = true;
+              off = false;
+              drCount().then(function (n) {
+                var d0 = JSON.parse(JSON.stringify(DEF || { app: "hark-studio", name: "my-movie", clips: [], fx: [], anims: [], chars: [], objs: [], lines: [], music: [] }));
+                d0.pid = nid("p"); d0.name = "Movie " + (n + 1);
+                continueFrom(d0, {}, "New project started · the last one is in Drafts");
+                setTimeout(drList, 600);
+              });
+            }
+            idbCleared().then(reset, reset);
+          });
         }
+        function idbCleared() {
+          return db().then(function (d) {
+            return new Promise(function (ok) {
+              try { var tx = d.transaction(ST, "readwrite"); tx.objectStore(ST).put(JSON.stringify({ app: "hark-studio", cleared: true }), "snapshot"); tx.oncomplete = tx.onerror = tx.onabort = function () { ok(); }; } catch (e) { ok(); }
+            });
+          });
+        }
+
+        /* Drafts: every project is kept on this device with its media; open, rename or delete it */
+        function idbAll(prefix) {
+          return db().then(function (d) {
+            return new Promise(function (ok, no) {
+              try {
+                var tx = d.transaction(ST, "readonly"), st = tx.objectStore(ST), out = {}, cr = st.openCursor();
+                cr.onsuccess = function () { var c = cr.result; if (!c) return; var k = String(c.key); if (!prefix || k.indexOf(prefix) === 0) out[k] = c.value; c.continue(); };
+                tx.oncomplete = function () { ok(out); }; tx.onerror = tx.onabort = function () { no(tx.error); };
+              } catch (e) { no(e); }
+            });
+          });
+        }
+        function idbDo(fn) { return db().then(function (d) { return new Promise(function (ok) { try { var tx = d.transaction(ST, "readwrite"); fn(tx.objectStore(ST)); tx.oncomplete = tx.onerror = tx.onabort = function () { ok(); }; } catch (e) { ok(); } }); }); }
+        function metas() {
+          return idbAll("i:").then(function (all) {
+            var L = [];
+            for (var k in all) { try { var m = JSON.parse(all[k]); m.id = k.slice(2); L.push(m); } catch (e) {} }
+            L.sort(function (a, b) { return String(b.saved || "").localeCompare(String(a.saved || "")); });
+            return L;
+          }, function () { return []; });
+        }
+        function drCount() { return metas().then(function (L) { return L.length; }, function () { return 0; }); }
+        // media no draft points at any more are removed
+        function gc() {
+          return idbAll("").then(function (all) {
+            var used = {}, k;
+            function scan(v) { try { var d = typeof v === "string" ? JSON.parse(v) : v; (d.clips || []).forEach(function (c) { if (c.mid) used[c.mid] = 1; }); (d.music || []).forEach(function (m) { if (m.mid) used[m.mid] = 1; }); (d.lines || []).forEach(function (l) { if (l.vid) used[l.vid] = 1; }); } catch (e) {} }
+            for (k in all) if (k === "snapshot" || k.indexOf("d:") === 0) scan(all[k]);
+            var dead = Object.keys(all).filter(function (x) { return x.indexOf("m:") === 0 && !used[x.slice(2)]; });
+            if (!dead.length) return;
+            return idbDo(function (st) { dead.forEach(function (x) { st.delete(x); delete SAVED[x.slice(2)]; }); });
+          }, function () {});
+        }
+        function when(iso) { try { var d = new Date(iso); return d.toLocaleDateString(undefined, { day: "numeric", month: "short" }) + " " + d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } }
+        function escH(x) { return String(x == null ? "" : x).replace(/[&<>"]/g, function (m) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[m]; }); }
+        var drBusy = 0;
+        function drList() {
+          var ul = $("drlist"); if (!ul || $("proj").hidden) return;
+          if (ul.querySelector("input")) return; // renaming
+          metas().then(function (L) {
+            if (ul.querySelector("input")) return;
+            ul.innerHTML = L.length ? L.map(function (m) {
+              var cur = m.id === curId;
+              return '<li' + (cur ? ' class="is-cur"' : "") + ' data-did="' + escH(m.id) + '"><span class="x-sv__name"><b>' + escH(m.name || "Untitled") + "</b>" + (cur ? " · open now" : "") + " · " + escH(when(m.saved)) + " · " + (m.clips || 0) + " clip" + (m.clips === 1 ? "" : "s") + (m.chars ? " · " + m.chars + " character" + (m.chars === 1 ? "" : "s") : "") + (m.music ? " · " + m.music + " music" : "") + (m.dur ? " · " + m.dur + "s" : "") + "</span>" +
+                '<button class="x-btn x-btn--small" type="button" data-dr="open"' + (cur ? " disabled" : "") + ">" + (cur ? "Open now" : "Open") + '</button><button class="x-btn x-btn--small" type="button" data-dr="ren">Rename</button><button class="x-btn x-btn--small" type="button" data-dr="del">Delete</button></li>';
+            }).join("") : '<li><span class="x-sv__name">No drafts yet. Your project is saved here automatically as you edit.</span></li>';
+          });
+        }
+        function openDraft(id) {
+          if (drBusy) return; drBusy = 1;
+          if (timer) clearTimeout(timer);
+          var p0 = ready && !restoring ? (lastKey = null, save()) : null;
+          Promise.resolve(p0).catch(function () {}).then(function () { return idbAll(""); }).then(function (all) {
+            var d = parseSnap(all["d:" + id]), med = {};
+            if (!d) { say("That draft couldn't be read"); return; }
+            for (var k in all) if (k.indexOf("m:") === 0) med[k.slice(2)] = all[k];
+            d.pid = id; SAVED = {}; for (var m in med) SAVED[m] = med[m];
+            continueFrom(d, med, "Draft opened: " + (d.name || "Untitled"));
+            setTimeout(drList, 800);
+          }, function () { say("Drafts aren't available here"); }).then(function () { drBusy = 0; });
+        }
+        function renameDraft(li, id) {
+          var sp = li.querySelector(".x-sv__name"), nm = sp.querySelector("b").textContent;
+          sp.innerHTML = '<label class="x-lab">Name <input type="text" maxlength="60" value="' + escH(nm) + '" aria-label="Draft name" /></label>';
+          var inp = sp.querySelector("input"); inp.focus(); inp.select();
+          var rb = li.querySelector('[data-dr="ren"]'); rb.textContent = "Save"; rb.setAttribute("data-dr", "rensave");
+          inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); rb.click(); } });
+        }
+        function saveName(li, id) {
+          var inp = li.querySelector("input"), nm = (inp && inp.value.trim()) || "Untitled";
+          if (inp) inp.remove();
+          if (id === curId) { $("pjname").value = nm; lastKey = null; Promise.resolve(save()).then(drList); say("Renamed to " + nm); return; }
+          idbAll("").then(function (all) {
+            var d = parseSnap(all["d:" + id]), m = {}; try { m = JSON.parse(all["i:" + id] || "{}"); } catch (e) {}
+            if (!d) return;
+            d.name = nm; m.name = nm;
+            return idbDo(function (st) { st.put(JSON.stringify(d), "d:" + id); st.put(JSON.stringify(m), "i:" + id); });
+          }).then(function () { drList(); say("Renamed to " + nm); }, function () {});
+        }
+        function deleteDraft(id) {
+          var cur = id === curId;
+          var ok = false, t0 = Date.now();
+          try { ok = window.confirm("Delete this draft? This can't be undone."); } catch (e) { ok = true; }
+          if (!ok && Date.now() - t0 > 60) return;
+          idbDo(function (st) { st.delete("d:" + id); st.delete("i:" + id); }).then(function () {
+            if (cur) {
+              off = true; ready = false; if (timer) clearTimeout(timer);
+              try { localStorage.removeItem(P().KEY); } catch (e) {}
+              return idbCleared().then(function () {
+                off = false;
+                var d0 = JSON.parse(JSON.stringify(DEF || { app: "hark-studio", name: "my-movie", clips: [], fx: [], anims: [], chars: [], objs: [], lines: [], music: [] }));
+                d0.pid = nid("p"); continueFrom(d0, {}, "Draft deleted · new project started");
+              });
+            }
+            say("Draft deleted");
+          }).then(gc).then(function () { setTimeout(drList, 300); });
+        }
+        $("drlist").addEventListener("click", function (e) {
+          var b = e.target.closest("[data-dr]"); if (!b) return;
+          var li = b.closest("li"), id = li && li.getAttribute("data-did"), k = b.getAttribute("data-dr"); if (!id) return;
+          if (k === "open") openDraft(id); else if (k === "ren") renameDraft(li, id); else if (k === "rensave") saveName(li, id); else if (k === "del") deleteDraft(id);
+        });
+        $("home").addEventListener("click", function (e) {
+          var b = e.target.closest("[data-go]"); if (!b) return;
+          var go = b.getAttribute("data-go");
+          if (go === "projects") setTimeout(drList, 0);
+          if (go === "drafts") {
+            var p = $("proj"); if (p.hidden) { var pb = document.querySelector('[data-go="projects"]'); if (pb) pb.click(); }
+            drList(); setTimeout(function () { $("drwrap").scrollIntoView({ behavior: "smooth", block: "start" }); }, 50);
+          }
+        });
+        setTimeout(gc, 8000);
         nb.addEventListener("click", function () {
           if (armed) { clearTimeout(armed); armed = 0; wipe(); return; }
           var t0 = Date.now(), ok = false;
-          try { ok = window.confirm("Start a new project? The current draft will be cleared."); } catch (e) { ok = false; }
+          try { ok = window.confirm("Start a new project? The current one stays in Drafts."); } catch (e) { ok = false; }
           if (ok) { wipe(); return; }
           if (Date.now() - t0 < 60) { // dialogs blocked (sandboxed frame): tap twice instead
             nb.textContent = "Tap again to clear";
@@ -7473,5 +7953,398 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
   setTimeout(list, 800);
 })();
 </script>
+<script>
+      /* v42: edit tools inline under the timeline (clip, character, object, music, sound), the music lane,
+         quick actions for characters at the playhead, freeze frame / replace, auto side-by-side on phones held sideways */
+      (function () {
+        var $ = function (id) { return document.getElementById(id); };
+        function H() { return window.HS; }
+        function say(m) { try { H().toast(m); } catch (e) {} }
+        function cl(v, a, b) { return v < a ? a : v > b ? b : v; }
+        function r2(v) { return Math.round(v * 100) / 100; }
+        function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (m) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[m]; }); }
+        function redraw() { try { H().drawNow(); } catch (e) {} }
+
+        /* ---------- the sheet ---------- */
+        var sheet = $("tlsheet"), ae = $("aebox"), asel = null;
+        ["clipbar", "cebox", "oebox", "xseg"].forEach(function (id) { var e = $(id); if (e) sheet.insertBefore(e, ae); });
+        function land() { return document.body.classList.contains("x-land") || document.body.classList.contains("x-rot"); }
+        function scroller() { return land() ? document.querySelector(".x-right") : null; }
+        // bring the timeline box up under the pinned preview so the strip and its tools are both on screen
+        function reveal(hard) {
+          var tb = $("tlbox"); if (!tb || sheet.hidden) return;
+          var sc = scroller(), top = sc ? sc.getBoundingClientRect().top : document.querySelector(".x-sticky").getBoundingClientRect().bottom;
+          var sr = sheet.getBoundingClientRect(), vh = sc ? sc.getBoundingClientRect().bottom : window.innerHeight;
+          if (!hard && sr.top < vh - 150 && tb.getBoundingClientRect().top >= top - 2) return;
+          var d = tb.getBoundingClientRect().top - top - 6;
+          // a tall timeline (many layers, or the short landscape column): keep part of the strip, show the tools
+          if (sr.top - d > top + 0.6 * (vh - top)) d = sr.top - top - 0.35 * (vh - top);
+          if (Math.abs(d) < 4) return;
+          try { if (sc) sc.scrollBy({ top: d, behavior: "smooth" }); else window.scrollBy({ top: d, behavior: "smooth" }); } catch (e) { if (sc) sc.scrollTop += d; else window.scrollBy(0, d); }
+        }
+        function anything() { var h = H(); return !!(asel || (window.HSlayers && window.HSlayers.sel()) || (h && h.clips().length)); }
+        function title() {
+          var h = H(), L = window.HSlayers && window.HSlayers.sel();
+          if (asel) return asel.kind === "mus" ? "Music · " + asel.ref.name : "Sound · " + sfxName(asel.ref);
+          if (L) return (L.kind === "char" ? "Character · " + (L.ref.name || "Person") : "Object · " + ((window.HSobjects && window.HSobjects.names[L.ref.type]) || L.ref.type));
+          var c = h && h.clips()[h.sel()]; return c ? "Clip · " + c.name : "Edit";
+        }
+        function openSheet(how) {
+          if (!anything()) { sheet.hidden = true; if (how) say("Add a video, Blank Scene or music first"); return; }
+          sheet.hidden = false; sheet.classList.toggle("is-aud", !!asel); $("tlshtitle").textContent = title();
+          if (how) requestAnimationFrame(function () { reveal(how === "hard"); });
+        }
+        function closeSheet() { sheet.hidden = true; }
+        $("tlshclose").addEventListener("click", closeSheet);
+        $("tlclips").addEventListener("click", function (e) { if (!e.target.closest(".x-clip")) return; setA(null); openSheet("soft"); });
+        $("tllayers").addEventListener("pointerdown", function (e) { if (e.target.closest(".x-lbar")) setA(null, true); }, true);
+        $("tllayers").addEventListener("pointerup", function (e) { if (e.target.closest(".x-lbar")) setTimeout(function () { openSheet("soft"); }, 0); });
+        if (window.HSlayers) {
+          var LS = window.HSlayers.select, LM = window.HSlayers.maxEnd;
+          window.HSlayers.select = function (kind, ref, noTab) { setA(null, true); var r = LS.apply(this, arguments); openSheet(noTab ? null : "soft"); return r; };
+          window.HSlayers.maxEnd = function () { var m = LM(); try { H().S.music.forEach(function (x) { m = Math.max(m, x.loop && x.end == null ? 0 : H().mEnd(x)); }); } catch (e) {} return m; };
+        }
+        $("tab-edit").addEventListener("click", function (e) { if (e.isTrusted) openSheet("hard"); });
+        $("edopen").addEventListener("click", function () { openSheet("hard"); });
+        $("home").addEventListener("click", function (e) { var b = e.target.closest("[data-go]"); if (b && b.getAttribute("data-go") === "timeline") setTimeout(function () { openSheet(null); }, 0); });
+        // the Edit tab follows the sheet's title
+        setInterval(function () { if (!sheet.hidden) { if (!anything()) sheet.hidden = true; else { $("tlshtitle").textContent = title(); sheet.classList.toggle("is-aud", !!asel); } } }, 400);
+        ["input", "change", "click"].forEach(function (ev) { sheet.addEventListener(ev, function () { requestAnimationFrame(redraw); }); });
+
+        /* ---------- music & sound lane ---------- */
+        var ROW = 26, drag = null, sig = "";
+        function S() { return H().S; }
+        function sfx() { var s = S().sfx; return s && Array.isArray(s.items) ? s.items : []; }
+        function sfxName(it) { var L = window.HSsfxLib, g = L && L.GROUPS, n = it.type; if (g) g.forEach(function (gr) { gr[1].forEach(function (x) { if (x[0] === it.type) n = x[1]; }); }); return n; }
+        function rows() { return S().music.length + (sfx().length ? 1 : 0); }
+        function mlen(m) { return Math.max(0.1, H().mEnd(m) - m.start); }
+        function sigOf() { return JSON.stringify([S().music.map(function (m) { return [m.id, m.name, m.start, m.end, m.off, m.rate, m.mute, m.loop]; }), sfx().map(function (x) { return [x.t, x.type]; }), S().duration]); }
+        function draw() {
+          var box = $("tlaudio"); box.innerHTML = "";
+          S().music.forEach(function (m, i) {
+            var row = document.createElement("div"); row.className = "x-lrow x-lrow--aud"; row.style.top = (i * ROW) + "px";
+            var b = document.createElement("div"); b.className = "x-lbar x-lbar--mus" + (m.mute ? " is-mute" : ""); b.setAttribute("role", "button"); b.tabIndex = 0;
+            b.setAttribute("aria-label", "Music " + m.name);
+            b.innerHTML = '<b class="x-lh" aria-hidden="true"></b><span>♪ ' + esc(m.name) + '</span><i aria-hidden="true"></i>';
+            b._it = { kind: "mus", ref: m }; wire(b); row.appendChild(b); box.appendChild(row);
+          });
+          if (sfx().length) {
+            var row = document.createElement("div"); row.className = "x-lrow x-lrow--aud"; row.style.top = (S().music.length * ROW) + "px";
+            sfx().forEach(function (it) {
+              var b = document.createElement("div"); b.className = "x-lbar x-lbar--sfx"; b.setAttribute("role", "button"); b.tabIndex = 0;
+              b.setAttribute("aria-label", "Sound " + sfxName(it)); b.innerHTML = "<span>" + esc(sfxName(it)) + "</span>";
+              b._it = { kind: "sfx", ref: it }; wire(b); row.appendChild(b);
+            });
+            box.appendChild(row);
+          }
+          mark();
+        }
+        function layout(top) {
+          var h = H(); if (!h) return;
+          var box = $("tlaudio"), k = sigOf();
+          if (k !== sig && !drag) { sig = k; draw(); }
+          if (top != null) box.style.top = top + "px";
+          var pps = h.pps(), LP = h.LP;
+          Array.prototype.forEach.call(box.querySelectorAll(".x-lbar"), function (b) {
+            var it = b._it;
+            if (it.kind === "mus") { b.style.left = (LP + it.ref.start * pps) + "px"; b.style.width = Math.max(8, mlen(it.ref) * pps) + "px"; }
+            else { b.style.left = (LP + (+it.ref.t || 0) * pps) + "px"; b.style.width = Math.max(14, 0.6 * pps) + "px"; }
+          });
+        }
+        function mark() { Array.prototype.forEach.call($("tlaudio").querySelectorAll(".x-lbar"), function (b) { b.classList.toggle("is-sel", !!asel && b._it.ref === asel.ref); }); }
+        function setA(it, silent) {
+          var was = asel; asel = it;
+          if (it) {
+            if (window.HSlayers && window.HSlayers.sel()) window.HSlayers.deselect(true);
+            Array.prototype.forEach.call($("tlclips").children, function (b) { b.classList.remove("is-sel"); });
+          } else if (was && !silent) { try { H().showClip(); } catch (e) {} }
+          mark(); box();
+        }
+        function wire(b) {
+          b.addEventListener("pointerdown", function (e) {
+            var h = H(); if (!h || (e.button != null && e.button > 0)) return;
+            e.preventDefault(); e.stopPropagation();
+            var it = b._it, r = it.ref, p = h.lpt(e), mode = e.target.tagName === "B" ? "in" : e.target.tagName === "I" ? "out" : "move";
+            drag = { b: b, it: it, id: e.pointerId, x: p.x, s0: r.start, t0: +r.t || 0, off0: +r.off || 0, e0: it.kind === "mus" ? h.mEnd(r) : 0, mode: mode, moved: false };
+            try { b.setPointerCapture(e.pointerId); } catch (er) {}
+            if (!asel || asel.ref !== r) setA(it);
+          });
+          b.addEventListener("pointermove", function (e) {
+            if (!drag || drag.b !== b || e.pointerId !== drag.id) return;
+            e.preventDefault();
+            var h = H(), dx = h.lpt(e).x - drag.x;
+            if (!drag.moved && Math.abs(dx) < 4) return;
+            if (!drag.moved) { drag.moved = true; b.classList.add("is-drag"); h.editStart(); }
+            var dt = dx / h.pps(), r = drag.it.ref;
+            if (drag.it.kind === "sfx") r.t = r2(Math.max(0, drag.t0 + dt));
+            else {
+              var rt = +r.rate || 1, D = r.buf ? r.buf.duration : 600;
+              if (drag.mode === "move") { var len = drag.e0 - drag.s0; r.start = r2(Math.max(0, drag.s0 + dt)); if (r.end != null) r.end = r2(r.start + len); }
+              else if (drag.mode === "in") { var ns = cl(drag.s0 + dt, drag.s0 - drag.off0 / rt, drag.e0 - 0.2); ns = Math.max(0, ns); r.off = r2(Math.max(0, drag.off0 + (ns - drag.s0) * rt)); r.start = r2(ns); if (r.end == null && r.loop) r.end = r2(drag.e0); }
+              else { var mx = r.loop ? r.start + 600 : r.start + (D - (+r.off || 0)) / rt; r.end = r2(cl(drag.e0 + dt, r.start + 0.2, mx)); }
+            }
+            layout(); box();
+          });
+          function end(e) {
+            if (!drag || drag.b !== b || e.pointerId !== drag.id) return;
+            var moved = drag.moved, it = drag.it, h = H(); drag = null; b.classList.remove("is-drag");
+            if (moved) { changed(); return; }
+            var a = it.kind === "mus" ? it.ref.start : +it.ref.t || 0, z = it.kind === "mus" ? h.mEnd(it.ref) : a + 0.6;
+            if (!h.S.playing && (h.S.time < a || h.S.time > z) && h.S.kind && a <= h.S.duration) h.seek(a);
+            openSheet("soft");
+          }
+          b.addEventListener("pointerup", end); b.addEventListener("pointercancel", end);
+          b.addEventListener("click", function (e) { e.stopPropagation(); });
+          b.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setA(b._it); openSheet("soft"); } });
+        }
+        function changed() {
+          var h = H(); sig = "";
+          try { h.listMusic(); } catch (e) {}
+          try { h.layoutTL(); } catch (e) {}
+          try { if (h.S.playing) h.musicSync(); } catch (e) {}
+          box();
+        }
+        function inside(m, t) { var h = H(); return t > m.start + 0.1 && t < h.mEnd(m) - 0.1; }
+        function act(cmd) {
+          var h = H(), A = asel; if (!A || !h) return;
+          var Sx = h.S, r = A.ref;
+          h.editStart();
+          if (A.kind === "sfx") {
+            var L = sfx(), i = L.indexOf(r);
+            if (cmd === "del") { if (i >= 0) L.splice(i, 1); asel = null; say("Sound deleted"); }
+            else if (cmd === "dup") { var n = { t: r2(+r.t + 0.6), type: r.type, vol: r.vol }; L.splice(i + 1, 0, n); asel = { kind: "sfx", ref: n }; say("Sound duplicated"); }
+            else if (cmd === "split") say("Sounds are short — use Duplicate");
+          } else {
+            var M = Sx.music, j = M.indexOf(r), t = Sx.time;
+            if (cmd === "del") { if (j >= 0) M.splice(j, 1); asel = null; say(r.name + " deleted"); }
+            else if (cmd === "dup") {
+              var len = mlen(r), c = Object.assign({}, r, { id: Sx.seq++, node: null }); c.start = r2(h.mEnd(r)); if (r.end != null || r.loop) c.end = r2(c.start + len);
+              M.splice(j + 1, 0, c); asel = { kind: "mus", ref: c }; say(r.name + " duplicated · starts " + c.start.toFixed(1) + "s");
+            } else if (cmd === "split") {
+              if (!inside(r, t)) { say("Move the playhead inside the music block"); return; }
+              var rt = +r.rate || 1, D = r.buf.duration, off = +r.off || 0, c2 = Object.assign({}, r, { id: Sx.seq++, node: null });
+              var fi = r.fin != null ? r.fin : r.fade ? 1.5 : 0, fo = r.fout != null ? r.fout : r.fade ? 1.5 : 0;
+              c2.start = r2(t); c2.off = r.loop ? off + ((t - r.start) * rt) % Math.max(0.05, D - off) : off + (t - r.start) * rt; c2.fin = 0; c2.fout = fo; c2.fade = false;
+              r.end = r2(t); r.fin = fi; r.fout = 0; r.fade = false;
+              M.splice(j + 1, 0, c2); asel = { kind: "mus", ref: c2 }; say("Music split at " + t.toFixed(1) + "s");
+            }
+          }
+          changed(); mark();
+        }
+        function can() { var A = asel, h = H(); return !!(A && A.kind === "mus" && h && inside(A.ref, h.S.time)); }
+        window.HSalane = { h: function () { var n = rows(); return n ? n * ROW + 6 : 0; }, layout: layout, sel: function () { if (asel && asel.kind === "mus" && S().music.indexOf(asel.ref) < 0) asel = null; if (asel && asel.kind === "sfx" && sfx().indexOf(asel.ref) < 0) asel = null; return asel; }, act: act, can: can, select: function (m) { setA({ kind: "mus", ref: m }); openSheet("hard"); } };
+        // keep the lane in step with music added or changed anywhere (Music tab, prompt, sound library, undo, drafts)
+        setInterval(function () { var h = H(); if (!h || drag) return; if (sigOf() !== sig) { try { h.layoutTL(); } catch (e) {} if (asel) box(); } }, 500);
+
+        /* ---------- the music / sound box ---------- */
+        function sl(k, lab, min, max, step, v, fmt) { return '<label class="x-slider"><span>' + lab + '</span><input type="range" data-ae="' + k + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + v + '" /><output>' + fmt(v) + "</output></label>"; }
+        var FM = { vol: function (v) { return Math.round(v * 100) + "%"; }, fin: function (v) { return (+v).toFixed(1) + "s"; }, fout: function (v) { return (+v).toFixed(1) + "s"; }, rate: function (v) { return (+v).toFixed(2) + "×"; } };
+        function box() {
+          var A = window.HSalane.sel(); ae.hidden = !A;
+          sheet.classList.toggle("is-aud", !!A);
+          if (!A) return;
+          if (ae.contains(document.activeElement) && document.activeElement.tagName === "INPUT" && document.activeElement.type !== "file" && ae._for === A.ref) { live(A); return; }
+          ae._for = A.ref;
+          var r = A.ref, h = H(), html;
+          if (A.kind === "sfx") {
+            html = '<p class="x-pill">Sound · ' + esc(sfxName(r)) + "</p>" +
+              '<div class="x-chips"><button class="x-btn x-btn--small" type="button" data-aa="dup">Duplicate</button><button class="x-btn x-btn--small" type="button" data-aa="del">Delete</button><button class="x-btn x-btn--small" type="button" data-aa="nl">◀ 0.5s</button><button class="x-btn x-btn--small" type="button" data-aa="nr">0.5s ▶</button><button class="x-btn x-btn--small" type="button" data-aa="here">Move to playhead</button></div>' +
+              '<div class="x-row"><label class="x-lab">Time (s) <input type="number" data-ae="t" min="0" step="0.1" value="' + r2(+r.t || 0) + '" /></label></div>' +
+              sl("svol", "Volume", 0, 1.5, 0.05, r.vol >= 0 ? +r.vol : 1, FM.vol);
+          } else {
+            var fi = r.fin != null ? r.fin : r.fade ? 1.5 : 0, fo = r.fout != null ? r.fout : r.fade ? 1.5 : 0;
+            html = '<p class="x-pill">Music · ' + esc(r.name) + "</p>" +
+              '<div class="x-chips"><button class="x-btn x-btn--small" type="button" data-aa="split">Split</button><button class="x-btn x-btn--small" type="button" data-aa="dup">Duplicate</button><button class="x-btn x-btn--small" type="button" data-aa="nl">◀ Move</button><button class="x-btn x-btn--small" type="button" data-aa="nr">Move ▶</button><button class="x-btn x-btn--small" type="button" data-aa="del">Delete</button>' +
+              '<button class="x-btn x-btn--small" type="button" data-aa="mute" aria-pressed="' + !!r.mute + '">' + (r.mute ? "Muted" : "Mute") + '</button><button class="x-btn x-btn--small" type="button" data-aa="loop" aria-pressed="' + !!r.loop + '">Loop: ' + (r.loop ? "On" : "Off") + '</button>' +
+              '<label class="x-btn x-btn--small x-file" for="aerepl">Replace<input id="aerepl" type="file" accept="audio/*" aria-label="Replace music" /></label><button class="x-btn x-btn--small" type="button" data-aa="here">Start at playhead</button></div>' +
+              '<div class="x-row"><label class="x-lab">Start (s) <input type="number" data-ae="start" min="0" step="0.1" value="' + r2(r.start) + '" /></label><label class="x-lab">End (s) <input type="number" data-ae="end" min="0" step="0.1" value="' + r2(h.mEnd(r)) + '" /></label></div>' +
+              '<div class="x-row"><label class="x-lab">Trim start (s into the file) <input type="number" data-ae="off" min="0" step="0.1" value="' + r2(+r.off || 0) + '" /></label></div>' +
+              sl("vol", "Volume", 0, 2, 0.05, r.vol, FM.vol) + sl("fin", "Fade in", 0, 5, 0.1, fi, FM.fin) + sl("fout", "Fade out", 0, 5, 0.1, fo, FM.fout) + sl("rate", "Speed", 0.5, 2, 0.05, +r.rate || 1, FM.rate) +
+              '<p class="x-note" id="aeinfo"></p>';
+          }
+          ae.innerHTML = html; live(A);
+        }
+        function live(A) {
+          var i = $("aeinfo"), h = H(); if (!i || A.kind !== "mus") return;
+          var r = A.ref; i.textContent = "On the timeline " + r.start.toFixed(1) + "–" + h.mEnd(r).toFixed(1) + "s · file " + (r.buf ? r.buf.duration.toFixed(1) : "?") + "s · drag the block, or its edges to trim";
+          Array.prototype.forEach.call(ae.querySelectorAll('input[type="number"][data-ae]'), function (n) {
+            if (n === document.activeElement) return; var k = n.getAttribute("data-ae");
+            n.value = k === "start" ? r2(r.start) : k === "end" ? r2(h.mEnd(r)) : k === "off" ? r2(+r.off || 0) : n.value;
+          });
+        }
+        ae.addEventListener("input", function (e) {
+          var A = window.HSalane.sel(), k = e.target.getAttribute("data-ae"); if (!A || !k || e.target.value === "") return;
+          var r = A.ref, v = +e.target.value, h = H();
+          if (e.target.type === "range") e.target.nextElementSibling.textContent = (FM[k] || FM.vol)(v);
+          if (A.kind === "sfx") { if (k === "t") r.t = Math.max(0, v); if (k === "svol") r.vol = v; layout(); return; }
+          if (k === "vol") { r.vol = v; if (r.node) try { r.node.gain.value = v; } catch (er) {} return; }
+          if (k === "fin" || k === "fout") { r[k] = v; r.fade = false; }
+          if (k === "rate") { var e0 = h.mEnd(r); r.rate = v; if (r.end != null && !r.loop) r.end = r2(Math.min(e0, r.start + (r.buf.duration - (+r.off || 0)) / v)); }
+          if (e.type === "input" && e.target.type === "number") return;
+          changed();
+        });
+        ae.addEventListener("change", function (e) {
+          var A = window.HSalane.sel(), k = e.target.getAttribute("data-ae"); if (!A || !k || A.kind !== "mus") { if (A) changed(); return; }
+          var r = A.ref, v = +e.target.value, h = H(), rt = +r.rate || 1, D = r.buf ? r.buf.duration : 600;
+          if (k === "start") { var len = h.mEnd(r) - r.start; r.start = r2(Math.max(0, v)); if (r.end != null) r.end = r2(r.start + len); }
+          else if (k === "end") { r.end = r2(cl(v, r.start + 0.2, r.loop ? r.start + 600 : r.start + (D - (+r.off || 0)) / rt)); }
+          else if (k === "off") { r.off = r2(cl(v, 0, D - 0.1)); if (r.end != null && !r.loop) r.end = r2(Math.min(r.end, r.start + (D - r.off) / rt)); }
+          changed();
+        });
+        ae.addEventListener("click", function (e) {
+          var b = e.target.closest("[data-aa]"), A = window.HSalane.sel(); if (!b || !A) return;
+          var k = b.getAttribute("data-aa"), r = A.ref, h = H();
+          if (k === "del" || k === "dup" || k === "split") { act(k); return; }
+          if (k === "nl" || k === "nr") { var d = k === "nl" ? -0.5 : 0.5; if (A.kind === "sfx") r.t = r2(Math.max(0, +r.t + d)); else { var len = h.mEnd(r) - r.start; r.start = r2(Math.max(0, r.start + d)); if (r.end != null) r.end = r2(r.start + len); } }
+          else if (k === "here") { var t = r2(h.S.time); if (A.kind === "sfx") r.t = t; else { var l2 = h.mEnd(r) - r.start; r.start = t; if (r.end != null) r.end = r2(t + l2); } }
+          else if (k === "mute") r.mute = !r.mute;
+          else if (k === "loop") { r.loop = !r.loop; if (!r.loop && r.end != null) r.end = r2(Math.min(r.end, r.start + (r.buf.duration - (+r.off || 0)) / (+r.rate || 1))); }
+          changed(); box();
+        });
+        ae.addEventListener("change", function (e) {
+          if (e.target.id !== "aerepl") return;
+          var f = e.target.files && e.target.files[0], A = window.HSalane.sel(), h = H(); try { e.target.value = ""; } catch (er) {}
+          if (!f || !A || A.kind !== "mus") return;
+          var AC = h.audio(); if (!AC) { say("Audio isn't supported here"); return; }
+          h.readBuffer(f).then(function (ab) {
+            AC.decodeAudioData(ab, function (buf) {
+              var r = A.ref; r.buf = buf; r.blob = f; delete r.mid; r.name = f.name.replace(/\.[^.]+$/, ""); r.off = 0;
+              if (r.end != null && !r.loop) r.end = r2(Math.min(r.end, r.start + buf.duration / (+r.rate || 1)));
+              changed(); box(); say("Music replaced: " + f.name);
+            }, function () { say("Couldn't play " + f.name); });
+          }, function () { say("Couldn't read " + f.name); });
+        }, true);
+        // Music tab rows get an Edit button that opens the block on the timeline
+        function musRows() {
+          var ul = $("musiclist"); if (!ul) return;
+          Array.prototype.forEach.call(ul.children, function (li, i) {
+            if (li.querySelector("[data-medit]")) return;
+            var b = document.createElement("button"); b.type = "button"; b.className = "x-btn x-btn--small"; b.textContent = "Edit on timeline"; b.setAttribute("data-medit", i);
+            b.onclick = function () { var m = H().S.music[i]; if (m) window.HSalane.select(m); };
+            li.insertBefore(b, li.lastElementChild);
+          });
+        }
+        if (window.MutationObserver) new MutationObserver(musRows).observe($("musiclist"), { childList: true });
+
+        /* ---------- characters: actions, reactions, fight moves and expressions at the playhead ---------- */
+        var LEN = { Punch: 2, Kick: 1.4, Block: 1.2, Dodge: 1, Hit: 1.1, Knockback: 1.6, "Fall down": 1.6, "Get up": 1.9, Fight: 3.2, "Pick up": 2.6, Surprised: 1.3, Nod: 1.3, "Shake head": 1.3, Jump: 1.45, "Sit down": 1.2, Stand: 1.2, Wave: 2.6, Clap: 2.4, Celebrate: 2.85, Laugh: 2.1, Cry: 2.8, "Angry stomp": 2.2 };
+        var QG = [["Moves", ["Idle", "Walk", "Run", "Jump", "Dance", "Sit", "Sit down", "Stand"]], ["Actions", ["Wave", "Clap", "Point", "Nod", "Shake head", "Pick up", "Phone call", "Think"]], ["Reactions", ["Laugh", "Cry", "Angry stomp", "Surprised", "Shy", "Scared", "Celebrate"]], ["Fight", ["Punch", "Kick", "Block", "Dodge", "Hit", "Knockback", "Fall down", "Get up", "Fight"]]];
+        var EMO = ["Normal", "Happy", "Sad", "Angry", "Surprised", "Crying", "Laughing", "Scared", "Shy"];
+        var qa = document.createElement("div"); qa.className = "x-qa"; qa.id = "ceqa";
+        var lbl = { Stand: "Stand up", Hit: "Hit reaction" };
+        qa.innerHTML = '<p class="x-pill">Add at playhead</p>' + QG.map(function (g) { return '<p class="x-note">' + g[0] + '</p><div class="x-chips">' + g[1].map(function (a) { return '<button class="x-btn x-btn--small" type="button" data-qa="' + a + '">' + (lbl[a] || a) + "</button>"; }).join("") + "</div>"; }).join("") +
+          '<div class="x-row"><label class="x-lab">Length (s) <input type="number" id="qalen" min="0.5" max="60" step="0.5" placeholder="auto" /></label><button class="x-btn x-btn--small" type="button" id="qadir" data-dir="lr">Direction: Left→Right</button></div>' +
+          '<p class="x-note">Expression at playhead</p><div class="x-chips">' + EMO.map(function (e) { return '<button class="x-btn x-btn--small" type="button" data-qe="' + e + '">' + e + "</button>"; }).join("") + "</div>" +
+          '<p class="x-note">Steps (tap Delete to remove)</p><ul class="x-list" id="qasteps"></ul>';
+        var ceChips = $("cebox").querySelector('[data-ce="flip"]').closest(".x-chips");
+        $("cebox").insertBefore(qa, ceChips);
+        var DN = { lr: "Left→Right", rl: "Right→Left", "in": "In place" };
+        function curChar() { var L = window.HSlayers && window.HSlayers.sel(); return L && L.kind === "char" ? L.ref : null; }
+        function syncPeople(c) {
+          var P = window.HSpeople; if (!P) return;
+          try { var st = P.st(); if (window.chars[st[2]] === c) { st[0].length = 0; JSON.parse(JSON.stringify(c.acts || [])).forEach(function (x) { st[0].push(x); }); P.stList(); } } catch (e) {}
+          try { P.list(); } catch (e) {}
+        }
+        function stepsUI() {
+          var c = curChar(), ul = $("qasteps"); if (!c || !ul) return;
+          var k = JSON.stringify(c.acts || []); if (ul._k === k) return; ul._k = k;
+          ul.innerHTML = (c.acts || []).map(function (s, i) { return '<li><span>' + esc((lbl[s.act] || s.act) + (s.emo ? " · " + s.emo : "")) + " · " + (+s.from).toFixed(1) + "–" + (+s.to).toFixed(1) + 's</span><button class="x-btn x-btn--small" type="button" data-qdel="' + i + '">Delete</button></li>'; }).join("") || '<li><span>No steps yet</span></li>';
+        }
+        setInterval(stepsUI, 500);
+        function place(c, st) {
+          var acts = (c.acts || []).slice(), f = st.from, t = st.to, out = [];
+          acts.forEach(function (s) {
+            if (s.to <= f || s.from >= t) { out.push(s); return; }
+            if (s.from < f) out.push(Object.assign({}, s, { to: f }));
+            if (s.to > t) out.push(Object.assign({}, s, { from: t }));
+          });
+          out.push(st); out.sort(function (x, y) { return x.from - y.from; });
+          c.acts = out.filter(function (s) { return s.to - s.from > 0.05; });
+          if (c.a + t > c.b) c.b = r2(c.a + t);
+        }
+        function after(c, msg, at) {
+          var h = H(); syncPeople(c);
+          try { window.HSlayers.draw(); } catch (e) {}
+          try { h.layoutTL(); } catch (e) {}
+          if (at != null && !h.S.playing) try { h.seek(at); } catch (e) {}
+          redraw(); stepsUI(); say(msg);
+        }
+        qa.addEventListener("click", function (e) {
+          var b = e.target.closest("button"), c = curChar(), h = H(); if (!b || !c || !h) return;
+          if (b.id === "qadir") { var o = ["lr", "rl", "in"], n = o[(o.indexOf(b.getAttribute("data-dir")) + 1) % 3]; b.setAttribute("data-dir", n); b.textContent = "Direction: " + DN[n]; return; }
+          var t = h.S.time, lt = r2(cl(t - c.a, 0, Math.max(0, c.b - c.a)));
+          if (b.hasAttribute("data-qdel")) { h.editStart(); c.acts.splice(+b.getAttribute("data-qdel"), 1); after(c, "Step deleted"); return; }
+          if (b.hasAttribute("data-qa")) {
+            var a = b.getAttribute("data-qa"), len = +$("qalen").value || LEN[a] || 2.5;
+            h.editStart();
+            if (lt >= c.b - c.a - 0.05 && t > c.b) lt = r2(c.b - c.a);
+            place(c, { act: a, dir: $("qadir").getAttribute("data-dir"), from: lt, to: r2(lt + len) });
+            after(c, (lbl[a] || a) + " added " + (c.a + lt).toFixed(1) + "–" + (c.a + lt + len).toFixed(1) + "s", c.a + lt);
+            return;
+          }
+          if (b.hasAttribute("data-qe")) {
+            var em = b.getAttribute("data-qe"), s = null;
+            h.editStart();
+            (c.acts || []).forEach(function (x) { if (lt >= x.from && lt < x.to) s = x; });
+            if (s) { if (em === "Normal") delete s.emo; else s.emo = em; }
+            else place(c, { act: c.act || "Idle", dir: c.dir || "lr", from: lt, to: r2(lt + 2), emo: em === "Normal" ? undefined : em });
+            after(c, em + " expression at " + (c.a + lt).toFixed(1) + "s");
+          }
+        });
+
+        /* ---------- clips: freeze frame and replace ---------- */
+        function waitClip(c, fn, n) { if (c.w && (c.dur || c.kind === "image")) fn(); else if ((n || 0) < 100) setTimeout(function () { waitClip(c, fn, (n || 0) + 1); }, 100); }
+        $("cfreeze").addEventListener("click", function () {
+          var h = H(), cl0 = h.clips(), i = h.sel(), c = cl0[i]; if (!c || !c.el) return;
+          var L = h.locate(h.S.time); if (L.i !== i) { say("Move the playhead inside the selected clip"); return; }
+          var e = c.el, w = e.videoWidth || e.naturalWidth || c.w, hh = e.videoHeight || e.naturalHeight || c.h, cv = document.createElement("canvas");
+          cv.width = w; cv.height = hh;
+          try { cv.getContext("2d").drawImage(e, 0, 0, w, hh); } catch (er) { say("Couldn't capture this frame"); return; }
+          h.editStart();
+          var off = L.off, d = h.cdur(c), t = h.S.time;
+          if (off > 0.15 && d - off > 0.15) $("csplit").click();
+          cv.toBlob(function (bl) {
+            if (!bl) { say("Couldn't capture this frame"); return; }
+            var f; try { f = new File([bl], "Freeze " + t.toFixed(1) + "s.png", { type: "image/png" }); } catch (er) { f = bl; f.name = "Freeze.png"; }
+            h.addClip(f);
+            var n = cl0[cl0.length - 1], at = cl0.indexOf(c) + 1;
+            cl0.splice(cl0.indexOf(n), 1); cl0.splice(at, 0, n); h.setSel(at);
+            ["fit", "sc", "x", "y", "rot", "fh", "fv", "cl", "cr", "ct", "cb", "cbr", "cct", "csat", "cfl"].forEach(function (k) { n[k] = c[k]; });
+            waitClip(n, function () { n.b = 2; h.setSel(cl0.indexOf(n)); h.recompute(); h.seek(h.starts()[cl0.indexOf(n)]); say("Freeze frame added (2s)"); });
+          }, "image/png");
+        });
+        $("crepl").addEventListener("change", function () {
+          var f = this.files && this.files[0], h = H(); try { this.value = ""; } catch (er) {}
+          if (!f || !h) return;
+          var cl0 = h.clips(), old = cl0[h.sel()]; if (!old) return;
+          h.editStart();
+          h.addClip(f);
+          var n = cl0[cl0.length - 1];
+          waitClip(n, function () {
+            var at = cl0.indexOf(old), len = h.cdur(old);
+            Object.keys(h.TDEF).forEach(function (k) { if (k !== "rev") n[k] = old[k]; });
+            n.a = 0; n.b = Math.max(0.1, Math.min(n.kind === "image" ? 600 : n.dur, len * (n.spd || 1)));
+            if (n.kind === "image") n.dur = Math.max(n.dur, n.b);
+            cl0.splice(cl0.indexOf(n), 1);
+            if (at >= 0) { cl0.splice(at, 1, n); if (old.el && old.kind === "video" && !cl0.some(function (x) { return x.el === old.el; })) try { old.el.pause(); } catch (er) {} }
+            h.setSel(Math.max(0, cl0.indexOf(n))); h.recompute(); h.seek(h.starts()[cl0.indexOf(n)]); say("Clip replaced with " + f.name);
+          });
+        });
+
+        /* ---------- the preview stays put: pin it by hand where sticky positioning fails ---------- */
+        var stk = document.querySelector(".x-sticky"), hold = document.createElement("div"), pinned = false;
+        hold.style.display = "none"; stk.parentNode.insertBefore(hold, stk);
+        function unpin() { if (!pinned) return; pinned = false; hold.style.display = "none"; ["position", "top", "left", "width", "zIndex"].forEach(function (k) { stk.style[k] = ""; }); }
+        function pinCheck() {
+          if (land()) { unpin(); return; }
+          if (!pinned) {
+            var r = stk.getBoundingClientRect();
+            if (r.top < -2 && window.scrollY > 0) { pinned = true; hold.style.display = "block"; hold.style.height = stk.offsetHeight + "px"; stk.style.position = "fixed"; stk.style.top = "0"; stk.style.left = r.left + "px"; stk.style.width = r.width + "px"; stk.style.zIndex = "40"; }
+          } else if (hold.getBoundingClientRect().top >= 0) unpin();
+        }
+        window.addEventListener("scroll", pinCheck, { passive: true });
+        window.addEventListener("resize", function () { unpin(); pinCheck(); });
+      })();
+    </script>
 <script>if("serviceWorker" in navigator&&location.protocol==="https:"){navigator.serviceWorker.register("sw.js").catch(function(){});}var mmDP;window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();mmDP=e;var b=document.createElement("button");b.textContent="Install app";b.style.cssText="position:fixed;right:12px;bottom:12px;z-index:99999;background:#fff;color:#000;border:0;border-radius:12px;padding:10px 16px;font:600 15px system-ui";b.onclick=function(){mmDP.prompt();mmDP.userChoice.finally(function(){b.remove();});};document.body.appendChild(b);});</script><script>(function(){var b=document.getElementById("appshare");if(!b)return;var u="https://saibabu-dev-test.github.io/mini-maker/";b.addEventListener("click",function(){if(navigator.share){navigator.share({title:"Mini Maker",text:"Mini Maker animation app",url:u}).catch(function(){});}else if(navigator.clipboard){navigator.clipboard.writeText(u).then(function(){alert("Link copied");});}else{prompt("Copy link",u);}});})();</script></body>
 </html>
