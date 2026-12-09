@@ -134,6 +134,9 @@ body.mm-rdy-open { overflow: hidden; }
       .x-clip span { background: #fff; color: #000; border-radius: 8px; padding: 2px 6px; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .x-clip em { font-style: normal; font: 12px/1 ui-monospace, "Roboto Mono", monospace; color: #c7c7cc; padding: 0 2px; }
       .x-clip.is-sel { box-shadow: inset 0 0 0 2px #fff; }
+      .x-clip .x-cmute { position: absolute; right: 4px; top: 4px; width: 26px; height: 22px; padding: 0; border-radius: 6px; background: #fff; font-size: 14px; line-height: 22px; text-align: center; cursor: pointer; z-index: 2; }
+      .x-clip.is-mute canvas { opacity: 0.45; }
+      .x-clip.is-mute .x-cmute { background: #ffcdd2; }
       .x-clip .x-revp { position: absolute; left: 8px; top: 8px; max-width: calc(100% - 16px); }
       .x-ph { position: absolute; top: 0; bottom: 0; left: 0; z-index: 2; width: 2px; margin-left: -1px; background: #ff453a; border-radius: 1px; pointer-events: none; }
       .x-tlempty { position: absolute; left: 12px; top: 44px; }
@@ -264,7 +267,7 @@ body.mm-rdy-open { overflow: hidden; }
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v48</p>
+        <p class="x-note" id="appver">Mini Maker v59</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -1199,6 +1202,19 @@ fade out last 3 seconds
             var nm = document.createElement("span"); nm.textContent = (i + 1) + ". " + c.name;
             var du = document.createElement("em"); du.textContent = c.w ? cdur(c).toFixed(1) + "s" : "loading…";
             b.appendChild(cv); b.appendChild(nm); b.appendChild(du);
+            if (c.kind === "video") {
+              var mu = document.createElement("span"); mu.className = "x-cmute"; mu.setAttribute("role", "button"); mu.tabIndex = 0;
+              mu.textContent = c.mute ? "🔇" : "🔊"; mu.setAttribute("aria-label", (c.mute ? "Unmute" : "Mute") + " clip " + (i + 1)); mu.setAttribute("aria-pressed", c.mute ? "true" : "false");
+              ["pointerdown", "pointerup", "mousedown", "touchstart"].forEach(function (ev) { mu.addEventListener(ev, function (e) { e.stopPropagation(); }); });
+              mu.addEventListener("click", function (e) {
+                e.preventDefault(); e.stopPropagation();
+                c.mute = !c.mute; clipVol(c);
+                if (clips[sel] === c) { $("cmute").setAttribute("aria-pressed", c.mute ? "true" : "false"); $("cmute").textContent = c.mute ? "Muted" : "Mute"; }
+                drawTimeline(); toast(c.mute ? "Clip muted" : "Clip sound on");
+              });
+              b.appendChild(mu);
+              if (c.mute) b.classList.add("is-mute");
+            }
             if (c.rev) { var rp = document.createElement("span"); rp.className = "x-revp"; rp.textContent = c.kind === "video" ? "⟲ audio muted in reverse" : "⟲ Reversed"; b.appendChild(rp); }
             b.onclick = function (e) {
               sel = i;
@@ -3829,10 +3845,11 @@ fade out last 3 seconds
             sky: h.S.sky ? JSON.parse(JSON.stringify(h.S.sky)) : null,
             slo: h.S.slo ? JSON.parse(JSON.stringify(h.S.slo)) : null,
             sfx: h.S.sfx ? JSON.parse(JSON.stringify(h.S.sfx)) : null,
+            mmu: (h.S.music || []).map(function (m) { return [m.id, !!m.mute]; }),
             sel: h.sel()
           };
         }
-        function ser(s) { return JSON.stringify({ c: s.clips, h: s.chars, o: s.objs, l: s.lines, s: s.sky, q: s.slo, x: s.sfx }, plain); }
+        function ser(s) { return JSON.stringify({ c: s.clips, h: s.chars, o: s.objs, l: s.lines, s: s.sky, q: s.slo, x: s.sfx, mm: s.mmu }, plain); }
         function sync() { bU.disabled = !undo.length; bR.disabled = !redo.length; }
         function take() { lastSnap = snapshot(); last = ser(lastSnap); }
         function check() {
@@ -3869,6 +3886,7 @@ fade out last 3 seconds
           if (s.sky) h.S.sky = JSON.parse(JSON.stringify(s.sky));
           h.S.slo = s.slo ? JSON.parse(JSON.stringify(s.slo)) : null;
           h.S.sfx = s.sfx ? JSON.parse(JSON.stringify(s.sfx)) : null;
+          if (s.mmu) { var mmap = {}; s.mmu.forEach(function (x) { mmap[x[0]] = x[1]; }); (h.S.music || []).forEach(function (m) { if (m.id in mmap) m.mute = mmap[m.id]; }); try { h.listMusic(); h.musicSync(); } catch (e) {} try { if (window.HSalane) window.HSalane.layout(); } catch (e) {} }
           h.setSel(Math.min(s.sel, clips.length - 1));
           redraw();
           busy = false;
