@@ -9,7 +9,11 @@ import { MeshoptDecoder } from "./meshopt_decoder.module.js";
 
 var BASE = new URL(".", import.meta.url).href;
 var MOBILE = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || "");
-var CAP_H = MOBILE ? 540 : 720;          // internal WebGL height cap (upscaled when exporting bigger)
+var CAP_H = MOBILE ? 540 : 720;          // internal WebGL height cap for the live preview
+var EXP_CAP = MOBILE ? 1440 : 2160;      // v61: export renders 3D at the export size (up to this), so 4K and close-ups stay sharp
+// v61: pixel height to render 3D at: the frame height times any zoom on the 2D canvas (close-up shots), capped
+function capFor(H, z) { var S0 = window.HS && window.HS.S, cap = S0 && S0.recording ? EXP_CAP : CAP_H; return Math.min(cap, H * Math.max(1, z || 1)); }
+function zoomOf(ctx) { try { var m = ctx.getTransform(); return Math.max(1, Math.hypot(m.a, m.b)); } catch (e) { return 1; } }
 var SHADOW = MOBILE ? 512 : 1024;
 var REF = { y: 1.27, d: 3.88, fov: 40 }; // reference camera: an adult (1.78 m) at the 2D default spot is ~62% of frame height
 var P_SZ = { baby: 0.45, boy: 0.72, girl: 0.72, man: 1, woman: 0.94, oldman: 0.95, oldwoman: 0.9 };
@@ -621,12 +625,12 @@ function buildEnv(kind, bg) {
   }
 }
 var envCv = document.createElement("canvas"), envCx = envCv.getContext("2d");
-function envDraw(W, H, kind, bg) {
-  var k = [kind, bg, W, H, JSON.stringify(camNow()), proLights(envScene)].join("|");
+function envDraw(W, H, kind, bg, z) {
+  var k = [kind, bg, W, H, Math.round(capFor(H, z)), JSON.stringify(camNow()), proLights(envScene)].join("|");
   if (k === envKey) return envCv;
   if (kind + bg !== envKey.split("|").slice(0, 2).join("")) buildEnv(kind, bg);
   envKey = k;
-  var S0 = window.HS && window.HS.S, s = Math.min(1, (S0 && S0.recording ? 1080 : CAP_H) / H), w = Math.max(2, Math.round(W * s)), h = Math.max(2, Math.round(H * s));
+  var s = capFor(H, z) / H, w = Math.max(2, Math.round(W * s)), h = Math.max(2, Math.round(H * s));
   if (envCv.width !== w || envCv.height !== h) { envCv.width = w; envCv.height = h; }
   var st = kind === "room" ? ["#2b2622", "#4a3f36"] : SKY[bg] || SKY.sky;
   envCx.clearRect(0, 0, w, h);
@@ -918,10 +922,10 @@ function faceAnim(it, c, pp, t) {
 }
 function chars(ctx, W, H, t) {
   var cs = window.chars || [], now = performance.now(), asp = W / H;
-  var S0 = window.HS && window.HS.S, capH = S0 && S0.recording ? 1080 : CAP_H; // export: full 1080p 3D, never upscaled
-  var s = Math.min(1, capH / H), w = Math.max(2, Math.round(W * s)), h = Math.max(2, Math.round(H * s));
+  var s = capFor(H, zoomOf(ctx)) / H, w = Math.max(2, Math.round(W * s)), h = Math.max(2, Math.round(H * s));
   // export draws the same time right after the preview: reuse that frame
-  if (!(t === lastT && Math.abs(asp - lastAsp) < 1e-3 && now - lastAt < 40)) {
+  // reuse a frame only when it was drawn for the same time AND the same pixel size (v61: the export used to reuse the small preview frame, which made 3D exports blurry)
+  if (!(t === lastT && Math.abs(asp - lastAsp) < 1e-3 && now - lastAt < 40 && cv.width === w && cv.height === h)) {
     var live = new Set(), cx = 0, cz = 0, n = 0;
     setRef(asp);
     cs.forEach(function (c) {
@@ -964,7 +968,7 @@ function bg(ctx, W, H, t, clip) {
 }
 function set(ctx, W, H, t, clip) {
   var k = useSet(clip); if (!k) return false;
-  var c = envDraw(W, H, k, clip.bg || "white");
+  var c = envDraw(W, H, k, clip.bg || "white", zoomOf(ctx));
   ctx.save(); ctx.globalAlpha = clip.op == null ? 1 : Math.max(0, Math.min(1, +clip.op)); ctx.drawImage(c, 0, 0, c.width, c.height, 0, 0, W, H); ctx.restore();
   return true;
 }

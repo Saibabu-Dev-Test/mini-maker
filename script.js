@@ -96,9 +96,11 @@
   var IAUD = new Map(); // script line -> recorded / uploaded voice (this session)
   try { var sv = JSON.parse(localStorage.getItem("mm-script") || "null"); if (sv && typeof sv === "object") ST = Object.assign(ST, sv); } catch (e) {}
   function save() { try { localStorage.setItem("mm-script", JSON.stringify(ST)); } catch (e) {} }
+  // v61: the content language is saved per project (HSlang); the Script tab's selector is the same setting
+  function lg0() { return (window.HSlang && window.HSlang.get()) || ST.lang || "en"; }
   function castOf(name) { var k = name.toLowerCase(); for (var i = 0; i < ST.cast.length; i++) if (ST.cast[i].name.toLowerCase() === k) return ST.cast[i]; return null; }
 
-  var SAMPLE = "SCENE 1: Park, morning\nRavi: Hi Sita! Ela unnav?\nSita: Bagunna Ravi. Nuvvu ela unnav?\nRavi: Super! Repu naa birthday party ki raa.\nSita: Wow! Tappakunda vasta!\n(Ravi waves)\n\nSCENE 2: Office, night\nBoss: Ravi! Enduku inta late?\nRavi: Sorry sir, traffic ekkuva undi.\nBoss: Hmm... repu time ki raa.\n\nSCENE 3: Road, evening\nSoldier: Andaru jagratta ga undandi!\nRavi: Ok sir, thank you!";
+  var SAMPLE = "SCENE 1: Park, morning\nRavi: Hi Sita! How are you?\nSita: I am good, Ravi. How are you?\nRavi: Super! Come to my birthday party tomorrow.\nSita: Wow! I will surely come!\n(Ravi waves)\n\nSCENE 2: Office, night\nBoss: Ravi! Why so late?\nRavi: Sorry sir, there was heavy traffic.\nBoss: Hmm... come on time tomorrow.\n\nSCENE 3: Road, evening\nSoldier: Everyone, stay alert!\nRavi: Ok sir, thank you!";
 
   /* ---------- parse ---------- */
   function parse(text) {
@@ -197,13 +199,13 @@
   var root = $("scriptbox");
   function view() {
     var h = '<p class="x-pill">Write your script · one scene per "SCENE:" line, dialogue as Name: line, actions in (brackets)</p>' +
-      '<textarea id="sctext" spellcheck="false" style="min-height:170px" placeholder="SCENE 1: Park, morning\nRavi: Hi Sita! Ela unnav?\nSita: Bagunna!\n(Ravi waves)">' + esc(ST.text) + "</textarea>" +
+      '<textarea id="sctext" spellcheck="false" style="min-height:170px" placeholder="SCENE 1: Park, morning\nRavi: Hi Sita! How are you?\nSita: I am good!\n(Ravi waves)">' + esc(ST.text) + "</textarea>" +
       '<div class="x-row" style="flex-wrap:wrap"><button class="x-btn x-btn--go" type="button" id="scmake">🎬 Make storyboard</button><button class="x-btn x-btn--small" type="button" id="scsample">Sample script</button><button class="x-btn x-btn--small" type="button" id="scvall">🔊 Voice all dialogue</button></div>';
     if (ST.scenes.length) {
       h += '<div class="x-scbar"><p class="x-pill">Build in</p><div class="x-row"><button class="x-btn x-btn--small" type="button" data-scm="3d" aria-pressed="' + !!ST.mode3d + '">3D</button><button class="x-btn x-btn--small" type="button" data-scm="2d" aria-pressed="' + !ST.mode3d + '">2D</button>' +
         '<span style="width:12px"></span><p class="x-pill">Dialogue</p><button class="x-btn x-btn--small" type="button" data-scs="box" aria-pressed="' + (ST.style === "box") + '">Name title box</button><button class="x-btn x-btn--small" type="button" data-scs="bub" aria-pressed="' + (ST.style === "bub") + '">Bubbles</button></div>' +
         '<div class="x-row" style="margin-top:8px;flex-wrap:wrap"><p class="x-pill">AI voice</p><button class="x-btn x-btn--small" type="button" data-scv="1" aria-pressed="' + (ST.voice !== false) + '">🔊 On</button><button class="x-btn x-btn--small" type="button" data-scv="0" aria-pressed="' + (ST.voice === false) + '">Off</button>' +
-        '<label class="x-lab">Language <select id="sclang">' + (window.MMTTS ? window.MMTTS.langs() : [["en", "English"]]).map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === (ST.lang || "en") ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></label></div>" +
+        '<label class="x-lab">Content language <select id="sclang">' + (window.MMTTS ? window.MMTTS.langs() : [["en", "English"]]).map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === (lg0()) ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></label></div>" +
         '<p class="x-pill" style="margin-top:6px">Lines you record 🎤 or upload 📁 use your own voice; the rest get the AI voice</p>' +
         '<div class="x-row x-vrow" style="margin-top:6px"><button class="x-btn x-btn--small" type="button" data-gvm="1">🔇 Mute all voices</button><label class="x-slider"><span>Voice volume</span><input type="range" data-gvv="1" min="0" max="2" step="0.05" value="1" /><output>100%</output></label></div></div>';
       h += '<p class="x-pill" style="margin-top:12px">Characters</p><div class="x-sccast">' + ST.cast.map(function (c, i) {
@@ -306,7 +308,7 @@
     if (d.iem != null) { item(d.iem).emo = t.value; save(); return; }
     if (d.iwho != null) { var q2 = d.iwho.split(","); item(d.iwho).who = t.value; whoSync(sc(q2[0])); save(); view(); return; }
     if (d.itx != null) { item(d.itx).text = t.value; save(); return; }
-    if (t.id === "sclang") { ST.lang = t.value; save(); return; }
+    if (t.id === "sclang") { ST.lang = t.value; if (window.HSlang) window.HSlang.set(t.value); save(); return; }
   });
   root.addEventListener("input", function (e) {
     var d = e.target.dataset || {};
@@ -366,7 +368,7 @@
     if (b) return go(b);
     if (!it.text) return toast("Write the dialogue first");
     if (ST.voice === false || !window.MMTTS) return toast("AI voice is Off");
-    var v = window.MMTTS.forType((castOf(it.who) || {}).type || "man"); v.lang = ST.lang || "en";
+    var v = window.MMTTS.forType((castOf(it.who) || {}).type || "man"); v.lang = lg0();
     okDownload([(castOf(it.who) || {}).type || "man"]).then(function (y) { if (!y) return; toast("Making voice…"); return window.MMTTS.say(it.text, v).then(function (r) { go(r.blob); }); }).catch(function (e) { toast("Voice failed"); });
   }
   function blobDur(b) {
@@ -384,7 +386,7 @@
   function prog(msg) { var b = $("scbuild"); if (b) b.textContent = msg; }
   function okDownload(types) {
     if (!window.MMTTS) return Promise.resolve(false);
-    var lg = ST.lang || "en", gs = []; types.forEach(function (t) { var g = window.MMTTS.forType(t).g; if (gs.indexOf(g) < 0) gs.push(g); });
+    var lg = lg0(), gs = []; types.forEach(function (t) { var g = window.MMTTS.forType(t).g; if (gs.indexOf(g) < 0) gs.push(g); });
     if (!gs.length) return Promise.resolve(true);
     return Promise.all(gs.map(function (g) { return window.MMTTS.isCached(lg, g); })).then(function (r) {
       var need = gs.filter(function (g, i) { return !r[i]; });
@@ -398,7 +400,7 @@
     var out = [], i = 0, fails = 0;
     return (function next() {
       if (i >= list.length) return Promise.resolve(out);
-      var it = list[i], v = window.MMTTS.forType(it.type); v.lang = ST.lang || "en";
+      var it = list[i], v = window.MMTTS.forType(it.type); v.lang = lg0();
       prog("🔊 Voice " + (i + 1) + "/" + list.length + "…");
       v.progress = function (f) { prog("⬇ Voice download " + Math.round(f * 100) + "%"); };
       return window.MMTTS.say(it.text, v).then(function (r) { out[i] = r; }, function (e) { out[i] = null; fails++; if (window.console) console.error(e); if (fails === 1) toast("Voice: " + ((e && e.message) || "failed")); })
@@ -670,15 +672,15 @@
     var names = []; cs.forEach(function (q) { if (names.indexOf(q.name) < 0) names.push(q.name); });
     var col = NAMECOL[Math.max(0, names.indexOf(c.name)) % NAMECOL.length], fs = Math.max(13, Math.round(Hh * 0.045)), pad = fs * 0.7;
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.shadowBlur = 0;
-    ctx.font = "600 " + fs + "px system-ui, Roboto, sans-serif";
+    ctx.font = "600 " + fs + "px " + (window.MMFONT || "system-ui, Roboto, sans-serif");
     var bw = W * 0.86, rows = wrap(ctx, act.text, bw - pad * 2), bh = rows.length * fs * 1.3 + pad * 1.6, bx = (W - bw) / 2, by = Hh - bh - Hh * 0.04;
     ctx.fillStyle = "rgba(12,14,24,0.82)"; rr(ctx, bx, by, bw, bh, fs * 0.5); ctx.fill();
     ctx.lineWidth = Math.max(2, fs * 0.1); ctx.strokeStyle = col; ctx.stroke();
-    ctx.font = "800 " + Math.round(fs * 0.9) + "px system-ui, Roboto, sans-serif";
+    ctx.font = "800 " + Math.round(fs * 0.9) + "px " + (window.MMFONT || "system-ui, Roboto, sans-serif");
     var nw = ctx.measureText(c.name).width + fs * 1.2, nh = fs * 1.35, nx = bx + fs * 0.6, ny = by - nh * 0.6;
     ctx.fillStyle = col; rr(ctx, nx, ny, nw, nh, nh / 2); ctx.fill();
     ctx.fillStyle = "#111"; ctx.textBaseline = "middle"; ctx.textAlign = "center"; ctx.fillText(c.name, nx + nw / 2, ny + nh / 2);
-    ctx.font = "600 " + fs + "px system-ui, Roboto, sans-serif"; ctx.fillStyle = "#fff"; ctx.textAlign = "left";
+    ctx.font = "600 " + fs + "px " + (window.MMFONT || "system-ui, Roboto, sans-serif"); ctx.fillStyle = "#fff"; ctx.textAlign = "left";
     rows.forEach(function (r, k) { ctx.fillText(r, bx + pad, by + pad * 0.9 + fs * 0.75 + k * fs * 1.3); });
     ctx.restore();
   }

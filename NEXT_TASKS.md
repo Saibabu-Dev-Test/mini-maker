@@ -14,7 +14,7 @@ Status: **v49 built (2026-12-09)** – advanced models (body shapes + pro outfit
 - `index.html` – the whole 2D editor (timeline, layers, music lane, drafts, MP4 export). Single file.
 - `3d/mm3d.js` – 3D mode (three.js r170, rigged CC0 Quaternius humans, offscreen WebGL canvas composited into the 2D preview/export). Everything is a pure function of timeline time `t`.
 - `3d/*.glb` – body_m / body_f / anims (CC0). Rebuild steps: `3d/tools/README.md`. Licences: `3d/LICENSES.txt`.
-- `sw.js` – service worker, cache name `mm-v58` (as of v58). **Bump the cache name on every release**.
+- `sw.js` – service worker, cache name `mm-v61` (as of v61). **Bump the cache name on every release**.
 - `MiniMaker.apk` – Android wrapper of the Pages site. README links the release APK.
 - Commit style: one commit per version, message `vNN: what changed`.
 
@@ -119,3 +119,8 @@ Status: **v49 built (2026-12-09)** – advanced models (body shapes + pro outfit
 - Owner: real `UPI_ID`, Google OAuth Client ID, rebuild the APK (`MiniMaker.apk` is older than v55).
 - Real-phone test of v55–v58 (speed with 3D faces + powers, audio mute/volume during MP4 export on Android WebView).
 - Separate clothes meshes, more CC0 gesture clips, camera following a flyer, cape, 2D stretch drawing.
+
+## v59–v61 (2026-12-09)
+- v59: mute icon on each video clip in the timeline (music bars had one since v50); music mute is undoable.
+- v60: **Pro mode** (`pro.js`, Pro button in the top bar). Landscape: preview left, tool column right, timeline at the bottom. Keyframes (`chars[i].kf` / `objs[i].kf`: x/y offset %, scale, rotate °, opacity; times relative to the layer start; ease lin/in/out/io/hold), camera keys (`S.v3.ck`: zoom/height/orbit; 3D camera, 2D pan/zoom), graph editor, Pro layers = objects with `type: "pro_*"` and settings in `ob.pa` (particles, VFX, lights, vignette, colour grade). Hooks: `HSpro.pre/post` in `render()`, `HSproCam`/`HSproLights` read by `3d/mm3d.js`. Out of scope: modelling, sculpting, rigging, real particle physics.
+- v61: bug fixes (sharp 3D export at export size, WebM Infinity duration, lip-sync vs voice speed, edge teleport, last-frame expression, voice seek/latency, leaks, 4K check), bundled Noto Indic fonts (`fonts/`, OFL), **Content language** per project (`lang.js`, `S.lang`; UI stays English).

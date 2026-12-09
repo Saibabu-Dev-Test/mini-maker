@@ -267,7 +267,7 @@ body.mm-rdy-open { overflow: hidden; }
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v60</p>
+        <p class="x-note" id="appver">Mini Maker v61</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -1047,9 +1047,9 @@ fade out last 3 seconds
             ctx.textAlign = "center"; ctx.textBaseline = "middle";
             ctx.shadowColor = "rgba(0,0,0,0.6)"; ctx.shadowBlur = Math.min(W, H) * 0.03;
             var fsz = Math.round(Math.min(W, H) * 0.09);
-            ctx.font = "600 " + fsz + "px system-ui, Roboto, sans-serif";
+            ctx.font = "600 " + fsz + "px " + (window.MMFONT || "system-ui, Roboto, sans-serif");
             var words = f.text, maxW = W * 0.86;
-            while (ctx.measureText(words).width > maxW && fsz > 10) { fsz -= 2; ctx.font = "600 " + fsz + "px system-ui, Roboto, sans-serif"; }
+            while (ctx.measureText(words).width > maxW && fsz > 10) { fsz -= 2; ctx.font = "600 " + fsz + "px " + (window.MMFONT || "system-ui, Roboto, sans-serif"); }
             ctx.fillText(words, W / 2, H / 2);
             ctx.restore();
           }
@@ -1381,9 +1381,24 @@ fade out last 3 seconds
             clearTimeout(guard);
             c.w = v.videoWidth || 16; c.h = v.videoHeight || 9;
             c.dur = isFinite(v.duration) && v.duration > 0 ? v.duration : 10; c.b = c.dur;
+            // v61: WebM files from screen/MediaRecorder report duration Infinity; the clip used to be cut at 10 s (export stopped at ~9-10 s).
+            // Seek far past the end once so the browser works out the real length, then fix the clip.
+            if (!isFinite(v.duration)) {
+              c.durFix = true;
+              var fixDur = function () {
+                if (!isFinite(v.duration) || v.duration <= 0) return;
+                v.removeEventListener("durationchange", fixDur); v.removeEventListener("timeupdate", fixDur);
+                var wasFull = c.b >= c.dur - 1e-3; c.dur = v.duration; if (wasFull) c.b = c.dur; delete c.durFix;
+                try { v.currentTime = Math.min(0.3, c.dur / 2); } catch (e) {}
+                recompute(); drawTimeline(); if (!S.playing) seek(Math.min(S.time, S.duration));
+                toast(f.name + ": full length " + c.dur.toFixed(1) + "s");
+              };
+              v.addEventListener("durationchange", fixDur); v.addEventListener("timeupdate", fixDur);
+              try { v.currentTime = 1e7; } catch (e) {}
+            }
             hookAudio(v);
             v.addEventListener("seeked", function once() { v.removeEventListener("seeked", once); makeThumb(c); drawTimeline(); });
-            try { v.currentTime = Math.min(0.3, c.dur / 2); } catch (e) {}
+            if (!c.durFix) { try { v.currentTime = Math.min(0.3, c.dur / 2); } catch (e) {} }
             ready();
           };
           v.onerror = function () { clearTimeout(guard); if (v.parentNode) v.parentNode.removeChild(v); fail(); };
@@ -2141,7 +2156,9 @@ fade out last 3 seconds
           live.forEach(function (n) { try { n.stop(); } catch (e) {} });
           live = [];
           if (!S.playing || !AC || !S.music.length) return;
-          var t = S.time, now = AC.currentTime + 0.03;
+          // v61: the music starts 30 ms ahead in the context, so it plays from S.time + 30 ms, plus the speaker latency when not exporting
+          var mlat = S.recording ? 0 : Math.max(0, Math.min(0.6, (+AC.outputLatency || 0) + (+AC.baseLatency || 0)));
+          var t = S.time + 0.03 + (isFinite(mlat) ? mlat : 0), now = AC.currentTime + 0.03;
           S.music.forEach(function (m) {
             if (!m.buf || m.mute) return;
             var r = +m.rate || 1, off = Math.max(0, +m.off || 0), a = m.start, b = Math.min(mEnd(m), S.trimB), D = m.buf.duration;
@@ -2165,6 +2182,7 @@ fade out last 3 seconds
             }
             src.start(when, pos);
             src.stop(when + dur);
+            src.onended = function () { try { src.disconnect(); fg.disconnect(); vg.disconnect(); } catch (e) {} if (m.node === vg) m.node = null; }; // v61: free the nodes
             live.push(src);
           });
         }
@@ -2206,7 +2224,14 @@ fade out last 3 seconds
         setFrame("16:9");
 
         /* ---------- export ---------- */
-        var rec = null, chunks = [], ex = null, exCtx = null;
+        var rec = null, chunks = [], ex = null, exCtx = null, lastDlUrl = null;
+        // v61: 4K needs the phone's video encoder to support 3840×2160; ask WebCodecs first and fall back to 1080p instead of failing
+        function canEncode(w, h) {
+          if (!window.VideoEncoder || !VideoEncoder.isConfigSupported) return Promise.resolve(true);
+          var cfgs = ["avc1.640034", "avc1.640033", "vp09.00.51.08", "vp8"].map(function (c) { return { codec: c, width: w, height: h, bitrate: 35e6, framerate: 30 }; });
+          return Promise.all(cfgs.map(function (c) { return VideoEncoder.isConfigSupported(c).then(function (r) { return !!(r && r.supported); }, function () { return false; }); }))
+            .then(function (r) { return r.some(Boolean); }, function () { return true; });
+        }
         function pickMime() {
           if (!window.MediaRecorder) return null;
           var c = ["video/mp4;codecs=avc1,mp4a", "video/mp4;codecs=avc1,mp4a.40.2", "video/mp4;codecs=avc1", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
@@ -2220,12 +2245,25 @@ fade out last 3 seconds
         }
         $("render").addEventListener("click", function () {
           if (!S.kind) { toast("Add a video first"); return; }
+          var hq = +$("res").value;
+          if (hq < 2160) { startExport(); return; }
+          var z0 = exportSize(hq);
+          canEncode(z0[0], z0[1]).then(function (ok) {
+            if (!ok) { $("res").value = "1080"; showExportSize(); toast("This phone can't record 4K video · exporting in 1080p"); }
+            startExport();
+          });
+        });
+        function startExport() {
+          if (!S.kind) { toast("Add a video first"); return; }
           var mime = pickMime();
           ex = document.createElement("canvas");
           if (mime === null || !ex.captureStream) { toast("Recording isn't supported in this browser"); return; }
           var h = +$("res").value, z = exportSize(h);
           ex.width = z[0]; ex.height = z[1];
           exCtx = ex.getContext("2d");
+          if (!exCtx) { toast(h >= 2160 ? "Not enough memory for 4K · try 1080p" : "Couldn't make the export canvas"); return; }
+          exCtx.imageSmoothingEnabled = true; exCtx.imageSmoothingQuality = "high";
+          try { if (document.fonts && document.fonts.load) window.HSlangFonts && window.HSlangFonts(); } catch (e) {}
           render(exCtx, ex.width, ex.height, S.trimA);
           var stream = ex.captureStream(30);
           if (audio() && dest) { var at = dest.stream.getAudioTracks()[0]; if (at) stream.addTrack(at); }
@@ -2239,7 +2277,7 @@ fade out last 3 seconds
           rec.onerror = function (e) {
             var er = e && (e.error || e);
             recErr = (er && (er.name || "") + (er.message ? ": " + er.message : "")) || "MediaRecorder error";
-            toast("Recorder error: " + recErr);
+            toast("Recorder error: " + recErr + (h >= 2160 ? " · try 1080p" : ""));
           };
           rec.onstart = function () { recT0 = performance.now(); };
           rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
@@ -2253,7 +2291,8 @@ fade out last 3 seconds
             var ext = type.indexOf("mp4") > -1 ? "mp4" : "webm";
             var a = document.createElement("a");
             a.className = "x-btn x-btn--go";
-            a.href = URL.createObjectURL(blob);
+            if (lastDlUrl) { try { URL.revokeObjectURL(lastDlUrl); } catch (e) {} } // v61: don't keep every old export in memory
+            a.href = lastDlUrl = URL.createObjectURL(blob);
             var dn = new Date(), p2 = function (n) { return (n < 10 ? "0" : "") + n; };
             var fname = "MiniMaker-" + dn.getFullYear() + p2(dn.getMonth() + 1) + p2(dn.getDate()) + "-" + p2(dn.getHours()) + p2(dn.getMinutes()) + "." + ext;
             a.download = fname;
@@ -2284,7 +2323,7 @@ fade out last 3 seconds
           rec.start(250);
           setPlaying(true);
           toast("Rendering " + ex.width + "×" + ex.height);
-        });
+        }
         function finishRecording() {
           setPlaying(false);
           if (rec && rec.state !== "inactive") rec.stop();
@@ -2314,8 +2353,12 @@ fade out last 3 seconds
             $("clock").textContent = fmt(S.time) + " / " + fmt(S.duration);
             // draw every frame, paused or not; hold the last frame while a seek decodes
             if (frameReady(clips[locate(S.time).i])) {
-              render(pctx, preview.width, preview.height, S.time);
-              if (S.recording && exCtx) render(exCtx, ex.width, ex.height, Math.min(S.time, S.trimB));
+              // v61: while exporting, draw the full-size export frame once and show a scaled copy in the preview
+              // (the preview used to be drawn first at preview size and its 3D frame reused for the export = blurry MP4)
+              if (S.recording && exCtx) {
+                render(exCtx, ex.width, ex.height, Math.min(S.time, S.trimB));
+                pctx.imageSmoothingQuality = "high"; pctx.drawImage(ex, 0, 0, ex.width, ex.height, 0, 0, preview.width, preview.height);
+              } else render(pctx, preview.width, preview.height, S.time);
             }
             if (S.recording) progress((S.time - S.trimA) / Math.max(0.01, S.trimB - S.trimA));
           } else {
@@ -2509,9 +2552,12 @@ fade out last 3 seconds
           if (s.to <= lt && d && poseAt(s.act, 0).travel) off += d * (s.to - s.from) * 0.12 * W;
           if (s.to <= lt && MMP.KEEP[s.act]) kept += MMP.KEEP[s.act] * faceSign(c, s);
         }
+        if (!cur && st.length && lt >= st[st.length - 1].to - 1e-6) cur = st[st.length - 1]; // v61: last frame of a part keeps its last step
         var pz = charPos(c, W, H), pp = poseAt(cur ? cur.act : "Idle", cur ? lt - cur.from : lt);
         off += kept * pz.U;
-        pz.cx = (((pz.cx + off) % W) + W) % W;
+        // v61: wrap only after the figure is fully off screen (it used to jump from one edge to the other in view)
+        var wm = Math.max(W * 0.05, pz.U * 0.35), wsp = W + 2 * wm;
+        pz.cx = (((pz.cx + off + wm) % wsp) + wsp) % wsp - wm;
         if (cur && cur.dir === "rl" && pp.travel) pp.lean = -pp.lean;
         pp.face = cur && cur.face ? cur.face : cur && pp.travel && cur.dir === "lr" ? "right" : cur && pp.travel && cur.dir === "rl" ? "left" : c.face || "front";
         if (pp.side) pp.face = sideFace(pp.face, cur);
@@ -3383,7 +3429,8 @@ fade out last 3 seconds
             slo: S.slo ? JSON.parse(JSON.stringify(S.slo)) : null,
             sfx: S.sfx ? JSON.parse(JSON.stringify(S.sfx)) : null,
             vox: S.vox ? JSON.parse(JSON.stringify(S.vox)) : null,
-            v3: S.v3 ? JSON.parse(JSON.stringify(S.v3)) : null
+            v3: S.v3 ? JSON.parse(JSON.stringify(S.v3)) : null,
+            lang: S.lang || "en"
           };
         }
         function fileName() { return (($("pjname").value || "my-movie").trim().replace(/[^\w\- ]+/g, "").replace(/\s+/g, "-") || "my-movie") + ".hsp.json"; }
@@ -3450,6 +3497,7 @@ fade out last 3 seconds
           S.slo = d.slo && typeof d.slo === "object" ? JSON.parse(JSON.stringify(d.slo)) : null;
           S.sfx = d.sfx && typeof d.sfx === "object" ? JSON.parse(JSON.stringify(d.sfx)) : null;
           S.v3 = d.v3 && typeof d.v3 === "object" ? JSON.parse(JSON.stringify(d.v3)) : null;
+          if (window.HSlang) window.HSlang.set(d.lang || "en", true); else S.lang = d.lang || "en";
           S.vox = d.vox && typeof d.vox === "object" ? JSON.parse(JSON.stringify(d.vox)) : null;
           if (window.HSvoxSync) try { window.HSvoxSync(); } catch (e) {}
           if (window.HS3D) try { window.HS3D.sync(); } catch (e) {}
@@ -3832,7 +3880,7 @@ fade out last 3 seconds
       /* undo / redo: snapshots of clips, characters, objects and the selection */
       (function () {
         var H = function () { return window.HS; };
-        var undo = [], redo = [], MAX = 1000, timer = 0, last = null, lastSnap = null, busy = false;
+        var undo = [], redo = [], MAX = 300, timer = 0, last = null, lastSnap = null, busy = false;
         var bU = document.getElementById("tlundo"), bR = document.getElementById("tlredo");
         function plain(k, v) {
           if (k === "el" || k === "thumb") return undefined;
@@ -4056,7 +4104,7 @@ fade out last 3 seconds
         };
         function stepAt(c, t) { var lt = t - c.a, st = charSteps(c), i; for (i = 0; i < st.length; i++) if (lt >= st[i].from && lt < st[i].to) return st[i]; return null; }
         function dirOf(s) { return !s || !poseAt(s.act, 0).travel ? 0 : s.dir === "rl" ? -1 : s.dir === "in" ? 0 : 1; }
-        function wrap(v, W) { return ((v % W) + W) % W; }
+        function wrap(v, W) { var m = W * 0.08, sp = W + 2 * m; return (((v + m) % sp) + sp) % sp - m; } // v61: no visible jump at the edges
         // one character at T given the events found so far (st[i]: fall, meet)
         function evalI(c, s, T, W, H) {
           var r, tp = T, dx = 0, m = s && s.meet, f = s && s.fall, k, ph;
@@ -4185,7 +4233,7 @@ fade out last 3 seconds
         function byId(id) { for (var i = 0; i < window.chars.length; i++) if (window.chars[i].uid === id) return window.chars[i]; return null; }
         function redraw() { try { if (window.HS && window.HS.drawNow) window.HS.drawNow(); } catch (e) {} }
         function toast(m) { if (window.HS && window.HS.toast) window.HS.toast(m); }
-        function lineOf(c, t) { var r = null; window.lines.forEach(function (l) { if (l.cid === c.uid && t >= l.a && t < l.b) r = l; }); return r; }
+        function lineOf(c, t) { var r = null; window.lines.forEach(function (l) { if (l.cid === c.uid && t >= l.a && t < l.b && (!r || l.a >= r.a)) r = l; }); return r; }
         // consecutive lines by two speakers: both face each other from the first line's start to the second's end
         function partner(c, t) {
           var L = window.lines.slice().sort(function (x, y) { return x.a - y.a; }), i, p, q;
@@ -4214,6 +4262,7 @@ fade out last 3 seconds
           var r = C1(c, t, W, H), pp = r && r.pp; if (!pp || !c.o) return r;
           var lt = t - c.a, st = charSteps(c), s = null, i, o;
           for (i = 0; i < st.length; i++) if (lt >= st[i].from && lt < st[i].to) { s = st[i]; break; }
+          if (!s && st.length && lt >= st[st.length - 1].to - 1e-6) s = st[st.length - 1]; // v61: expression of the part under the playhead, also on its last frame
           var L = c.uid ? lineOf(c, t) : null, e = (L && L.emo) || (s && s.emo) || pp.rEmo || c.emo || "Normal";
           pp.emo = e; pp.et = t; if (pp.seed == null) { var hs = 0, us = String(c.uid || c.name || ""); for (var q = 0; q < us.length; q++) hs = (hs * 31 + us.charCodeAt(q)) % 997; pp.seed = hs / 97; }
           if (L) pp.lip = (window.HSvoice && window.HSvoice.lip(L, t)) || lipAt(L, t);
@@ -4305,7 +4354,7 @@ fade out last 3 seconds
         }
         function rrect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
         function bubble(ctx, W, H, x, y, s, fs) {
-          ctx.font = "600 " + fs + "px system-ui, Roboto, sans-serif";
+          ctx.font = "600 " + fs + "px " + (window.MMFONT || "system-ui, Roboto, sans-serif");
           var L = wrapT(ctx, s, W * 0.38), lh = fs * 1.25, pad = fs * 0.6, tw = 0, lw = Math.max(1.5, fs * 0.08);
           L.forEach(function (q) { tw = Math.max(tw, ctx.measureText(q).width); });
           var bw = tw + pad * 2, bh = L.length * lh + pad * 1.2, tl = fs * 0.7;
@@ -4330,7 +4379,7 @@ fade out last 3 seconds
           pts.forEach(function (p) { bubble(ctx, W, H, p[1].x, p[1].y - H * 0.02, p[0].text, fs); });
           if (opt.sub) {
             var sf = Math.round(fs * 1.05), y = H - H * 0.05, rows = [];
-            ctx.font = "600 " + sf + "px system-ui, Roboto, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            ctx.font = "600 " + sf + "px " + (window.MMFONT || "system-ui, Roboto, sans-serif"); ctx.textAlign = "center"; ctx.textBaseline = "middle";
             act.forEach(function (l) { rows = rows.concat(wrapT(ctx, nm(byId(l.cid)) + ": " + l.text, W * 0.9)); });
             rows.slice(-4).reverse().forEach(function (q, i) {
               var yy = y - i * sf * 1.4, w = ctx.measureText(q).width + sf;
@@ -4344,7 +4393,7 @@ fade out last 3 seconds
         var VP = { baby: [2, 1.1, "f"], girl: [1.6, 1.05, "f"], boy: [1.4, 1.05, "m"], woman: [1.2, 1, "f"], man: [0.9, 1, "m"], oldwoman: [1, 0.85, "f"], oldman: [0.6, 0.8, "m"] };
         var FEM = /female|woman|girl|heera|kalpana|veena|swara|lekha|priya|neerja|aditi|raveena|shruti|zira|samantha|susan|karen|tessa/i, MAL = /\bmale\b|\bman\b|boy|hemant|ravi|prabhat|rishi|madhur|kumar|david|daniel|mark|alex/i;
         function pickVoice(g) {
-          var vs = window.speechSynthesis.getVoices() || [], pool = [], langs = ["te", "hi", "en-in"], i;
+          var cl = (window.HSlang && window.HSlang.get()) || "en", vs = window.speechSynthesis.getVoices() || [], pool = [], langs = cl === "en" ? ["en-in", "en"] : [cl, "en-in", "en"], i; // v61: content language first
           function lg(v) { return String(v.lang || "").replace("_", "-").toLowerCase(); }
           for (i = 0; i < langs.length && !pool.length; i++) pool = vs.filter(function (v) { return lg(v).indexOf(langs[i]) === 0; });
           if (!pool.length) pool = vs;
@@ -4483,7 +4532,7 @@ fade out last 3 seconds
       (function () {
         var $ = function (id) { return document.getElementById(id); };
         var SEMI = { baby: 7, girl: 5, boy: 3, woman: 2, man: 0, oldwoman: -1, oldman: -4 }, TREM = { oldwoman: 1, oldman: 1 };
-        var BLOB = {}, DEC = {}, ENV = {}, OUT = {}, busy = {}, pend = null, pendVfx = true, recT = null, mr = null, srcs = [], lastT = null;
+        var BLOB = {}, DEC = {}, ENV = {}, OUT = {}, busy = {}, pend = null, pendVfx = true, recT = null, mr = null, srcs = [], lastT = null, lastW = null;
         function toast(m) { if (window.HS && window.HS.toast) window.HS.toast(m); }
         function ac() { return window.HS && window.HS.audio ? window.HS.audio() : null; }
         function vid(l) { if (!l.vid) l.vid = "v" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); return l.vid; }
@@ -4571,18 +4620,25 @@ fade out last 3 seconds
           s.start(0, Math.max(0, off * rr)); srcs.push(s); s.onended = function () { var i = srcs.indexOf(s); if (i >= 0) srcs.splice(i, 1); try { vg.disconnect(); } catch (e) {} };
         }
         function stopAll() { srcs.slice().forEach(function (s) { try { s.stop(); } catch (e) {} }); srcs = []; }
+        // v61: audio output latency (slow / older phones, Bluetooth): voices start that much further in, so they are heard in sync with the picture.
+        // Not while exporting: the recorder takes the audio before the speaker delay.
+        function alat() { var S = window.HS && window.HS.S, A = ac(); if (!A || !S || S.recording) return 0; var v = (+A.outputLatency || 0) + (+A.baseLatency || 0); return Math.max(0, Math.min(0.6, isFinite(v) ? v : 0)); }
+        window.HSalat = alat;
         function startLine(l) {
           var k = key(l), S = window.HS.S;
-          if (OUT[k]) { play(OUT[k], S.time - l.a, l); return; }
-          prep(l).then(function (buf) { if (S.playing && S.time >= l.a && S.time < l.b) play(buf, S.time - l.a, l); }, function () {});
+          if (OUT[k]) { play(OUT[k], S.time + alat() - l.a, l); return; }
+          prep(l).then(function (buf) { var t2 = S.time + alat(); if (S.playing && t2 >= l.a && t2 < l.b) play(buf, t2 - l.a, l); }, function () {});
         }
         // preview and export both run in real time on S.time; the master gain feeds the export's audio destination
         function loop() {
           try {
             var S = window.HS && window.HS.S, L = window.lines || [];
-            if (!S || !S.playing) { if (lastT !== null) stopAll(); lastT = null; }
+            if (!S || !S.playing) { if (lastT !== null) stopAll(); lastT = null; lastW = null; }
             else {
-              var t = S.time, jump = lastT === null || t < lastT - 0.05 || t - lastT > 0.75;
+              // v61: a seek is any time step that doesn't match the wall clock (short forward seeks used to leave voices playing from the old spot)
+              var t = S.time + alat(), wn = performance.now(), wd = lastW == null ? 0 : (wn - lastW) / 1000;
+              var jump = lastT === null || t < lastT - 0.05 || Math.abs((t - lastT) - wd) > 0.3;
+              lastW = wn;
               if (jump) { stopAll(); L.forEach(function (l) { if (aud(l) && t >= l.a && t < l.b) startLine(l); }); }
               else L.forEach(function (l) { if (aud(l) && l.a > lastT && l.a <= t) startLine(l); });
               lastT = t;
@@ -4594,7 +4650,7 @@ fade out last 3 seconds
         requestAnimationFrame(loop);
         function refresh() { if (window.HSdList) window.HSdList(); if (window.HS && window.HS.drawNow) try { window.HS.drawNow(); } catch (e) {} }
         function fit(l, b) {
-          decode(vid(l), b).then(function (buf) { var d = +(l.a + buf.duration).toFixed(2); if (d > l.b) l.b = d; prep(l); refresh(); }, function () {});
+          decode(vid(l), b).then(function (buf) { var rr = 1; try { rr = plan(l).rate || 1; } catch (e) {} var d = +(l.a + buf.duration / rr).toFixed(2); if (d > l.b) l.b = d; prep(l); refresh(); }, function () {});
         }
         function got(target, b) {
           if (target === "f") {
@@ -4665,7 +4721,9 @@ fade out last 3 seconds
           lip: function (L, t) {
             if (!aud(L)) return null;
             var e = ENV[vid(L)]; if (!e) { prep(L).catch(function () {}); return null; }
-            var i = Math.floor((t - L.a) * 24); return { o: i >= 0 && i < e.length ? e[i] : 0, r: false };
+            // v61: the voice plays at plan().rate (speed / tone / character voice), so the mouth follows the same clock
+            var rr = 1; try { rr = plan(L).rate || 1; } catch (er) {}
+            var i = Math.floor((t - L.a) * rr * 24); return { o: i >= 0 && i < e.length ? e[i] : 0, r: false };
           }
         };
         var row = $("dla") && $("dla").closest(".x-row");
@@ -4722,7 +4780,7 @@ fade out last 3 seconds
         window.HSfx = function (A, s, c, dest) {
           var m = c && c.mod; if (!m) { s.connect(dest); return 1; }
           var r = +m.rate || 1; s.playbackRate.value = r;
-          if (m.fx === "echo") { var d = A.createDelay(1), g = A.createGain(); d.delayTime.value = 0.25; g.gain.value = 0.35; s.connect(dest); s.connect(d); d.connect(g); g.connect(d); d.connect(dest); }
+          if (m.fx === "echo") { var d = A.createDelay(1), g = A.createGain(); d.delayTime.value = 0.25; g.gain.value = 0.35; s.connect(dest); s.connect(d); d.connect(g); g.connect(d); d.connect(dest); s.addEventListener("ended", function () { setTimeout(function () { try { d.disconnect(); g.disconnect(); } catch (e) {} }, 2500); }); }
           else if (m.fx === "robot") { var rg = A.createGain(), o = A.createOscillator(); rg.gain.value = 0; o.frequency.value = 50; o.connect(rg.gain); s.connect(rg); rg.connect(dest); o.start(); s.addEventListener("ended", function () { try { o.stop(); } catch (e) {} }); }
           else if (m.fx === "radio") {
             var bp = A.createBiquadFilter(), ws = A.createWaveShaper(), cv = new Float32Array(256), i, x;
@@ -8912,6 +8970,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
     setInterval(sync, 1000); sync();
   })();
 </script>
+<script src="lang.js"></script>
 <script src="tts.js"></script>
 <script src="script.js"></script>
 <script src="pro.js"></script></body>
