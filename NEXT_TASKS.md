@@ -75,3 +75,7 @@ Status: **v49 built (2026-12-09)** – advanced models (body shapes + pro outfit
 - Make storyboard: per scene 3 suggested looks (place + sky) drawn as pictures with the characters, "More looks", place & sky pickers, clothes per character (and per scene), props suggested per scene, and every line with suggested shot + action.
 - Build animation: scenes (3D env per scene, or 2D backdrops), characters placed and facing each other, dialogue in a **name title box**, per-line shots (`c.shots`), actions, props.
 - Next ideas: 3D props (now props are 2D pictures), camera angle per line, music mood per scene, voice per character.
+
+## v54 (asked 2026-12-09 13:18)
+- Per-line body controls in Script cards: Hands (wave, point, fold, on hips, clap, raise), Head (nod, shake, tilt, look left/right/up/down), Legs (walk, run, sit, stand, kick, jump), Body (lean, turn, bow, dance). Combine with existing acts/proc in 3d/mm3d.js.
+- Voice modulation per line/character: pitch, speed, emotion tone (happy faster/higher, sad slower/lower, angry louder), echo/robot/radio effects; apply to AI + recorded voices (resample + WebAudio).
