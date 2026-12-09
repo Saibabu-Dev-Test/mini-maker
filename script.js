@@ -80,7 +80,7 @@
   function first(kws, txt, def) { for (var i = 0; i < kws.length; i++) if (kws[i][1].test(txt)) return kws[i][0]; return def; }
 
   /* ---------- state ---------- */
-  var ST = { text: "", cast: [], scenes: [], mode3d: true, style: "box" };
+  var ST = { text: "", cast: [], scenes: [], mode3d: true, style: "box", voice: true };
   try { var sv = JSON.parse(localStorage.getItem("mm-script") || "null"); if (sv && typeof sv === "object") ST = Object.assign(ST, sv); } catch (e) {}
   function save() { try { localStorage.setItem("mm-script", JSON.stringify(ST)); } catch (e) {} }
   function castOf(name) { var k = name.toLowerCase(); for (var i = 0; i < ST.cast.length; i++) if (ST.cast[i].name.toLowerCase() === k) return ST.cast[i]; return null; }
@@ -185,10 +185,11 @@
   function view() {
     var h = '<p class="x-pill">Write your script · one scene per "SCENE:" line, dialogue as Name: line, actions in (brackets)</p>' +
       '<textarea id="sctext" spellcheck="false" style="min-height:170px" placeholder="SCENE 1: Park, morning\nRavi: Hi Sita! Ela unnav?\nSita: Bagunna!\n(Ravi waves)">' + esc(ST.text) + "</textarea>" +
-      '<div class="x-row" style="flex-wrap:wrap"><button class="x-btn x-btn--go" type="button" id="scmake">🎬 Make storyboard</button><button class="x-btn x-btn--small" type="button" id="scsample">Sample script</button></div>';
+      '<div class="x-row" style="flex-wrap:wrap"><button class="x-btn x-btn--go" type="button" id="scmake">🎬 Make storyboard</button><button class="x-btn x-btn--small" type="button" id="scsample">Sample script</button><button class="x-btn x-btn--small" type="button" id="scvall">🔊 Voice all dialogue</button></div>';
     if (ST.scenes.length) {
       h += '<div class="x-scbar"><p class="x-pill">Build in</p><div class="x-row"><button class="x-btn x-btn--small" type="button" data-scm="3d" aria-pressed="' + !!ST.mode3d + '">3D</button><button class="x-btn x-btn--small" type="button" data-scm="2d" aria-pressed="' + !ST.mode3d + '">2D</button>' +
-        '<span style="width:12px"></span><p class="x-pill">Dialogue</p><button class="x-btn x-btn--small" type="button" data-scs="box" aria-pressed="' + (ST.style === "box") + '">Name title box</button><button class="x-btn x-btn--small" type="button" data-scs="bub" aria-pressed="' + (ST.style === "bub") + '">Bubbles</button></div></div>';
+        '<span style="width:12px"></span><p class="x-pill">Dialogue</p><button class="x-btn x-btn--small" type="button" data-scs="box" aria-pressed="' + (ST.style === "box") + '">Name title box</button><button class="x-btn x-btn--small" type="button" data-scs="bub" aria-pressed="' + (ST.style === "bub") + '">Bubbles</button></div>' +
+        '<div class="x-row" style="margin-top:8px"><p class="x-pill">Voice</p><button class="x-btn x-btn--small" type="button" data-scv="1" aria-pressed="' + (ST.voice !== false) + '">🔊 Telugu voice On</button><button class="x-btn x-btn--small" type="button" data-scv="0" aria-pressed="' + (ST.voice === false) + '">Off</button></div></div>';
       h += '<p class="x-pill" style="margin-top:12px">Characters</p><div class="x-sccast">' + ST.cast.map(function (c, i) {
         return '<div class="x-sccard"><b style="color:' + NAMECOL[i % NAMECOL.length] + '">' + esc(c.name) + '</b><label class="x-lab">Type <select data-cty="' + i + '">' + opts(TYPES, c.type) + '</select></label><label class="x-lab">Clothes <select data-ccl="' + i + '">' + opts(CLOTHES, c.clothes) + "</select></label></div>";
       }).join("") + "</div>";
@@ -234,9 +235,11 @@
       if (!r.scenes.length || !r.scenes.some(function (s) { return s.items.length; })) { toast("Write a script first (or tap Sample script)"); return; }
       ST.scenes = r.scenes; ST.cast = r.cast; save(); view(); toast(r.scenes.length + " scene" + (r.scenes.length > 1 ? "s" : "") + " · " + r.cast.length + " characters"); return;
     }
-    if (b.id === "scbuild") { build(); return; }
+    if (b.id === "scbuild") { if (busy) return; build(); return; }
     if (b.dataset.scm) { ST.mode3d = b.dataset.scm === "3d"; save(); view(); return; }
     if (b.dataset.scs) { ST.style = b.dataset.scs; save(); view(); return; }
+    if (b.dataset.scv) { ST.voice = b.dataset.scv === "1"; save(); view(); return; }
+    if (b.id === "scvall") { voiceExisting(); return; }
     if (b.dataset.look) { var p = b.dataset.look.split(","), s = sc(p[0]), l = s.looks[+p[1]]; s.place = l.place; s.sky = l.sky; s.pick = +p[1]; save(); view(); return; }
     if (b.dataset.more) {
       var s2 = sc(b.dataset.more), pl = PLACES.map(function (x) { return x[0]; }), sk = ["sky", "sunset", "night", "white"];
@@ -260,10 +263,61 @@
 
   /* ---------- build ---------- */
   function uid() { return "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  var busy = false;
+  function prog(msg) { var b = $("scbuild"); if (b) b.textContent = msg; }
+  function okDownload(types) {
+    if (!window.MMTTS) return Promise.resolve(false);
+    var gs = []; types.forEach(function (t) { var g = window.MMTTS.forType(t).g; if (gs.indexOf(g) < 0) gs.push(g); });
+    return Promise.all(gs.map(function (g) { return window.MMTTS.isCached(g); })).then(function (r) {
+      var need = gs.filter(function (g, i) { return !r[i]; });
+      if (!need.length) return true;
+      return confirm("Telugu voice download (one time): about " + need.length * window.MMTTS.MB + " MB" + (need.length > 1 ? " (male + female voice)" : "") + ". Wi-Fi better. Continue?");
+    });
+  }
+  // speak each line with its character's voice; returns [{blob, dur}] in the same order (null where it failed)
+  function voiceLines(list) {
+    var out = [], i = 0, fails = 0;
+    return (function next() {
+      if (i >= list.length) return Promise.resolve(out);
+      var it = list[i], v = window.MMTTS.forType(it.type);
+      prog("🔊 Voice " + (i + 1) + "/" + list.length + "…");
+      v.progress = function (f) { prog("⬇ Voice download " + Math.round(f * 100) + "%"); };
+      return window.MMTTS.say(it.text, v).then(function (r) { out[i] = r; }, function (e) { out[i] = null; fails++; if (window.console) console.error(e); if (fails === 1) toast("Voice: " + ((e && e.message) || "failed")); })
+        .then(function () { i++; return next(); });
+    })();
+  }
+  function voiceExisting() {
+    var L = (window.lines || []).filter(function (l) { return l.text && !(window.HSvoice && window.HSvoice.has(l)); });
+    if (!L.length) { toast("No dialogue without voice"); return; }
+    if (busy) return;
+    var cs = window.chars || [], typ = function (l) { for (var i = 0; i < cs.length; i++) if (cs[i].uid === l.cid) return (cs[i].o && cs[i].o.type) || "man"; return "man"; };
+    okDownload(L.map(typ)).then(function (y) {
+      if (!y) return; busy = true;
+      return voiceLines(L.map(function (l) { return { text: l.text, type: typ(l) }; })).then(function (r) {
+        var n = 0; L.forEach(function (l, i) { if (r[i] && window.HSvoice) { l.vfx = false; window.HSvoice.set(l, r[i].blob); l.vsrc = "ai"; n++; } });
+        toast(n + " lines now have voice");
+      });
+    }).then(function () { busy = false; view(); }, function () { busy = false; view(); });
+  }
   function build() {
     var h = H(); if (!h) return;
     var cl = h.clips();
     if ((cl.length || (window.chars || []).length) && !confirm("Replace the current video with this script's animation?")) return;
+    if (ST.voice === false || !window.MMTTS) { buildNow(null); return; }
+    var todo = [];
+    ST.scenes.forEach(function (s) { s.items.forEach(function (it) { if (it.kind === "line" && s.who.indexOf(it.who) >= 0) todo.push(it); }); });
+    var typeOf = function (n) { var c = castOf(n); return c ? c.type : "man"; };
+    okDownload(todo.map(function (it) { return typeOf(it.who); })).then(function (y) {
+      if (!y) { buildNow(null); return; }
+      busy = true;
+      return voiceLines(todo.map(function (it) { return { text: it.text, type: typeOf(it.who) }; })).then(function (r) {
+        var V = new Map(); todo.forEach(function (it, i) { if (r[i]) V.set(it, r[i]); });
+        buildNow(V);
+      });
+    }).then(function () { busy = false; prog("▶ Build animation"); }, function (e) { busy = false; prog("▶ Build animation"); toast("Voice failed · built without voice"); buildNow(null); });
+  }
+  function buildNow(V) {
+    var h = H(), cl = h.clips(), VL = [];
     try { h.editStart(); } catch (e) {}
     var chars = [], lines = [], objs = [], blanks = [], T = 0, defs = window.HSobjDefs || {};
     ST.scenes.forEach(function (s) {
@@ -274,9 +328,12 @@
       });
       s.items.forEach(function (it) {
         if (it.kind === "line") {
-          var w = it.text.split(/\s+/).length, d = clamp(1.0 + w * 0.42, 1.6, 7), c = map[it.who];
+          var w = it.text.split(/\s+/).length, d = clamp(1.0 + w * 0.42, 1.6, 7), c = map[it.who], vo = V && V.get(it);
+          if (vo) d = Math.max(1.2, vo.dur + 0.25);
           if (c) {
-            lines.push({ cid: c.uid, text: it.text, a: +(t0 + cur).toFixed(2), b: +(t0 + cur + d).toFixed(2), nb: ST.style === "box" ? 1 : undefined });
+            var ln = { cid: c.uid, text: it.text, a: +(t0 + cur).toFixed(2), b: +(t0 + cur + d).toFixed(2), nb: ST.style === "box" ? 1 : undefined };
+            if (vo) { ln.vfx = false; VL.push([ln, vo.blob]); }
+            lines.push(ln);
             if (it.act) c.acts.push({ act: it.act, dir: "lr", from: +cur.toFixed(2), to: +(cur + Math.min(d, 2.6)).toFixed(2) });
             if (it.shot && it.shot !== "wide") c.shots.push({ from: +cur.toFixed(2), to: +(cur + d).toFixed(2), k: it.shot });
           }
@@ -309,11 +366,12 @@
       c.env = b.env; c.a = 0; c.b = +b.len.toFixed(2);
       h.makeThumb(c); cl.push(c);
     });
+    if (window.HSvoice) VL.forEach(function (p) { var l = p[0]; if (window.lines.indexOf(l) < 0) { for (var i = 0; i < window.lines.length; i++) if (window.lines[i].cid === l.cid && window.lines[i].a === l.a) l = window.lines[i]; } try { window.HSvoice.set(l, p[1]); l.vsrc = "ai"; } catch (e) {} });
     try { h.recompute(); h.drawTimeline(); h.showClip(); h.seek(0); h.drawNow(); } catch (e) {}
     if (window.HS3D) try { window.HS3D.sync(); } catch (e) {}
     if (window.HSpeople) try { window.HSpeople.list(); window.HSpeople.refresh(); } catch (e) {}
     try { $("tab-edit").click(); window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) {}
-    toast("Animation built · " + ST.scenes.length + " scenes · " + Math.round(T) + "s · press ▶ to watch");
+    toast("Animation built · " + ST.scenes.length + " scenes · " + Math.round(T) + "s" + (VL.length ? " · " + VL.length + " voices" : "") + " · press ▶ to watch");
   }
 
   /* ---------- dialogue title box with the character's name ---------- */
