@@ -30,6 +30,7 @@
     ["crow", /crow|kaaki|కాకి/i], ["peacock", /peacock|nemali|నెమలి/i], ["duck", /duck|బాతు/i], ["bed", /\bbed\b|mancham|మంచం/i], ["table", /table|బల్ల/i], ["chair", /chair|kurchi|కుర్చీ/i]];
   var ACTS = [["", "Talk"], ["Hi", "Hi"], ["Wave", "Wave"], ["Point", "Point"], ["Think", "Think"], ["Nod", "Nod (yes)"], ["Shake head", "Shake head (no)"], ["Laugh", "Laugh"], ["Cry", "Cry"], ["Angry stomp", "Angry"],
     ["Surprised", "Surprised"], ["Scared", "Scared"], ["Shy", "Shy"], ["Clap", "Clap"], ["Celebrate", "Celebrate"], ["Phone call", "Phone call"], ["Walk", "Walk"], ["Dance", "Dance"], ["Sit", "Sit"]];
+  if (window.MMPOW) window.MMPOW.GROUPS.forEach(function (g) { var ic = g[0] === "Jumps" ? "🦘 " : g[0] === "Sky powers" ? "🦸 " : "⚡ "; g[1].forEach(function (a) { ACTS.push([a, ic + a]); }); });
   var ACT_KW = [["Phone call", /phone|call|హలో.*ఫోన్|ఫోన్/i], ["Laugh", /ha ?ha|haha|lol|navv|నవ్వు|హహ/i], ["Cry", /cry|sad|edupu|edust|ఏడు|బాధ|sorry/i], ["Angry stomp", /angry|kopam|కోపం|shut up|enduku late|stupid|idiot/i],
     ["Scared", /scared|bhayam|భయం|help|kapadandi|కాపాడ/i], ["Surprised", /wow|arey|are\b|oh my|what!|enti!|nijama|నిజమా|అరె/i], ["Celebrate", /yay|super|hurray|won|gelich|గెలి|congrats/i],
     ["Dance", /dance|dans|డాన్స్/i], ["Clap", /clap|chappatlu|చప్పట్లు/i], ["Hi", /^\s*(hi|hello|hey|namaste|namaskaram|నమస్తే|హాయ్|హలో)\b/i], ["Wave", /bye|vellosta|velta|వెళ్తా|టాటా|tata\b/i],
@@ -79,7 +80,7 @@
     if (/super|happy|great|yay|thank|congrat|bagundi|hi\b|hello/.test(t)) return "Happy";
     return "Normal";
   }
-  function guessAct(text) { for (var i = 0; i < ACT_KW.length; i++) if (ACT_KW[i][1].test(text)) return ACT_KW[i][0]; return ""; }
+  function guessAct(text) { var pw = window.MMPOW && window.MMPOW.guess(text); if (pw) return pw; for (var i = 0; i < ACT_KW.length; i++) if (ACT_KW[i][1].test(text)) return ACT_KW[i][0]; return ""; }
   function guessShot(text, i, n) {
     if (/cry|angry|kopam|scared|bhayam|ఏడు|కోపం|భయం|love|prema|ప్రేమ|shock/i.test(text)) return "close";
     if (i === 0) return "full";
@@ -491,13 +492,14 @@
           if (vo) { if (!vo.own) ln.vfx = false; out.voices.push([ln, vo.blob, vo.own]); }
           out.lines.push(ln);
           var acts = bodyActs(it);
-          if (it.act) c.acts.push({ act: it.act, dir: "lr", from: +cur.toFixed(2), to: +(cur + Math.min(d, 2.6)).toFixed(2) });
+          if (it.act) c.acts.push({ act: it.act, dir: "lr", from: +cur.toFixed(2), to: +(cur + Math.max(Math.min(d, 2.6), actDur(it.act, 0))).toFixed(2) });
           acts.forEach(function (a) { c.acts.push({ act: a, dir: "lr", from: +cur.toFixed(2), to: +(cur + Math.min(d, 2.6)).toFixed(2) }); });
           if (it.shot && it.shot !== "wide") c.shots.push({ from: +cur.toFixed(2), to: +(cur + d).toFixed(2), k: it.shot });
         }
-        cur += d + 0.35;
+        cur += Math.max(d, it.act ? actDur(it.act, 0) : 0) + 0.35;
       } else if (it.who && map[it.who]) {
-        map[it.who].acts.push({ act: it.act || "Wave", dir: "lr", from: +cur.toFixed(2), to: +(cur + 2).toFixed(2) }); cur += 2;
+        var ad = actDur(it.act || "Wave", 2);
+        map[it.who].acts.push({ act: it.act || "Wave", dir: "lr", from: +cur.toFixed(2), to: +(cur + ad).toFixed(2) }); cur += ad;
       }
     });
     var len = Math.max(3, cur + 0.8), T = t0 + len; out.len = len;
@@ -512,6 +514,8 @@
     });
     return out;
   }
+  // powers need time to play out: super/sky jumps and flying ~4 s, other jumps and powers ~2.5 s
+  function actDur(a, def) { var M = window.MMPOW, k = M && M.kind(a); if (!k) return def; if (/Super jump|Sky jump|Fly|Take off|Land/.test(a)) return 4; return 2.5; }
   function bodyActs(it) { return window.MMbody ? window.MMbody.acts(it) : []; }
   // move everything that starts at or after time `at` by dt seconds (scene removed or grown)
   function shiftFrom(at, dt) {

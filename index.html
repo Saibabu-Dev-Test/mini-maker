@@ -690,6 +690,7 @@ fade out last 3 seconds
     </div>
     <div id="pool" aria-hidden="true"></div>
 
+    <script src="powers.js"></script>
     <script src="pay.js"></script>
     <script>
       (function () {
@@ -2412,6 +2413,7 @@ fade out last 3 seconds
         var KEEP = { Surprised: -0.12, Knockback: -0.46 };
         function pose(act, t) {
           var p, k, s, w;
+          if (window.MMPOW && window.MMPOW.base2d(act)) act = window.MMPOW.base2d(act);
           if (act === "Walk") return gait(t, false);
           if (act === "Run") return gait(t, true);
           if (act === "Punch") { k = Math.floor(t / 1.0) % 2 ? "Punch L" : "Punch R"; p = KF(t, A[k], true); }
@@ -2872,7 +2874,8 @@ fade out last 3 seconds
         var pf = "front", pfStep = false, hdv = { turn: 0, tilt: 0 }, FACES = [["front", "Front"], ["left", "Left side"], ["right", "Right side"], ["back", "Back"], ["tql", "Three-quarter left"], ["tqr", "Three-quarter right"]];
         function fName(f) { return (FACES.filter(function (x) { return x[0] === f; })[0] || ["", ""])[1]; }
         var steps = [], sel = -1, ps = "wide", SHOTS = [["wide", "Wide"], ["full", "Full"], ["mid", "Mid shot"], ["close", "Close-up"], ["xclose", "Extreme close-up"], ["zin", "Zoom In"], ["zout", "Zoom Out"]];
-        $("popts").insertAdjacentHTML("beforebegin", '<div class="x-clipbar" id="pact">' + grp("Action", ACTS.map(function (a) { return btn('data-pa="' + a + '"', a === "Stand" ? "Stand up" : a); }).join("") + btn('data-pat="1" aria-pressed="false"', "Auto talk: Off") + btn('data-pwa="1" aria-pressed="true"', "Walk around: On") + btn('data-pac="1" aria-pressed="false"', "Auto communication: Off")) + grp("Reactions", REACTS.map(function (a) { return btn('data-pa="' + a + '"', a); }).join("")) + grp("Fight moves", FIGHTS.map(function (a) { return btn('data-pa="' + a + '"', a === "Hit" ? "Hit reaction" : a); }).join("")) + grp("Direction", DIRS.map(function (d) { return btn('data-pd="' + d[0] + '"', d[1]); }).join("")) +
+        $("popts").insertAdjacentHTML("beforebegin", '<div class="x-clipbar" id="pact">' + grp("Action", ACTS.map(function (a) { return btn('data-pa="' + a + '"', a === "Stand" ? "Stand up" : a); }).join("") + btn('data-pat="1" aria-pressed="false"', "Auto talk: Off") + btn('data-pwa="1" aria-pressed="true"', "Walk around: On") + btn('data-pac="1" aria-pressed="false"', "Auto communication: Off")) + grp("Reactions", REACTS.map(function (a) { return btn('data-pa="' + a + '"', a); }).join("")) + grp("Fight moves", FIGHTS.map(function (a) { return btn('data-pa="' + a + '"', a === "Hit" ? "Hit reaction" : a); }).join("")) +
+          (window.MMPOW ? window.MMPOW.GROUPS.map(function (g) { return grp(g[0], g[1].filter(function (a) { return g[0] !== "Jumps" || a !== "Jump"; }).map(function (a) { return btn('data-pa="' + a + '"', a); }).join("")); }).join("") : "") + grp("Direction", DIRS.map(function (d) { return btn('data-pd="' + d[0] + '"', d[1]); }).join("")) +
           grp("Face", FACES.map(function (f) { return btn('data-pf="' + f[0] + '"', f[1]); }).join("")) +
           grp("Head", '<label class="x-lab">Head turn <input type="range" data-ph="turn" min="-90" max="90" step="1" value="0" /> <span id="phturn">0°</span></label><label class="x-lab">Head tilt <input type="range" data-ph="tilt" min="-30" max="30" step="1" value="0" /> <span id="phtilt">0°</span></label>') +
           grp("Action steps", '<label class="x-lab">From <input type="number" id="psf" min="0" step="0.5" value="0" /></label><label class="x-lab">To <input type="number" id="pst" min="0" step="0.5" value="3" /></label><button class="x-btn x-btn--small" type="button" id="pstadd">+ Add Action</button>') +
@@ -4198,6 +4201,7 @@ fade out last 3 seconds
               pp.face = f === "left" || f === "right" ? (right ? "right" : "left") : right ? "tqr" : "tql";
             }
           }
+          if (s && window.MMPOW && window.MMPOW.kind(s.act)) { var lf = window.MMPOW.lift(s.act, lt - s.from, s.to - s.from); if (lf) pp.by = (pp.by || 0) - Math.min(lf, 3) / 1.78; }
           if (e === "Laughing") { var k = Math.sin(t * PI * 6); pp.by = (pp.by || 0) - 0.012 * Math.abs(k); pp.tilt = (pp.tilt || 0) + 4 * k; }
           if (e === "Scared") pp.lean = (pp.lean || 0) + 0.012 * Math.sin(t * PI * 22);
           return r;
@@ -8619,7 +8623,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
 
         /* ---------- characters: actions, reactions, fight moves and expressions at the playhead ---------- */
         var LEN = { Punch: 2, Kick: 1.4, Block: 1.2, Dodge: 1, Hit: 1.1, Knockback: 1.6, "Fall down": 1.6, "Get up": 1.9, Fight: 3.2, "Pick up": 2.6, Surprised: 1.3, Nod: 1.3, "Shake head": 1.3, Jump: 1.45, "Sit down": 1.2, Stand: 1.2, Wave: 2.6, Clap: 2.4, Celebrate: 2.85, Laugh: 2.1, Cry: 2.8, "Angry stomp": 2.2 };
-        var QG = [["Moves", ["Idle", "Walk", "Run", "Jump", "Dance", "Sit", "Sit down", "Stand"]], ["Actions", ["Wave", "Clap", "Point", "Nod", "Shake head", "Pick up", "Phone call", "Think"]], ["Reactions", ["Laugh", "Cry", "Angry stomp", "Surprised", "Shy", "Scared", "Celebrate"]], ["Fight", ["Punch", "Kick", "Block", "Dodge", "Hit", "Knockback", "Fall down", "Get up", "Fight"]]];
+        var QG = [["Moves", ["Idle", "Walk", "Run", "Jump", "Dance", "Sit", "Sit down", "Stand"]], ["Actions", ["Wave", "Clap", "Point", "Nod", "Shake head", "Pick up", "Phone call", "Think"]], ["Reactions", ["Laugh", "Cry", "Angry stomp", "Surprised", "Shy", "Scared", "Celebrate"]], ["Fight", ["Punch", "Kick", "Block", "Dodge", "Hit", "Knockback", "Fall down", "Get up", "Fight"]]].concat(window.MMPOW ? window.MMPOW.GROUPS : []);
         var EMO = ["Normal", "Happy", "Sad", "Angry", "Surprised", "Crying", "Laughing", "Scared", "Shy"];
         var qa = document.createElement("div"); qa.className = "x-qa"; qa.id = "ceqa";
         var lbl = { Stand: "Stand up", Hit: "Hit reaction" };

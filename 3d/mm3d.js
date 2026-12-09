@@ -374,7 +374,7 @@ function dress(it, c) {
   it.mats.body.forEach(function (m) {
     var U = m.userData.U; U.uSkin.value.copy(skin);
     G.forEach(function (g, i) { U.uG.value[i].set(g[0].r, g[0].g, g[0].b, g[1]); });
-    U.uInfA.value.set(IA[0], IA[1], IA[2], IA[3]); U.uInfB.value.set(IB[0], IB[1], IB[2], IB[3]);
+    U.uInfA.value.set(IA[0], IA[1], IA[2], IA[3]); U.uInfB.value.set(IB[0], IB[1], IB[2], IB[3]); it.infA = IA; it.infB = IB;
     U.uShp.value.set(0.12 * sh.belly, 0.03 * mu, sh.hips > 0 ? 0.035 * sh.hips : 0.018 * sh.hips, 0);
     U.uCamo.value.set(OF && OF.camo ? 1 : 0, 12, 0, 0);
     m.transparent = op < 1; m.opacity = op; m.depthWrite = op >= 1;
@@ -411,7 +411,7 @@ var Q = function (seq, opt) { return Object.assign({ seq: seq }, opt || {}); };
 var ACT = {
   Idle: Q([["Idle_Loop"]]), Stand: Q([["Sitting_Exit", 1.03], ["Idle_Loop"]], { seatTill: 0.55 }), "Stand up": null,
   Walk: Q([["Walk_Loop"]], { rate: 1.15 }), Run: Q([["Jog_Fwd_Loop"]]),
-  Jump: Q([["Jump_Start", 0.42, 0], ["Jump_Loop", 0.3, 0], ["Jump_Land", 0.75, 0]], { loop: true, jump: true }),
+  Jump: Q([["Jump_Loop"]], { jp: 1 }),
   Dance: Q([["Dance_Loop"]]),
   Sit: Q([["Sitting_Idle_Loop"]], { seat: 1 }), "Sit down": Q([["Sitting_Enter", 1.3], ["Sitting_Idle_Loop"]], { seatFrom: 0.5 }),
   Wave: Q([["Idle_Loop"]], { proc: "wave" }), Hi: Q([["Idle_Loop"]], { proc: "wave" }),
@@ -419,7 +419,7 @@ var ACT = {
   Nod: Q([["Yes"]]), "Shake head": Q([["Idle_No_Loop"]]),
   "Pick up": Q([["PickUp_Table", 0.83], ["Idle_Loop"]]), "Phone call": Q([["Idle_TalkingPhone_Loop"]]),
   Think: Q([["Idle_Loop"]], { proc: "think" }), "Shake hands": Q([["Idle_Loop"]], { proc: "shake" }),
-  Fly: Q([["Swim_Fwd_Loop"]], { fly: true }),
+  Fly: Q([["Idle_Loop"]], { fp: 1 }),
   "Collide & fall": Q([["Hit_Chest", 0.33], ["Death01", 2.4]]), Fall: Q([["Death01", 2.4]]),
   Laugh: Q([["Idle_Talking_Loop"]], { proc: "laugh" }), Cry: Q([["Idle_Loop"]], { proc: "cry" }),
   "Angry stomp": Q([["Idle_FoldArms_Loop"]], { proc: "stomp" }), Surprised: Q([["Idle_Loop"]], { proc: "surprised" }),
@@ -432,12 +432,24 @@ var ACT = {
   Fight: Q([["Punch_Jab", 0.87], ["Punch_Cross", 1.0], ["Melee_Hook", 0.47], ["Idle_Shield_Loop", 0.6]], { loop: true })
 };
 ACT["Stand up"] = ACT.Stand; ACT["Hit reaction"] = ACT.Hit;
+// v57 powers, jumps and sky powers (names and plans shared with 2D and the Script tab in powers.js)
+(window.MMPOW ? window.MMPOW.ALL : []).forEach(function (a) {
+  var k = window.MMPOW.kind(a);
+  ACT[a] = k === "jump" ? Q([["Jump_Loop"]], { jp: 1 }) : k === "fly" ? Q([["Idle_Loop"]], { fp: 1 }) : a === "Stretch punch" ? Q([["Idle_Shield_Loop"]], { pw: 1 }) : Q([["Idle_Loop"]], { pw: 1 });
+});
 var APPROX = ["Wave/Hi", "Clap", "Point", "Think", "Shake hands", "Laugh", "Cry", "Surprised", "Shy", "Celebrate", "Kick", "Angry stomp", "Scared", "Pick up", "Dodge", "Jump", "Fly"];
 
 function clipDur(g, n) { var c = CLIPS[g][n]; return c ? c.duration : 1; }
 // which clip(s) and times for action name at local time u (seconds); returns [[clip, time, weight]], extra
-function sample(g, name, u, rate) {
-  var A = ACT[name] || ACT.Idle, s = A.seq, i, d, tot = 0, ex = { lift: 0, seat: 0 };
+function sample(g, name, u, rate, D) {
+  var A = ACT[name] || ACT.Idle, s = A.seq, i, d, tot = 0, ex = { lift: 0, seat: 0 }, MP = window.MMPOW;
+  if (MP && A.jp) {
+    var jp = MP.jplan(name, u, D); ex.jp = jp; ex.pname = name;
+    var cn = jp.ph === "crouch" ? ["Jump_Start", Math.min(jp.pt, 0.28)] : jp.ph === "air" ? ["Jump_Loop", jp.pt % clipDur(g, "Jump_Loop")] : jp.ph === "land" ? ["Jump_Land", Math.min(jp.pt + 0.1, clipDur(g, "Jump_Land") - 0.01)] : ["Idle_Loop", jp.pt % clipDur(g, "Idle_Loop")];
+    return { list: [[cn[0], Math.max(0, Math.min(cn[1], clipDur(g, cn[0]) - 1e-4))]], ex: ex };
+  }
+  if (MP && A.fp) { ex.fp = MP.fplan(name, u, D); ex.pname = name; return { list: [["Idle_Loop", u % clipDur(g, "Idle_Loop")]], ex: ex }; }
+  if (MP && A.pw) { ex.pw = MP.pplan(name, u, D); ex.pname = name; }
   u = Math.max(0, u) * (rate || 1) * (A.rate || 1);
   if (A.loop) { for (i = 0; i < s.length; i++) tot += s[i][1]; u = u % tot; }
   var acc = 0;
@@ -616,8 +628,9 @@ function stepAt(c, lt) {
 function pose(it, c, t, W, H) {
   var o = c.o || {}, r = window.charAt(c, t, W, H), pz = r.pz, pp = r.pp || {}, lt = t - c.a, sp = stepAt(c, lt), s = sp.s || { act: "Idle", from: 0 };
   var g = it.key, rate = o.type === "oldman" || o.type === "oldwoman" ? 0.85 : 1, act = s.act || "Idle", u = lt - s.from;
-  var cur = sample(g, act, u, rate), list = [], fade = 0.25, w = 1, prev = null;
-  if (sp.p && u < fade && sp.p.act !== act) { w = u / fade; w = w * w * (3 - 2 * w); prev = sample(g, sp.p.act, sp.p.to - sp.p.from + u, rate); }
+  var D = (s.to != null ? s.to : c.b - c.a) - (s.from || 0);
+  var cur = sample(g, act, u, rate, D), list = [], fade = 0.25, w = 1, prev = null;
+  if (sp.p && u < fade && sp.p.act !== act) { w = u / fade; w = w * w * (3 - 2 * w); prev = sample(g, sp.p.act, sp.p.to - sp.p.from + u, rate, sp.p.to - sp.p.from); }
   cur.list.forEach(function (x) { list.push([x[0], x[1], w]); });
   if (prev) prev.list.forEach(function (x) { list.push([x[0], x[1], 1 - w]); });
   // drive the mixer straight from timeline time (no wall clock)
@@ -648,6 +661,9 @@ function pose(it, c, t, W, H) {
   it.holder.scale.y = sc * (1 + 0.1 * sh.height);
   ["upperarm_l", "upperarm_r"].forEach(function (n) { var b = it.bones[n], r0 = it.restPos[n]; if (b && r0) b.position.copy(r0).multiplyScalar(1 + 0.32 * sh.shoulders); });
   ["thigh_l", "thigh_r"].forEach(function (n) { var b = it.bones[n], r0 = it.restPos[n]; if (b && r0) b.position.copy(r0).multiplyScalar(1 + 0.18 * sh.hips + 0.08 * Math.max(0, sh.weight)); });
+  resetScales(it);
+  var size = hgt / 1.78; it.fxl = [];
+  holderPowers(it, c, cur.ex, sc, size, yaw);
   it.holder.updateMatrixWorld(true);
   if (o.type === "oldman" || o.type === "oldwoman") turn(it, "spine_03", X, 0.16);
   if (cur.proc) proc(it, cur.proc, u, w, ex);
@@ -656,7 +672,8 @@ function pose(it, c, t, W, H) {
   if (e) { turn(it, "Head", X, e[4]); if (em) em.set(e[0], e[1], e[2], e[3]); } else if (em) em.set(1, 1, 1, 0);
   if (pp.emo === "Laughing") turn(it, "Head", X, -0.06 * Math.abs(Math.sin(t * 18)));
   if (pp.emo === "Scared") turn(it, "Head", Y, 0.04 * Math.sin(t * 60));
-  it.holder.position.y = (ex.lift || 0) * sc;
+  if (!ex.jp && !ex.fp && !(ex.pw && ex.pw.lift)) it.holder.position.y = (ex.lift || 0) * sc;
+  bonePowers(it, c, ex, sc, size, u);
   faceAnim(it, c, pp, t);
   // seat under the hips while sitting
   if (ex.seat) {
@@ -667,6 +684,132 @@ function pose(it, c, t, W, H) {
   it.holder.updateMatrixWorld(true);
   placeAcc(it);
   return P;
+}
+/* ---------- v57 powers: squash & stretch, jumps, superhero flying (pure functions of timeline time) ---------- */
+function resetScales(it) {
+  (it.scaled || []).forEach(function (b) { b.scale.set(1, 1, 1); }); it.scaled = [];
+  it.root.rotation.set(0, 0, 0); it.root.position.z = 0; it.holder.rotation.order = "YXZ"; it.pw = null;
+}
+function sclB(it, n, x, y, z) { var b = it.bones[n]; if (!b) return; b.scale.set(b.scale.x * x, b.scale.y * y, b.scale.z * z); if (n !== "Head" && it.scaled.indexOf(b) < 0) it.scaled.push(b); }
+function fwdVec(yaw) { return new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)); }
+function squash(it, sc, k) { var s = 1 / Math.sqrt(Math.max(0.2, k)); it.holder.scale.x *= s; it.holder.scale.z *= s; it.holder.scale.y *= k; }
+function holderPowers(it, c, ex, sc, size, yaw) {
+  var H0 = it.holder, d;
+  if (ex.jp) {
+    var j = ex.jp; H0.position.y = j.lift * size;
+    if (ex.pname === "Long jump" || ex.pname === "Jump onto") { // jump across the frame, not into the camera
+      var sy = (c.x == null ? 0.5 : +c.x) < 0.5 ? Math.PI / 2 : -Math.PI / 2; if (c.flip) sy = -sy; H0.rotation.y = sy; yaw = sy;
+    }
+    if (j.fwd) { d = fwdVec(yaw).multiplyScalar(j.fwd * size); H0.position.add(d); }
+    squash(it, sc, j.sq);
+    if (j.flip) { var th = j.flip * Math.PI * 2, hp = it.h * 0.55; it.root.rotation.x = th; it.root.position.y += hp - hp * Math.cos(th); it.root.position.z = -hp * Math.sin(th); }
+    if (j.puff >= 0 && j.puff < 0.7) it.fxl.push({ k: "puff", age: j.puff, big: j.big ? 1.8 : 1 });
+    if (j.speed) it.fxl.push({ k: "vlines", dir: j.speed });
+    if (j.puff < 0 && j.ph === "air" && j.air < 0.15 && !j.flip) it.fxl.push({ k: "puff", age: j.air * 2, big: (j.big ? 1.4 : 0.7) });
+  }
+  if (ex.fp) {
+    var f = ex.fp, side = (c.x == null ? 0.5 : +c.x) < 0.5 ? Math.PI / 2 : -Math.PI / 2, fy = f.pitch > 0.3 || ex.pname === "Fly" || ex.pname === "Fly punch" || ex.pname === "Fly stretch" ? side : yaw;
+    if (c.flip && fy === side) fy = -side;
+    H0.rotation.set(1.35 * f.pitch, fy, 0);
+    // pitch about the hips (not the feet), so the flyer stays where it took off and then crosses the frame
+    var th = 1.35 * f.pitch, hpw = 0.95 * size;
+    H0.position.y = f.lift * size + hpw * (1 - Math.cos(th)); H0.position.add(fwdVec(fy).multiplyScalar((f.fwd || 0) * size - hpw * Math.sin(th)));
+    squash(it, sc, f.sq || 1);
+    if (f.puff >= 0 && f.puff < 0.7) it.fxl.push({ k: "puff", age: f.puff, big: 1.2 });
+    if (f.speed) it.fxl.push({ k: "hlines", dir: Math.sin(fy) >= 0 ? 1 : -1 });
+    if (f.lift > 1 && f.pitch > 0.5) it.fxl.push({ k: "sky", dir: Math.sin(fy) >= 0 ? 1 : -1 });
+  }
+  if (ex.pw) {
+    var p = ex.pw;
+    if (p.body) squash(it, sc, p.body);
+    if (p.lift) H0.position.y = p.lift * size;
+    if (p.puff === 0) it.fxl.push({ k: "puff", age: 0.05, big: 0.6 });
+    if (p.speed) it.fxl.push({ k: "hlines", dir: 1, small: 1 });
+  }
+}
+function bonePowers(it, c, ex, sc, size, u) {
+  var f = ex.fp, p = ex.pw, k;
+  if (f) {
+    var A = f.arms;
+    if (A === "super") { arm(it, "r", [0.12, 1, 0.12], [0.05, 1, 0.1], 1); arm(it, "l", [0.12, -1, -0.15], [0.05, -1, -0.1], 1); }
+    else if (A === "punch") { arm(it, "r", [0.05, 1, 0.08], [0.02, 1, 0.05], 1); arm(it, "l", [0.12, -1, -0.15], [0.05, -1, -0.1], 1); k = f.stretch || 1; sclB(it, "upperarm_r", 0.8, k, 0.8); sclB(it, "hand_r", 1.25, 1 / k, 1.25); }
+    else if (A === "up") { arm(it, "r", [0.2, 1, 0.1], [0.1, 1, 0.05], 1); arm(it, "l", [0.2, 1, 0.1], [0.1, 1, 0.05], 1); }
+    else if (A === "hover") { arm(it, "r", [0.6, -0.6, 0.2], [0.5, -0.3, 0.4], 1); arm(it, "l", [0.6, -0.6, 0.2], [0.5, -0.3, 0.4], 1); }
+    else if (A === "land") { arm(it, "r", [1, 0.25, 0.1], [1, 0.3, 0.1], 0.9); arm(it, "l", [1, 0.25, 0.1], [1, 0.3, 0.1], 0.9); }
+    if (A !== "crouch" && A !== "land" && f.lift > 0.3) { // legs straight together, toes pointed
+      aim(it, "thigh_l", "calf_l", V(0.04, -1, A === "hover" ? 0.08 : -0.06), 1); aim(it, "calf_l", "foot_l", V(0.02, -1, A === "hover" ? -0.05 : -0.12), 1);
+      aim(it, "thigh_r", "calf_r", V(-0.04, -1, A === "hover" ? 0.02 : -0.06), 1); aim(it, "calf_r", "foot_r", V(-0.02, -1, A === "hover" ? -0.1 : -0.12), 1);
+    }
+  }
+  if (!p) return;
+  it.pw = p;
+  if (p.arm) {
+    var a = 1 / Math.sqrt(p.arm) * 0.9 + 0.1;
+    (p.side === "both" ? ["l", "r"] : [p.side]).forEach(function (sd) {
+      var g = p.side === "both" ? [0.18, 0.05, 1] : [0.05, 0.12, 1];
+      arm(it, sd, g, [g[0] * 0.5, g[1], 1], Math.min(1, Math.max(0, p.k) * 1.5));
+      sclB(it, "upperarm_" + sd, a, p.arm, a); sclB(it, "hand_" + sd, 1 / a, 1 / p.arm, 1 / a);
+      if (sd === "r" || p.side === "both") openHand(it, sd, 1);
+    });
+  }
+  if (p.leg) { var b = 1 / Math.sqrt(p.leg) * 0.85 + 0.15; ["l", "r"].forEach(function (sd) { sclB(it, "thigh_" + sd, b, p.leg, b); sclB(it, "foot_" + sd, 1 / b, 1 / p.leg, 1 / b); }); }
+  if (p.head) sclB(it, "Head", p.head[0], p.head[1], p.head[2]);
+  if (p.neck) { sclB(it, "neck_01", 0.85, p.neck, 0.85); sclB(it, "Head", 1 / 0.85, 1 / p.neck, 1 / 0.85); }
+  if (p.lean) turn(it, "spine_01", X, p.lean);
+  if (p.leg) { // keep the feet on the ground while the legs grow
+    it.holder.updateMatrixWorld(true);
+    var fl = it.bones.ball_l, fr = it.bones.ball_r;
+    if (fl && fr) { var y = Math.min(fl.getWorldPosition(new THREE.Vector3()).y, fr.getWorldPosition(new THREE.Vector3()).y); it.holder.position.y -= y - 0.02 * size; }
+  }
+  if (p.inflate != null && it.mats.body[0] && it.infA) {
+    var q = p.inflate; it.mats.body.forEach(function (m) {
+      var U = m.userData.U; U.uInfA.value.set(it.infA[0] + 0.02 * q, it.infA[1] + 0.17 * q, it.infA[2] + 0.06 * q, it.infA[3] + 0.04 * q); U.uInfB.value.set(it.infB[0] + 0.02 * q, it.infB[1] + 0.12 * q, it.infB[2] + 0.06 * q, it.infB[3] + 0.03 * q);
+    }); it.infl = 1;
+  }
+}
+function unInflate(it) { if (!it.infl || !it.infA) return; it.infl = 0; it.mats.body.forEach(function (m) { var U = m.userData.U; U.uInfA.value.set(it.infA[0], it.infA[1], it.infA[2], it.infA[3]); U.uInfB.value.set(it.infB[0], it.infB[1], it.infB[2], it.infB[3]); }); }
+// 2D effects drawn over the frame (so they reach the export): landing dust, speed lines, passing clouds while flying
+var FXL = [], _pv = new THREE.Vector3();
+function collectFx(it) {
+  if (!it.fxl || !it.fxl.length) return;
+  var fl = it.bones.ball_l, hd = it.bones.Head; if (!fl || !hd) return;
+  var feet = fl.getWorldPosition(new THREE.Vector3()), head = hd.getWorldPosition(new THREE.Vector3());
+  var gf = new THREE.Vector3(feet.x, Math.max(0, it.holder.position.y > 0.05 ? 0 : feet.y), feet.z);
+  var pf = gf.clone().project(cam), ph = head.clone().project(cam), pm = feet.clone().lerp(head, 0.5).project(cam);
+  var sz = Math.abs(ph.y - feet.clone().project(cam).y) / 2 || 0.2;
+  it.fxl.forEach(function (e) { FXL.push({ k: e.k, age: e.age, big: e.big, dir: e.dir, small: e.small, x: (pf.x + 1) / 2, y: (1 - pf.y) / 2, mx: (pm.x + 1) / 2, my: (1 - pm.y) / 2, s: sz }); });
+}
+function cloudsFx(ctx, W, H, t) {
+  var any = null; FXL.forEach(function (e) { if (e.k === "sky") any = e; }); if (!any) return;
+  ctx.save();
+  for (var i = 0; i < 7; i++) {
+    var sp = 0.35 + (i % 3) * 0.2, x = ((i * 0.37 - any.dir * t * sp) % 1.4 + 1.4) % 1.4 - 0.2, y = 0.06 + ((i * 0.29) % 0.4), r = H * (0.035 + (i % 3) * 0.02);
+    ctx.globalAlpha = 0.75; ctx.fillStyle = "#ffffff";
+    [[0, 0, 1], [0.9, 0.15, 0.8], [-0.9, 0.18, 0.75], [0.35, -0.35, 0.8]].forEach(function (b) { ctx.beginPath(); ctx.arc(x * W + b[0] * r, y * H + b[1] * r, r * b[2], 0, 7); ctx.fill(); });
+  }
+  ctx.restore();
+}
+function drawFx(ctx, W, H, t) {
+  if (!FXL.length) return;
+  ctx.save(); ctx.lineCap = "round";
+  FXL.forEach(function (e, n) {
+    var S = e.s * H;
+    if (e.k === "puff") {
+      var a = Math.max(0, Math.min(1, e.age / 0.7)), R = S * 0.16 * (e.big || 1) * (0.5 + a);
+      ctx.globalAlpha = 0.8 * (1 - a); ctx.fillStyle = "#e8e2d6";
+      for (var i = -3; i <= 3; i++) { ctx.beginPath(); ctx.arc(e.x * W + i * R * 0.7 * (1 + a), e.y * H - Math.abs(i) * R * 0.1 - R * 0.3 * a, R * (1 - Math.abs(i) * 0.1), 0, 7); ctx.fill(); }
+    } else if (e.k === "hlines" || e.k === "vlines") {
+      ctx.globalAlpha = 0.7; ctx.strokeStyle = "#ffffff"; ctx.lineWidth = Math.max(1.5, H * 0.004);
+      for (var j = 0; j < (e.small ? 5 : 9); j++) {
+        var ph = ((t * 3 + j * 0.37) % 1), off = (j / 8 - 0.5) * S * 1.6, len = S * (0.5 + (j % 3) * 0.25);
+        ctx.beginPath();
+        if (e.k === "hlines") { var x0 = e.mx * W - e.dir * (S * 0.5 + ph * S * 1.2); ctx.moveTo(x0, e.my * H + off * 0.6); ctx.lineTo(x0 - e.dir * len, e.my * H + off * 0.6); }
+        else { var y0 = e.my * H + e.dir * (S * 0.6 + ph * S); ctx.moveTo(e.mx * W + off * 0.5, y0); ctx.lineTo(e.mx * W + off * 0.5, y0 + e.dir * len); }
+        ctx.stroke();
+      }
+    }
+  });
+  ctx.restore();
 }
 /* ---------- v56 facial expressions ---------- */
 function hsh(s) { var h = 2166136261; s = String(s || ""); for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 1000) / 1000; }
@@ -690,7 +833,8 @@ function faceAnim(it, c, pp, t) {
   var upC = Math.min(1, E[0] + bl * (1 - E[0])), loC = E[1] * (1 - bl * 0.3);
   if (pp.emo === "Laughing") upC = Math.min(1, upC + 0.12 * Math.abs(Math.sin(t * 18)));
   F.eyes.forEach(function (e) {
-    var s = E[2]; e.g.scale.set(er * s, er * 1.08 * s, er * 0.5 * s);
+    var PW = it.pw || {}, pop = Math.max(0, PW.eyePop || 0), s = E[2] * (1 + 0.5 * pop); e.g.scale.set(er * s, er * 1.08 * s, er * 0.5 * s * (1 + pop));
+    e.g.position.z = e.z + pop * er * 4.5; if (pop) upC = 0;
     e.pg.position.set(lx * 0.45, ly * 0.42, 0); e.pg.rotation.set(-ly * 0.45, lx * 0.5, 0);
     e.up.rotation.x = -Math.PI / 2 + upC * Math.PI * 0.98;
     e.lo.rotation.x = Math.PI / 2 - loC * Math.PI * 0.5;
@@ -709,7 +853,7 @@ function faceAnim(it, c, pp, t) {
   var M = F.mouth, B = M.base, ex = E[6], wide = pp.emo === "Happy" || pp.emo === "Laughing" ? 1.25 : pp.emo === "Sad" || pp.emo === "Crying" ? 0.85 : pp.emo === "Surprised" ? 0.6 : 1;
   if (pp.emo === "Laughing") ex *= 0.7 + 0.5 * Math.abs(Math.sin(t * 18));
   if (pp.emo === "Crying") ex *= 0.6 + 0.4 * Math.abs(Math.sin(t * 7));
-  var op = Math.max(lip, ex), rnd = pp.lip && pp.lip.r ? 0.7 : 1;
+  var jaw = Math.max(0, (it.pw && it.pw.jaw) || 0), op = Math.max(lip, ex, jaw * 3.2), rnd = pp.lip && pp.lip.r ? 0.7 : 1;
   M.open.visible = op > 0.06;
   M.open.scale.set(B.x * wide * rnd * (pp.emo === "Surprised" ? 1 : 1 - 0.15 * lip), B.y * (1 + op * 4), B.z);
   M.open.position.y = M.y - B.y * op * 2.2;
@@ -734,6 +878,7 @@ function chars(ctx, W, H, t) {
       var on = t >= c.a && t <= c.b; it.holder.visible = on;
       if (!on) { it.seat.visible = false; if (it.acc) it.acc.group.visible = false; return; }
       dress(it, c); var P = pose(it, c, t, W, H); cx += P.x; cz += P.z; n++;
+      if (!(it.pw && it.pw.inflate != null)) unInflate(it);
     });
     // keep a person that is only briefly off the list (the People preview draws its own copy) instead of rebuilding it
     INST.forEach(function (it, c) {
@@ -746,12 +891,15 @@ function chars(ctx, W, H, t) {
     catcher.position.set(cx, 0.001, cz);
     if (cv.width !== w || cv.height !== h) R.setSize(w, h, false);
     setCam(asp);
+    FXL = []; cs.forEach(function (c) { var it = INST.get(c); if (it && it.holder.visible) collectFx(it); });
     R.render(charScene, cam);
     if (window.__mm3dProbe) { window.__mm3dProbeLive = 1; cs.forEach(function (c) { var it = INST.get(c); if (it) { it.pr = null; it.pr = probe(c); } }); window.__mm3dProbeLive = 0; }
     INST.forEach(function (it) { if (it.sv) it.bl.forEach(function (b, i) { b.quaternion.fromArray(it.sv, i * 7); b.position.fromArray(it.sv, i * 7 + 4); }); });
     lastT = t; lastAt = now; lastAsp = asp;
   }
+  cloudsFx(ctx, W, H, t);
   ctx.drawImage(cv, 0, 0, cv.width, cv.height, 0, 0, W, H);
+  drawFx(ctx, W, H, t);
 }
 // blank scenes: a sky gradient into the work canvas (graded like 2D), then the 2D sky layer (sun, clouds, weather)
 // draws over it, then the 3D set (ground, trees, buildings) on top with a see-through sky

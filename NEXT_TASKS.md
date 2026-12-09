@@ -14,7 +14,7 @@ Status: **v49 built (2026-12-09)** – advanced models (body shapes + pro outfit
 - `index.html` – the whole 2D editor (timeline, layers, music lane, drafts, MP4 export). Single file.
 - `3d/mm3d.js` – 3D mode (three.js r170, rigged CC0 Quaternius humans, offscreen WebGL canvas composited into the 2D preview/export). Everything is a pure function of timeline time `t`.
 - `3d/*.glb` – body_m / body_f / anims (CC0). Rebuild steps: `3d/tools/README.md`. Licences: `3d/LICENSES.txt`.
-- `sw.js` – service worker, cache name `mm-v56` (as of v56). **Bump the cache name on every release**.
+- `sw.js` – service worker, cache name `mm-v57` (as of v57). **Bump the cache name on every release**.
 - `MiniMaker.apk` – Android wrapper of the Pages site. README links the release APK.
 - Commit style: one commit per version, message `vNN: what changed`.
 
@@ -97,3 +97,13 @@ Status: **v49 built (2026-12-09)** – advanced models (body shapes + pro outfit
 - 2D faces (`HSface`): eyes now have whites + pupils that look around and blink (per-character seed `pp.seed`), lid lines for Angry/Sad/Crying; existing brows/mouths/tears/blush kept.
 - Tested headless (screenshots of all 9 expressions in 2D and 3D, extreme close-up). Not tested on a real phone; at mobile 3D resolution (540p cap) eyes are small – close-ups look best.
 - Still open from Part 1: separate clothes meshes, better gesture clips, real-phone speed test.
+
+## v57 (2026-12-09) Cartoon superpowers, real jumps, superhero flying
+- New shared file `powers.js` (`window.MMPOW`): action groups, timing plans (`jplan` jumps, `fplan` flying, `pplan` stretch powers with overshoot + spring-back), script keywords, 2D fallbacks. All pure functions of the step's local time → export = preview. Cached by `sw.js`.
+- **Powers**: Stretch punch, Stretch arms grab, Stretch legs tall, Stretch body, Squash & stretch face, Big head, Neck stretch, Eyes pop out (and spring back), Jaw drop, Bounce, Rubber snap, Inflate body. 3D: bone scale along the bone axis (+Y on this rig) with child compensation (hand/foot/head keep their size), feet kept on the ground when legs grow, whole-body squash/stretch through the holder (volume kept), inflate through the body-shape shader, eyes/jaw through the v56 face.
+- **Jumps**: Jump (now a real arc with crouch, take-off squash, stretch in air, landing squash), Super jump (Incredibles style: leaves the top of the frame, comes back down, hard landing), Long jump (across the frame), Jump onto (lands 45 cm up, e.g. a box/table), Double jump (second jump with a flip), Bouncy jumps, Sky jump (into the sky, does not come back in that step). Landing dust puffs, vertical speed lines.
+- **Sky powers**: Take off, Fly (real superhero pose: arm forward, other arm back, legs straight; tilts about the hips, crosses the frame; replaces the old swim-in-air Fly), Hover, Land, Fly punch (stretching arm), Fly stretch. While flying: clouds scroll past behind the characters and speed lines trail; drawn on the frame so they are in the export.
+- Where: People tab → new groups Powers / Jumps / Sky powers (and the timeline "Add at playhead" quick actions); Script line Action pickers (⚡/🦘/🦸); Script keywords English + Telugu/Tenglish (jump, egiri, duku, dookudu, fly, egaru, aakasam, sky, saagu, pedda tala, kallu bayataki, noru teri, ubbu/balloon, take off, land …). Power lines get enough time (super jump / fly ≈ 4 s, others ≈ 2.5 s).
+- 2D mode: no bones, so stretch powers keep a standing pose; jumps and flying lift the 2D figure along the same arc.
+- Tested headless with screenshots of every power/jump/fly at several times; no console errors. Not tested on a real phone (heavier: extra effects per frame are cheap 2D shapes).
+- Ideas left: camera following a flyer, cape mesh, shadows of objects for "Jump onto" at real object height, 2D stretch drawing.
