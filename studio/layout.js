@@ -1,4 +1,4 @@
-/* Mini Maker Studio v74 - pro workspace layout (landscape, full screen, no wasted space):
+/* Mini Maker Studio v76 - pro workspace layout (v76: ⛶ big view hides shelf, side panel and timeline for building) (landscape, full screen, no wasted space):
    menu bar (File … Help) with every action · shelf tabs with one-tap tools · left tool bar (select / move / rotate / scale /
    repeat last) · viewport with single / 4-view (Top, Front, Side, Perspective, each with its own view menu) · right Channel
    box (translate / rotate / scale / visibility) + Attribute and Layers panel, both collapsible · bottom timeline with frame
@@ -89,6 +89,12 @@ document.head.append(el('style', { text: `
   @media (max-width: 1100px) { body.pro #pname { display: none; } body.pro #bmode { min-width: 78px !important; max-width: 110px; } }
   @media (max-width: 700px) { #rpanel { position: absolute; right: 0; top: 0; bottom: 0; z-index: 8; width: min(280px, 80vw); box-shadow: -8px 0 20px rgba(0,0,0,.4); } body.pro #mid { position: relative; } }
 ` }));
+document.head.append(el('style', { text: `
+  body.vpmax #shelf, body.vpmax #rpanel, body.vpmax #tl { display: none !important; }
+  #bvpx { position: absolute; right: 8px; top: 8px; z-index: 9; display: none; min-height: 40px; min-width: 40px; font-size: 18px; background: rgba(30,32,36,.85); }
+  body.vpmax #bvpx { display: block; }
+  #bmax.on { background: var(--ac, #ff8c1a); color: #111; }
+` }));
 document.body.classList.add('pro');
 
 /* ---------- DOM restructure ---------- */
@@ -97,7 +103,8 @@ const menus = el('div', { id: 'menus' }); top.insertBefore(menus, $('bmenu').nex
 top.insertBefore($('pname'), $('bundo'));
 const bQuad = el('button', { class: 'b', id: 'bquad', title: 'Single view / four views', text: '⊞' });
 const bPanel = el('button', { class: 'b on', id: 'bpanel', title: 'Show / hide the Channel box and Attribute panel', text: '▥' });
-top.append(bQuad, bPanel);
+const bMax = el('button', { class: 'b', id: 'bmax', title: 'Big view: hide the tool shelf, side panel and timeline (full screen for building)', 'aria-label': 'Big view', text: '⛶' });
+top.append(bQuad, bPanel, bMax);
 const shelf = el('div', { id: 'shelf' }, [el('div', { id: 'shelfTabs', role: 'tablist' }), el('div', { id: 'shelfTools' })]);
 app.insertBefore(shelf, mid);
 const lbar = el('div', { id: 'lbar' }); mid.insertBefore(lbar, vpw); lbar.append(rail);
@@ -144,7 +151,7 @@ const MENUS = {
     .concat(ST.objects().slice(0, 60).map(o => [(o === ST.sel ? '● ' : '') + o.userData.st.name, () => { ST.select(o); ST.refresh(); }])),
   Modify: () => [['👆 Select tool', () => ST.setTool('select'), 'Esc'], ['✥ Move', () => ST.setTool('translate'), 'G'], ['⟳ Rotate', () => ST.setTool('rotate'), 'R'], ['⤢ Scale', () => ST.setTool('scale'), 'S'], SEP,
     ['Reset location', () => reset('p')], ['Reset rotation', () => reset('r')], ['Reset scale', () => reset('s')], SEP, ['Parent, modifiers, physics…', () => tab('object')], ['Material…', () => tab('material')], ['Make editable copy (imported model)', needSel(o => ST.makeEditable ? ST.makeEditable(o) : null)]],
-  Display: () => [['Solid', () => ST.setShading('Solid')], ['Wireframe', () => ST.setShading('Wire')], ['Rendered (film look)', () => ST.setShading('Rendered')], SEP, [Q.quad ? '▣ Single view' : '⊞ Four views', () => setQuad(!Q.quad), 'Q'],
+  Display: () => [['Solid', () => ST.setShading('Solid')], ['Wireframe', () => ST.setShading('Wire')], ['Rendered (film look)', () => ST.setShading('Rendered')], SEP, [Q.quad ? '▣ Single view' : '⊞ Four views', () => setQuad(!Q.quad), 'Q'], [document.body.classList.contains('vpmax') ? '⤡ Show panels' : '⛶ Big view (full screen)', () => setMax(!document.body.classList.contains('vpmax'))],
     ['Top view', () => setCellView(Q.active, 'top')], ['Front view', () => setCellView(Q.active, 'front')], ['Side view', () => setCellView(Q.active, 'side')], ['Perspective', () => setCellView(Q.active, 'persp')], ['🎥 Through the camera', () => setCellView(Q.active, 'cam')], SEP,
     [(helpersOn ? 'Hide' : 'Show') + ' grid & icons', () => { helpersOn = !helpersOn; ST.setHelpersVisible(helpersOn); ST.dirty(); }], [(rpanel.classList.contains('off') ? 'Show' : 'Hide') + ' Channel box & Attributes', () => togglePanel()], [(shelf.style.display === 'none' ? 'Show' : 'Hide') + ' shelf', () => { shelf.style.display = shelf.style.display === 'none' ? '' : 'none'; }], [(tl.style.display === 'none' ? 'Show' : 'Hide') + ' timeline', () => { tl.style.display = tl.style.display === 'none' ? '' : 'none'; }],
     [(ST.controls.enablePan && pan1 ? '✋ One-finger pan: on' : '✋ One-finger pan: off'), () => $('bpan').click()]],
@@ -207,6 +214,23 @@ ST.shelves = SHELVES.map(s => s[0]); ST.showShelf = n => { const i = SHELVES.fin
 /* ---------- right panel: Channel box + Attribute / Layers ---------- */
 function togglePanel(v) { const on = v ?? rpanel.classList.contains('off'); rpanel.classList.toggle('off', !on); bPanel.classList.toggle('on', on); requestAnimationFrame(() => { ST.resize(); placeVp(); }); }
 bPanel.onclick = () => togglePanel();
+/* v76 big view: the viewport takes almost the whole screen (phone full screen too); ⛶ or ⤡ brings the panels back */
+function setMax(on) {
+  document.body.classList.toggle('vpmax', on); bMax.classList.toggle('on', on);
+  try { localStorage.setItem('mmstudio.max', on ? '1' : ''); } catch (e) {}
+  const d = document, fe = d.fullscreenElement || d.webkitFullscreenElement;
+  try {
+    if (on && !fe) { const r = d.documentElement, f = r.requestFullscreen || r.webkitRequestFullscreen; if (f) { const p = f.call(r); if (p && p.catch) p.catch(() => {}); } }
+    else if (!on && fe) { const x = d.exitFullscreen || d.webkitExitFullscreen; if (x) { const p = x.call(d); if (p && p.catch) p.catch(() => {}); } }
+  } catch (e) {}
+  requestAnimationFrame(() => { ST.resize(); placeVp(); });
+}
+ST.setMax = setMax;
+bMax.onclick = () => setMax(!document.body.classList.contains('vpmax'));
+const bVpx = el('button', { class: 'b', id: 'bvpx', title: 'Show panels again', 'aria-label': 'Show panels again', text: '⤡' });
+vpw.append(bVpx); bVpx.onclick = () => setMax(false);
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('vpmax')) requestAnimationFrame(() => { ST.resize(); placeVp(); }); });
+try { if (localStorage.getItem('mmstudio.max') === '1') requestAnimationFrame(() => { document.body.classList.add('vpmax'); bMax.classList.add('on'); ST.resize(); placeVp(); }); } catch (e) {}
 if (innerWidth < 700) togglePanel(false);
 const CH = [['Translate', 'position', 1], ['Rotate', 'rotation', R2D], ['Scale', 'scale', 1]];
 let chInputs = [];
