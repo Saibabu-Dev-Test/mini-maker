@@ -3,6 +3,23 @@
 Read this first before continuing work on this repo. It holds what the owner asked for and the agreed design.
 Status: **v49 built (2026-12-09)** – advanced models (body shapes + pro outfits incl. Military), 3D accessories, paid export, UPI/unlock-code system in `pay.js`, owner unlock. Still open: see "Still to do" at the bottom.
 
+## 🧊 3D STUDIO (owner asked 2026-12-10: build FIRST, before the bug fixes)
+Goal (owner): own 3D models, animation, VFX and graphics as close to Avengers/film level as possible (asked for 80-90%), 4K output.
+A mobile Blender/Maya-style space in its own tab **🧊 3D Studio** (+ Home button). Not the same thing as the v63 "Pro studio" (`studio.js`, keys/effects on the 2D/3D video).
+- Code lives in `studio/`: its own page `studio/index.html`, opened full screen in an overlay frame by `window.HS3DSTUDIO.open()`; it posts `{mmstudio:'close'}` / `{mmstudio:'clip', file}` to the editor, which adds the file with `window.HSaddClipFile` (= the editor's `addClip`).
+- `studio/app.js` = core (global `ST`: object types, selection, gizmos, outliner, properties, undo/redo snapshots, drafts + binary assets in IndexedDB `mmstudio`, project file `.mmstudio.json` with assets inlined). `studio/main.js` imports the feature modules.
+- `studio/lib/` = vendored MIT libraries only (`studio/lib/LICENSES.txt`); importmap maps `three` → `../3d/three.module.min.js` (same three r170 as 3D mode). No external accounts or APIs.
+- **Owner decision open: Studio pricing.** Studio is free for now; prices / `pay.js` not touched.
+- Plan, one version each: v66 shell · v67 modeling + sculpt + import/export · v68 materials, HDRI, lights, cinematic post · v69 rigging + animation · v70 VFX + physics · v71 final render + 4K MP4 + send to timeline.
+- Note: the brief for this work said live was v58; GitHub already had v59–v65 (Pro studio etc.), so the Studio versions start at v66. An unmerged branch `v63-wip` (mesh core, sculpt, 45-model library, importers for 3D mode) exists from another session; Studio does not use it.
+
+### v66 (2026-12-10) 3D Studio shell
+- 🧊 3D Studio tab + Home button; full-screen viewport, touch gestures (1 finger orbit, 2 fingers zoom/pan, ✋ Pan toggle for 1-finger pan, double-tap focus, Front/Side/Top/🎥 Cam views), move/rotate/scale gizmos (bigger on touch), tap to select, Outliner (show/hide, select), Object properties (name, location/rotation/scale fields: drag to scrub or tap to type, visible, shadows, parent), primitive shape settings, quick material, lights (point/spot/sun/sky: colour, power, range, cone, soft shadows), cameras (FOV / focal mm, look through, camera = view), add/duplicate/delete, undo/redo (60 steps), autosave to Drafts, Drafts list, export/open project file. Desktop: side panel + keys G/R/S/X/F, Shift+D, Ctrl+Z/Y.
+
+## Bug fixes – after the 3D Studio versions (next free version number)
+Owner's bug list, still to do: playhead expression override, powers leaving frame, duplicate character from the 3D frame-reuse cache, blur. (v61 already made 3D export render at export size; check what is still wrong on a real phone before changing code.)
+- An older uncommitted work-in-progress for "blur" (3d/mm3d.js on top of v58: phone anti-aliasing, 1080p cap, an unused tile-render limit) was found in the build clone. It is UNTESTED and older than v61, so it was not shipped: kept in git stash `v59-wip` of the local build clone and as a diff in the Hark workspace (`/workspace/work/v59-wip-mm3d.patch`). Re-check against the current mm3d.js before using any of it.
+
 ## Done in v49
 - `pay.js` – all paid logic + config (UPI_ID, OWNER_EMAIL, GOOGLE_CLIENT_ID, prices, public key). **Test mode** while `UPI_ID` is empty: pay sheet shows "Test mode: unlock free".
 - Advanced models in the character editor (Characters → bottom): **Body shape** presets Normal/Slim/Fat/Muscular/Bodybuilder/Curvy/Tall/Short + sliders Height, Weight, Belly, Muscle, Shoulders, Hips, Head size (₹150), **Pro outfits** Military (camouflage + helmet + boots), Police (khaki + peaked cap), Doctor (white coat), Chef (chef hat), Suit (tie) (₹300). Normal shape and no outfit stay free.
@@ -14,7 +31,7 @@ Status: **v49 built (2026-12-09)** – advanced models (body shapes + pro outfit
 - `index.html` – the whole 2D editor (timeline, layers, music lane, drafts, MP4 export). Single file.
 - `3d/mm3d.js` – 3D mode (three.js r170, rigged CC0 Quaternius humans, offscreen WebGL canvas composited into the 2D preview/export). Everything is a pure function of timeline time `t`.
 - `3d/*.glb` – body_m / body_f / anims (CC0). Rebuild steps: `3d/tools/README.md`. Licences: `3d/LICENSES.txt`.
-- `sw.js` – service worker, cache name `mm-v65` (as of v65). **Bump the cache name on every release**.
+- `sw.js` – service worker, cache name `mm-v66` (as of v66). **Bump the cache name on every release**.
 - `MiniMaker.apk` – Android wrapper of the Pages site. README links the release APK.
 - Commit style: one commit per version, message `vNN: what changed`.
 

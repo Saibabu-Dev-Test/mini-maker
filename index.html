@@ -253,6 +253,7 @@ body.mm-rdy-open { overflow: hidden; }
         <button class="x-btn x-btn--small" type="button" data-go="timeline">Timeline</button>
         <button class="x-btn x-btn--small" type="button" data-go="tab-music">Music</button>
         <button class="x-btn x-btn--small" type="button" data-go="tab-export">Export</button>
+        <button class="x-btn x-btn--small" type="button" data-go="tab-studio3d">🧊 3D Studio</button>
       </nav>
       <section class="x-proj" id="proj" aria-label="My Projects" hidden>
         <label class="x-lab" style="padding-right:4px">Name <input type="text" id="pjname" value="my-movie" aria-label="Project name" style="background:#e5e5ea;color:#000" /></label>
@@ -267,7 +268,7 @@ body.mm-rdy-open { overflow: hidden; }
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v65</p>
+        <p class="x-note" id="appver">Mini Maker v66</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -347,6 +348,7 @@ body.mm-rdy-open { overflow: hidden; }
         <button class="x-tab" role="tab" id="tab-people" aria-controls="panel-people" aria-selected="false">People</button>
         <button class="x-tab" role="tab" id="tab-objects" aria-controls="panel-objects" aria-selected="false">Objects</button>
         <button class="x-tab" role="tab" id="tab-export" aria-controls="panel-export" aria-selected="false">Export</button>
+        <button class="x-tab" role="tab" id="tab-studio3d" aria-controls="panel-studio3d" aria-selected="false">🧊 3D Studio</button>
       </div>
 
       <div class="x-panels">
@@ -643,6 +645,12 @@ fade out last 3 seconds
             <button class="x-btn" id="obdone" type="button" disabled>Done</button>
           </div>
           <ul class="x-list" id="oblist"></ul>
+        </section>
+
+        <section class="x-panel" id="panel-studio3d" role="tabpanel" aria-labelledby="tab-studio3d">
+          <p class="x-pill">🧊 3D Studio – your own 3D models, animation and VFX</p>
+          <p style="margin:8px 0">Model, sculpt, light, animate and add effects in full 3D, then render the shot and send it to this video.</p>
+          <button class="x-btn" id="st3open" type="button">Open 3D Studio</button>
         </section>
 
         <section class="x-panel" id="panel-export" role="tabpanel" aria-labelledby="tab-export">
@@ -1435,6 +1443,7 @@ fade out last 3 seconds
           input.addEventListener("input", handle);
         }
         wirePicker($("file"), addClip);
+        window.HSaddClipFile = addClip; // 3D Studio sends rendered shots here
         // a blank scene: no media, a filled background, 10 s (trim up to 600 s)
         $("blank").addEventListener("click", function () {
           var c = { id: S.seq++, name: "Blank Scene", kind: "blank", url: "", el: null, bg: "white", a: 0, b: 10, dur: 600, w: 1920, h: 1080, thumb: null };
@@ -9067,5 +9076,37 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
 <script src="hero.js"></script>
 <script src="pro.js"></script>
 <script src="studio.js"></script>
-<script src="clipopts.js"></script></body>
+<script src="clipopts.js"></script>
+<script>
+/* 3D Studio: full-screen 3D creation space in studio/ (its own page, shown in an overlay frame) */
+(function () {
+  var ov = null;
+  function open() {
+    if (!ov) {
+      ov = document.createElement("div");
+      ov.id = "studio3dov";
+      ov.style.cssText = "position:fixed;inset:0;z-index:9999;background:#1d1f24";
+      var f = document.createElement("iframe");
+      f.src = "studio/index.html"; f.title = "3D Studio"; f.allow = "fullscreen; autoplay";
+      f.style.cssText = "border:0;width:100%;height:100%;display:block";
+      ov.appendChild(f); document.body.appendChild(ov);
+    } else ov.style.display = "block";
+    document.documentElement.style.overflow = "hidden";
+  }
+  function close() { if (ov) ov.style.display = "none"; document.documentElement.style.overflow = ""; }
+  window.HS3DSTUDIO = { open: open, close: close };
+  var t = document.getElementById("tab-studio3d"), b = document.getElementById("st3open");
+  if (t) t.addEventListener("click", open);
+  if (b) b.addEventListener("click", open);
+  window.addEventListener("message", function (e) {
+    var d = e.data; if (!d || !d.mmstudio || !ov || e.source !== ov.firstChild.contentWindow) return;
+    if (d.mmstudio === "close") close();
+    if (d.mmstudio === "clip" && d.file && window.HSaddClipFile) {
+      close();
+      var ed = document.getElementById("tab-edit"); if (ed) ed.click();
+      window.HSaddClipFile(d.file);
+    }
+  });
+})();
+</script></body>
 </html>
