@@ -807,6 +807,7 @@ function pose(it, c, t, W, H) {
   resetScales(it);
   var size = hgt / 1.78; it.fxl = [];
   holderPowers(it, c, cur.ex, sc, size, yaw);
+  if (r.kq && Math.abs(r.kq - 1) > 1e-3) squash(it, sc, r.kq); // v71 squash & stretch key
   it.holder.updateMatrixWorld(true);
   if (o.type === "oldman" || o.type === "oldwoman") turn(it, "spine_03", X, 0.16);
   if (cur.proc) proc(it, cur.proc, u, w, ex);

@@ -23,7 +23,8 @@
     y: { n: "Move Y", min: -100, max: 100, st: 0.5, d: 0, u: "%" },
     s: { n: "Scale", min: 0.1, max: 4, st: 0.01, d: 1, u: "×" },
     r: { n: "Rotate", min: -360, max: 360, st: 1, d: 0, u: "°" },
-    o: { n: "Opacity", min: 0, max: 1, st: 0.01, d: 1, u: "" }
+    o: { n: "Opacity", min: 0, max: 1, st: 0.01, d: 1, u: "" },
+    q: { n: "Squash", min: 0.3, max: 2, st: 0.01, d: 1, u: "×" } // v71: squash (<1) / stretch (>1), volume kept
   };
   var CAMCH = {
     z: { n: "Zoom", min: 0.5, max: 2.5, st: 0.01, d: 1, u: "×" },
@@ -89,7 +90,7 @@
       var k = kfAt(c, t); if (!k || !r.pz) return r;
       r.pz = Object.assign({}, r.pz);
       r.pz.cx += k.x / 100 * W; r.pz.fy += k.y / 100 * Hh; r.pz.U *= Math.max(0.01, k.s);
-      r.kr = k.r; r.ko = clamp(k.o, 0, 1); r.ks = k.s;
+      r.kr = k.r; r.ko = clamp(k.o, 0, 1); r.ks = k.s; r.kq = clamp(k.q == null ? 1 : k.q, 0.2, 3);
       return r;
     };
     try { charAt = window.charAt; } catch (e) {} // eslint-disable-line no-undef
@@ -214,7 +215,7 @@
       if (!k) return baseObj.apply(this, arguments);
       var cx = W * (+ob.x || 50) / 100, cy = Hh * (+ob.y || 50) / 100;
       ctx.save(); ctx.globalAlpha *= clamp(k.o, 0, 1);
-      ctx.translate(cx + k.x / 100 * W, cy + k.y / 100 * Hh); ctx.rotate(k.r * D2R); ctx.scale(k.s, k.s); ctx.translate(-cx, -cy);
+      ctx.translate(cx + k.x / 100 * W, cy + k.y / 100 * Hh); ctx.rotate(k.r * D2R); var kq = clamp(k.q == null ? 1 : k.q, 0.2, 3); ctx.scale(k.s / Math.sqrt(kq), k.s * kq); ctx.translate(-cx, -cy);
       try { baseObj.call(this, ctx, W, Hh, ob, t); } finally { ctx.restore(); }
     };
   }

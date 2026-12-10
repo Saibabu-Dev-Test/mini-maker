@@ -268,7 +268,7 @@ body.mm-rdy-open { overflow: hidden; }
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v70</p>
+        <p class="x-note" id="appver">Mini Maker v71</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -1041,6 +1041,7 @@ fade out last 3 seconds
             ctx.save();
             ctx.globalAlpha = (chr.op == null ? 1 : clamp(+chr.op, 0, 1)) * (cs.ko == null ? 1 : clamp(+cs.ko, 0, 1));
             if (cs.kr) { var kpy = cs.pz.fy - cs.pz.U * 0.5; ctx.translate(cs.pz.cx, kpy); ctx.rotate(cs.kr * Math.PI / 180); ctx.translate(-cs.pz.cx, -kpy); }
+            if (cs.kq && Math.abs(cs.kq - 1) > 1e-3) { ctx.translate(cs.pz.cx, cs.pz.fy); ctx.scale(1 / Math.sqrt(cs.kq), cs.kq); ctx.translate(-cs.pz.cx, -cs.pz.fy); } // v71 squash & stretch key
             if (chr.flip) { ctx.translate(cs.pz.cx, 0); ctx.scale(-1, 1); ctx.translate(-cs.pz.cx, 0); }
             drawPerson(ctx, chr.o, cs.pz.cx, cs.pz.fy, cs.pz.U, cs.pp);
             ctx.restore();
@@ -3508,7 +3509,8 @@ fade out last 3 seconds
             vox: S.vox ? JSON.parse(JSON.stringify(S.vox)) : null,
             v3: S.v3 ? JSON.parse(JSON.stringify(S.v3)) : null,
             lang: S.lang || "en",
-            script: window.MMScript && window.MMScript.snap ? window.MMScript.snap() : undefined
+            script: window.MMScript && window.MMScript.snap ? window.MMScript.snap() : undefined,
+            dir: window.MMDIR && window.MMDIR.snap ? window.MMDIR.snap() : undefined
           };
         }
         function fileName() { return (($("pjname").value || "my-movie").trim().replace(/[^\w\- ]+/g, "").replace(/\s+/g, "-") || "my-movie") + ".hsp.json"; }
@@ -3577,6 +3579,7 @@ fade out last 3 seconds
           S.v3 = d.v3 && typeof d.v3 === "object" ? JSON.parse(JSON.stringify(d.v3)) : null;
           if (window.HSlang) window.HSlang.set(d.lang || "en", true); else S.lang = d.lang || "en";
           if (window.MMScript && window.MMScript.load) try { window.MMScript.load(d.script); } catch (e) {} // v65: the project's scene boxes
+          if (d.dir && window.MMDIR && window.MMDIR.load) try { window.MMDIR.load(d.dir); } catch (e) {} // v71: Auto Director plan
           S.vox = d.vox && typeof d.vox === "object" ? JSON.parse(JSON.stringify(d.vox)) : null;
           if (window.HSvoxSync) try { window.HSvoxSync(); } catch (e) {}
           if (window.HS3D) try { window.HS3D.sync(); } catch (e) {}
@@ -9077,6 +9080,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
 <script src="pro.js"></script>
 <script src="studio.js"></script>
 <script src="clipopts.js"></script>
+<script src="director.js"></script>
 <script>
 /* 3D Studio: full-screen 3D creation space in studio/ (its own page, shown in an overlay frame) */
 (function () {

@@ -374,6 +374,7 @@
     else if (k === "saree") { o.top = ty === "man" || ty === "boy" || ty === "oldman" ? "kurta" : "saree"; o.shoes = "sandals"; }
     else if (k === "dress") { o.top = ty === "man" || ty === "boy" || ty === "oldman" ? "shirt" : "dress"; o.shoes = "sandals"; }
     else if (OF2D[k]) { o.outfit = k; o.top = "shirt"; o.bottom = "pants"; o.shoes = "formal"; o.topCol = OF2D[k][0]; o.botCol = OF2D[k][1]; }
+    if (c.hero && typeof c.hero === "object") Object.keys(c.hero).forEach(function (q) { if (/^(suit|suitCol|suitAcc|emblem|embTxt|embCol|cape|capeCol|mask|maskCol|hair|hairCol|beard|mustache|glasses)$/.test(q)) o[q] = c.hero[q]; }); // v71 cast costume (Auto Director)
     return o;
   }
   function spots(n) { return n <= 1 ? [0.5] : n === 2 ? [0.32, 0.68] : n === 3 ? [0.2, 0.5, 0.8] : Array.apply(null, Array(n)).map(function (_, i) { return 0.12 + i * 0.76 / (n - 1); }); }
@@ -711,6 +712,12 @@
     neu.forEach(function (s, i) {
       var o = old[i]; if (!o) return; if (o.sid) s.sid = o.sid;
       var used = [];
+      var usedA = [];
+      s.items.forEach(function (it) { // v71: a picked action on an action line (Auto Director / Action picker) survives a re-read
+        if (it.kind !== "action") return;
+        var ma = null; o.items.forEach(function (x) { if (!ma && x.kind === "action" && usedA.indexOf(x) < 0 && x.text === it.text) ma = x; });
+        if (ma) { usedA.push(ma); if (ma.actU) { it.act = ma.act; it.actU = 1; if (ma.who) it.who = ma.who; } }
+      });
       s.items.forEach(function (it, j) {
         if (it.kind !== "line") return;
         var m = null; o.items.forEach(function (x) { if (!m && x.kind === "line" && used.indexOf(x) < 0 && x.who === it.who && x.text === it.text) m = x; });
@@ -1122,7 +1129,7 @@
     else { var keep = { mode3d: ST.mode3d, style: ST.style, voice: ST.voice }; ST = Object.assign({ text: "", cast: [], scenes: [], mode3d: true, style: "box", voice: true, lang: "en", av: 65 }, keep, d); if (!Array.isArray(ST.scenes) || !ST.scenes.length) ST.scenes = [emptyScene()]; ST.scenes.forEach(function (s) { if (!s.sid) s.sid = sidNew(); if (s.src == null) s.src = ""; }); IAUD = new Map(); save(); }
     view();
   }
-  window.MMScript = { parse: parse, splitScenes: splitScenes, lex: lex, state: function () { return ST; }, build: buildOne, buildAll: buildAll, cancel: function () { CANCEL = true; }, loadFull: loadFull, plus: plusSheet, view: view, snap: snapState, load: loadState, busy: function () { return busy; } };
+  window.MMScript = { reparse: reparse, empty: emptyScene, save: save, castOf: castOf, span: sceneSpan, LISTS: { ACTS: ACTS, PLACES: PLACES, SKIES: SKIES, EMOS: EMOS, SHOTS: SHOTS, CLOTHES: CLOTHES, TYPES: TYPES }, parse: parse, splitScenes: splitScenes, lex: lex, state: function () { return ST; }, build: buildOne, buildAll: buildAll, cancel: function () { CANCEL = true; }, loadFull: loadFull, plus: plusSheet, view: view, snap: snapState, load: loadState, busy: function () { return busy; } };
 
   var css = document.createElement("style");
   css.textContent = ".x-scdlg{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:12px}" +
