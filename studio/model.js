@@ -235,6 +235,7 @@ ST.on('key', e => {
   if (k === 'b' && e.ctrlKey) { e.preventDefault(); op('bevel'); return true; } if (k === 'r' && e.ctrlKey) { e.preventDefault(); op('loopcut'); return true; }
   if (k === 'm') { op('merge'); return true; } if (k === 'f') { op('fill'); return true; }
 });
+ST.meshOp = n => op(n); ST.meshSelMode = m => setSel(m);
 function op(name) {
   const o = E.obj; if (!o) return; const pm = o.userData.pm;
   const facesSel = () => E.sel === 'face' ? [...E.F] : pm.f.map((f, i) => f.every(x => selectedVerts().has(x)) ? i : -1).filter(i => i >= 0);

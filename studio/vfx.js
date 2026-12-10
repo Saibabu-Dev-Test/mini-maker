@@ -557,8 +557,7 @@ ST.onEval(t => { POST.shake = 0; POST.flash = 0; POST.impact = -1; POST.heat.len
 ST.addItems.push(['Effects (VFX)', Object.keys(PRESETS).map(k => [PRESETS[k].label, () => { const o = ST.addObject('vfx', { preset: k, start: +ST.time.toFixed(2) }, { name: PRESETS[k].label.replace(/^\S+\s/, '') }); return o; }])]);
 
 /* ---------- FX tab ---------- */
-ST.addTab('fx', 'FX', function (p) {
-  const addFx = k => { const t = ST.controls.target, P = PRESETS[k], sel = ST.sel && ST.sel.userData.st && ST.sel.userData.st.type !== 'vfx' ? ST.sel : null;
+const addFx = ST.addFx = k => { const t = ST.controls.target, P = PRESETS[k], sel = ST.sel && ST.sel.userData.st && ST.sel.userData.st.type !== 'vfx' ? ST.sel : null;
     const data = { preset: k, start: +ST.time.toFixed(2) };
     if (P.hero && sel && (P.part || P.target)) { if (P.part) { data.attach = sel.userData.st.id; data.part = P.part; } if (P.target) data.target = sel.userData.st.id; }
     const o = ST.addObject('vfx', data, { name: P.label.replace(/^\S+\s/, '') });
@@ -567,6 +566,7 @@ ST.addTab('fx', 'FX', function (p) {
     if (k === 'lightning') o.position.y = 5;
     ST.select(o); ST.commit('Add ' + k); ST.setTime(ST.time); ST.refresh();
     if (P.hero && (P.part || P.target) && !sel) ST.toast('Tip: select a character first and the effect sticks to its ' + (PARTS.find(x => x[0] === P.part) || ['', 'body'])[1].toLowerCase() + '.', 3500); };
+ST.addTab('fx', 'FX', function (p) {
   const b = ST.ui.sec(p, 'Add an effect at the playhead');
   const g = el('div', { class: 'grid' }); Object.keys(PRESETS).filter(k => !PRESETS[k].hero).forEach(k => g.append(el('button', { class: 'b sm', text: PRESETS[k].label, onclick: () => addFx(k) }))); b.append(g);
   b.append(el('p', { class: 'muted', text: 'Effects glow in the Rendered view and the final render (bloom). Beams and blasts fire along the effect\'s −Z: rotate it to aim. Put a blast on a path or key it to move it.' }));

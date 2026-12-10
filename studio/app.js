@@ -99,14 +99,15 @@ ST.activeCamera = () => ST.lookCam && ST.lookCam.parent ? ST.lookCam : vcam;
 let dirty = true;
 ST.dirty = () => { dirty = true; };
 function resize() {
-  const w = $('vpw').clientWidth, h = $('vpw').clientHeight;
+  const w = $('vp').clientWidth, h = $('vp').clientHeight; // v74: the canvas can be one cell of the 4-view layout
   if (!w || !h) return;
   renderer.setSize(w, h, false);
   vcam.aspect = w / h; vcam.updateProjectionMatrix();
   ST.emit('resize', w, h); dirty = true;
 }
-new ResizeObserver(resize).observe($('vpw'));
-ST.size = () => ({ w: $('vpw').clientWidth, h: $('vpw').clientHeight });
+new ResizeObserver(resize).observe($('vpw')); new ResizeObserver(resize).observe($('vp'));
+ST.size = () => ({ w: $('vp').clientWidth, h: $('vp').clientHeight });
+ST.resize = resize;
 
 /* helpers hidden while rendering (grid, gizmo, light/camera icons) */
 ST.setHelpersVisible = v => {
@@ -685,13 +686,17 @@ function addMenu() {
       box.append(el('h4', { class: 'muted', text: title, style: 'margin:10px 0 6px' }));
       const g = el('div', { class: 'grid' });
       items.forEach(([t, f]) => g.append(el('button', { class: 'b', text: t, onclick: async () => {
-        close(); let o = f(); if (o && o.then) o = await o; if (!o) return;
-        if (o.userData && o.userData.st) { const t2 = controls.target; if (!o.userData.keepPos && o.position.lengthSq() === 0) { o.position.set(t2.x, o.isLight ? Math.max(t2.y, 0) + 3 : (o.isMesh ? 0.5 : 0), t2.z); if (o.isMesh && o.userData.geo && o.userData.geo.prim === 'plane') o.position.y = 0; } if (o.isLight && !o.isPointLight) o.lookAt(t2); ST.select(o); ST.commit('Add ' + t); }
+        close(); await ST.runAdd(t, f);
       } })));
       box.append(g);
     });
   });
 }
+ST.runAdd = async function (t, f) {
+        let o = f(); if (o && o.then) o = await o; if (!o) return null;
+        if (o.userData && o.userData.st) { const t2 = controls.target; if (!o.userData.keepPos && o.position.lengthSq() === 0) { o.position.set(t2.x, o.isLight ? Math.max(t2.y, 0) + 3 : (o.isMesh ? 0.5 : 0), t2.z); if (o.isMesh && o.userData.geo && o.userData.geo.prim === 'plane') o.position.y = 0; } if (o.isLight && !o.isPointLight) o.lookAt(t2); ST.select(o); ST.commit('Add ' + t); }
+        return o;
+};
 ST.addMenu = addMenu;
 
 ST.duplicate = async function () {
@@ -711,6 +716,7 @@ ST.duplicate = async function () {
 
 /* ---------- menu ---------- */
 ST.menuItems = [];
+ST.fileMenu = () => fileMenu(); ST.draftsDlg = () => draftsDlg(); ST.saveDraft = () => saveDraft();
 function fileMenu() {
   ST.modal('Studio', (box, close) => {
     const g = el('div', { class: 'grid' });
@@ -796,6 +802,7 @@ function renderNow() {
   if (cam !== vcam) { const { w, h } = ST.size(); cam.aspect = w / h; cam.updateProjectionMatrix(); cam.children.forEach(c => { if (c.userData.helper && c.visible) { c.visible = false; hid.push(c); } }); }
   gizmo.camera = cam;
   if (selBox) { selBox.update(); selBox.visible = ST.mode === 'object' && helpers.visible; }
+  if (ST.preRender) ST.preRender(cam); // v74: the other cells of the 4-view layout
   if (ST.renderView) ST.renderView(cam); else renderer.render(scene, cam);
   hid.forEach(c => { c.visible = true; });
 }

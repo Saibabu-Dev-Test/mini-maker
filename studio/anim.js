@@ -303,6 +303,12 @@ function updateBar() {
   const o = ST.sel;
   if (o) { const st = o.userData.st.x && o.userData.st.x.strips; if (st) st.forEach(s => { g.fillStyle = 'rgba(78,161,255,.35)'; g.fillRect(X(s.start), 10, X(s.start + s.len) - X(s.start), h - 20); }); }
   keyTimes(o).forEach(t => { const x = X(t); g.fillStyle = '#ffd24a'; g.beginPath(); g.moveTo(x, 10); g.lineTo(x + 5, h / 2); g.lineTo(x, h - 10); g.lineTo(x - 5, h / 2); g.closePath(); g.fill(); });
+  { // v74: frame numbers
+    const f0 = ST.frameStart, f1 = ST.frameEnd, px = w / Math.max(1, f1 - f0), sf = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600].find(q => q * px >= 34) || 1200;
+    g.fillStyle = '#8b93a1'; g.font = '9px sans-serif'; g.textAlign = 'center';
+    for (let f = Math.ceil(f0 / sf) * sf; f <= f1; f += sf) { const x = (f - f0) * px; g.fillRect(x, 8, 1, 4); g.fillText(String(f), Math.min(w - 8, Math.max(8, x)), 7); }
+    g.textAlign = 'left';
+  }
   (ST.ramps || []).forEach(r => { g.fillStyle = 'rgba(176,123,255,.55)'; g.fillRect(X(r.at), 8, Math.max(2, X(r.at + r.len) - X(r.at)), 5); });
   g.fillStyle = '#ff8a3d'; g.fillRect(X(ST.time) - 1, 0, 2, h);
 }
