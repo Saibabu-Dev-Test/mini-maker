@@ -1,0 +1,8 @@
+# 3D Studio tests (headless Chromium, run from the repo root)
+Setup once: `pip install playwright && python3 -m playwright install chromium` (on ARM Linux extra libs may be needed via LD_LIBRARY_PATH).
+- Node maths test: `node studio/tests/polymesh_node.mjs` (every "bad" must be 0).
+- Browser: `python3 studio/tests/run.py <page> <test.js> <screenshot.png|-> [w h]`
+  - `python3 studio/tests/run.py index.html studio/tests/t0_main_app.js -` – main tabs + 3D Studio opens/closes
+  - `python3 studio/tests/run.py studio/index.html studio/tests/t1_shell.js shot.png` – undo/redo, duplicate, parent, drafts, file round trip
+  - `... t2_sculpt.js` sculpt brushes + undo in sculpt mode; `... t3_look_scene.js shot.png 1280 760` cinematic scene; `... t3_panels.js` every tab.
+Pass = RESULT values make sense and "ERRORS/WARN: 0". Look at the screenshot.

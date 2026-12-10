@@ -1,3 +1,15 @@
+<!-- RESUME-START -->
+## ▶ RESUME HERE (3D Studio work)
+_Updated 2026-12-10 20:55 IST after each finished step. If you are picking this up, start here._
+- **Live on main:** v68 (3D Studio materials & look). Studio versions so far: v66 shell · v67 modelling/sculpt/import-export · v68 materials, world, lights, cinematic post.
+- **Unfinished work:** none (if a step stops mid-version it is pushed to branch `wip/studio`, never to main, and named here).
+- **Exact next step:** v69 rigging & animation → new file `studio/anim.js` (import it in `studio/main.js`): keyframe tracks per object (location/rotation/scale + light/camera/material values), timeline bar with play/scrub + ◆ keys, graph/easing per key, camera animation, path follow (curve object), armature/bones for meshes, auto-rig for humanoid imports (bind a standard skeleton by bounding box + distance weights), weight paint basics, use Mini Maker characters (`3d/body_m.glb`, `3d/body_f.glb`) with the clips in `3d/anims.glb`, and imported model clips (`o.userData.clips`). Everything must be a pure function of time `ST.setTime(t)` (hook `ST.on('time')`) so the final render matches preview. Export clips through `ST.on('exportClips')`.
+- **After that:** v70 VFX + physics (`studio/vfx.js`, `studio/lib/phys.js` = cannon-es MIT bundle, built from /workspace/work/stdeps in the Hark workspace or re-bundle with esbuild) · v71 final render + 4K MP4 (`studio/render.js`, `studio/lib/pt.js` three-gpu-pathtracer 0.0.23 + three-mesh-bvh 0.8.3 for three r170, `studio/lib/mp4.js` mp4-muxer; reuse `ST.createPipeline(renderer, w, h)` from look.js; send to timeline with `parent.postMessage({mmstudio:'clip', file})`).
+- **Files:** `studio/app.js` core · `studio/polymesh.js` + `studio/model.js` modelling · `studio/look.js` materials/world/post · `studio/tests/` (see its README) · editor hook at the end of `index.html` (`HS3DSTUDIO`, `HSaddClipFile`).
+- **How to test:** `node studio/tests/polymesh_node.mjs`; `python3 studio/tests/run.py index.html studio/tests/t0_main_app.js -`; `python3 studio/tests/run.py studio/index.html studio/tests/t3_panels.js shot.png` (and t1/t2/t3 scripts). Need 0 errors. Then bump `sw.js` cache + app version label, update this block, commit `vNN: …` as "Mini Maker Bot <saibabu8870@gmail.com>", push, check the Pages run.
+- **Owner decisions open:** Studio pricing (Studio is free for now).
+<!-- RESUME-END -->
+
 # Mini Maker – next tasks (written 2026-12-09, after v48)
 
 Read this first before continuing work on this repo. It holds what the owner asked for and the agreed design.
@@ -22,6 +34,13 @@ A mobile Blender/Maya-style space in its own tab **🧊 3D Studio** (+ Home butt
 - Import GLB / GLTF (single file) / OBJ / FBX (assets kept in IndexedDB + project file; too big/small models are resized to ~1.8 m and put on the ground; rigs + animations kept), "Make editable copy" for non-rigged models, Export GLB (scene or selected, with animations later).
 - Limits: bevel = 1 segment; extrude for vertices not supported; concave n-gons are drawn as fans; sculpt is brute-force (fine to ~100k points, slower on phones); .gltf with separate .bin/textures needs .glb; no UV editing (edited meshes get automatic box-projected UVs).
 
+### v68 (2026-12-10) 3D Studio materials & look
+- `studio/look.js`. **Material tab**: 21 presets (plastic, metals, gold, chrome, red "iron suit", dark "vibranium", car paint, glass, frosted glass, water, diamond, skin, cloth, stone, wood, neon, lava, hologram, energy core), base colour, metallic, roughness, specular, clear coat, sheen, iridescence, glow colour/strength (blooms), opacity, glass transmission + IOR + thickness + inside tint, alpha clip, sides; texture upload for colour/normal/roughness/metal/glow/alpha/AO maps + normal strength + tiling. Imported models: per-material colour/metal/rough/glow/coat/opacity, per copy.
+- **Look tab**: film look presets (Natural, Blockbuster, Epic hero, Cosmic, Noir, Sunset, Horror, Neutral); world = colour + studio light / studio / procedural sky with sun (sun light follows) / uploaded HDRI (.hdr or 360° jpg) with strength, backdrop blur, rotation; fog. Tone mapping ACES / AgX / Neutral / Cineon, exposure, viewport DOF, ambient occlusion (GTAO), bloom (soft knee + clamp), chromatic aberration, film grain, vignette, letterbox 1.85/2.39, colour grade (contrast, saturation, temperature, tint, lift/gamma/gain, split toning shadow/highlight tint), 3D LUT upload (.cube).
+- Lights: Area light (soft panel), spot "light beam (haze)" volumetric cone, lens flare on any light; shadows use PCF so "Shadow soft" works. Cameras: depth of field (focus distance, f-stop, autofocus on an object), "Render camera" choice.
+- Viewport shading button: Solid → Wire → Rendered (Rendered = the same post chain the final render will use, `ST.createPipeline`). On phones Rendered drops the pixel ratio to 1.25.
+- Limits: area lights have no shadows in raster mode; motion blur comes in the final render (sub-frame accumulation), not live; bloom/AO cost a lot on phones (AO is off by default on touch devices).
+
 ## Bug fixes – after the 3D Studio versions (next free version number)
 Owner's bug list, still to do: playhead expression override, powers leaving frame, duplicate character from the 3D frame-reuse cache, blur. (v61 already made 3D export render at export size; check what is still wrong on a real phone before changing code.)
 - An older uncommitted work-in-progress for "blur" (3d/mm3d.js on top of v58: phone anti-aliasing, 1080p cap, an unused tile-render limit) was found in the build clone. It is UNTESTED and older than v61, so it was not shipped: kept in git stash `v59-wip` of the local build clone and as a diff in the Hark workspace (`/workspace/work/v59-wip-mm3d.patch`). Re-check against the current mm3d.js before using any of it.
@@ -37,7 +56,7 @@ Owner's bug list, still to do: playhead expression override, powers leaving fram
 - `index.html` – the whole 2D editor (timeline, layers, music lane, drafts, MP4 export). Single file.
 - `3d/mm3d.js` – 3D mode (three.js r170, rigged CC0 Quaternius humans, offscreen WebGL canvas composited into the 2D preview/export). Everything is a pure function of timeline time `t`.
 - `3d/*.glb` – body_m / body_f / anims (CC0). Rebuild steps: `3d/tools/README.md`. Licences: `3d/LICENSES.txt`.
-- `sw.js` – service worker, cache name `mm-v67` (as of v67). **Bump the cache name on every release**.
+- `sw.js` – service worker, cache name `mm-v68` (as of v68). **Bump the cache name on every release**.
 - `MiniMaker.apk` – Android wrapper of the Pages site. README links the release APK.
 - Commit style: one commit per version, message `vNN: what changed`.
 

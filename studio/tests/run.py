@@ -1,0 +1,29 @@
+import sys, subprocess, time, json
+from playwright.sync_api import sync_playwright
+# usage: st.py <url-path> <js-file|-> <shot.png|-> [w h] [timeout_ms]
+srv = subprocess.Popen([sys.executable, "-m", "http.server", "8766"], cwd=__import__("os").path.abspath(__import__("os").path.join(__import__("os").path.dirname(__file__),"..","..")), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+time.sleep(1)
+errs=[]; logs=[]
+path=sys.argv[1]; js=sys.argv[2]; shot=sys.argv[3]
+w=int(sys.argv[4]) if len(sys.argv)>4 else 412; h=int(sys.argv[5]) if len(sys.argv)>5 else 860
+to=int(sys.argv[6]) if len(sys.argv)>6 else 600000
+try:
+  with sync_playwright() as p:
+    b = p.chromium.launch(args=["--use-gl=angle","--use-angle=swiftshader","--enable-webgl","--ignore-gpu-blocklist","--enable-unsafe-swiftshader","--autoplay-policy=no-user-gesture-required"])
+    ctx = b.new_context(viewport={"width":w,"height":h}, has_touch=True, accept_downloads=True)
+    pg = ctx.new_page(); pg.set_default_timeout(to)
+    pg.on("console", lambda m: (errs.append("console."+m.type+": "+m.text) if m.type in ("error","warning") else logs.append(m.text)))
+    pg.on("pageerror", lambda e: errs.append("pageerror: "+str(e)))
+    pg.on("dialog", lambda d: d.accept())
+    pg.goto("http://localhost:8766/"+path); pg.wait_for_timeout(1500)
+    if "studio" in path: pg.wait_for_function("window.ST && ST.ready", timeout=60000)
+    if js!='-':
+      out = pg.evaluate(open(js).read())
+      print("RESULT:", json.dumps(out, indent=1)[:8000])
+    pg.wait_for_timeout(500)
+    if shot!='-': pg.screenshot(path=shot)
+    b.close()
+finally:
+  srv.terminate()
+print("LOGS:", logs[:15])
+print("ERRORS/WARN:", len(errs)); [print(" ",e[:300]) for e in errs[:30]]
