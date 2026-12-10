@@ -359,7 +359,7 @@ function updViewBtns() { const b = document.querySelector('[data-view="cam"]'); 
 /* ---------- serialisation ---------- */
 function saveObj(o) {
   const s = o.userData.st, p = ST.stParent(o);
-  return { id: s.id, type: s.type, name: s.name, parent: p ? p.userData.st.id : null, p: o.position.toArray().map(r4), r: [o.rotation.x, o.rotation.y, o.rotation.z].map(r4), ro: o.rotation.order, s: o.scale.toArray().map(r4), vis: o.visible, cs: o.castShadow, rs: o.receiveShadow, x: s.x, d: ST.types[s.type].save(o) };
+  return { id: s.id, type: s.type, name: s.name, parent: p ? p.userData.st.id : null, p: o.position.toArray().map(r4), r: [o.rotation.x, o.rotation.y, o.rotation.z].map(r4), ro: o.rotation.order, s: o.scale.toArray().map(r4), vis: o.visible || !!o.userData.physHidden, cs: o.castShadow, rs: o.receiveShadow, x: s.x, d: ST.types[s.type].save(o) };
 }
 function r4(v) { return Math.round(v * 1e5) / 1e5; }
 ST.serialize = function () {

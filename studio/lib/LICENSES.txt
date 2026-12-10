@@ -7,3 +7,6 @@ addons.js - bundle of three.js r170 examples/jsm add-ons (OrbitControls, Transfo
   fflate: MIT License, Copyright (c) 2023 Arjun Barrett - https://github.com/101arrowz/fflate
   meshoptimizer decoder: MIT License, Copyright (c) 2016-2024 Arseny Kapoulkine
 Uses ../3d/three.module.min.js (three.js r170, MIT).
+
+phys.js - cannon-es 0.20.0 (3D rigid-body physics), MIT License, Copyright (c) 2015 Stefan Hedman, 2020 pmndrs
+  https://github.com/pmndrs/cannon-es/blob/master/LICENSE

@@ -4,5 +4,5 @@ Setup once: `pip install playwright && python3 -m playwright install chromium` (
 - Browser: `python3 studio/tests/run.py <page> <test.js> <screenshot.png|-> [w h]`
   - `python3 studio/tests/run.py index.html studio/tests/t0_main_app.js -` – main tabs + 3D Studio opens/closes
   - `python3 studio/tests/run.py studio/index.html studio/tests/t1_shell.js shot.png` – undo/redo, duplicate, parent, drafts, file round trip
-  - `... t2_sculpt.js` sculpt brushes + undo in sculpt mode; `... t3_look_scene.js shot.png 1280 760` cinematic scene; `... t3_panels.js` every tab; `... t4_anim.js` keys/easing/path/character/rig/export.
+  - `... t2_sculpt.js` sculpt brushes + undo in sculpt mode; `... t3_look_scene.js shot.png 1280 760` cinematic scene; `... t3_panels.js` every tab; `... t4_anim.js` keys/easing/path/character/rig/export; `... t5_vfx.js shot.png 1280 760` all effects (same time = same pixels); `... t5_phys.js` fall/bounce/shatter bake.
 Pass = RESULT values make sense and "ERRORS/WARN: 0". Look at the screenshot.
