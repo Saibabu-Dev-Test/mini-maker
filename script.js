@@ -223,6 +223,9 @@
     var c = castOf(n); if (c) return c;
     var ty = guessType(n), i = ST.cast.length;
     c = { name: n, type: ty, clothes: guessClothes(n, ty), skin: SKIN[i % SKIN.length], col: TOPS[i % TOPS.length], bot: BOTS[i % BOTS.length] };
+    // v75: a Cast library hero or a Team Shakti hero keeps their own body type, costume and powers
+    var hf = window.MMTEAM && window.MMTEAM.heroFor(n);
+    if (hf) { c.type = hf.type || c.type; c.hero = JSON.parse(JSON.stringify(hf.hero)); if (hf.powers) c.powers = hf.powers.slice(); }
     ST.cast.push(c); return c;
   }
   // read one scene box. prev = the scene before it (place / sky carry forward when there is no heading)
@@ -320,6 +323,14 @@
     s.items.forEach(function (it) { if (it.kind === "action") (it.whos || (it.who ? [it.who] : [])).forEach(function (n) { if (who.indexOf(n) < 0) who.push(n); }); });
     s.who = who; s.off = who.filter(function (n) { return vo[n] === 1 && s.pres.indexOf(n) < 0; });
     s.wear = {}; who.forEach(function (n) { var c = addCast(n); s.wear[n] = c.clothes; });
+    // v75 costume words: "Vajra suits up" / "in her hero suit" = hero costume on; "in plain clothes" / "takes off his mask" = off
+    s.hon = {}; s.items.forEach(function (it) {
+      var tx = it.kind === "action" ? it.text : it.dir || "", ws = it.whos || (it.who ? [it.who] : []); if (!tx || !ws.length) return;
+      var on = /suits? up|suit-up|puts? on (his|her|their) (mask|suit|costume|cape)|in (his|her|their)? ?(hero |super ?hero )?(suit|costume)|transforms? into|hero mode/i.test(tx);
+      var off = /plain clothes|civilian|normal clothes|takes? off (his|her|their) (mask|suit|costume)|out of (his|her|their)? ?(suit|costume)|secret identity/i.test(tx);
+      if (on || off) ws.forEach(function (n) { s.hon[n] = off ? false : true; });
+    });
+    if (!Object.keys(s.hon).length) delete s.hon;
     var li = 0; s.items.forEach(function (it) { if (it.kind === "line") { it.act = guessAct(it.dir || ""); it.emo = dlvEmo(it.dlv) || guessEmo(it.text); it.shot = guessShot(it.text, li, s.items.length); if (/whisper|softly|quietly|under (his|her) breath|nemmadiga|gusagusa/i.test(it.dlv || "")) it.vol = 0.55; else if (/shout|yell|scream|gattiga/i.test(it.dlv || "")) it.vol = 1.4; li++; } });
     var keys = (window.HSobjDefs || {}), sug = [];
     PROP_KW.forEach(function (p) { if (p[1].test(s.note) && keys[p[0]] && sug.indexOf(p[0]) < 0) sug.push(p[0]); });
@@ -360,7 +371,7 @@
   })();
 
   /* ---------- character look ---------- */
-  function outfitO(c, clothes) {
+  function outfitO(c, clothes, hon) {
     var ty = c.type, o = { type: ty, skin: c.skin, hair: "short", hairCol: "#1b1b1b", top: "tshirt", bottom: "pants", shoes: "sneakers", topCol: c.col, botCol: c.bot, shapePreset: "normal", shape: {}, outfit: "",
       beard: false, mustache: false, glasses: false, bindi: false, cap: false, watch: false, bag: false };
     if (ty === "woman") { o.hair = "long"; o.bindi = true; }
@@ -374,7 +385,8 @@
     else if (k === "saree") { o.top = ty === "man" || ty === "boy" || ty === "oldman" ? "kurta" : "saree"; o.shoes = "sandals"; }
     else if (k === "dress") { o.top = ty === "man" || ty === "boy" || ty === "oldman" ? "shirt" : "dress"; o.shoes = "sandals"; }
     else if (OF2D[k]) { o.outfit = k; o.top = "shirt"; o.bottom = "pants"; o.shoes = "formal"; o.topCol = OF2D[k][0]; o.botCol = OF2D[k][1]; }
-    if (c.hero && typeof c.hero === "object") Object.keys(c.hero).forEach(function (q) { if (/^(suit|suitCol|suitAcc|emblem|embTxt|embCol|cape|capeCol|mask|maskCol|hair|hairCol|beard|mustache|glasses)$/.test(q)) o[q] = c.hero[q]; }); // v71 cast costume (Auto Director)
+    var chero = hon === false ? null : c.hero && typeof c.hero === "object" ? c.hero : hon ? ((window.MMTEAM && window.MMTEAM.heroFor(c.name)) || {}).hero || { suit: "hero", suitCol: "#1565c0", suitAcc: "#ffd600", emblem: "star", embCol: "#ffd600", cape: "on", capeCol: "#c62828", mask: "eye", maskCol: "#1565c0" } : null;
+    if (chero) Object.keys(chero).forEach(function (q) { if (/^(suit|suitCol|suitAcc|emblem|embTxt|embCol|cape|capeCol|mask|maskCol|hair|hairCol|beard|mustache|glasses)$/.test(q)) o[q] = chero[q]; }); // v71 cast costume (Auto Director)
     return o;
   }
   function spots(n) { return n <= 1 ? [0.5] : n === 2 ? [0.32, 0.68] : n === 3 ? [0.2, 0.5, 0.8] : Array.apply(null, Array(n)).map(function (_, i) { return 0.12 + i * 0.76 / (n - 1); }); }
@@ -391,7 +403,7 @@
       try {
         m.bg(x, W, Hh, 0, clip); m.set(x, W, Hh, 0, clip);
         var tt = 7000 + (++TN) * 0.731, keep = window.chars;
-        window.chars = s.who.map(function (n, i) { var c = castOf(n) || { name: n, type: "man", skin: SKIN[0], col: TOPS[0], bot: BOTS[0] }; return { name: n, o: outfitO(c, s.wear[n]), a: tt - 0.5, b: tt + 0.5, x: pos[i], y: 0.95, sz: 100, act: "Idle", acts: [], face: faceAt(pos[i]), shot: "wide", op: 1 }; });
+        window.chars = s.who.map(function (n, i) { var c = castOf(n) || { name: n, type: "man", skin: SKIN[0], col: TOPS[0], bot: BOTS[0] }; return { name: n, o: outfitO(c, s.wear[n], s.hon && s.hon[n]), a: tt - 0.5, b: tt + 0.5, x: pos[i], y: 0.95, sz: 100, act: "Idle", acts: [], face: faceAt(pos[i]), shot: "wide", op: 1 }; });
         try { m.chars(x, W, Hh, tt); } finally { window.chars = keep; }
       } catch (e) { if (window.console) console.error(e); }
     } else {
@@ -928,12 +940,31 @@
   function partsOf(s, t0, V) {
     var cur = 0.8, off = s.off || [], vis = s.who.filter(function (n) { return off.indexOf(n) < 0; }), pos = spots(vis.length), map = {}, out = { chars: [], lines: [], objs: [], voices: [], len: 0 }, defs = window.HSobjDefs || {};
     s.who.forEach(function (n) {
-      var c = castOf(n) || { name: n, type: "man", skin: SKIN[0], col: TOPS[0], bot: BOTS[0] }, vi = vis.indexOf(n), x = vi >= 0 ? pos[vi] : 0.5;
-      map[n] = { type: "person", name: n, uid: uid(), ssc: s.sid, o: outfitO(c, s.wear[n]), act: "Idle", dir: "lr", shot: "wide", face: faceAt(x), facePk: false, head: { turn: 0, tilt: 0 }, acts: [], shots: [], a: t0, b: t0, x: x, y: 0.95, sz: 100, op: vi >= 0 ? 1 : 0, flip: false };
+      var c = castOf(n) || addCast(n), vi = vis.indexOf(n), x = vi >= 0 ? pos[vi] : 0.5; // v75: a pruned cast member comes back with their own look
+      map[n] = { type: "person", name: n, uid: uid(), ssc: s.sid, o: outfitO(c, s.wear[n], s.hon && s.hon[n]), act: "Idle", dir: "lr", shot: "wide", face: faceAt(x), facePk: false, head: { turn: 0, tilt: 0 }, acts: [], shots: [], a: t0, b: t0, x: x, y: 0.95, sz: 100, op: vi >= 0 ? 1 : 0, flip: false };
       if (vi < 0) map[n].offs = 1;
       if (c.vmute) map[n].vmute = true; if (c.vvol != null && +c.vvol !== 1) map[n].vvol = +c.vvol;
       var cmod = window.MMbody.charMod(c); if (cmod) map[n].mod = cmod;
     });
+    // v75 hero FX words ("Vajra summons lightning", "(Bheem ground slam)") -> effect layers that follow that character
+    function heroFx(it, at) {
+      var HX = window.MMHERO, T = window.MMTEAM; if (!HX || !T || it.kind !== "action" || !it.text) return 0;
+      if (/^[^:]{1,30}:\s*[A-Z][\w &]*$/.test(it.text.trim())) return 0; // Auto Director's own "Name: Action" lines (it adds its FX itself)
+      var ws = (it.whos || (it.who ? [it.who] : [])).filter(function (n) { return map[n]; }); if (!ws.length) return 0;
+      var n0 = 0;
+      ws.slice(0, 3).forEach(function (n, wi) {
+        var cc = castOf(n) || {}, ids = T.fxWords(it.text, cc), col = cc.hero && cc.hero.fxCol;
+        if (/\b(punch\w*|hits?|kick\w*|smash\w*|slam\w*|explod\w*|boom|pow|bam|strikes?)\b/i.test(it.text) && ids.length && ids.length < 3) ids.push("impact");
+        ids.forEach(function (id, k) {
+          var pre = HX.PRE.filter(function (p) { return p[0] === id; })[0]; if (!pre) return;
+          var a = +(t0 + at + 0.15 + k * 0.2 + wi * 0.1).toFixed(2), ob = { type: "pro_hx_" + id, a: a, b: +(a + pre[4]).toFixed(2), x: Math.round(map[n].x * 100), y: 95, s: 100, layer: pre[5], ssc: s.sid,
+            pa: { col: col && !/impact|crack|smoke|dizzy|confetti|sweat|anger|heart/.test(id) ? col : pre[2], size: 1, spd: 1, int: 1, amt: 50, dir: "auto", fol: map[n].uid } };
+          if (id === "impact") ob.pa.txt = /explo|boom|slam/i.test(it.text) ? "BOOM!" : /zap|lightning/i.test(it.text) ? "ZAP!" : "POW!";
+          out.objs.push(ob); n0++;
+        });
+      });
+      return n0;
+    }
     s.items.forEach(function (it) {
       if (it.kind === "line") {
         var sp = spk(it).filter(function (n) { return map[n]; }); if (!sp.length || !it.text) return;
@@ -959,11 +990,12 @@
         });
         cur += Math.max(d, it.act ? actDur(it.act, 0) : 0) + 0.35;
       } else if (it.act) {
+        heroFx(it, cur);
         // v63: a stage direction plays only the action it actually writes (no default wave)
         var ws = (it.whos || (it.who ? [it.who] : [])).filter(function (n) { return map[n]; }); if (!ws.length) return;
         var ad = actDur(it.act, 2);
         ws.forEach(function (n) { map[n].acts.push({ act: it.act, dir: "lr", from: +cur.toFixed(2), to: +(cur + ad).toFixed(2) }); }); cur += ad;
-      } else if (it.kind === "action" && it.text) cur += 0.6; // an action line without a body action is a short beat
+      } else if (it.kind === "action" && it.text) { if (heroFx(it, cur)) cur += 1.4; else cur += 0.6; } // an action line without a body action is a short beat
     });
     var len = Math.max(3, cur + 0.8 + (s.fout || 0)), T = t0 + len; out.len = len;
     s.who.forEach(function (n) { var c = map[n]; c.b = +T.toFixed(2); if (!c.shots.length) delete c.shots; out.chars.push(c); });

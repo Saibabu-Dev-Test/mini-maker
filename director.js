@@ -34,6 +34,87 @@
   var COLS = ["#1565c0", "#c62828", "#2e7d32", "#6a1b9a", "#ef6c00", "#00838f", "#37474f", "#ad1457"];
   var EMBLEMS = ["star", "bolt", "diamond", "shield", "circle", "letter"];
 
+  /* ---------- v75 Team Shakti: our own heroes, powers, starter episode ---------- */
+  // power id -> [name, hero FX ids (hero.js), body action, script words]
+  var POWERS = {
+    lightning: ["Lightning", ["lightning", "blast"], "", /lightning|thunder|vajra ?bolt|electric|zap/i],
+    fire: ["Fire", ["fireball", "aura"], "", /fire ?ball|fire|flame|burn|agni ?astra/i],
+    flying: ["Flying", ["trail"], "Fly", /\bfl(y|ies|ew|ying)\b|soar|swoop/i],
+    shield: ["Shield", ["shield"], "", /shield|force ?field|kavach|protect|block(s|ed)?/i],
+    portals: ["Portals", ["portal", "magic"], "", /portal|teleport|warp|maaya|illusion/i],
+    strength: ["Strength", ["shock", "crack"], "Super jump", /ground ?slam|slam|smash|super ?punch|lifts? the|stomp|shake(s)? the ground/i],
+    dark: ["Dark energy", ["aura", "blast"], "Hover", /dark ?energy|shadow|darkness|dark (blast|power)/i],
+    ice: ["Ice", ["ice"], "", /\bice\b|freez|frost/i],
+    laser: ["Laser eyes", ["laser"], "", /laser|eye ?beam/i],
+    speed: ["Super speed", ["trail"], "", /speed|dash|zoom/i],
+    energy: ["Energy blast", ["blast"], "", /energy|beam|blast|power ?ball/i]
+  };
+  function teamHero(nm, type, suit, acc, emb, cape, capeCol, mask, maskCol, powers, fx, villain) {
+    return { name: nm, type: type, clothes: "casual", powers: powers, villain: villain ? 1 : undefined,
+      hero: { suit: "hero", suitCol: suit, suitAcc: acc, emblem: emb, embCol: acc, cape: cape ? "on" : "", capeCol: capeCol, mask: mask, maskCol: maskCol, fxCol: fx } };
+  }
+  var TEAM = [
+    teamHero("Vajra", "man", "#1565c0", "#cfd8dc", "bolt", true, "#b0bec5", "eye", "#0d47a1", ["lightning", "flying"], "#82b1ff"),
+    teamHero("Agni", "woman", "#c62828", "#ff9800", "circle", false, "#ff9800", "eye", "#b71c1c", ["fire"], "#ff6d00"),
+    teamHero("Garuda", "man", "#c9a227", "#ffffff", "diamond", true, "#ffffff", "", "#c9a227", ["flying", "speed"], "#fff59d"),
+    teamHero("Kavach", "man", "#2e7d32", "#cfd8dc", "shield", false, "#cfd8dc", "full", "#1b5e20", ["shield"], "#69f0ae"),
+    teamHero("Maaya", "woman", "#6a1b9a", "#00897b", "star", true, "#00897b", "eye", "#4a148c", ["portals"], "#b388ff"),
+    teamHero("Bheem", "man", "#b87333", "#5d4037", "circle", false, "#5d4037", "", "#5d4037", ["strength"], "#ffcc80"),
+    teamHero("Andhakar", "man", "#111111", "#b71c1c", "bolt", true, "#b71c1c", "full", "#000000", ["dark"], "#d50000", true)
+  ];
+  var TEAM_STORY = "Night falls on the city road. The villain Andhakar rises with dark energy and attacks the city. Vajra calls Team Shakti: Garuda flies in, Agni throws fire, Kavach raises his shield, Maaya opens a portal and Bheem lands with a ground slam. The battle is fierce, but together they defeat Andhakar. In the morning the team celebrates.";
+  function teamEpisode() {
+    var P7 = { Garuda: 0.1, Agni: 0.23, Vajra: 0.36, Kavach: 0.49, Maaya: 0.62, Bheem: 0.75, Andhakar: 0.9 };
+    return { title: "Team Shakti · Ep 1: Andhakar's Night", mode: "3d", music: "epic", cast: TEAM.map(function (c) { return JSON.parse(JSON.stringify(c)); }), scenes: [
+      { place: "road", time: "night", music: "suspense", shots: [
+        { who: "Andhakar", action: "Hover", vfx: ["aura"], expression: "Angry", shot: "full", camera: "low_angle" },
+        { who: "Andhakar", say: "Tonight this city belongs to the dark!", action: "Laugh", expression: "Angry", shot: "mid", camera: "push_in" },
+        { who: "Andhakar", action: "Stretch punch", vfx: ["blast", "impact"], impact: "BOOM!", expression: "Angry", shot: "full", camera: "static" }] },
+      { place: "road", time: "night", music: "epic", positions: P7, shots: [
+        { who: "Vajra", action: "Land", vfx: ["lightning"], expression: "Angry", shot: "full", camera: "low_angle" },
+        { who: "Vajra", say: "Team Shakti, assemble!", expression: "Angry", shot: "mid", camera: "push_in" },
+        { who: "Garuda", action: "Fly", vfx: ["trail"], expression: "Happy", shot: "full", camera: "crane_up" },
+        { who: "Agni", action: "Jump", vfx: ["fireball"], expression: "Angry", shot: "full", camera: "orbit_left" },
+        { who: "Kavach", say: "Shield up!", vfx: ["shield"], expression: "Normal", shot: "mid", camera: "static" },
+        { who: "Maaya", action: "Hover", vfx: ["portal"], expression: "Normal", shot: "full", camera: "orbit_right" },
+        { who: "Bheem", action: "Super jump", vfx: ["shock", "crack", "impact"], impact: "BOOM!", expression: "Angry", shot: "full", camera: "low_angle" }] },
+      { place: "road", time: "night", music: "angry", positions: P7, shots: [
+        { who: "Andhakar", say: "You cannot stop the dark!", vfx: ["blast"], expression: "Angry", shot: "mid", camera: "push_in" },
+        { who: "Kavach", say: "Not today!", vfx: ["shield"], expression: "Angry", shot: "mid", camera: "static" },
+        { who: "Vajra", action: "Fly punch", vfx: ["lightning", "impact"], impact: "ZAP!", expression: "Angry", shot: "full", camera: "orbit_left" },
+        { who: "Agni", action: "Stretch punch", vfx: ["fireball", "impact"], impact: "WHAM!", expression: "Angry", shot: "full", camera: "static" },
+        { who: "Maaya", say: "Lost in my portal!", vfx: ["magic"], expression: "Happy", shot: "mid", camera: "static" },
+        { who: "Bheem", action: "Land", vfx: ["shock", "crack", "impact"], impact: "BOOM!", expression: "Angry", shot: "full", camera: "low_angle" },
+        { who: "Andhakar", say: "No… the light!", action: "Scared", vfx: ["dizzy"], expression: "Scared", shot: "mid", camera: "high_angle" }] },
+      { place: "road", time: "day", music: "happy", positions: { Garuda: 0.12, Agni: 0.27, Vajra: 0.42, Kavach: 0.57, Maaya: 0.72, Bheem: 0.87 }, shots: [
+        { who: "Vajra", say: "The city is safe. Together we are Shakti!", expression: "Happy", shot: "mid", camera: "push_in" },
+        { who: "Bheem", action: "Celebrate", vfx: ["confetti"], expression: "Laughing", shot: "wide", camera: "pull_out" },
+        { who: "Agni", action: "Celebrate", expression: "Happy", shot: "wide", camera: "static" },
+        { who: "Garuda", action: "Celebrate", expression: "Happy", shot: "wide", camera: "static" },
+        { who: "Kavach", action: "Celebrate", expression: "Happy", shot: "wide", camera: "static" },
+        { who: "Maaya", action: "Celebrate", vfx: ["sparkle"], expression: "Happy", shot: "wide", camera: "crane_up" }] }
+    ] };
+  }
+  function teamByName(n) { var k = String(n || "").toLowerCase(); for (var i = 0; i < TEAM.length; i++) if (TEAM[i].name.toLowerCase() === k) return TEAM[i]; return null; }
+  // a hero costume for a name: the Cast library first, then Team Shakti
+  function heroFor(n) { var k = String(n || "").toLowerCase(), c = (D.cast || []).filter(function (x) { return x.name.toLowerCase() === k && x.hero; })[0] || teamByName(n); return c || null; }
+  // hero FX words in a script/story sentence; a hero's own powers win (their FX), then the general words
+  // words that mean a power for anyone (plain "protects" or "runs fast" do not)
+  var STRICT = [[["lightning"], /lightning|thunder ?bolt/i], [["fireball"], /fire ?ball|throws? fire|shoots? fire/i], [["shield"], /force ?field|shield bubble|raises? (his|her|their|a) shield|energy shield/i],
+    [["portal"], /portal/i], [["shock", "crack"], /ground ?slam|superhero landing/i], [["aura", "blast"], /dark energy/i], [["ice"], /ice blast|freezes?\b/i], [["laser"], /laser|eye ?beams?/i], [["blast"], /energy (blast|beam|ball)|power ?ball/i]];
+  function fxWords(text, c) {
+    var t = String(text || ""), r = [];
+    if (c && Array.isArray(c.powers)) {
+      c.powers.forEach(function (p) { var P = POWERS[p]; if (P && P[3].test(t)) P[1].forEach(function (x) { if (r.indexOf(x) < 0) r.push(x); }); });
+      if (!r.length && /uses? (his|her|their) powers?|powers? up|attacks?|strikes?/i.test(t)) { var P0 = POWERS[c.powers[0]]; if (P0) r = P0[1].slice(); }
+    }
+    if (!r.length) STRICT.forEach(function (q) { if (r.length < 2 && q[1].test(t)) q[0].forEach(function (x) { if (r.length < 2 && r.indexOf(x) < 0) r.push(x); }); });
+    if (/suits? up|suit-up|transforms?|in (his|her) (hero )?(suit|costume)/i.test(t) && r.indexOf("aura") < 0) r.push("aura");
+    if (/superhero landing|lands? hard|crash(es)? down/i.test(t)) ["shock", "crack"].forEach(function (x) { if (r.indexOf(x) < 0) r.push(x); });
+    return r.slice(0, 3);
+  }
+  window.MMTEAM = { POWERS: POWERS, TEAM: TEAM, byName: teamByName, heroFor: heroFor, fxWords: fxWords, episode: teamEpisode };
+
   /* ---------- state ---------- */
   var D = { story: "", title: "", mode: "3d", plan: null, cast: [], series: [], cur: -1, json: false };
   try { var sv = JSON.parse(localStorage.getItem("mm-director") || "null"); if (sv && typeof sv === "object") D = Object.assign(D, sv); } catch (e) {}
@@ -56,6 +137,7 @@
     var o = { suit: h.suit === false ? "" : "hero", suitCol: col(h.suitCol || h.color, COLS[i % COLS.length]), suitAcc: col(h.suitAcc || h.accent, COLS[(i + 1) % COLS.length]),
       emblem: pick(h.emblem, EMBLEMS, "star"), embCol: col(h.embCol, "#ffd600"), cape: h.cape === false ? "" : (h.cape ? "on" : ""), capeCol: col(h.capeCol, COLS[(i + 1) % COLS.length]),
       mask: h.mask === "none" || h.mask === false ? "" : pick(h.mask, ["eye", "full"], h.mask ? "eye" : ""), maskCol: col(h.maskCol, COLS[i % COLS.length]) };
+    if (col(h.fxCol, "")) o.fxCol = col(h.fxCol, "");
     if (o.emblem === "letter") o.embTxt = String(h.embTxt || h.letter || "").slice(0, 2) || "H";
     return o;
   }
@@ -71,6 +153,8 @@
       c = typeof c === "object" ? c : {};
       var e = { name: n, type: pick(c.type, TYPES, guessType(n)), clothes: pick(c.clothes, CLOTHES, "casual"), hero: heroOf(c.hero, out.cast.length) };
       if (!e.hero) delete e.hero;
+      if (Array.isArray(c.powers)) { var pw = c.powers.map(function (q) { return String(q).toLowerCase(); }).filter(function (q, qi, a) { return POWERS[q] && a.indexOf(q) === qi; }).slice(0, 4); if (pw.length) e.powers = pw; }
+      if (c.villain) e.villain = 1;
       out.cast.push(e); byName[k] = e; return e;
     }
     (Array.isArray(p.cast) ? p.cast : []).slice(0, 12).forEach(addCast);
@@ -173,7 +257,7 @@
     var re2 = /\b([A-Z][a-z]{1,14})\s*:/g; while ((m = re2.exec(text))) cnt[m[1]] = (cnt[m[1]] || 0) + 3;
     var re3 = /\b(?:named|called)\s+([A-Z][a-z]{1,14})/g; while ((m = re3.exec(text))) cnt[m[1]] = (cnt[m[1]] || 0) + 3;
     (known || []).forEach(function (c) { if (new RegExp("\\b" + c.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i").test(text)) cnt[c.name] = (cnt[c.name] || 0) + 10; });
-    return Object.keys(cnt).filter(function (k) { return cnt[k] >= 2 || (known || []).some(function (c) { return c.name === k; }); }).sort(function (a, b) { return cnt[b] - cnt[a]; }).slice(0, 6);
+    return Object.keys(cnt).filter(function (k) { return cnt[k] >= 2 || (known || []).some(function (c) { return c.name === k; }); }).sort(function (a, b) { return cnt[b] - cnt[a]; }).slice(0, 8);
   }
   // who has the powers: the nearest name before a power word in the same sentence (quotes removed)
   function powerSubj(story, names) {
@@ -233,7 +317,10 @@
           if (dm && names.indexOf(dm[1]) >= 0) { lastWho = dm[1]; var e2 = guessEmo(dm[2]); cur.shots.push({ who: dm[1], say: dm[2], expression: e2, shot: e2 === "Normal" ? "mid" : "close", camera: "static" }); return; }
           var who2 = names.filter(function (n) { return new RegExp("\\b" + n + "\\b", "i").test(st); })[0] || (/^(he|she|they)\b/i.test(st) ? lastWho : null);
           var expo = /\b(is|was|are|were) (a|an|the|very|so)\b|\bwho\b/i.test(st) && !/\b(fl(y|ies|ew)|jumps?|blasts?|punch\w*|kicks?|runs?|dances?|waves?|laughs?|cries)\b/i.test(st);
-          var act = expo ? "" : guessAct(st), vf = expo ? [] : guessVfx(st); if (!who2 || (!act && !vf.length)) return;
+          var act = expo ? "" : guessAct(st), vf = expo ? [] : guessVfx(st);
+          var kc = who2 && plan.cast.filter(function (c) { return c.name === who2; })[0];
+          if (!expo && kc && kc.powers) { var own = fxWords(st, kc); if (own.length) vf = own.concat(vf.filter(function (q) { return q === "impact"; })).slice(0, 3); if (!act && own.length && POWERS[kc.powers[0]][2] && /fl(y|ies)|slam|lands?/i.test(st)) act = POWERS[kc.powers[0]][2]; }
+          if (!who2 || (!act && !vf.length)) return;
           lastWho = who2;
           var big = window.MMPOW && window.MMPOW.kind(act);
           var cam = /jump/i.test(act) ? "crane_up" : /Fly|Take off/.test(act) ? "orbit_right" : vf.length ? "push_in" : big ? "low_angle" : "static";
@@ -354,6 +441,8 @@
     });
     // a second read keeps the picks (they are carried over by text), the same as what Build does
     ks.forEach(function (k, j) { var s = M.reparse(k); applyOverrides(s, plan.scenes[j]); plan.scenes[j]._sid = s.sid; });
+    // v75: reading scene 1 alone can prune cast members who only appear later; put the plan's looks back
+    plan.cast.forEach(function (c) { var e = M.castOf(c.name); if (!e) return; e.type = c.type; e.clothes = c.clothes; if (c.hero) e.hero = JSON.parse(JSON.stringify(c.hero)); if (c.powers) e.powers = c.powers.slice(); });
     M.save(); try { M.view(); } catch (e) {}
     return ks;
   }
@@ -400,7 +489,8 @@
           setKey(L, a, cv[1], "io"); setKey(L, Math.max(a + 0.1, e - 0.05), cv[2], "hold"); setKey(L, e, base, "io");
         }
         // VFX on the character
-        (b.vfx || []).forEach(function (id, vi) { tasks.push({ t: a + 0.15 + vi * 0.2, id: id, ch: ch, txt: b.impact }); });
+        var pc = plan.cast.filter(function (c) { return c.name === b.who; })[0], fxc = pc && pc.hero && pc.hero.fxCol;
+        (b.vfx || []).forEach(function (id, vi) { tasks.push({ t: a + 0.15 + vi * 0.2, id: id, ch: ch, txt: b.impact, col: fxc && TINT[id] ? fxc : null }); });
       });
       if (sc.music && sc.music !== "none") tasks.push({ music: sc.music, a: sp[0], b: sp[1] });
     });
@@ -414,11 +504,12 @@
         if (tk.music) return moodTrack(tk.music, tk.a, tk.b);
         if (!window.MMHERO) return;
         try { h.seek(tk.t); } catch (e) {}
-        var ob = window.MMHERO.add(tk.id, { ch: tk.ch || null, txt: tk.txt, select: false }); if (ob) ob.dirv = 1;
+        var ob = window.MMHERO.add(tk.id, { ch: tk.ch || null, txt: tk.txt, select: false }); if (ob) { ob.dirv = 1; if (tk.col && ob.pa) ob.pa.col = tk.col; }
       });
     });
     return P.then(function () { try { h.seek(keep); h.drawTimeline(); h.drawNow(); if (window.HSlayers) window.HSlayers.draw(); } catch (e) {} });
   }
+  var TINT = { blast: 1, lightning: 1, fireball: 1, aura: 1, shield: 1, portal: 1, magic: 1, trail: 1, shock: 1, laser: 1, ice: 1, sparkle: 1 };
   var building = false, aiTok = 0;
   function buildVideo(plan, mode) {
     var M = window.MMScript; if (!M || !M.reparse) { toast("Script engine not ready"); return Promise.resolve(false); }
@@ -512,10 +603,20 @@
       h += '<details id="dirjs"' + (D.json ? " open" : "") + '><summary>Edit plan as JSON</summary><textarea id="dirjson" spellcheck="false" style="min-height:200px;font-family:monospace;font-size:12px">' + esc(JSON.stringify(stripTmp(p), null, 2)) + '</textarea><button class="x-btn x-btn--small" type="button" data-dk="applyjson">Apply JSON</button> <button class="x-btn x-btn--small" type="button" data-dk="exportplan">⬇ Export plan</button></details>';
       h += '<div class="x-row" style="flex-wrap:wrap;gap:6px;margin-top:10px"><button class="x-btn x-btn--go" type="button" data-dk="build">🎬 Build video (replace script)</button><button class="x-btn" type="button" data-dk="append">＋ Add as new scenes</button></div>';
     }
-    h += '<p class="x-pill" style="margin-top:14px">Cast library</p><p class="x-note">' + (D.cast.length ? D.cast.map(function (c) { return esc(c.name) + (c.hero ? " 🦸" : ""); }).join(" · ") : "Empty · save a plan's cast to reuse it in new stories and episodes.") + "</p>" +
+    h += '<p class="x-pill" style="margin-top:14px">🦸 Team Shakti (our own heroes)</p><p class="x-note">' + TEAM.map(function (c) { return '<span style="display:inline-flex;align-items:center;gap:3px;margin-right:8px"><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + c.hero.suitCol + ';border:2px solid ' + c.hero.suitAcc + '"></i>' + esc(c.name) + (c.villain ? " (villain)" : "") + " · " + c.powers.map(function (p) { return POWERS[p][0]; }).join(", ") + "</span>"; }).join("") + "</p>" +
+      '<div class="x-row" style="flex-wrap:wrap;gap:6px"><button class="x-btn x-btn--go" type="button" data-dk="teamstart">🦸 Start Team Shakti series</button><button class="x-btn x-btn--small" type="button" data-dk="teamcast">＋ Add team to Cast library</button></div>';
+    h += '<p class="x-pill" style="margin-top:14px">✨ Create your hero</p><div class="mm-dcast" id="dirmk">' +
+      '<label>Name<input id="mkname" maxlength="30" placeholder="Shakti Girl"></label><label>Type<select id="mktype">' + opts(TYPES.slice(0, 4), "man") + "</select></label>" +
+      '<label>Emblem<select id="mkemb">' + opts(EMBLEMS, "star") + '</select></label><label>Letter (for Letter emblem)<input id="mklet" maxlength="2" placeholder="S"></label>' +
+      '<label>Suit colour<input type="color" id="mksuit" value="#1565c0"></label><label>Second colour<input type="color" id="mkacc" value="#ffd600"></label>' +
+      '<label>Cape<select id="mkcape">' + opts(["yes", "no"], "yes") + '</select></label><label>Cape colour<input type="color" id="mkcapec" value="#c62828"></label>' +
+      '<label>Mask<select id="mkmask">' + opts(["eye", "full", "none"], "eye") + '</select></label><label>Power colour<input type="color" id="mkfx" value="#4fc3ff"></label><label>Villain<select id="mkvil">' + opts(["no", "yes"], "no") + "</select></label></div>" +
+      '<p class="x-note">Powers (up to 4):</p><div class="x-row" style="flex-wrap:wrap;gap:8px">' + Object.keys(POWERS).map(function (k) { return '<label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" class="mkpw" value="' + k + '">' + esc(POWERS[k][0]) + "</label>"; }).join("") + "</div>" +
+      '<div class="x-row" style="gap:6px;margin-top:6px"><button class="x-btn x-btn--go" type="button" data-dk="mkhero">💾 Save hero to Cast library</button></div>';
+    h += '<p class="x-pill" style="margin-top:14px">Cast library</p>' + (D.cast.length ? '<div class="x-row" style="flex-wrap:wrap;gap:6px">' + D.cast.map(function (c, i) { return '<span class="x-btn x-btn--small" style="cursor:default">' + esc(c.name) + (c.hero ? " 🦸" : "") + (c.powers ? " · " + c.powers.map(function (p) { return POWERS[p] ? POWERS[p][0] : p; }).join(", ") : "") + ' <b role="button" tabindex="0" aria-label="Delete ' + esc(c.name) + '" data-dk="castdel" data-i="' + i + '" style="cursor:pointer;margin-left:4px">🗑</b></span>'; }).join("") + "</div>" : '<p class="x-note">Empty · save a plan\'s cast, make a hero above, or add Team Shakti.</p>') +
       '<div class="x-row" style="flex-wrap:wrap;gap:6px"><button class="x-btn x-btn--small" type="button" data-dk="castexp">⬇ Export cast</button><button class="x-btn x-btn--small" type="button" data-dk="castimp">⬆ Import cast</button>' + (D.cast.length ? '<button class="x-btn x-btn--small" type="button" data-dk="castclear">Clear</button>' : "") + "</div>";
     h += '<p class="x-pill" style="margin-top:14px">Series &amp; episodes</p><div class="x-row" style="flex-wrap:wrap;gap:6px"><select id="dirser"><option value="-1">— no series —</option>' + D.series.map(function (s, i) { return '<option value="' + i + '"' + (i === D.cur ? " selected" : "") + ">" + esc(s.name) + " (" + s.episodes.length + ")</option>"; }).join("") + "</select>" +
-      '<button class="x-btn x-btn--small" type="button" data-dk="sernew">＋ New series</button><button class="x-btn x-btn--small" type="button" data-dk="serimp">⬆ Import series</button>' + (se ? '<button class="x-btn x-btn--small" type="button" data-dk="serexp">⬇ Export series</button>' : "") + "</div>";
+      '<button class="x-btn x-btn--small" type="button" data-dk="sernew">＋ New series</button><button class="x-btn x-btn--small" type="button" data-dk="serimp">⬆ Import series</button>' + (se ? '<button class="x-btn x-btn--small" type="button" data-dk="serexp">⬇ Export series</button><button class="x-btn x-btn--small" type="button" data-dk="serdel">🗑 Delete series</button>' : "") + "</div>";
     if (se) {
       h += '<p class="x-note">Series cast: ' + (se.cast.length ? se.cast.map(function (c) { return esc(c.name); }).join(", ") : "none yet") + "</p>" +
         (p ? '<button class="x-btn x-btn--small" type="button" data-dk="epsave">💾 Save this plan as episode ' + (se.episodes.length + 1) + "</button>" : "") +
@@ -531,7 +632,7 @@
     if (v.warn.length && ui) { var w = document.createElement("p"); w.className = "mm-dw"; w.textContent = v.warn.slice(0, 4).join(" · "); msgEl.after(w); }
     return v;
   }
-  function castForPlan() { var se = series(); var L = (se ? se.cast : []).concat(D.cast); var seen = {}; return L.filter(function (c) { var k = c.name.toLowerCase(); if (seen[k]) return false; seen[k] = 1; return true; }); }
+  function castForPlan() { var se = series(), st0 = D.story || ""; var L = (se ? se.cast : []).concat(D.cast).concat(TEAM.filter(function (c) { return new RegExp("\\b" + c.name + "\\b", "i").test(st0); })); var seen = {}; return L.filter(function (c) { var k = c.name.toLowerCase(); if (seen[k]) return false; seen[k] = 1; return true; }); }
   function story() { var t = $("dirstory"); if (t) D.story = t.value; save(); return D.story; }
   function onClick(e) {
     var b = e.target.closest("[data-dk]"); if (!b) return;
@@ -555,6 +656,30 @@
       }
       if (k === "paste") { pasteDlg(); return; }
       if (k === "build" || k === "append") { if (!p) return; var mode = k === "build" ? "replace" : "append"; if (mode === "replace" && window.MMScript.state().scenes.some(function (s) { return (s.src || "").trim(); }) && !confirm("Replace the Script tab scenes with this plan and rebuild them in the video?")) return; buildVideo(p, mode); return; }
+      if (k === "teamcast" || k === "teamstart") {
+        TEAM.forEach(function (c) { D.cast = D.cast.filter(function (x) { return x.name.toLowerCase() !== c.name.toLowerCase(); }); D.cast.push(JSON.parse(JSON.stringify(c))); });
+        if (k === "teamstart") {
+          var ep = teamEpisode(), si = -1; D.series.forEach(function (x, j) { if (x.name === "Team Shakti") si = j; });
+          if (si < 0) { D.series.push({ name: "Team Shakti", cast: JSON.parse(JSON.stringify(TEAM)), episodes: [] }); si = D.series.length - 1; }
+          var ser = D.series[si]; D.cur = si;
+          if (!ser.episodes.some(function (x) { return x.title === ep.title; })) ser.episodes.push({ title: ep.title, story: TEAM_STORY, plan: validate(ep).plan });
+          D.story = TEAM_STORY; D.mode = "3d"; setPlan(ep, "🦸 Team Shakti episode 1 ready · tap Build video");
+          toast("Team Shakti series ready");
+        } else toast("Team Shakti added to the Cast library");
+        save(); view(); return;
+      }
+      if (k === "mkhero") {
+        var nm2 = cleanName(($("mkname") || {}).value); if (!nm2) { toast("Give your hero a name"); return; }
+        if (teamByName(nm2) && !confirm(nm2 + " is a Team Shakti name. Replace it in your Cast library?")) return;
+        var pws = Array.prototype.map.call(document.querySelectorAll(".mkpw:checked"), function (x) { return x.value; }).slice(0, 4);
+        var mk = { name: nm2, type: $("mktype").value, clothes: "casual", powers: pws, villain: $("mkvil").value === "yes",
+          hero: { suit: "hero", suitCol: $("mksuit").value, suitAcc: $("mkacc").value, emblem: $("mkemb").value, embCol: $("mkacc").value, embTxt: ($("mklet").value || nm2.charAt(0)).toUpperCase(), cape: $("mkcape").value === "yes", capeCol: $("mkcapec").value, mask: $("mkmask").value, maskCol: $("mksuit").value, fxCol: $("mkfx").value } };
+        var cl = castClean([mk])[0]; D.cast = D.cast.filter(function (x) { return x.name.toLowerCase() !== cl.name.toLowerCase(); }); D.cast.push(cl);
+        var se4 = series(); if (se4) { se4.cast = se4.cast.filter(function (x) { return x.name.toLowerCase() !== cl.name.toLowerCase(); }); se4.cast.push(JSON.parse(JSON.stringify(cl))); }
+        toast(cl.name + " saved to the Cast library"); save(); view(); return;
+      }
+      if (k === "castdel") { var cd = D.cast[+i]; if (cd && confirm("Delete " + cd.name + " from the Cast library?")) { D.cast.splice(+i, 1); toast("Deleted"); } save(); view(); return; }
+      if (k === "serdel") { var sd = series(); if (sd && confirm('Delete the series "' + sd.name + '" and its ' + sd.episodes.length + " episode(s)? This can't be undone.")) { D.series.splice(D.cur, 1); D.cur = -1; toast("Series deleted"); } save(); view(); return; }
       if (!p && /cast|scene|shot|json|plan|epsave/.test(k) && !/castexp|castimp|castclear/.test(k)) return;
       if (k === "addcast") { p.cast.push({ name: "Hero " + (p.cast.length + 1), type: "man", clothes: "casual" }); }
       else if (k === "savecast") { p.cast.forEach(function (c) { D.cast = D.cast.filter(function (x) { return x.name.toLowerCase() !== c.name.toLowerCase(); }); D.cast.push(JSON.parse(JSON.stringify(c))); }); var se = series(); if (se) p.cast.forEach(function (c) { se.cast = se.cast.filter(function (x) { return x.name.toLowerCase() !== c.name.toLowerCase(); }); se.cast.push(JSON.parse(JSON.stringify(c))); }); toast("Cast saved"); }
