@@ -3,4 +3,6 @@ import ST from './app.js';
 import './model.js';
 import './look.js';
 import './anim.js';
+import './vfx.js';
+import './physics.js';
 ST.start().catch(e => { console.error(e); ST.toast('Studio failed to start: ' + e.message, 6000); });
