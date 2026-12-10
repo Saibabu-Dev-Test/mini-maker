@@ -1,11 +1,11 @@
 <!-- RESUME-START -->
 ## ▶ RESUME HERE (3D Studio work)
-_Updated 2026-12-10 20:55 IST after each finished step. If you are picking this up, start here._
-- **Live on main:** v68 (3D Studio materials & look). Studio versions so far: v66 shell · v67 modelling/sculpt/import-export · v68 materials, world, lights, cinematic post.
-- **Unfinished work:** none (if a step stops mid-version it is pushed to branch `wip/studio`, never to main, and named here).
-- **Exact next step:** v69 rigging & animation → new file `studio/anim.js` (import it in `studio/main.js`): keyframe tracks per object (location/rotation/scale + light/camera/material values), timeline bar with play/scrub + ◆ keys, graph/easing per key, camera animation, path follow (curve object), armature/bones for meshes, auto-rig for humanoid imports (bind a standard skeleton by bounding box + distance weights), weight paint basics, use Mini Maker characters (`3d/body_m.glb`, `3d/body_f.glb`) with the clips in `3d/anims.glb`, and imported model clips (`o.userData.clips`). Everything must be a pure function of time `ST.setTime(t)` (hook `ST.on('time')`) so the final render matches preview. Export clips through `ST.on('exportClips')`.
-- **After that:** v70 VFX + physics (`studio/vfx.js`, `studio/lib/phys.js` = cannon-es MIT bundle, built from /workspace/work/stdeps in the Hark workspace or re-bundle with esbuild) · v71 final render + 4K MP4 (`studio/render.js`, `studio/lib/pt.js` three-gpu-pathtracer 0.0.23 + three-mesh-bvh 0.8.3 for three r170, `studio/lib/mp4.js` mp4-muxer; reuse `ST.createPipeline(renderer, w, h)` from look.js; send to timeline with `parent.postMessage({mmstudio:'clip', file})`).
-- **Files:** `studio/app.js` core · `studio/polymesh.js` + `studio/model.js` modelling · `studio/look.js` materials/world/post · `studio/tests/` (see its README) · editor hook at the end of `index.html` (`HS3DSTUDIO`, `HSaddClipFile`).
+_Updated 2026-12-10 21:30 IST after each finished step. If you are picking this up, start here._
+- **Live on main:** v69 (3D Studio rigging & animation). Studio versions so far: v66 shell · v67 modelling/sculpt/import-export · v68 materials, world, lights, cinematic post · v69 keys/graph/timeline, paths, characters + actions, pose, auto-rig, weight paint.
+- **Unfinished work:** none (if a step stops mid-version it is pushed to branch `wip/studio`, never to main, and named here; `wip/studio` may hold an old checkpoint – main is newer).
+- **Exact next step:** v70 VFX + physics → new `studio/vfx.js` (import in `studio/main.js`): GPU particle emitters as objects (positions computed in the vertex shader as a pure function of time, additive soft sprites) with presets fire, smoke, explosion/blast, sparks, debris, lightning, energy beam/blast, shield, portal rings (Doctor-Strange-like), magic trail, dust, rain/snow, shockwave; plus physics: copy `/workspace/work/stdeps/out/phys.js` (cannon-es bundle, MIT) to `studio/lib/phys.js`, rigid body fall/collide and shatter (`ConvexObjectBreaker` in addons) baked to a per-frame cache so scrubbing/render are deterministic. Hook evaluation with `ST.onEval(t => …)` from anim.js.
+- **After that:** v71 final render + 4K MP4 (`studio/render.js`, `studio/lib/pt.js` three-gpu-pathtracer 0.0.23 + three-mesh-bvh 0.8.3 for three r170, `studio/lib/mp4.js` mp4-muxer; reuse `ST.createPipeline(renderer, w, h)` from look.js; send to timeline with `parent.postMessage({mmstudio:'clip', file})`).
+- **Files:** `studio/app.js` core · `studio/polymesh.js` + `studio/model.js` modelling · `studio/look.js` materials/world/post · `studio/anim.js` animation/rigging · `studio/tests/` (see its README) · editor hook at the end of `index.html` (`HS3DSTUDIO`, `HSaddClipFile`).
 - **How to test:** `node studio/tests/polymesh_node.mjs`; `python3 studio/tests/run.py index.html studio/tests/t0_main_app.js -`; `python3 studio/tests/run.py studio/index.html studio/tests/t3_panels.js shot.png` (and t1/t2/t3 scripts). Need 0 errors. Then bump `sw.js` cache + app version label, update this block, commit `vNN: …` as "Mini Maker Bot <saibabu8870@gmail.com>", push, check the Pages run.
 - **Owner decisions open:** Studio pricing (Studio is free for now).
 <!-- RESUME-END -->
@@ -41,6 +41,16 @@ A mobile Blender/Maya-style space in its own tab **🧊 3D Studio** (+ Home butt
 - Viewport shading button: Solid → Wire → Rendered (Rendered = the same post chain the final render will use, `ST.createPipeline`). On phones Rendered drops the pixel ratio to 1.25.
 - Limits: area lights have no shadows in raster mode; motion blur comes in the final render (sub-frame accumulation), not live; bloom/AO cost a lot on phones (AO is off by default on touch devices).
 
+### v69 (2026-12-10) 3D Studio rigging & animation
+- `studio/anim.js`. **Timeline bar** under the viewport: ▶ play/pause (space), time + frame, scrub track with ◆ key marks and action strips, ◆ key (I), ● Auto-key (moving with the gizmo adds keys).
+- **Keys** on any object: location/rotation/scale (+ light power, camera FOV, glow strength); per-key easing Linear / Ease in-out / In / Out / Overshoot / Bounce / Elastic / Hold; key list with Go / move earlier/later / delete; **Graph** of the curves (all or one channel). Stored in `P.anim.k[objId][chan]`, undoable, saved in drafts/files.
+- **Camera animation**: keys on the camera, **camera shake** (amount + speed), follow a path; look through with 🎥 Cam.
+- **Path** object (＋ → Other → Path, editable points) and **Follow path** for any object (start/end time, speed curve, face along path, loop, height offset).
+- **Mini Maker characters** (＋ → Characters → Man / Woman from `3d/body_*.glb`) with all 39 CC0 clips from `3d/anims.glb` as **action strips** (clip, start, length, speed; 0.25 s blends, play in place), hair style + beard. Imported rigged models use their own clips the same way.
+- **Pose mode** (Mode menu): tap a joint to pick a bone, rotate with the gizmo, ◆ keys that bone (no bone picked = whole pose). **Auto-rig (humanoid)** for non-rigged imported models (17-bone skeleton fitted to the model's size, automatic distance weights; T/A-pose facing +Z works best) and **Weight paint** mode (bone, size, strength, subtract; red = 1, blue = 0).
+- Export GLB bakes keys/paths/shake/actions into one glTF animation ("Studio") sampled at the scene FPS.
+- Limits: no IK, no root motion (move characters with keys/paths), auto-rig is simple (no fingers, no face), weights are distance-based until painted; no retargeting of other rigs' clips onto Mini Maker characters.
+
 ## Bug fixes – after the 3D Studio versions (next free version number)
 Owner's bug list, still to do: playhead expression override, powers leaving frame, duplicate character from the 3D frame-reuse cache, blur. (v61 already made 3D export render at export size; check what is still wrong on a real phone before changing code.)
 - An older uncommitted work-in-progress for "blur" (3d/mm3d.js on top of v58: phone anti-aliasing, 1080p cap, an unused tile-render limit) was found in the build clone. It is UNTESTED and older than v61, so it was not shipped: kept in git stash `v59-wip` of the local build clone and as a diff in the Hark workspace (`/workspace/work/v59-wip-mm3d.patch`). Re-check against the current mm3d.js before using any of it.
@@ -56,7 +66,7 @@ Owner's bug list, still to do: playhead expression override, powers leaving fram
 - `index.html` – the whole 2D editor (timeline, layers, music lane, drafts, MP4 export). Single file.
 - `3d/mm3d.js` – 3D mode (three.js r170, rigged CC0 Quaternius humans, offscreen WebGL canvas composited into the 2D preview/export). Everything is a pure function of timeline time `t`.
 - `3d/*.glb` – body_m / body_f / anims (CC0). Rebuild steps: `3d/tools/README.md`. Licences: `3d/LICENSES.txt`.
-- `sw.js` – service worker, cache name `mm-v68` (as of v68). **Bump the cache name on every release**.
+- `sw.js` – service worker, cache name `mm-v69` (as of v69). **Bump the cache name on every release**.
 - `MiniMaker.apk` – Android wrapper of the Pages site. README links the release APK.
 - Commit style: one commit per version, message `vNN: what changed`.
 

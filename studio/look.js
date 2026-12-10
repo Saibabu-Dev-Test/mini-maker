@@ -60,7 +60,7 @@ ST.matPresets = PRESETS;
 
 /* model sub-material overrides (per instance) */
 ST.on('added', o => {
-  if (o.userData.st && o.userData.st.type === 'model' && o.userData.inner) {
+  if (o.userData.st && (o.userData.st.type === 'model' || o.userData.st.type === 'character') && o.userData.inner) {
     const d = o.userData.d; let i = 0;
     o.userData.inner.traverse(c => {
       if (!c.isMesh) return;
@@ -81,8 +81,8 @@ function modelMats(o) { const a = []; o.userData.inner && o.userData.inner.trave
 let matSlot = 0;
 ST.addTab('material', 'Material', function (p) {
   const o = ST.sel;
-  if (!o || !(o.isMesh || o.userData.st.type === 'model')) { p.append(el('p', { class: 'muted', text: 'Select a mesh or model to edit its material.' })); return; }
-  if (o.userData.st.type === 'model') {
+  if (!o || !(o.isMesh || o.userData.st.type === 'model' || o.userData.st.type === 'character')) { p.append(el('p', { class: 'muted', text: 'Select a mesh or model to edit its material.' })); return; }
+  if (o.userData.st.type === 'model' || o.userData.st.type === 'character') {
     const mats = modelMats(o); if (!mats.length) return;
     matSlot = Math.min(matSlot, mats.length - 1);
     const d = o.userData.d; d.mats = d.mats || {};

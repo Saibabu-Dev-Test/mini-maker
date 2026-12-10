@@ -686,7 +686,7 @@ function addMenu() {
       const g = el('div', { class: 'grid' });
       items.forEach(([t, f]) => g.append(el('button', { class: 'b', text: t, onclick: async () => {
         close(); let o = f(); if (o && o.then) o = await o; if (!o) return;
-        if (o.userData && o.userData.st) { const t2 = controls.target; if (!o.userData.keepPos && o.position.lengthSq() === 0) { o.position.set(t2.x, o.isLight ? Math.max(t2.y, 0) + 3 : Math.max(0.5, 0), t2.z); if (o.isMesh && o.userData.geo && o.userData.geo.prim === 'plane') o.position.y = 0; } if (o.isLight && !o.isPointLight) o.lookAt(t2); ST.select(o); ST.commit('Add ' + t); }
+        if (o.userData && o.userData.st) { const t2 = controls.target; if (!o.userData.keepPos && o.position.lengthSq() === 0) { o.position.set(t2.x, o.isLight ? Math.max(t2.y, 0) + 3 : (o.isMesh ? 0.5 : 0), t2.z); if (o.isMesh && o.userData.geo && o.userData.geo.prim === 'plane') o.position.y = 0; } if (o.isLight && !o.isPointLight) o.lookAt(t2); ST.select(o); ST.commit('Add ' + t); }
       } })));
       box.append(g);
     });

@@ -466,8 +466,8 @@ ST.exportGLB = async function (onlySel) {
   try {
     if (ST.mode !== 'object') ST.setMode('object');
     ST.setHelpersVisible(false);
-    const clips = ST.emit('exportClips') || [];
     const target = onlySel && ST.sel ? ST.sel : ST.root;
+    const clips = ST.emit('exportClips', target) || [];
     const res = await new Promise((ok, no) => new GLTFExporter().parse(target, ok, no, { binary: true, onlyVisible: true, animations: clips, maxTextureSize: 4096 }));
     ST.download(new Blob([res], { type: 'model/gltf-binary' }), (onlySel && ST.sel ? ST.sel.userData.st.name : ST.$('pname').value || 'studio').replace(/[^\w\- ]+/g, '') + '.glb');
     ST.toast('GLB exported' + (clips.length ? ' with ' + clips.length + ' animation(s)' : ''));
