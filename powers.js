@@ -113,34 +113,40 @@
   }
   function kind(a) { return JUMPS[a] ? "jump" : FLY[a] ? "fly" : ALL.indexOf(a) >= 0 ? "power" : null; }
 
-  /* script keywords (English + Telugu / Tenglish): first match wins */
+  /* script keywords (English + Telugu / Tenglish), v63: matched ONLY against written stage directions
+     ("(Ravi jumps)", "Ravi: (jumps) Hi", "*jumps*"), never against dialogue. Whole words / verb forms only,
+     so "enduku" no longer reads as "duku", "grabs" is not a stretch power, "akasam"/"sky" alone is not flying
+     and "saagu" (go on) is not a stretch. Telugu script: verb stems at the start of a word. First match wins. */
+  var TB = "(?:^|[\\s.,!?;:()\\[\\]\"'\u2018\u2019\u201c\u201d-])"; // Telugu "word start" (JS \b is ASCII only)
+  function T(src) { return new RegExp(TB + src); }
   var KW = [
-    ["Sky jump", /sky ?jump|aakasam(lo)?ki? (egiri|duki)|ఆకాశంలోకి ఎగిరి/i],
-    ["Super jump", /super ?jump|high ?jump|pedda (jump|egiri)|ఎత్తుకు దూకు/i],
-    ["Long jump", /long ?jump|dooram ?duk/i],
-    ["Double jump", /double ?jump|rendu ?sarlu ?(egiri|duki)/i],
-    ["Bouncy jumps", /bouncy|ganthul|gantulu|గెంతు/i],
-    ["Jump onto", /jump (onto|on top|on the)|meedaki (duk|egir)/i],
-    ["Take off", /take ?off|egiripo|ఎగిరిపో/i],
-    ["Land", /\bland(s|ed|ing)?\b|kinda ?digu|దిగు/i],
-    ["Hover", /hover|gaal(i)?lo ?(aagu|undu|tel)/i],
-    ["Fly punch", /fly(ing)? ?punch/i],
-    ["Fly", /\bfl(y|ies|ying)\b|egaru|egur|egir(i)?pot|aakasam|akasam|\bsky\b|ఎగురు|ఆకాశం/i],
-    ["Jump", /\bjump|egiri|egir|duku|dooku|dookudu|దూకు|ఎగిరి/i],
-    ["Eyes pop out", /eyes? pop|kallu ?bayataki|కళ్ళు బయటకి/i],
-    ["Jaw drop", /jaw ?drop|noru ?teri|నోరు తెరి/i],
-    ["Stretch punch", /stretch(y)? ?punch|long ?punch|chey(yi)? ?saagu|చెయ్యి సాగు/i],
-    ["Stretch arms grab", /stretch(ed)? arms?|arms? (long|saagu)|grab/i],
-    ["Stretch legs tall", /stretch(ed)? legs?|tall legs|kaallu ?saagu|కాళ్ళు సాగు/i],
-    ["Neck stretch", /neck ?stretch|meda ?saagu|మెడ సాగు/i],
-    ["Big head", /big ?head|pedda ?(tala|thala)|పెద్ద తల/i],
-    ["Squash & stretch face", /stretch(y)? face|pull(s|ed)? cheeks|mokham ?saagu|ముఖం సాగు/i],
-    ["Inflate body", /inflate|balloon|ubbu|ఉబ్బు/i],
-    ["Rubber snap", /rubber|snap back/i],
-    ["Bounce", /\bbounce|bouncing/i],
-    ["Stretch body", /\bstretch|saagu|saagadam|సాగు|elastic/i]
+    ["Sky jump", /\bsky ?jumps?\b|\ba+kasam ?lo ?ki? (egiri|eg[iu]r|doo?k|duk)/i, T("ఆకాశంలోకి (ఎగిరి|ఎగుర|దూక)")],
+    ["Super jump", /\bsuper ?jumps?\b|\bhigh ?jumps?\b|\bpedda (jump|egiri ?doo?k)/i, T("ఎత్తుకు దూక")],
+    ["Long jump", /\blong ?jumps?\b|\bdooram(ga)? ?(doo?k|duk)/i],
+    ["Double jump", /\bdouble ?jumps?\b|\brendu ?sarlu ?(egir|doo?k|duk)/i],
+    ["Bouncy jumps", /\bbouncy ?jumps?\b|\bganth?ul(u|esta|utu)|\bgent(hu|u)(tu|tadu|tundi|tunnadu)\b/i, T("గెంతు")],
+    ["Jump onto", /\bjump(s|ed|ing)? (onto|on top|on to|up on)\b|\bmeedaki (doo?k|duk|egir)/i],
+    ["Take off", /\btakes? ?off\b|\btook ?off\b|\begiri ?po(y|t|ya)/i, T("ఎగిరిపో")],
+    ["Land", /\bland(s|ed|ing)?\b(?! ?(mark|line|scape|lord|lady))|\bkinda(ki)? ?dig(u|ut|adu|indi)/i, T("కిందకి దిగ")],
+    ["Hover", /\bhover(s|ed|ing)?\b|\bgaal(i)?lo ?(aag|undi|undu|tel)/i, T("గాలిలో (ఆగ|తేల)")],
+    ["Fly punch", /\bfl(y|ying)[ -]?punch(es)?\b/i],
+    ["Fly", /\b(fly|flies|flying|flew)\b|\begur(u|ut|ta|tadu|tundi|uthu|utunnadu|ipotadu)|\begiripo(tunnadu|yadu)/i, T("ఎగుర")],
+    ["Jump", /\bjump(s|ed|ing)?\b|\begir(i|a|adu|aadu|indi|utadu|utundi)\b|\bdoo?k(u|adu|aadu|indi|utadu|utundi|i|udu)\b/i, T("(దూక|ఎగిరి)")],
+    ["Eyes pop out", /\beyes? pop(s|ped|ping)?( out)?\b|\bkallu ?bayataki/i, T("కళ్ళు బయటకి")],
+    ["Jaw drop", /\bjaw ?drops?\b|\bjaw dropped\b|\bnoru ?teri(chi|chadu|chindi)?\b/i, T("నోరు తెరి")],
+    ["Stretch punch", /\bstretch(y|es|ed|ing)? ?punch(es)?\b|\blong ?punch(es)?\b|\bchey(yi)? ?saag(i|adi|utundi|ipotundi)\b/i, T("చెయ్యి సాగ")],
+    ["Stretch arms grab", /\bstretch(es|ed|ing)? (his |her |their |its |both )?arms?\b|\barms? (stretch|saag)/i, T("చేతులు సాగ")],
+    ["Stretch legs tall", /\bstretch(es|ed|ing)? (his |her |their |its )?legs?\b|\btall legs\b|\bkaallu ?saag/i, T("కాళ్ళు సాగ")],
+    ["Neck stretch", /\bneck ?stretch(es)?\b|\bstretch(es|ed|ing)? (his |her |their )?neck\b|\bmeda ?saag/i, T("మెడ సాగ")],
+    ["Big head", /\bbig ?head\b|\bhead (grows|gets big|swells)\b|\b(tala|thala) ?pedda(di|ga)? ?(ayy|avut)/i],
+    ["Squash & stretch face", /\bstretch(y|es|ed|ing)? (his |her |their )?face\b|\bpull(s|ed)? (his |her |their )?cheeks\b|\bmokham ?saag/i, T("ముఖం సాగ")],
+    ["Inflate body", /\binflat(e|es|ed|ing)\b|\bballoons? up\b|\bpuffs? up like a balloon\b|\bubb(u|i)(tadu|tundi|tunnadu|poyadu|pothadu)\b/i, T("ఉబ్బిపో")],
+    ["Rubber snap", /\brubber ?(band )?snap\b|\bsnaps? back\b/i],
+    ["Bounce", /\bbounc(e|es|ed|ing)\b/i],
+    ["Stretch body", /\bstretch(es|ed|ing)? (his |her |their |its )?(whole )?body\b|\bbody ?stretch(es)?\b|\belastic body\b|\bshar(ee|i)ram ?saag/i, T("శరీరం సాగ")]
   ];
-  function guess(text) { for (var i = 0; i < KW.length; i++) if (KW[i][1].test(text)) return KW[i][0]; return ""; }
+  function hit(k, text) { return k[1].test(text) || (k[2] ? k[2].test(text) : false); }
+  function guess(text) { text = String(text || ""); for (var i = 0; i < KW.length; i++) if (hit(KW[i], text)) return KW[i][0]; return ""; }
   // the 2D figure has no bones to stretch: jumps and flying lift it, other powers keep a standing pose
   function base2d(a) { var k = kind(a); return k === "fly" ? "Fly" : k ? "Idle" : null; }
   // 2D: lift in metres for the step (also used by 3D for the jump arc)

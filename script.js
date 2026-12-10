@@ -31,10 +31,37 @@
   var ACTS = [["", "Talk"], ["Hi", "Hi"], ["Wave", "Wave"], ["Point", "Point"], ["Think", "Think"], ["Nod", "Nod (yes)"], ["Shake head", "Shake head (no)"], ["Laugh", "Laugh"], ["Cry", "Cry"], ["Angry stomp", "Angry"],
     ["Surprised", "Surprised"], ["Scared", "Scared"], ["Shy", "Shy"], ["Clap", "Clap"], ["Celebrate", "Celebrate"], ["Phone call", "Phone call"], ["Walk", "Walk"], ["Dance", "Dance"], ["Sit", "Sit"]];
   if (window.MMPOW) window.MMPOW.GROUPS.forEach(function (g) { var ic = g[0] === "Jumps" ? "🦘 " : g[0] === "Sky powers" ? "🦸 " : "⚡ "; g[1].forEach(function (a) { ACTS.push([a, ic + a]); }); });
-  var ACT_KW = [["Phone call", /phone|call|హలో.*ఫోన్|ఫోన్/i], ["Laugh", /ha ?ha|haha|lol|navv|నవ్వు|హహ/i], ["Cry", /cry|sad|edupu|edust|ఏడు|బాధ|sorry/i], ["Angry stomp", /angry|kopam|కోపం|shut up|enduku late|stupid|idiot/i],
-    ["Scared", /scared|bhayam|భయం|help|kapadandi|కాపాడ/i], ["Surprised", /wow|arey|are\b|oh my|what!|enti!|nijama|నిజమా|అరె/i], ["Celebrate", /yay|super|hurray|won|gelich|గెలి|congrats/i],
-    ["Dance", /dance|dans|డాన్స్/i], ["Clap", /clap|chappatlu|చప్పట్లు/i], ["Hi", /^\s*(hi|hello|hey|namaste|namaskaram|నమస్తే|హాయ్|హలో)\b/i], ["Wave", /bye|vellosta|velta|వెళ్తా|టాటా|tata\b/i],
-    ["Shake head", /^\s*(no|ledu|kaadu|vaddu|లేదు|కాదు|వద్దు)\b/i], ["Nod", /^\s*(yes|avunu|ok|sare|సరే|అవును)\b/i], ["Think", /hmm|alochana|ఆలోచ|maybe|emo/i], ["Point", /look|chudu|choodu|అక్కడ|అదిగో|there/i], ["Walk", /walk|nadu|నడు/i]];
+  /* v63: body actions are read ONLY from written stage directions (action lines, "(…)" / "[…]" / "*…*" inside a line, or
+     "Name (doing): …"), never from what a character says. Verb forms / whole words only (no "are", "call" in "recall", "there"). */
+  var TB = "(?:^|[\\s.,!?;:()\\[\\]\"'-])";
+  function TE(src) { return new RegExp(TB + src); }
+  var ACT_KW = [
+    ["Phone call", /\b(on the phone|phones?|calls?|calling|called|dials?|dialing)\b|\bphone ?(chest|chesta|chestunnadu|matlad)/i, TE("ఫోన్")],
+    ["Laugh", /\blaugh(s|ed|ing)?\b|\bgiggl|\bchuckl|\bnavv(u|utu|utadu|utundi|utunnadu|indi|adu)\b/i, TE("నవ్వ")],
+    ["Cry", /\bcr(y|ies|ied|ying)\b|\bsob(s|bing)?\b|\bweep|\bedu(stu|stadu|stundi|stunnadu|pu|chadu|chindi)\b|\bedch/i, TE("(ఏడుస్త|ఏడ్చ|ఏడుపు)")],
+    ["Angry stomp", /\bangr(y|ily)\b|\bstomp(s|ed|ing)?\b|\bfurious\b|\bkopa?(m|anga|ngaa?)\b/i, TE("కోప")],
+    ["Scared", /\bscared\b|\bfrighten|\bafraid\b|\bterrified\b|\btrembl|\bbhay(am|apad|apadu|apaduthu)/i, TE("భయ")],
+    ["Surprised", /\bsurprised?\b|\bshock(ed)?\b|\bgasp(s|ed)?\b|\bstartled\b|\bashcharya/i, TE("ఆశ్చర్య")],
+    ["Shy", /\bshy(ly)?\b|\bblush(es|ed|ing)?\b|\bsigg(u|uga|upadu)/i, TE("సిగ్గ")],
+    ["Celebrate", /\bcelebrat(e|es|ed|ing)\b|\bcheer(s|ed|ing)?\b|\bpump(s|ed)? (his |her )?fist/i],
+    ["Dance", /\bdanc(e|es|ed|ing)\b|\bdans\b|\bstep(s)? vest|\bnaatyam/i, TE("(డాన్స్|నాట్య)")],
+    ["Clap", /\bclap(s|ped|ping)?\b|\bchappatl/i, TE("చప్పట్ల")],
+    ["Hi", /\b(says hi|say hi|greets?|greeted|greeting|namaskar(am|istadu|inchadu)?|namaste)\b/i, TE("నమస్క")],
+    ["Wave", /\bwav(e|es|ed|ing)\b|\bwaves? (bye|goodbye)\b|\btata cheppu|\bchey(yi)? ?oop/i, TE("చేయి ఊప")],
+    ["Shake head", /\bshak(e|es|ing) (his |her |their )?head\b|\bshook (his |her |their )?head\b|\btala ?add?am/i],
+    ["Nod", /\bnod(s|ded|ding)?\b|\btala ?oop/i, TE("తల ఊప")],
+    ["Think", /\bthink(s|ing)?\b|\bthought(fully)?\b|\bponder|\balochi(s|st|nch)/i, TE("ఆలోచి")],
+    ["Point", /\bpoint(s|ed|ing)?\b|\bvelu ?chup/i, TE("వేలు చూప")],
+    ["Sit", /\bsit(s|ting)?( down)?\b|\bsat( down)?\b|\bk(oo|u)rchun/i, TE("కూర్చు")],
+    ["Walk", /\bwalk(s|ed|ing)?\b|\bnadu(stu|stadu|stundi|stunnadu)\b|\bnadich/i, TE("(నడుస్త|నడిచ)")]
+  ];
+  function kwHit(k, t) { return k[1].test(t) || (k[2] ? k[2].test(t) : false); }
+  // pull the written stage directions out of a dialogue line: "(jumps)", "[jumps]", "*jumps*"; the rest is what is said
+  function splitDir(text) {
+    var dir = [];
+    var said = String(text || "").replace(/\(([^()]*)\)|\[([^\[\]]*)\]|\*([^*]+)\*/g, function (m, a, b, c) { var x = (a || b || c || "").trim(); if (x) dir.push(x); return " "; }).replace(/\s+/g, " ").trim();
+    return { said: said, dir: dir.join("; ") };
+  }
   var SHOTS = [["wide", "Wide"], ["full", "Full"], ["mid", "Mid"], ["close", "Close-up"], ["xclose", "Extreme close"]];
   var CLOTHES = [["casual", "Casual"], ["shirt", "Formal shirt"], ["kurta", "Kurta"], ["saree", "Saree"], ["dress", "Dress"], ["military", "Military 🔒"], ["police", "Police 🔒"], ["doctor", "Doctor 🔒"], ["chef", "Chef 🔒"], ["suit", "Suit 🔒"]];
   var OF2D = { military: ["#5b6b35", "#5b6b35"], police: ["#c2a46e", "#c2a46e"], doctor: ["#f5f7f8", "#5c8fc7"], chef: ["#fafafa", "#222222"], suit: ["#1f2937", "#1f2937"] };
@@ -80,7 +107,8 @@
     if (/super|happy|great|yay|thank|congrat|bagundi|hi\b|hello/.test(t)) return "Happy";
     return "Normal";
   }
-  function guessAct(text) { var pw = window.MMPOW && window.MMPOW.guess(text); if (pw) return pw; for (var i = 0; i < ACT_KW.length; i++) if (ACT_KW[i][1].test(text)) return ACT_KW[i][0]; return ""; }
+  // only ever called with stage-direction text (never with dialogue)
+  function guessAct(text) { text = String(text || ""); if (!text.trim()) return ""; var pw = window.MMPOW && window.MMPOW.guess(text); if (pw) return pw; for (var i = 0; i < ACT_KW.length; i++) if (kwHit(ACT_KW[i], text)) return ACT_KW[i][0]; return ""; }
   function guessShot(text, i, n) {
     if (/cry|angry|kopam|scared|bhayam|ఏడు|కోపం|భయం|love|prema|ప్రేమ|shock/i.test(text)) return "close";
     if (i === 0) return "full";
@@ -91,16 +119,18 @@
   function first(kws, txt, def) { for (var i = 0; i < kws.length; i++) if (kws[i][1].test(txt)) return kws[i][0]; return def; }
 
   /* ---------- state ---------- */
-  var ST = { text: "", cast: [], scenes: [], mode3d: true, style: "box", voice: true, lang: "en" };
+  var ST = { text: "", cast: [], scenes: [], mode3d: true, style: "box", voice: true, lang: "en", av: 63 };
   var EMOS = ["Normal", "Happy", "Sad", "Angry", "Surprised", "Crying", "Laughing", "Scared", "Shy"];
   var IAUD = new Map(); // script line -> recorded / uploaded voice (this session)
   try { var sv = JSON.parse(localStorage.getItem("mm-script") || "null"); if (sv && typeof sv === "object") ST = Object.assign(ST, sv); } catch (e) {}
   function save() { try { localStorage.setItem("mm-script", JSON.stringify(ST)); } catch (e) {} }
+  // v63: storyboards saved by older versions guessed actions from dialogue words; read them again from stage directions only
+  if (ST.av !== 63) { (ST.scenes || []).forEach(function (s) { (s.items || []).forEach(function (it) { if (it.actU) return; if (it.kind === "line") it.act = guessAct(it.dir || ""); else if (it.kind === "action") it.act = guessAct(it.text); }); }); ST.av = 63; save(); }
   // v61: the content language is saved per project (HSlang); the Script tab's selector is the same setting
   function lg0() { return (window.HSlang && window.HSlang.get()) || ST.lang || "en"; }
   function castOf(name) { var k = name.toLowerCase(); for (var i = 0; i < ST.cast.length; i++) if (ST.cast[i].name.toLowerCase() === k) return ST.cast[i]; return null; }
 
-  var SAMPLE = "SCENE 1: Park, morning\nRavi: Hi Sita! How are you?\nSita: I am good, Ravi. How are you?\nRavi: Super! Come to my birthday party tomorrow.\nSita: Wow! I will surely come!\n(Ravi waves)\n\nSCENE 2: Office, night\nBoss: Ravi! Why so late?\nRavi: Sorry sir, there was heavy traffic.\nBoss: Hmm... come on time tomorrow.\n\nSCENE 3: Road, evening\nSoldier: Everyone, stay alert!\nRavi: Ok sir, thank you!";
+  var SAMPLE = "SCENE 1: Park, morning\nRavi: Hi Sita! How are you?\nSita: I am good, Ravi. How are you?\nRavi: Super! Come to my birthday party tomorrow.\nSita: Wow! I will surely come!\n(Ravi waves)\nRavi: (jumps) Yay! Enduku late cheyyakandi!\n\nSCENE 2: Office, night\nBoss: Ravi! Why so late?\nRavi: Sorry sir, there was heavy traffic.\nBoss: Hmm... come on time tomorrow.\n\nSCENE 3: Road, evening\nSoldier: Everyone, stay alert!\nRavi: Ok sir, thank you!";
 
   /* ---------- parse ---------- */
   function parse(text) {
@@ -125,8 +155,10 @@
       if (a) { sc.items.push({ kind: "action", text: a[1].trim() }); sc.note += " " + a[1]; return; }
       var d = L.match(/^([^:：]{1,28}?)\s*[:：]\s*(.+)$/);
       if (d && !/^https?$/i.test(d[1])) {
-        var nm = d[1].trim().replace(/\s+/g, " "); nm = nm.charAt(0).toUpperCase() + nm.slice(1);
-        addCast(nm); sc.items.push({ kind: "line", who: nm, text: d[2].trim() }); sc.note += " " + d[2]; return;
+        var nmS = splitDir(d[1]), sp = splitDir(d[2]), dirs = [nmS.dir, sp.dir].filter(Boolean).join("; ");
+        var nm = nmS.said.replace(/\s+/g, " "); if (!nm) nm = d[1].trim(); nm = nm.charAt(0).toUpperCase() + nm.slice(1);
+        var ln0 = { kind: "line", who: nm, text: sp.said || d[2].trim() }; if (dirs) ln0.dir = dirs;
+        addCast(nm); sc.items.push(ln0); sc.note += " " + d[2]; return;
       }
       sc.items.push({ kind: "action", text: L }); sc.note += " " + L;
     });
@@ -138,9 +170,9 @@
       s.looks = [{ place: place, sky: sky }, { place: place, sky: nxt[sky] }, { place: ALT[place] || "home", sky: sky }];
       s.pick = 0; s.place = place; s.sky = sky;
       var who = []; s.items.forEach(function (it) { if (it.kind === "line" && who.indexOf(it.who) < 0) who.push(it.who); });
-      s.items.forEach(function (it) { if (it.kind === "action") { cast.forEach(function (c) { if (it.text.toLowerCase().indexOf(c.name.toLowerCase()) >= 0) { it.who = c.name; if (who.indexOf(c.name) < 0) who.push(c.name); } }); it.act = guessAct(it.text) || "Wave"; } });
+      s.items.forEach(function (it) { if (it.kind === "action") { cast.forEach(function (c) { if (it.text.toLowerCase().indexOf(c.name.toLowerCase()) >= 0) { it.who = c.name; if (who.indexOf(c.name) < 0) who.push(c.name); } }); it.act = guessAct(it.text); } });
       s.who = who; s.wear = {}; who.forEach(function (n) { var c = addCast(n); s.wear[n] = c.clothes; });
-      var li = 0; s.items.forEach(function (it) { if (it.kind === "line") { it.act = guessAct(it.text); it.emo = guessEmo(it.text); it.shot = guessShot(it.text, li, s.items.length); li++; } });
+      var li = 0; s.items.forEach(function (it) { if (it.kind === "line") { it.act = guessAct(it.dir || ""); it.emo = guessEmo(it.text); it.shot = guessShot(it.text, li, s.items.length); li++; } });
       var keys = (window.HSobjDefs || {}), sug = [];
       PROP_KW.forEach(function (p) { if (p[1].test(s.note) && keys[p[0]] && sug.indexOf(p[0]) < 0) sug.push(p[0]); });
       var kw = sug.length;
@@ -229,7 +261,7 @@
             return '<li class="x-sccardl"><div class="x-scgrid">' +
               '<label class="x-lab x-sccell">Character<select data-iwho="' + k + '">' + ST.cast.map(function (c) { return '<option' + (c.name === it.who ? " selected" : "") + ">" + esc(c.name) + "</option>"; }).join("") + "</select></label>" +
               '<label class="x-lab x-sccell">Expression<select data-iem="' + k + '">' + EMOS.map(function (e) { return "<option" + (e === (it.emo || "Normal") ? " selected" : "") + ">" + e + "</option>"; }).join("") + "</select></label>" +
-              '<label class="x-lab x-sccell x-scwide">Dialogue<textarea data-itx="' + k + '" rows="2">' + esc(it.text) + "</textarea></label>" +
+              '<label class="x-lab x-sccell x-scwide">Dialogue<textarea data-itx="' + k + '" rows="2">' + esc(it.text) + "</textarea></label>" + (it.dir ? '<p class="x-pill x-scwide" style="margin:0">Stage direction: (' + esc(it.dir) + ")</p>" : "") +
               '<label class="x-lab x-sccell">Shot<select data-ish="' + k + '">' + opts(SHOTS, it.shot) + "</select></label>" +
               '<label class="x-lab x-sccell">Action<select data-iac="' + k + '">' + opts(ACTS, it.act) + "</select></label></div>" +
               '<div class="x-row" style="flex-wrap:wrap;margin-top:6px;gap:6px"><p class="x-pill">Voice: ' + (au ? "your voice ✓" : ST.voice !== false ? "AI" : "none") + "</p>" +
@@ -241,7 +273,7 @@
               '<label class="x-slider"><span>Volume</span><input type="range" data-ivol="' + k + '" min="0" max="2" step="0.05" value="' + (it.vol == null ? 1 : +it.vol) + '" /><output>' + Math.round((it.vol == null ? 1 : +it.vol) * 100) + "%</output></label>" +
               '<button class="x-btn x-btn--small" type="button" data-idel="' + k + '" aria-label="Delete line">🗑</button></div>' + (window.MMbody ? window.MMbody.lineCtl(it, k) : "") + "</li>";
           }
-          return '<li><div class="x-scline x-scact">' + who + "(" + esc(it.text) + ")</div>" + (it.who ? '<div class="x-row" style="margin-top:4px"><label class="x-lab">Action <select data-iac="' + si + "," + ii + '">' + opts(ACTS.slice(1), it.act) + "</select></label></div>" : "") + "</li>";
+          return '<li><div class="x-scline x-scact">' + who + "(" + esc(it.text) + ")</div>" + (it.who ? '<div class="x-row" style="margin-top:4px"><label class="x-lab">Action <select data-iac="' + si + "," + ii + '">' + opts([["", "No action"]].concat(ACTS.slice(1)), it.act || "") + "</select></label></div>" : "") + "</li>";
         }).join("") + '</ol><button class="x-btn x-btn--small" type="button" data-iadd="' + si + '">＋ Add line</button></div>';
       });
       h += '<div class="x-row"><button class="x-btn x-btn--go" type="button" id="scbuild">▶ Build animation</button></div>';
@@ -304,7 +336,7 @@
     if (d.ssk != null) { var s1 = sc(d.ssk); s1.sky = t.value; s1.looks[0] = { place: s1.place, sky: s1.sky }; save(); view(); return; }
     if (d.swr != null) { var q = d.swr.split("|"); sc(q[0]).wear[q[1]] = t.value; save(); view(); return; }
     if (d.ish != null) { item(d.ish).shot = t.value; save(); return; }
-    if (d.iac != null) { item(d.iac).act = t.value; save(); return; }
+    if (d.iac != null) { var ia = item(d.iac); ia.act = t.value; ia.actU = 1; save(); return; }
     if (d.iem != null) { item(d.iem).emo = t.value; save(); return; }
     if (d.iwho != null) { var q2 = d.iwho.split(","); item(d.iwho).who = t.value; whoSync(sc(q2[0])); save(); view(); return; }
     if (d.itx != null) { item(d.itx).text = t.value; save(); return; }
@@ -327,7 +359,8 @@
         if (!m && o.items[j] && o.items[j].kind === "line" && used.indexOf(o.items[j]) < 0 && o.items[j].who === it.who) m = o.items[j];
         if (!m) return; used.push(m);
         ["lid", "vol", "mute", "mod", "body"].forEach(function (k) { if (m[k] != null) it[k] = m[k]; });
-        if (m.text === it.text) ["act", "emo", "shot"].forEach(function (k) { if (m[k] != null) it[k] = m[k]; });
+        if (m.text === it.text && m.actU) { it.act = m.act; it.actU = 1; }
+        if (m.text === it.text) ["emo", "shot"].forEach(function (k) { if (m[k] != null) it[k] = m[k]; });
         var au = IAUD.get(m); if (au && m.text === it.text) IAUD.set(it, au);
       });
     });
@@ -502,9 +535,10 @@
           if (it.shot && it.shot !== "wide") c.shots.push({ from: +cur.toFixed(2), to: +(cur + d).toFixed(2), k: it.shot });
         }
         cur += Math.max(d, it.act ? actDur(it.act, 0) : 0) + 0.35;
-      } else if (it.who && map[it.who]) {
-        var ad = actDur(it.act || "Wave", 2);
-        map[it.who].acts.push({ act: it.act || "Wave", dir: "lr", from: +cur.toFixed(2), to: +(cur + ad).toFixed(2) }); cur += ad;
+      } else if (it.who && map[it.who] && it.act) {
+        // v63: a stage direction plays only the action it actually writes (no default wave)
+        var ad = actDur(it.act, 2);
+        map[it.who].acts.push({ act: it.act, dir: "lr", from: +cur.toFixed(2), to: +(cur + ad).toFixed(2) }); cur += ad;
       }
     });
     var len = Math.max(3, cur + 0.8), T = t0 + len; out.len = len;

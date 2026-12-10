@@ -414,6 +414,7 @@
   css.textContent = [
     ".mm-pro-panel{display:none;flex-direction:column;gap:8px;background:#1c1c1e;border-radius:14px;padding:10px;}",
     "body.mm-pro .mm-pro-panel{display:flex;}",
+    ".mm-st .mm-pro-panel{display:flex;}",
     ".mm-pro-tabs{display:flex;gap:4px;flex-wrap:wrap}",
     ".mm-pro-tabs button{flex:1 1 auto;min-width:56px;border:0;border-radius:10px;padding:7px 8px;background:#2c2c2e;color:#fff;font-size:13px;font-weight:600;cursor:pointer}",
     ".mm-pro-tabs button[aria-selected=true]{background:#fff;color:#000}",
@@ -487,7 +488,8 @@
   var tlHome = null;
 
   var proOn = false;
-  try { proOn = localStorage.getItem("mm-pro") === "1"; } catch (e) {}
+  // v63: Pro is a separate studio now, so the editor always starts in its normal layout
+  try { localStorage.removeItem("mm-pro"); } catch (e) {}
   // landscape Pro layout: the title bar and home strip move to the top of the tool column so the preview gets the height
   var homes = [];
   function moveTop(want) {
@@ -500,7 +502,7 @@
   }
   function placeTimeline() {
     var tl = $("tlbox"); if (!tl) return;
-    var want = proOn && document.body.classList.contains("x-land");
+    var want = proOn && document.body.classList.contains("mm-pro") && document.body.classList.contains("x-land");
     moveTop(want);
     if (want && tl.parentNode !== bot) { if (!tlHome) { tlHome = document.createComment("tlbox"); tl.parentNode.insertBefore(tlHome, tl); } bot.appendChild(tl); after(); }
     else if (!want && tlHome && tl.parentNode === bot) { tlHome.parentNode.insertBefore(tl, tlHome); after(); }
@@ -509,13 +511,14 @@
   function setPro(v) {
     proOn = !!v; document.body.classList.toggle("mm-pro", proOn);
     pbtn.setAttribute("aria-pressed", proOn ? "true" : "false");
-    try { localStorage.setItem("mm-pro", proOn ? "1" : "0"); } catch (e) {}
     placeTimeline(); after(); refresh(true);
   }
+  // v63: the Pro button opens the full-screen Pro studio (studio.js); the tools stay live only while it is open
   pbtn.addEventListener("click", function () {
-    setPro(!proOn); toast(proOn ? "Pro mode on" + (document.body.classList.contains("x-land") ? "" : " · turn the phone sideways (or tap Landscape) for the Pro layout") : "Pro mode off");
-    if (proOn && right) right.scrollTop = 0;
+    if (window.MMSTUDIO) { window.MMSTUDIO.open(); return; }
+    setPro(!proOn);
   });
+  function studioOn(v) { proOn = !!v; pbtn.setAttribute("aria-pressed", proOn ? "true" : "false"); layKey = ""; chKey = ""; refresh(true); }
   new MutationObserver(function () { placeTimeline(); }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
 
   // tabs
@@ -693,7 +696,7 @@
   function buildLayer() {
     var L = layer(), box = $("mmplay"), ob = L && L.kind === "obj" && isPro(L.ref) ? L.ref : null;
     var k = ob ? ob.type + "|" + (window.objs.indexOf(ob)) : L ? "other" : "none"; if (k === layKey) return; layKey = k;
-    if (!ob) { box.innerHTML = '<p class="mm-pro-note">' + (L ? "This layer has no Pro settings. Use the Keys tab to animate it." : "Select a Pro layer (light, particles or effect) on the timeline.") + "</p>"; return; }
+    if (!ob) { box.innerHTML = '<p class="mm-pro-note">' + (L ? "This layer has no Pro settings. Use the Keys tab to animate it." : "Pick a light, particle or effect layer in \"Work on\".") + "</p>"; return; }
     var p = pa(ob), rows = [];
     function rg(key, nm, min, max, st) { rows.push('<label class="mm-pro-ch"><b>' + nm + '</b><input type="range" data-pa="' + key + '" min="' + min + '" max="' + max + '" step="' + st + '" value="' + p[key] + '" aria-label="' + nm + '" /><em data-pv="' + key + '">' + (+p[key]).toFixed(2) + "</em><i></i></label>"); }
     var isP = PARTS.indexOf(ob.type) >= 0;
@@ -764,5 +767,10 @@
     var h = H(), t = h ? h.S.time : 0;
     if (t !== lastT || (layer() && layer().ref) !== lastSel) { lastT = t; refresh(false); }
   }, 250);
-  setPro(proOn);
+  proOn = false; document.body.classList.remove("mm-pro");
+  window.MMPRO = {
+    panel: panel, on: studioOn, refresh: function () { layKey = ""; chKey = ""; refresh(true); }, showTab: showTab, tab: function () { return tab; },
+    setWho: function (v) { $("mmpwho").value = v === "cam" ? "cam" : "layer"; chKey = ""; layKey = ""; refresh(true); },
+    names: NAMES, isPro: isPro, allTimes: allTimes, target: function () { return target(); }
+  };
 })();

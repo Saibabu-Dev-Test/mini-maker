@@ -267,7 +267,7 @@ body.mm-rdy-open { overflow: hidden; }
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v61</p>
+        <p class="x-note" id="appver">Mini Maker v63</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -4033,6 +4033,14 @@ fade out last 3 seconds
         window.HSonClip = function (c) {
           if (onClip) onClip(c);
           setTimeout(function () { if (!timer && H()) take(); }, 0);
+        };
+        // v63: the Pro studio opens a session: Done keeps its edits as ONE undo step, ← puts everything back
+        window.HSundo = {
+          snapshot: snapshot, ser: ser,
+          flush: function () { if (timer) { clearTimeout(timer); check(); } },
+          size: function () { return undo.length; },
+          commit: function (n) { if (timer) { clearTimeout(timer); check(); } if (undo.length > n + 1) undo.splice(n + 1); redo.length = 0; sync(); },
+          cancel: function (n, snap) { if (timer) { clearTimeout(timer); timer = 0; } restore(snap); undo.length = Math.min(undo.length, n); redo.length = 0; take(); sync(); }
         };
         window.HSundoReset = function () { if (timer) { clearTimeout(timer); timer = 0; } undo.length = 0; redo.length = 0; take(); sync(); };
         function init() { if (H()) { take(); sync(); } else setTimeout(init, 200); }
@@ -9032,5 +9040,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
 <script src="tts.js"></script>
 <script src="script.js"></script>
 <script src="hero.js"></script>
-<script src="pro.js"></script></body>
+<script src="pro.js"></script>
+<script src="studio.js"></script>
+<script src="clipopts.js"></script></body>
 </html>
