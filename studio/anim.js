@@ -64,6 +64,7 @@ ST.keyTimes = keyTimes;
 const evalHooks = [];
 ST.onEval = f => evalHooks.push(f);
 function evaluate(t) {
+  if (ST.sceneTime) t = ST.sceneTime(t); // v73 slow-motion time ramps
   const objs = ST.objects();
   objs.forEach(o => { const x = o.userData.st.x; if (x && x.strips && x.strips.length) playStrips(o, x.strips, t); }); // actions first, keys can override bones
   for (const id in ST.anim.k) {
@@ -302,6 +303,7 @@ function updateBar() {
   const o = ST.sel;
   if (o) { const st = o.userData.st.x && o.userData.st.x.strips; if (st) st.forEach(s => { g.fillStyle = 'rgba(78,161,255,.35)'; g.fillRect(X(s.start), 10, X(s.start + s.len) - X(s.start), h - 20); }); }
   keyTimes(o).forEach(t => { const x = X(t); g.fillStyle = '#ffd24a'; g.beginPath(); g.moveTo(x, 10); g.lineTo(x + 5, h / 2); g.lineTo(x, h - 10); g.lineTo(x - 5, h / 2); g.closePath(); g.fill(); });
+  (ST.ramps || []).forEach(r => { g.fillStyle = 'rgba(176,123,255,.55)'; g.fillRect(X(r.at), 8, Math.max(2, X(r.at + r.len) - X(r.at)), 5); });
   g.fillStyle = '#ff8a3d'; g.fillRect(X(ST.time) - 1, 0, 2, h);
 }
 ST.updateBar = updateBar;

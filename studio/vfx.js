@@ -262,16 +262,285 @@ const PRESETS = {
     particles({ count: 400 * d.density, cycle: 0.9, life: 0.8, speed: 1.8, spread: 0.2, shape: 'disc', shapeSize: [0.45, 0, 0], drag: 1, grav: [0, 1.5, 0], turb: 0.5, turbF: 3, size0: 0.22, size1: 0.02, c0: d.color2, c1: d.color, c2: d.color, hot: 1.5, tex: 'flame', stretch: 0.25 }, s),
     particles({ count: 80 * d.density, cycle: 1.4, life: 1.2, speed: 2.5, spread: 0.3, shape: 'disc', shapeSize: [0.5, 0, 0], drag: 0.6, size0: 0.03, size1: 0.01, c0: '#ffffff', c1: d.color, c2: d.color, hot: 3, tex: 'spark', stretch: 0.2 }, s + 1), light(d.color, lt => d.intensity * 15 * (0.85 + 0.15 * Math.sin(lt * 17)))] }
 };
+
+/* ---------- v73 blockbuster hero FX: hand / chest beams with charge-up, energy disc throw-and-return, sky lightning summon,
+   suit-up armour reveal, jet trails + sonic boom, superhero landing, ground slam, giant energy explosion with heat haze,
+   building destruction, speed dash, portal opening, glowing eyes, impact frames. Same rules as above: every layer is a pure
+   function of the effect's local time; screen-space parts (camera shake, impact frames, flash, heat haze, dash blur) are
+   collected into ST.heroPost each evaluation and drawn by the post chain in look.js, so the final render = the preview. ---------- */
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const ease3 = x => 1 - Math.pow(1 - clamp01(x), 3);
+const smooth = x => { x = clamp01(x); return x * x * (3 - 2 * x); };
+function shifted(layer, dt) { const u = layer.userData.update; layer.userData.update = lt => { layer.visible = true; u(lt - dt); }; return layer; }
+function gated(layer, from, to) { const u = layer.userData.update; layer.userData.update = lt => { layer.visible = true; if (u) u(lt); layer.visible = layer.visible && lt >= from && lt < to; }; return layer; }
+function group(kids, upd) { const g = new THREE.Group(); kids.forEach(k => g.add(k)); g.userData.update = lt => { g.visible = true; kids.forEach(k => { k.visible = true; if (k.userData.update) k.userData.update(lt); }); if (upd) upd(lt, g); }; return g; }
+function vring(o) { const r = ringWave(o); r.position.y = 0; const g = group([r]); g.rotation.x = Math.PI / 2; return g; }
+// screen-space parts collected per evaluation
+const POST = ST.heroPost = { shake: 0, flash: 0, impact: -1, istyle: 'flash', heat: [], dash: [] };
+function postFx(fn) { const o = new THREE.Object3D(); o.userData.update = () => {}; o.userData.post = fn; return o; }
+const shakeFx = (amp, decay, at) => postFx((lt, o, d) => { const x = lt - (at || 0); if (x >= 0 && x < 2.5) POST.shake += amp * (d.shake ?? 1) * Math.exp(-x * decay); });
+const flashFx = (at, soft) => postFx((lt, o, d) => {
+  const x = lt - (at || 0); if (x < 0) return;
+  if (x < 0.5) POST.flash = Math.max(POST.flash, (soft ?? 0.5) * Math.exp(-x * 9));
+  if (d.impact) { const f = Math.floor(x * ST.fps + 1e-3); if (f < (d.frames || 2) && POST.impact < 0) { POST.impact = f; POST.istyle = d.istyle || 'flash'; } }
+});
+const heatFx = (r, k, dur, at) => postFx((lt, o) => { const x = lt - (at || 0); if (x < 0 || x > dur || POST.heat.length >= 4) return; const sc = o.getWorldScale(new THREE.Vector3()); POST.heat.push({ p: o.getWorldPosition(new THREE.Vector3()), r: r * (sc.x + sc.y + sc.z) / 3 * (0.4 + 0.6 * ease3(x / 0.6)), k: k * (1 - x / dur) }); });
+const dashFx = (dur, k) => postFx((lt, o, d) => { if (lt < 0 || lt > dur) return; const q = o.getWorldQuaternion(new THREE.Quaternion()); POST.dash.push({ p: o.getWorldPosition(new THREE.Vector3()), dir: new THREE.Vector3(0, 0, -1).applyQuaternion(q), k: k * d.intensity * Math.min(1, lt / 0.08, (dur - lt) / 0.15) }); });
+
+/* ground crack decal: dark radial cracks + scorch (and optional glowing hot cracks) */
+function crackTex(seed, glow) {
+  return canvasTex('crack' + seed + (glow ? 'g' : ''), 512, (g, s) => {
+    const R = rnd(seed * 77 + 3), c = s / 2;
+    if (!glow) { const r = g.createRadialGradient(c, c, 0, c, c, c * 0.6); r.addColorStop(0, 'rgba(14,11,9,0.9)'); r.addColorStop(0.45, 'rgba(24,19,15,0.5)'); r.addColorStop(1, 'rgba(30,25,20,0)'); g.fillStyle = r; g.fillRect(0, 0, s, s); }
+    g.strokeStyle = glow ? '#ffffff' : 'rgba(6,5,4,1)'; g.lineCap = 'round'; g.lineJoin = 'round';
+    const crack = (x, y, a, len, w, depth) => {
+      let L = 0; g.lineWidth = w; g.beginPath(); g.moveTo(x, y);
+      while (L < len) {
+        const st = 6 + R() * 10; a += (R() - 0.5) * 0.8; x += Math.cos(a) * st; y += Math.sin(a) * st; L += st; g.lineTo(x, y);
+        if (depth < 2 && R() < 0.12) { g.stroke(); crack(x, y, a + (R() - 0.5) * 1.6, (len - L) * 0.6, w * 0.6, depth + 1); g.lineWidth = Math.max(1, w * (1 - L / len * 0.6)); g.beginPath(); g.moveTo(x, y); }
+      }
+      g.stroke();
+    };
+    for (let i = 0; i < 14; i++) crack(c + (R() - 0.5) * 16, c + (R() - 0.5) * 16, i / 14 * Math.PI * 2 + R() * 0.3, c * (0.5 + R() * 0.42), glow ? 4 : 6 + R() * 3, 0);
+    g.lineWidth = 3; g.globalAlpha = 0.6;
+    for (let i = 0; i < 3; i++) { const rr = c * (0.14 + i * 0.12); g.beginPath(); for (let a = 0; a < 6.3; a += 0.2) { const q = rr * (1 + (R() - 0.5) * 0.18); g.lineTo(c + Math.cos(a) * q, c + Math.sin(a) * q); } g.stroke(); }
+    g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in';
+    const m = g.createRadialGradient(c, c, c * 0.55, c, c, c); m.addColorStop(0, 'rgba(0,0,0,1)'); m.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = m; g.fillRect(0, 0, s, s);
+  });
+}
+function crackDecal(o) {
+  const mk = (tex, add) => { const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });
+    const me = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), m); me.raycast = () => {}; me.position.y = 0.012; me.renderOrder = add ? 16 : 14; return me; };
+  const dark = mk(crackTex(o.seed % 7, false), false), hot = o.glow ? mk(crackTex(o.seed % 7, true), true) : null;
+  if (hot) hot.material.color.set(o.glow).multiplyScalar(4);
+  const g = new THREE.Group(); g.add(dark); if (hot) g.add(hot);
+  g.userData.update = lt => { const k = ease3(lt / 0.12), fade = o.dur ? 1 - clamp01((lt - o.dur) / 1.2) : 1; g.visible = lt >= 0 && fade > 0; g.scale.setScalar(Math.max(1e-3, o.r * (0.35 + 0.65 * k))); dark.material.opacity = fade; if (hot) hot.material.opacity = Math.exp(-lt * 1.4) * fade; };
+  return g;
+}
+const dustRing = (d, s, o) => { const p = particles({ count: (o.count || 200) * d.density, burst: 1, burstSpread: 0.04, life: o.life || 1.8, speed: o.speed || 6, radial: 1, shape: 'ring', shapeSize: [0.35, 0, 0], drag: 2.4, grav: [0, 0.35, 0], size0: o.size0 || 0.3, size1: o.size1 || 1.5, c0: o.col || '#9b8f80', c1: o.col || '#a09486', c2: o.col || '#a09486', alpha: 0.5, add: 0, tex: 'puff', origins: n => new Float32Array(n * 3) }, s); p.rotation.x = Math.PI / 2; return p; };
+
+/* chunks: concrete blocks falling and tumbling out of a box volume (deterministic, like debris) */
+function chunks(o) {
+  const n = o.count, mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.7, 0.9), new THREE.MeshStandardMaterial({ color: o.color || '#8a8580', roughness: 0.95, flatShading: true }), n);
+  mesh.castShadow = true; mesh.raycast = () => {}; mesh.frustumCulled = false;
+  const R = rnd(o.seed * 17 + 9), P = [], [W, H, D] = o.vol;
+  for (let i = 0; i < n; i++) { const p0 = new THREE.Vector3((R() - 0.5) * W, R() * H, (R() - 0.5) * D); const out = p0.clone().setY(0).normalize().multiplyScalar(o.speed * (0.3 + R())); P.push({ p0, v: new THREE.Vector3(out.x, (R() - 0.3) * o.speed * 0.5, out.z), s: o.size * (0.4 + R()), r: new THREE.Vector3(R() * 6, R() * 6, R() * 6), w: new THREE.Vector3((R() - 0.5) * 8, (R() - 0.5) * 8, (R() - 0.5) * 8), delay: (1 - p0.y / H) * 0.0 + R() * 0.25 }); }
+  const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), dt = 1 / 120;
+  mesh.userData.update = lt => {
+    mesh.visible = lt >= 0;
+    P.forEach((p, i) => {
+      const pos = p.p0.clone(), v = p.v.clone(); let t = 0, rest = false; const T = Math.max(0, lt - p.delay), steps = Math.min(1000, Math.floor(T / dt));
+      for (let k = 0; k < steps && !rest; k++) { v.y -= 9.8 * dt; pos.addScaledVector(v, dt); t += dt; if (pos.y < p.s * 0.35) { pos.y = p.s * 0.35; v.y = -v.y * 0.25; v.x *= 0.6; v.z *= 0.6; if (Math.abs(v.y) < 0.5) rest = true; } }
+      const spin = rest ? t : T; e.set(p.r.x + p.w.x * spin, p.r.y + p.w.y * spin, p.r.z + p.w.z * spin); q.setFromEuler(e);
+      M.compose(pos, q, new THREE.Vector3(p.s, p.s, p.s)); mesh.setMatrixAt(i, M);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  };
+  return mesh;
+}
+
+/* hand / chest beam: charge-up glow with particles pulled in, then the beam fires along −Z with a muzzle ring, impact sparks and heat at the far end */
+function heroBeam(d, s, o) {
+  const ch = o.charge, L = o.len * d.length, W = o.width, dur = o.dur, end = ch + dur;
+  const core = glowSphere({ color: d.color, radius: lt => lt < 0 || lt > end + 0.25 ? 0 : (lt < ch ? 0.015 + o.core * ease3(lt / ch) : o.core * 1.3 * (lt > end ? 1 - (lt - end) / 0.25 : 1)) * (1 + 0.12 * Math.sin(lt * 60)), int: lt => (lt < ch ? 0.8 + 1.2 * lt / ch : 2) * d.intensity * (o.glow || 0.7) });
+  const pull = gated(particles({ count: 160 * d.density, cycle: 0.35, life: 0.3, lifeVar: 0.3, speed: -1.7 * o.core / 0.1, speedVar: 0.3, radial: 1, shape: 'sphere', shapeSize: [0.55 * o.core / 0.1, 0, 0], drag: 0.4, size0: 0.025, size1: 0.008, c0: '#ffffff', c1: d.color, c2: d.color, hot: 2, tex: 'spark', stretch: 0.15 }, s), 0, ch);
+  const bm = shifted(group([beam({ color: d.color, len: L, width: W, dur })]), ch); bm.rotation.y = Math.PI; // the beam layer grows along +Z; hero beams fire along −Z
+  const muzzle = shifted(vring({ color: d.color2 || '#ffffff', r: W * 9, dur: 0.35, int: 3 }), ch);
+  const hit = particles({ count: 140 * d.density, cycle: 0.5, life: 0.45, speed: 4, spread: 1.3, dir: [0, 0, 1], drag: 1.5, grav: [0, -9.8, 0], size0: 0.05, size1: 0.012, c0: '#ffffff', c1: d.color, c2: d.color, hot: 2.5, tex: 'spark', stretch: 0.1 }, s + 2);
+  const endG = group([hit, glowSphere({ color: d.color, radius: lt => 0.25 + 0.06 * Math.sin(lt * 47), int: () => 2.5 * d.intensity }), light(d.color, () => d.intensity * 35), heatFx(1.6, 0.7, 99, 0)]);
+  endG.position.z = -L; gated(shifted(endG, ch + 0.12), ch + 0.12, end);
+  return [core, pull, bm, muzzle, endG, light(d.color, lt => lt < 0 ? 0 : lt < ch ? d.intensity * 8 * lt / ch : lt < end ? d.intensity * 22 : 0), shakeFx(0.18 * W / 0.07, 3, ch), flashFx(ch, 0.12)];
+}
+/* energy disc: a glowing disc thrown on a curved arc that comes back, ghost trail, sparks where it turns */
+function discTex() { return canvasTex('edisc', 256, (g, s) => { const c = s / 2; g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineWidth = s * 0.06; g.beginPath(); g.arc(c, c, s * 0.42, 0, 7); g.stroke(); g.lineWidth = s * 0.025; g.beginPath(); g.arc(c, c, s * 0.3, 0, 7); g.stroke(); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; g.beginPath(); g.arc(c, c, s * 0.36, a, a + 0.5); g.lineWidth = s * 0.05; g.stroke(); } const r = g.createRadialGradient(c, c, 0, c, c, s * 0.2); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, s, s); }); }
+function energyDisc(d, s) {
+  const D = 7 * d.length, T = 1.8, path = lt => { const u = clamp01(lt / T); return new THREE.Vector3(Math.sin(u * Math.PI * 2) * D * 0.22, Math.sin(u * Math.PI) * 0.5, -Math.sin(u * Math.PI) * D); };
+  const mats = [], meshes = [];
+  for (let i = 0; i < 9; i++) { const m = new THREE.MeshBasicMaterial({ map: discTex(), color: new THREE.Color(d.color).multiplyScalar(i ? 1.5 : 3.5), transparent: true, opacity: i ? 0.5 * (1 - i / 9) : 1, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }); const me = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), m); me.raycast = () => {}; me.renderOrder = 19; mats.push(m); meshes.push(me); }
+  const g = new THREE.Group(); meshes.forEach(m => g.add(m));
+  g.userData.update = lt => { g.visible = lt >= 0 && lt <= T; meshes.forEach((m, i) => { const t = lt - i * 0.03; m.visible = t >= 0; m.position.copy(path(t)); m.rotation.set(-1.25, 0, t * 26); }); };
+  const L = light(d.color, lt => lt < 0 || lt > T ? 0 : d.intensity * 25); const lu = L.userData.update; L.userData.update = lt => { lu(lt); L.position.copy(path(lt)); };
+  const turn = group([particles({ count: 120 * d.density, burst: 1, burstSpread: 0.02, life: 0.6, speed: 6, radial: 1, shape: 'sphere', shapeSize: [0.1, 0, 0], drag: 2, grav: [0, -6, 0], size0: 0.06, size1: 0.015, c0: '#ffffff', c1: d.color, c2: d.color, hot: 3, tex: 'spark', stretch: 0.08 }, s), vring({ color: d.color, r: 1.6, dur: 0.35, int: 3 })]);
+  turn.position.copy(path(T / 2)); shifted(turn, T / 2);
+  return [g, L, turn, shakeFx(0.15, 6, T / 2)];
+}
+/* suit-up: an armour shell over the target model, revealed from the chest outwards with a glowing nano edge */
+function suitShell(d) {
+  const g = new THREE.Group(); let builtFor = null, built = [], H = 1.8;
+  const U = { uR: { value: 0 }, uC: { value: new THREE.Vector3() }, uEdge: { value: new THREE.Color(d.color2) }, uPush: { value: 0.012 } };
+  const mat = new THREE.MeshStandardMaterial({ color: d.color, metalness: 0.85, roughness: 0.32 });
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = 'uniform float uPush; varying vec3 vSW;\n' + sh.vertexShader.replace('#include <project_vertex>', 'vec4 swp = modelMatrix * vec4(transformed, 1.0); swp.xyz += normalize(mat3(modelMatrix) * objectNormal) * uPush; vSW = swp.xyz; transformed = (inverse(modelMatrix) * swp).xyz;\n#include <project_vertex>');
+    sh.fragmentShader = 'uniform float uR; uniform vec3 uC; uniform vec3 uEdge; varying vec3 vSW;\nfloat shh(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }\n' +
+      sh.fragmentShader.replace('void main() {', 'void main() {\n float sd = distance(vSW, uC) + (shh(floor(vSW * 38.0)) - 0.5) * 0.07; if (sd > uR) discard; float edgeK = 1.0 - smoothstep(0.0, 0.07, uR - sd); vec3 gq = abs(fract(vSW * 9.0) - 0.5); float panel = step(0.47, max(gq.x, max(gq.y, gq.z)));')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += uEdge * (edgeK * 6.0 + panel * 0.35);\n diffuseColor.rgb *= 1.0 - panel * 0.35;');
+  };
+  function build(t) {
+    built.forEach(m => g.remove(m)); built = []; builtFor = t; if (!t) return;
+    t.updateMatrixWorld(true); const b = new THREE.Box3(); t.traverse(m => { if (m.isMesh && m.visible && !m.userData.helper && !m.userData.proxy) { b.expandByObject(m); const sm = m.isSkinnedMesh ? new THREE.SkinnedMesh(m.geometry, mat) : new THREE.Mesh(m.geometry, mat); if (m.isSkinnedMesh) { sm.bind(m.skeleton, m.bindMatrix); sm.bindMode = m.bindMode; } sm.matrixAutoUpdate = false; sm.frustumCulled = false; sm.raycast = () => {}; sm.castShadow = true; sm.userData.src = m; sm.onBeforeRender = () => { sm.matrixWorld.copy(m.matrixWorld); if (sm.isSkinnedMesh) sm.bindMatrixInverse.copy(m.bindMatrixInverse); }; built.push(sm); } });
+    H = Math.max(0.3, b.isEmpty() ? 1.8 : b.max.y - b.min.y); built.forEach(m => g.add(m));
+  }
+  g.userData.update = lt => {
+    const t = ST.byId(d.target || d.attach); if (t !== builtFor || (t && built.length && !built[0].userData.src.parent)) build(t);
+    const T = 1.8 * d.length, k = smooth(lt / T), R = H * 0.95 * (d.reverse ? 1 - k : k);
+    g.visible = !!t && lt >= 0 && R > 0.002; U.uR.value = R; built.forEach(m => { m.visible = !!m.userData.src.visible; });
+    if (t) { const c = partWorld(t, 'chest'); U.uC.value.copy(c); }
+  };
+  return g;
+}
+/* glowing eyes: two hot points and anamorphic flare streaks */
+function streakTex() { return canvasTex('streak', 256, (g, s) => { const r = g.createLinearGradient(0, 0, s, 0); r.addColorStop(0, 'rgba(255,255,255,0)'); r.addColorStop(0.5, 'rgba(255,255,255,1)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, s * 0.47, s, s * 0.06); const q = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s * 0.12); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, s, s); }); }
+function glowEyes(d) {
+  const sep = 0.034 * d.length, L = [];
+  [-1, 1].forEach(e => {
+    const dot = glowSphere({ color: d.color, radius: lt => lt < 0 ? 0 : 0.008 * d.length * ease3(lt / 0.3) * (1 + 0.1 * Math.sin(lt * 33 + e)), int: () => 1.6 * d.intensity }); dot.position.x = e * sep; L.push(dot);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: streakTex(), color: new THREE.Color(d.color).multiplyScalar(1.3), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); sp.raycast = () => {}; sp.renderOrder = 22; sp.position.x = e * sep;
+    sp.userData.update = lt => { sp.visible = lt >= 0; const k = ease3(lt / 0.3) * d.intensity; sp.scale.set(0.3 * k * (1 + 0.08 * Math.sin(lt * 21 + e)), 0.3 * k, 1); sp.material.opacity = Math.min(1, k) * 0.7; }; L.push(sp);
+  });
+  L.push(light(d.color, lt => lt < 0 ? 0 : d.intensity * 0.4 * ease3(lt / 0.3)));
+  return L;
+}
+/* portal opening: a spark rim grows from a point, swirling inner vortex */
+function vortex(d) {
+  const m = new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uA: { value: new THREE.Color(d.color) }, uB: { value: new THREE.Color(d.color2) }, uI: { value: d.intensity } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader: 'uniform float uT, uI; uniform vec3 uA, uB; varying vec2 vUv; void main(){ vec2 p = vUv*2.0-1.0; float r = length(p); if (r > 1.0) discard; float a = atan(p.y, p.x); float sw = sin(a*5.0 + r*14.0 - uT*5.0)*0.5+0.5; float sw2 = sin(a*3.0 - r*9.0 + uT*3.0)*0.5+0.5; vec3 c = mix(uB, uA, sw) * (0.35 + 0.65*sw2*r); float rim = smoothstep(0.75, 1.0, r); float al = (0.35 + rim*1.2) * (1.0 - smoothstep(0.96, 1.0, r)) * uI; gl_FragColor = vec4(c*al*1.6, al); }' });
+  const me = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); me.raycast = () => {}; me.renderOrder = 17; me.userData.update = lt => { m.uniforms.uT.value = lt; }; return me;
+}
+
+const HERO = {
+  repulsor: { hero: 1, label: '✋ Hand blast beam', part: 'hand_l', loop: false, dur: 2.3, color: '#7fe3ff', color2: '#ffffff', build: (d, s) => heroBeam(d, s, { charge: 0.6, len: 9, width: 0.07, core: 0.1, dur: 1.3 }) },
+  chestbeam: { hero: 1, label: '💠 Chest power beam', part: 'chest', loop: false, dur: 3, color: '#9fdcff', color2: '#ffffff', build: (d, s) => heroBeam(d, s, { charge: 0.9, len: 14, width: 0.15, core: 0.13, dur: 1.7, glow: 0.6 }) },
+  disc: { hero: 1, label: '🥏 Energy disc throw', part: 'chest', loop: false, dur: 2.2, color: '#b07bff', build: energyDisc },
+  skybolt: { hero: 1, label: '🌩 Sky lightning summon', part: 'root', impact: true, loop: false, dur: 3.6, color: '#9ec8ff', build: (d, s) => {
+    const H = 14 * d.length, cloud = group([particles({ count: 160 * d.density, cycle: 6, life: 6, speed: 0.25, spread: 1.5, shape: 'disc', shapeSize: [5, 0, 0], drag: 0.2, turb: 0.25, size0: 2.2, size1: 3.6, c0: '#2b3040', c1: '#3a4158', c2: '#22252f', alpha: 0.75, add: 0, tex: 'puff' }, s)], (lt, g) => { g.rotation.y = lt * 0.5; g.visible = lt >= 0 && lt < 3.4; });
+    cloud.position.y = H;
+    const bolt = shifted(lightning({ color: d.color, to: [0, -(H - 1.75), 0], width: 0.1, spread: 0.4, bolts: 2, rate: 6, seed: s, dur: 2.4 }), 0.35); bolt.position.y = H;
+    const crackle = gated(lightning({ color: d.color, to: [0, 1.9, 0], width: 0.022, spread: 0.9, bolts: 3, rate: 15, seed: s + 5 }), 0.35, 3.2);
+    const sparks = gated(particles({ count: 220 * d.density, cycle: 0.8, life: 0.7, speed: 2.2, spread: 0.3, shape: 'disc', shapeSize: [0.45, 0, 0], grav: [0, 2, 0], drag: 0.8, turb: 0.6, turbF: 3, size0: 0.05, size1: 0.01, c0: '#ffffff', c1: d.color, c2: d.color, hot: 2.5, tex: 'spark', stretch: 0.15 }, s + 1), 0.35, 3.2);
+    return [cloud, bolt, crackle, sparks, shifted(ringWave({ color: d.color, r: 6, dur: 0.6, int: 3 }), 0.35), light(d.color, lt => lt < 0.35 || lt > 2.75 ? 0 : d.intensity * 260 * (0.4 + 0.6 * rnd(Math.floor(lt * 6) + 3)())), shakeFx(0.7, 2.5, 0.35), flashFx(0.35, 0.55)];
+  } },
+  suitup: { hero: 1, label: '🦾 Suit-up armour reveal', part: 'chest', target: 1, loop: false, dur: 0, color: '#4b5866', color2: '#4fe8ff', build: (d, s) => [suitShell(d),
+    gated(particles({ count: 200 * d.density, cycle: 0.5, life: 0.45, speed: 1.2, radial: 1, shape: 'sphere', shapeSize: [0.25, 0, 0], drag: 1, turb: 0.4, size0: 0.03, size1: 0.008, c0: '#ffffff', c1: d.color2, c2: d.color2, hot: 2, tex: 'spark' }, s), 0, 1.8 * d.length),
+    light(d.color2, lt => lt < 0 || lt > 1.8 * d.length ? 0 : d.intensity * 14)] },
+  jets: { hero: 1, label: '🚀 Flight jet trails + sonic boom', part: 'feet', loop: true, color: '#8fd8ff', color2: '#ffffff', build: (d, s) => {
+    const B = d.boom ?? 1;
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(1, 1.6, 40, 1, true).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color('#dff2ff'), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); cone.raycast = () => {}; cone.position.z = 0.6;
+    cone.userData.update = lt => { const x = lt - B; cone.visible = B > 0 && x >= 0 && x < 0.6; const k = ease3(x / 0.6); cone.scale.set(0.3 + 1.6 * k, 0.3 + 1.6 * k, 0.6 + 1.2 * k); cone.material.opacity = 0.12 * (1 - k) * (1 - k); };
+    return [particles({ count: 320 * d.density, cycle: 0.25, life: 0.22, lifeVar: 0.3, speed: 9, speedVar: 0.2, spread: 0.07, dir: [0, 0, 1], shape: 'sphere', shapeSize: [0.06, 0, 0], drag: 0.5, size0: 0.09, size1: 0.02, c0: '#ffffff', c1: d.color, c2: '#3060ff', hot: 1, alpha: 0.7, tex: 'soft', stretch: 0.03 }, s),
+      particles({ count: 120 * d.density, cycle: 1.4, life: 1.3, speed: 6, spread: 0.05, dir: [0, 0, 1], drag: 2.2, turb: 0.15, size0: 0.12, size1: 0.6, c0: d.color2, c1: '#dfe8f0', c2: '#dfe8f0', alpha: 0.35, add: 0, tex: 'puff' }, s + 1),
+      particles({ count: 60 * d.density, cycle: 0.3, life: 0.15, speed: 28, spread: 0.02, dir: [0, 0, 1], shape: 'box', shapeSize: [3, 3, 1], drag: 0, size0: 0.015, size1: 0.01, c0: '#ffffff', c1: '#ffffff', c2: '#ffffff', alpha: 0.5, tex: 'spark', stretch: 0.03 }, s + 2),
+      cone, shifted(vring({ color: '#ffffff', r: 2.4, dur: 0.5, int: 1.4 }), B), shifted(vring({ color: d.color, r: 1.6, dur: 0.4, int: 1.2, delay: 0.06 }), B),
+      light(d.color, lt => d.intensity * 10 + (lt >= B && lt < B + 0.3 ? 40 * (1 - (lt - B) / 0.3) : 0)), shakeFx(0.5, 4, B), flashFx(B, 0.12)];
+  } },
+  landing: { hero: 1, label: '🦸 Superhero landing', part: '', impact: true, loop: false, dur: 0, color: '#bfe8ff', color2: '#9b8f80', build: (d, s) => [crackDecal({ r: 2.2 * d.length, seed: s }), dustRing(d, s, { col: d.color2, speed: 7 * d.length }), ringWave({ color: d.color, r: 5 * d.length, dur: 0.5, int: 2.5 }),
+    debris({ count: Math.round(14 * d.density), speed: 4, size: 0.06, seed: s, y0: 0.1 }), light(d.color, lt => lt < 0 ? 0 : d.intensity * 60 * Math.exp(-lt * 7)), shakeFx(1.1, 3.5, 0), flashFx(0, 0.35)] },
+  slam: { hero: 1, label: '👊 Ground slam', part: '', impact: true, loop: false, dur: 0, color: '#ff9a3c', color2: '#8f8478', build: (d, s) => [crackDecal({ r: 3.4 * d.length, seed: s + 3, glow: d.color }), dustRing(d, s, { col: d.color2, speed: 10 * d.length, count: 300, size1: 2.2 }),
+    ringWave({ color: d.color, r: 9 * d.length, dur: 0.7, int: 3 }), ringWave({ color: '#ffffff', r: 5 * d.length, dur: 0.45, int: 2, delay: 0.04 }), debris({ count: Math.round(30 * d.density), speed: 6.5, size: 0.13, seed: s, y0: 0.15 }),
+    particles({ count: 160 * d.density, burst: 1, burstSpread: 0.03, life: 0.9, speed: 9, speedVar: 0.5, radial: 1, shape: 'sphere', shapeSize: [0.3, 0, 0], drag: 1, grav: [0, -9.8, 0], size0: 0.05, size1: 0.015, c0: '#fff4c0', c1: d.color, c2: '#ff3000', hot: 3, tex: 'spark', stretch: 0.08, floor: 0.02 }, s + 4),
+    light(d.color, lt => lt < 0 ? 0 : d.intensity * 160 * Math.exp(-lt * 5)), shakeFx(1.7, 2.6, 0), flashFx(0, 0.5), heatFx(2.2, 0.5, 1.2, 0)] },
+  megablast: { hero: 1, label: '☢ Giant energy explosion', part: '', impact: true, loop: false, dur: 7, color: '#ff8a2a', color2: '#ffe08a', build: (d, s) => {
+    const big = group(PRESETS.explosion.build(d, s)); big.scale.setScalar(2.6);
+    const column = particles({ count: 140 * d.density, burst: 1, burstSpread: 0.4, life: 6, lifeVar: 0.2, speed: 7, spread: 0.25, shape: 'disc', shapeSize: [1.5, 0, 0], drag: 0.7, grav: [0, 0.8, 0], turb: 0.3, size0: 2, size1: 5.5, grow: 0.5, c0: '#ff9a40', c1: '#4a3a30', c2: '#2a2522', alpha: 0.65, add: 0, tex: 'puff' }, s + 7);
+    const glow = glowSphere({ color: d.color2, radius: lt => lt < 0 ? 0 : 5.5 * Math.pow(Math.min(1, lt / 0.35), 0.5) * Math.max(0, 1 - lt / 1.1), int: () => 4 * d.intensity });
+    return [big, column, glow, ringWave({ color: d.color2, r: 22 * d.length, dur: 1.4, int: 3 }), crackDecal({ r: 6, seed: s + 1, glow: d.color, dur: 5 }), light(d.color, lt => lt < 0 ? 0 : d.intensity * 1500 * Math.exp(-lt * 2.2)), heatFx(7, 1, 3.5, 0.05), shakeFx(2.4, 1.4, 0), flashFx(0, 0.85)];
+  } },
+  collapse: { hero: 1, label: '🏚 Building destruction', part: '', target: 1, impact: false, loop: false, dur: 0, color: '#8a8580', color2: '#b0a79a', build: (d, s) => [chunks({ count: Math.round(60 * d.density), vol: [4 * d.length, 9 * d.length, 4 * d.length], speed: 3, size: 0.55 * d.length, seed: s, color: d.color }),
+    group([particles({ count: 260 * d.density, burst: 1, burstSpread: 1.2, life: 5, lifeVar: 0.3, speed: 3, radial: 1, shape: 'box', shapeSize: [4 * d.length, 6 * d.length, 4 * d.length], drag: 0.9, grav: [0, -0.4, 0], turb: 0.25, size0: 1.2, size1: 4, grow: 0.5, c0: d.color2, c1: '#9a9288', c2: '#8a847c', alpha: 0.55, add: 0, tex: 'puff', floor: 0.5 }, s + 1)], (lt, g) => { g.position.y = 3 * d.length; }),
+    dustRing(d, s + 2, { col: d.color2, speed: 9, count: 320, size1: 3, life: 3 }), particles({ count: 120 * d.density, burst: 1, burstSpread: 0.6, life: 1, speed: 6, radial: 1, shape: 'box', shapeSize: [4, 8, 4], grav: [0, -9.8, 0], size0: 0.05, size1: 0.02, c0: '#ffe9a0', c1: '#ff9a40', c2: '#ff4000', hot: 3, tex: 'spark', stretch: 0.08, floor: 0.02 }, s + 3),
+    shakeFx(1.3, 0.9, 0), flashFx(0, 0.15)] },
+  dash: { hero: 1, label: '💨 Speed dash blur', part: 'center', loop: false, dur: 1.2, color: '#ffffff', build: (d, s) => [gated(particles({ count: 220 * d.density, cycle: 0.2, life: 0.14, speed: 30, spread: 0.02, dir: [0, 0, 1], shape: 'box', shapeSize: [1.6, 2, 2], size0: 0.02, size1: 0.012, c0: '#ffffff', c1: d.color, c2: d.color, alpha: 0.6, tex: 'spark', stretch: 0.035 }, s), 0, 1.2),
+    gated(particles({ count: 90 * d.density, cycle: 0.6, life: 0.5, speed: 7, spread: 0.1, dir: [0, 0, 1], shape: 'sphere', shapeSize: [0.35, 0, 0], drag: 2.5, size0: 0.25, size1: 0.8, c0: '#d8dde5', c1: '#c8ccd4', c2: '#c8ccd4', alpha: 0.25, add: 0, tex: 'puff' }, s + 1), 0, 1.2), dashFx(1.2, 1)] },
+  portalopen: { hero: 1, label: '🌀 Portal opening', part: '', loop: true, color: '#9b5cff', color2: '#2fd6ff', build: (d, s) => {
+    const R = 1.6 * d.length, open = lt => ease3((lt - 0.15) / 0.9);
+    const rim = group([particles({ count: 900 * d.density, cycle: 0.8, life: 0.7, lifeVar: 0.4, speed: 3, speedVar: 0.3, shape: 'ring', shapeSize: [1, 0, 0], tan: 1, spread: 0.05, dir: [0, 0, 1], drag: 0.8, grav: [0, -3, 0], size0: 0.04, size1: 0.015, c0: '#ffffff', c1: d.color2, c2: d.color, hot: 2.5, tex: 'spark', stretch: 0.12 }, s), vortex(d)], (lt, g) => { const k = open(lt); g.visible = lt >= 0 && k > 0.01; g.scale.setScalar(Math.max(1e-3, R * k)); });
+    return [rim, shifted(vring({ color: d.color2, r: R * 2.2, dur: 0.6, int: 2.5 }), 0.15), shifted(particles({ count: 200 * d.density, burst: 1, burstSpread: 0.02, life: 0.8, speed: 5, radial: 1, shape: 'sphere', shapeSize: [0.05, 0, 0], drag: 1.5, size0: 0.05, size1: 0.01, c0: '#ffffff', c1: d.color2, c2: d.color, hot: 3, tex: 'spark', stretch: 0.1 }, s + 1), 0.1),
+      light(d.color, lt => lt < 0 ? 0 : d.intensity * 45 * open(lt)), shakeFx(0.2, 4, 0.15)];
+  } },
+  eyes: { hero: 1, label: '👁 Glowing eyes', part: 'eyes', loop: true, color: '#ffcf4a', build: (d, s) => glowEyes(d) },
+  impactframe: { hero: 1, label: '⚡ Impact frame', part: '', impact: true, loop: false, dur: 0.3, color: '#ffffff', build: (d, s) => [flashFx(0, 0.3), shakeFx(0.9, 6, 0)] }
+};
+Object.assign(PRESETS, HERO);
+
+/* stick an effect to a character / model body part (bone world positions, so it follows the animation and any camera) */
+const BONE_RX = { hand_r: /^(hand_r|hand\.r|righthand|mixamorig:?righthand|hand_right)$/i, hand_l: /^(hand_l|hand\.l|lefthand|mixamorig:?lefthand|hand_left)$/i, chest: /^(spine_03|chest|spine2|upperchest|mixamorig:?spine2)$/i, head: /^(head|mixamorig:?head)$/i, foot_l: /^(foot_l|foot\.l|leftfoot|mixamorig:?leftfoot)$/i, foot_r: /^(foot_r|foot\.r|rightfoot|mixamorig:?rightfoot)$/i };
+function findBone(o, key) { const c = o.userData._bc = o.userData._bc || {}; if (c[key] && c[key].parent) return c[key]; let f = null; o.traverse(x => { if (!f && x.isBone && BONE_RX[key].test(x.name)) f = x; }); if (f) c[key] = f; return f; }
+const PARTS = [['', '— not stuck (use its own place) —'], ['hand_r', 'Right hand'], ['hand_l', 'Left hand'], ['chest', 'Chest'], ['eyes', 'Eyes'], ['head', 'Head'], ['feet', 'Feet'], ['center', 'Body (middle)'], ['root', 'Body (ground)']];
+function partWorld(o, part) {
+  o.updateMatrixWorld(true);
+  const q = o.getWorldQuaternion(new THREE.Quaternion()), sc = o.getWorldScale(new THREE.Vector3()), k = (sc.x + sc.y + sc.z) / 3;
+  const loc = (x, y, z) => new THREE.Vector3(x, y, z).multiplyScalar(k).applyQuaternion(q), bp = n => { const b = findBone(o, n); return b ? b.getWorldPosition(new THREE.Vector3()) : null; };
+  let box = null; const B = () => box || (box = (() => { const b = new THREE.Box3(); o.traverse(m => { if (m.isMesh && !m.userData.helper && !m.userData.proxy && m.visible) b.expandByObject(m); }); return b.isEmpty() ? new THREE.Box3(o.getWorldPosition(new THREE.Vector3()), o.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 1.8, 0))) : b; })());
+  const ctr = () => B().getCenter(new THREE.Vector3()), hgt = () => B().max.y - B().min.y;
+  switch (part) {
+    case 'hand_r': case 'hand_l': { const p = bp(part); return p ? p.add(loc(0, 0, 0.03)) : ctr(); }
+    case 'chest': { const p = bp('chest'); return p ? p.add(loc(0, 0.05, 0.14)) : ctr().add(loc(0, hgt() * 0.2, 0.15)); }
+    case 'head': { const p = bp('head'); return p ? p.add(loc(0, 0.1, 0)) : ctr().setY(B().max.y - hgt() * 0.08); }
+    case 'eyes': { const p = bp('head'); return p ? p.add(loc(0, 0.075, 0.095)) : ctr().setY(B().max.y - hgt() * 0.07).add(loc(0, 0, 0.1)); }
+    case 'feet': { const a = bp('foot_l'), b = bp('foot_r'); if (a && b) return a.add(b).multiplyScalar(0.5).add(loc(0, 0, -0.05)); return ctr().setY(B().min.y); }
+    case 'center': return ctr();
+    default: return o.getWorldPosition(new THREE.Vector3());
+  }
+}
+ST.partWorld = partWorld;
+// which way the character faces (level): feet → toes when the rig has toe bones, else the model's +Z
+function forwardOf(o) {
+  const f = findBone(o, 'foot_l'), b = f && f.children.find(x => x.isBone); let v = null;
+  if (f && b) { v = b.getWorldPosition(new THREE.Vector3()).sub(f.getWorldPosition(new THREE.Vector3())); const f2 = findBone(o, 'foot_r'), b2 = f2 && f2.children.find(x => x.isBone); if (b2) v.add(b2.getWorldPosition(new THREE.Vector3()).sub(f2.getWorldPosition(new THREE.Vector3()))); v.y = 0; }
+  if (!v || v.lengthSq() < 1e-6) { v = new THREE.Vector3(0, 0, 1).applyQuaternion(o.getWorldQuaternion(new THREE.Quaternion())); v.y = 0; }
+  return v.lengthSq() < 1e-8 ? new THREE.Vector3(0, 0, 1) : v.normalize();
+}
+ST.forwardOf = forwardOf;
+function anchor(o) {
+  const d = o.userData.d, piv = o.userData.pivot; if (!piv) return;
+  const c = d.attach && d.part ? ST.byId(d.attach) : null;
+  if (!c) { if (!piv.matrixAutoUpdate) { piv.matrixAutoUpdate = true; piv.position.set(0, 0, 0); piv.quaternion.identity(); piv.scale.set(1, 1, 1); piv.updateMatrix(); } return; }
+  const p = partWorld(c, d.part), fw = forwardOf(c);
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, -1), fw).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler((d.aimX || 0) * Math.PI / 180, (d.aimY || 0) * Math.PI / 180, 0, 'YXZ')));
+  o.updateMatrixWorld(true); const sc = o.getWorldScale(new THREE.Vector3());
+  const M = new THREE.Matrix4().compose(p, q, sc);
+  piv.matrixAutoUpdate = false; piv.matrix.copy(o.matrixWorld).invert().multiply(M); piv.matrixWorldNeedsUpdate = true;
+}
+
+/* slow-motion time ramps: timeline time → scene time (speed dips to `speed` with eased in/out), used by every evaluation */
+ST.ramps = [];
+ST.sceneTime = function (t) {
+  let lost = 0;
+  (ST.ramps || []).forEach(r => {
+    const a = r.at, b = r.at + Math.max(0.01, r.len), k = Math.max(0.02, Math.min(1, r.speed)), e = Math.min(Math.max(0, r.ease ?? 0.3), (b - a) / 2), x = Math.min(t, b);
+    if (x <= a) return; const f = 1 - k;
+    const inEnd = a + e, outStart = b - e;
+    const part1 = e > 0 ? f * Math.pow(Math.min(x, inEnd) - a, 2) / (2 * e) : 0;
+    const part2 = x > inEnd ? f * (Math.min(x, outStart) - inEnd) : 0;
+    const part3 = x > outStart && e > 0 ? f * ((x - outStart) - Math.pow(x - outStart, 2) / (2 * e)) : 0;
+    lost += part1 + part2 + part3;
+  });
+  return Math.max(0, t - lost);
+};
+ST.on('save', P => { P.ramps = JSON.parse(JSON.stringify(ST.ramps || [])); });
+ST.on('load', P => { ST.ramps = (P.ramps || []).map(r => Object.assign({ at: 0, len: 1, speed: 0.25, ease: 0.3 }, r)); });
+
+/* camera shake from hero effects (applied only while drawing, restored after) */
+ST.heroCamShake = function (cam) {
+  const s = Math.min(3, POST.shake); if (!cam || s < 1e-3 || (cam === ST.vcam && !ST.playing && !ST.rendering)) return null;
+  const t = ST.evalT ?? ST.time, n = k => Math.sin(t * 41 + k * 1.7) * 0.55 + Math.sin(t * 77 + k * 4.1) * 0.3 + Math.sin(t * 13 + k) * 0.15;
+  const p0 = cam.position.clone(), q0 = cam.quaternion.clone();
+  cam.position.x += n(1) * 0.035 * s; cam.position.y += n(2) * 0.035 * s; cam.rotateZ(n(3) * 0.008 * s); cam.rotateX(n(4) * 0.006 * s); cam.updateMatrixWorld();
+  return () => { cam.position.copy(p0); cam.quaternion.copy(q0); cam.updateMatrixWorld(); };
+};
+
 ST.vfxPresets = PRESETS;
-const VDEF = { preset: 'fire', start: 0, dur: 0, loop: true, color: '', color2: '', intensity: 1, density: 1, length: 1, seed: 1 };
+const VDEF = { preset: 'fire', start: 0, dur: 0, loop: true, color: '', color2: '', intensity: 1, density: 1, length: 1, seed: 1, attach: '', part: '', aimX: 0, aimY: 0, shake: 1, impact: false, frames: 2, istyle: 'flash', target: '', reverse: false, boom: 1 };
 ST.types.vfx = {
   icon: '✦', label: 'Effect',
   iconOf: o => (PRESETS[o.userData.d.preset] || {}).label ? PRESETS[o.userData.d.preset].label.split(' ')[0] : '✦',
   create(d) {
-    const P = PRESETS[d.preset] || PRESETS.fire; d = Object.assign({}, VDEF, { loop: P.loop, dur: P.dur || 0 }, d);
+    const P = PRESETS[d.preset] || PRESETS.fire; d = Object.assign({}, VDEF, { loop: P.loop, dur: P.dur || 0, impact: !!P.impact }, d);
     const g = new THREE.Group(); g.userData.d = d;
     const dd = Object.assign({}, d, { color: d.color || P.color, color2: d.color2 || P.color2 || P.color });
-    const layers = P.build(dd, d.seed * 10); layers.forEach(l => { g.add(l); }); g.userData.layers = layers;
+    const piv = new THREE.Group(); g.add(piv); g.userData.pivot = piv;
+    const layers = P.build(dd, d.seed * 10); layers.forEach(l => { piv.add(l); }); g.userData.layers = layers;
     const ic = new THREE.Mesh(new THREE.OctahedronGeometry(0.12), new THREE.MeshBasicMaterial({ color: 0xffd24a, wireframe: true, toneMapped: false })); ic.userData.helper = true; g.add(ic);
     const px = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); px.userData.helper = true; px.userData.proxy = true; g.add(px);
     upd(g, ST.time); return g;
@@ -279,19 +548,48 @@ ST.types.vfx = {
   save(o) { return Object.assign({}, o.userData.d); }
 };
 function localT(d, t) { let lt = t - d.start; if (d.loop && d.dur > 0 && lt > 0) lt = lt % d.dur; return lt; }
-function upd(o, t) { const d = o.userData.d, lt = localT(d, t); (o.userData.layers || []).forEach(l => { if (l.userData.update) l.userData.update(lt); if (!d.loop && d.dur && lt > d.dur + 2) l.visible = false; }); }
-ST.onEval(t => { ST.objects().forEach(o => { if (o.userData.st.type === 'vfx') upd(o, t); }); });
+function upd(o, t) {
+  const d = o.userData.d, lt = localT(d, t), hide = !d.loop && d.dur && lt > d.dur + 2;
+  (o.userData.layers || []).forEach(l => { l.visible = true; if (l.userData.update) l.userData.update(lt); if (hide) l.visible = false; });
+  if (o.visible && !hide && lt >= 0) (o.userData.layers || []).forEach(l => l.traverseVisible(c => { if (c.userData.post) c.userData.post(lt, c, d); }));
+}
+ST.onEval(t => { POST.shake = 0; POST.flash = 0; POST.impact = -1; POST.heat.length = 0; POST.dash.length = 0; ST.evalT = t; ST.objects().forEach(o => { if (o.userData.st.type === 'vfx') { anchor(o); upd(o, t); } }); });
 ST.addItems.push(['Effects (VFX)', Object.keys(PRESETS).map(k => [PRESETS[k].label, () => { const o = ST.addObject('vfx', { preset: k, start: +ST.time.toFixed(2) }, { name: PRESETS[k].label.replace(/^\S+\s/, '') }); return o; }])]);
 
 /* ---------- FX tab ---------- */
 ST.addTab('fx', 'FX', function (p) {
+  const addFx = k => { const t = ST.controls.target, P = PRESETS[k], sel = ST.sel && ST.sel.userData.st && ST.sel.userData.st.type !== 'vfx' ? ST.sel : null;
+    const data = { preset: k, start: +ST.time.toFixed(2) };
+    if (P.hero && sel && (P.part || P.target)) { if (P.part) { data.attach = sel.userData.st.id; data.part = P.part; } if (P.target) data.target = sel.userData.st.id; }
+    const o = ST.addObject('vfx', data, { name: P.label.replace(/^\S+\s/, '') });
+    if (sel && P.hero && !P.part) { const w = sel.getWorldPosition(new THREE.Vector3()); o.position.set(w.x, 0, w.z); }
+    else o.position.set(t.x, k === 'beam' || k === 'blast' || k === 'portal' || k === 'shield' || k === 'lightning' || k === 'portalopen' || k === 'disc' ? 1.2 : 0, t.z);
+    if (k === 'lightning') o.position.y = 5;
+    ST.select(o); ST.commit('Add ' + k); ST.setTime(ST.time); ST.refresh();
+    if (P.hero && (P.part || P.target) && !sel) ST.toast('Tip: select a character first and the effect sticks to its ' + (PARTS.find(x => x[0] === P.part) || ['', 'body'])[1].toLowerCase() + '.', 3500); };
   const b = ST.ui.sec(p, 'Add an effect at the playhead');
-  const g = el('div', { class: 'grid' }); Object.keys(PRESETS).forEach(k => g.append(el('button', { class: 'b sm', text: PRESETS[k].label, onclick: () => { const t = ST.controls.target; const o = ST.addObject('vfx', { preset: k, start: +ST.time.toFixed(2) }, { name: PRESETS[k].label.replace(/^\S+\s/, '') }); o.position.set(t.x, k === 'beam' || k === 'blast' || k === 'portal' || k === 'shield' || k === 'lightning' ? 1.2 : 0, t.z); if (k === 'lightning') o.position.y = 5; ST.select(o); ST.commit('Add ' + k); ST.setTime(ST.time); ST.refresh(); } }))); b.append(g);
+  const g = el('div', { class: 'grid' }); Object.keys(PRESETS).filter(k => !PRESETS[k].hero).forEach(k => g.append(el('button', { class: 'b sm', text: PRESETS[k].label, onclick: () => addFx(k) }))); b.append(g);
   b.append(el('p', { class: 'muted', text: 'Effects glow in the Rendered view and the final render (bloom). Beams and blasts fire along the effect\'s −Z: rotate it to aim. Put a blast on a path or key it to move it.' }));
+  const hb = ST.ui.sec(p, '🎬 Blockbuster hero FX');
+  const hg = el('div', { class: 'grid' }); Object.keys(PRESETS).filter(k => PRESETS[k].hero).forEach(k => hg.append(el('button', { class: 'b sm', text: PRESETS[k].label, onclick: () => addFx(k) }))); hb.append(hg);
+  hb.append(el('p', { class: 'muted', text: 'Select a character first: beams stick to its hand / chest, eyes to its eyes, the armour grows over it, and they follow its animation. Landing, slam and explosions shake the camera and can flash impact frames. Use the Look tab → "Blockbuster" / "IMAX hero" for the film look.' }));
+  rampUI(p);
   const o = ST.sel;
   if (o && o.userData.st.type === 'vfx') vfxProps(p, o);
   ST.emit('fxPanel', p);
 }, 45);
+function rampUI(p) {
+  const b = ST.ui.sec(p, '🐢 Slow motion (time ramps)', !(ST.ramps && ST.ramps.length));
+  (ST.ramps || []).forEach((r, i) => {
+    ST.ui.num(b, 'Slow-mo ' + (i + 1) + ' at (s)', () => r.at, v => { r.at = Math.max(0, v); ST.setTime(ST.time); }, { step: 0.05 });
+    ST.ui.num(b, 'Length (s)', () => r.len, v => { r.len = Math.max(0.05, v); ST.setTime(ST.time); }, { step: 0.05 });
+    ST.ui.range(b, 'Speed', () => r.speed, v => { r.speed = v; ST.setTime(ST.time); }, { min: 0.05, max: 1, step: 0.01 });
+    ST.ui.range(b, 'Ease in/out (s)', () => r.ease, v => { r.ease = v; ST.setTime(ST.time); }, { min: 0, max: 1.5, step: 0.05 });
+    ST.ui.btns(b, [['✕ Remove slow-mo ' + (i + 1), () => { ST.ramps.splice(i, 1); ST.commit('Remove slow-mo'); ST.setTime(ST.time); ST.refresh(); }]]);
+  });
+  ST.ui.btns(b, [['＋ Slow-mo at the playhead', () => { ST.ramps = ST.ramps || []; ST.ramps.push({ at: +ST.time.toFixed(2), len: 1.5, speed: 0.25, ease: 0.3 }); ST.ramps.sort((x, y) => x.at - y.at); ST.commit('Add slow-mo'); ST.setTime(ST.time); ST.refresh(); }]]);
+  b.append(el('p', { class: 'muted', text: 'The timeline keeps running while the whole scene (animation, effects, physics) slows down, then speeds back up. Purple bands on the timeline. The final render uses it too.' }));
+}
 function vfxProps(p, o) {
   const d = o.userData.d, P = PRESETS[d.preset], b = ST.ui.sec(p, 'Effect · ' + P.label), re = () => { const n = ST.replaceObj(o, 'vfx', d); };
   ST.ui.select(b, 'Type', Object.keys(PRESETS).map(k => [k, PRESETS[k].label]), () => d.preset, v => { d.preset = v; d.loop = PRESETS[v].loop; d.dur = PRESETS[v].dur || 0; d.color = ''; d.color2 = ''; re(); });
@@ -302,7 +600,24 @@ function vfxProps(p, o) {
   if (P.color2) ST.ui.color(b, 'Colour 2', () => d.color2 || P.color2, v => { d.color2 = v; re(); });
   ST.ui.range(b, 'Brightness', () => d.intensity, v => { d.intensity = v; re(); }, { min: 0, max: 4, step: 0.05 });
   ST.ui.range(b, 'Amount', () => d.density, v => { d.density = v; re(); }, { min: 0.1, max: 4, step: 0.05 });
-  if (['beam', 'shield', 'shockwave'].includes(d.preset)) ST.ui.range(b, 'Length / size', () => d.length, v => { d.length = v; re(); }, { min: 0.2, max: 5, step: 0.05 });
+  if (['beam', 'shield', 'shockwave'].includes(d.preset) || P.hero) ST.ui.range(b, P.hero ? (d.preset === 'suitup' ? 'Reveal time ×' : 'Size / length') : 'Length / size', () => d.length, v => { d.length = v; re(); }, { min: 0.2, max: 5, step: 0.05 });
+  if (P.hero) {
+    const chars = ST.objects().filter(x => x !== o && x.userData.st.type !== 'vfx' && !x.isLight && !x.isCamera);
+    if (P.part !== undefined && d.preset !== 'impactframe') {
+      ST.ui.select(b, 'Stick to', [['', '— nothing —']].concat(chars.map(x => [x.userData.st.id, x.userData.st.name])), () => d.attach || '', v => { d.attach = v; if (v && !d.part) d.part = P.part || 'center'; ST.setTime(ST.time); ST.refresh(); });
+      if (d.attach) { ST.ui.select(b, 'Body part', PARTS.slice(1), () => d.part || 'center', v => { d.part = v; ST.setTime(ST.time); });
+        ST.ui.range(b, 'Aim turn (°)', () => d.aimY || 0, v => { d.aimY = v; ST.setTime(ST.time); }, { min: -180, max: 180, step: 1, dp: 0 });
+        ST.ui.range(b, 'Aim up / down (°)', () => d.aimX || 0, v => { d.aimX = v; ST.setTime(ST.time); }, { min: -90, max: 90, step: 1, dp: 0 });
+        b.append(el('p', { class: 'muted', text: 'Stuck effects follow the body part through animation and any camera move; the effect\'s own place is not used.' })); }
+    }
+    if (P.target) ST.ui.select(b, d.preset === 'suitup' ? 'Armour over' : 'Building / model', [['', '— choose —']].concat(chars.map(x => [x.userData.st.id, x.userData.st.name])), () => d.target || '', v => { d.target = v; re(); });
+    if (d.preset === 'suitup') ST.ui.check(b, 'Reverse (armour off)', () => d.reverse, v => { d.reverse = v; ST.setTime(ST.time); });
+    if (d.preset === 'jets') ST.ui.num(b, 'Sonic boom at (s, 0 = none)', () => d.boom, v => { d.boom = Math.max(0, v); re(); }, { step: 0.05 });
+    if (d.preset === 'collapse' && d.target) ST.ui.btns(b, [['💥 Shatter the model with physics at this time', () => { const t = ST.byId(d.target); if (!t) return; const x = t.userData.st.x = t.userData.st.x || {}; x.phys = Object.assign({ mode: 'off', mass: 1, bounce: 0.3, friction: 0.4, shatter: false, shatterSpeed: 2, pieces: 12, force: 2.5, shatterAt: 0 }, x.phys || {}, { mode: 'dynamic', mass: 50, shatter: true, shatterAt: Math.max(0.05, d.start), pieces: 24, force: 4 }); if (ST.clearPhysics) ST.clearPhysics(); ST.commit('Shatter model'); ST.toast('The model breaks at ' + d.start.toFixed(2) + ' s · FX tab → Bake physics (play bakes too).', 4000); ST.refresh(); }]]);
+    ST.ui.range(b, 'Camera shake', () => d.shake ?? 1, v => { d.shake = v; }, { min: 0, max: 3, step: 0.05 });
+    ST.ui.check(b, 'Impact frames (1–2 frame flash)', () => d.impact, v => { d.impact = v; ST.refresh(); });
+    if (d.impact) { ST.ui.select(b, 'Impact style', [['flash', 'White flash → ink'], ['ink', 'Ink (inverted)'], ['red', 'Red / black']], () => d.istyle || 'flash', v => { d.istyle = v; }); ST.ui.select(b, 'Impact frames', [[1, '1 frame'], [2, '2 frames']], () => d.frames || 2, v => { d.frames = +v; }); }
+  }
   ST.ui.num(b, 'Variation seed', () => d.seed, v => { d.seed = Math.max(1, Math.round(v)); re(); }, { step: 1 });
   ST.ui.btns(b, [['▶ Play from start', () => { ST.setTime(Math.max(0, d.start - 0.2)); if (!ST.playing) ST.togglePlay && ST.togglePlay(); }]]);
 }

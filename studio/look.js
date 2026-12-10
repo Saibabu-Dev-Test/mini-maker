@@ -40,8 +40,8 @@ const PRESETS = {
   'Chrome': { color: '#ffffff', metalness: 1, roughness: 0.04 },
   'Gold': { color: '#ffc85a', metalness: 1, roughness: 0.18 },
   'Copper': { color: '#e3896a', metalness: 1, roughness: 0.25 },
-  'Iron suit (red)': { color: '#a3141b', metalness: 0.85, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.08 },
-  'Vibranium (dark)': { color: '#1b1d24', metalness: 0.9, roughness: 0.35, iridescence: 0.6, clearcoat: 0.6 },
+  'Armour red (metal)': { color: '#a3141b', metalness: 0.85, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.08 },
+  'Nano alloy (dark)': { color: '#1b1d24', metalness: 0.9, roughness: 0.35, iridescence: 0.6, clearcoat: 0.6 },
   'Car paint': { color: '#0d3fa6', metalness: 0.5, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.03 },
   'Glass': { color: '#ffffff', metalness: 0, roughness: 0.02, transmission: 1, ior: 1.5, thickness: 0.3, specular: 1 },
   'Frosted glass': { color: '#e8f2ff', metalness: 0, roughness: 0.35, transmission: 1, ior: 1.45, thickness: 0.5 },
@@ -225,11 +225,12 @@ ST.on('world', async w => {
 
 /* ---------- cinematic post pipeline ---------- */
 const LDEF = { tone: 'aces', exposure: 1, ao: { on: !ST.isTouch, radius: 0.5, intensity: 1 }, dof: { on: false, focus: 5, fstop: 2.8, auto: '' }, bloom: { on: true, strength: 0.35, radius: 0.35, threshold: 1.6 },
-  grade: { contrast: 1.05, saturation: 1.05, temp: 0, tint: 0, lift: 0, gamma: 1, gain: 1, shadows: '#1f4a63', highlights: '#ffb36b', split: 0, vignette: 0.3, grain: 0.04, ca: 0.15, letterbox: 0 }, lut: '', lutInt: 1, preset: 'Natural' };
+  grade: { contrast: 1.05, saturation: 1.05, temp: 0, tint: 0, lift: 0, gamma: 1, gain: 1, shadows: '#1f4a63', highlights: '#ffb36b', split: 0, vignette: 0.3, grain: 0.04, ca: 0.15, letterbox: 0 }, lut: '', lutInt: 1, streak: 0, streakCol: '#5fb0ff', streakThr: 1.1, preset: 'Natural' };
 ST.look = JSON.parse(JSON.stringify(LDEF));
 const LOOKS = {
   'Natural': {},
-  'Blockbuster': { tone: 'aces', exposure: 1.05, bloom: { strength: 0.5, threshold: 1.4 }, grade: { contrast: 1.18, saturation: 1.1, split: 0.45, shadows: '#16485e', highlights: '#ffaa5c', vignette: 0.45, grain: 0.05, letterbox: 2.39, ca: 0.25 } },
+  'Blockbuster': { tone: 'aces', exposure: 1.05, bloom: { strength: 0.5, threshold: 1.4 }, grade: { contrast: 1.18, saturation: 1.1, split: 0.45, shadows: '#16485e', highlights: '#ffaa5c', vignette: 0.45, grain: 0.05, letterbox: 2.39, ca: 0.25 }, streak: 0.3 },
+  'IMAX hero (teal-orange)': { tone: 'aces', exposure: 1.08, bloom: { strength: 0.6, threshold: 1.3, radius: 0.4 }, streak: 0.6, streakCol: '#5aa8ff', grade: { contrast: 1.22, saturation: 1.12, split: 0.55, shadows: '#0f4a5e', highlights: '#ffa252', vignette: 0.4, grain: 0.06, letterbox: 2.39, ca: 0.3 } },
   'Epic hero (warm)': { tone: 'aces', exposure: 1.1, bloom: { strength: 0.6, threshold: 1.3, radius: 0.4 }, grade: { contrast: 1.15, saturation: 1.15, temp: 0.35, split: 0.3, shadows: '#2b3d5c', highlights: '#ffc27a', vignette: 0.4, letterbox: 2.39 } },
   'Cosmic (cold)': { tone: 'agx', exposure: 1.1, bloom: { strength: 0.7, threshold: 1.2, radius: 0.45 }, grade: { contrast: 1.12, saturation: 1.2, temp: -0.35, tint: 0.15, split: 0.35, shadows: '#25124f', highlights: '#7fe8ff', vignette: 0.5, ca: 0.4 } },
   'Noir': { tone: 'aces', grade: { contrast: 1.35, saturation: 0, vignette: 0.6, grain: 0.12 } },
@@ -238,6 +239,33 @@ const LOOKS = {
   'Neutral (flat)': { tone: 'neutral', bloom: { on: false }, grade: { contrast: 1, saturation: 1, vignette: 0, grain: 0, ca: 0 } }
 };
 ST.lookPresets = LOOKS;
+/* v73 hero post: heat haze around explosions, directional dash blur, anamorphic streaks (linear HDR, before tone mapping) */
+const HeroShader = {
+  uniforms: { tDiffuse: { value: null }, res: { value: new THREE.Vector2(1, 1) }, offset: { value: new THREE.Vector4(0, 0, 1, 1) }, aspect: { value: 1 }, t: { value: 0 }, heat: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, nHeat: { value: 0 }, streak: { value: 0 }, streakCol: { value: new THREE.Color('#5fb0ff') }, streakThr: { value: 1.1 }, dash: { value: new THREE.Vector3() } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 res; uniform vec4 offset; uniform float aspect, t, streak, streakThr; uniform vec4 heat[4]; uniform int nHeat; uniform vec3 streakCol; uniform vec3 dash; varying vec2 vUv;
+    void main(){
+      vec2 fu = offset.xy + vUv * offset.zw; vec2 uv = vUv;
+      for (int i = 0; i < 4; i++) { if (i >= nHeat) break; vec2 d = fu - heat[i].xy; d.x *= aspect; float r = length(d) / max(1e-4, heat[i].z); float fall = 1.0 - smoothstep(0.25, 1.0, r);
+        vec2 n = vec2(sin(fu.y * 150.0 + t * 23.0 + sin(fu.x * 60.0) * 2.0), cos(fu.x * 130.0 - t * 19.0 + sin(fu.y * 70.0) * 2.0)); uv += n * fall * heat[i].w * 0.0045 / offset.zw; }
+      vec3 c = texture2D(tDiffuse, uv).rgb;
+      if (dash.z > 0.0) { vec3 a = c; for (int i = 1; i < 12; i++) a += texture2D(tDiffuse, uv - dash.xy * dash.z * 0.04 * float(i) / 11.0 / offset.zw).rgb; c = a / 12.0; }
+      if (streak > 0.0) { vec3 s = vec3(0.0); float px = res.x / 1920.0 / (res.x * offset.z);
+        for (int i = 1; i <= 20; i++) { float o = float(i * i) * 1.2 * px; float w = 1.0 - float(i) / 21.0; vec3 a = texture2D(tDiffuse, uv + vec2(o, 0.0)).rgb, b = texture2D(tDiffuse, uv - vec2(o, 0.0)).rgb;
+          s += vec3(max(dot(a, vec3(0.3333)) - streakThr, 0.0) + max(dot(b, vec3(0.3333)) - streakThr, 0.0)) * w; }
+        c += s * streakCol * streak * 0.08; }
+      gl_FragColor = vec4(c, 1.0);
+    }`
+};
+/* v73 impact frames + flash (display space, last pass) */
+const FlashShader = {
+  uniforms: { tDiffuse: { value: null }, flash: { value: 0 }, impact: { value: 0 }, imode: { value: 0 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float flash, impact, imode; varying vec2 vUv;
+    void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb; float l = dot(c, vec3(0.299, 0.587, 0.114));
+      if (impact > 0.5) { if (imode < 0.5) c = vec3(1.0) - c * 0.12; else if (imode < 1.5) c = vec3(1.0 - smoothstep(0.22, 0.42, l)); else c = mix(vec3(0.03, 0.0, 0.0), vec3(1.0, 0.22, 0.1), smoothstep(0.28, 0.48, l)); }
+      c = mix(c, vec3(1.0), clamp(flash, 0.0, 1.0)); gl_FragColor = vec4(c, 1.0); }`
+};
 const GradeShader = {
   uniforms: { tDiffuse: { value: null }, contrast: { value: 1 }, saturation: { value: 1 }, temp: { value: 0 }, tint: { value: 0 }, lift: { value: 0 }, gamma: { value: 1 }, gain: { value: 1 }, shadows: { value: new THREE.Color() }, highlights: { value: new THREE.Color() }, split: { value: 0 }, vignette: { value: 0 }, grain: { value: 0 }, ca: { value: 0 }, letterbox: { value: 0 }, aspect: { value: 1.77 }, seed: { value: 0 }, res: { value: new THREE.Vector2(1920, 1080) }, offset: { value: new THREE.Vector4(0, 0, 1, 1) } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -290,11 +318,13 @@ ST.createPipeline = function (renderer, w, h) {
   const out = new OutputPass();
   const grade = new ShaderPass(GradeShader);
   const lut = new LUTPass({ intensity: 1 });
-  [rp, ao, bokeh, bloom, out, grade, lut].forEach(p => comp.addPass(p));
+  const hero = new ShaderPass(HeroShader), flash = new ShaderPass(FlashShader);
+  [rp, ao, bokeh, bloom, hero, out, grade, lut, flash].forEach(p => comp.addPass(p));
   const P = { comp, w, h, frame: 0 };
   P.setSize = (W, H) => { P.w = W; P.h = H; comp.setSize(W, H); ao.setSize(W, H); bloom.setSize(W, H); };
   P.render = (cam, opt) => {
     opt = opt || {}; const L = ST.look;
+    const unShake = ST.heroCamShake ? ST.heroCamShake(cam) : null;
     rp.camera = ao.camera = bokeh.camera = cam;
     ao.enabled = !!(L.ao.on && !opt.noAO); if (ao.enabled && P.aoKey !== L.ao.radius) { P.aoKey = L.ao.radius; ao.updateGtaoMaterial({ radius: L.ao.radius, thickness: 1 }); }
     ao.blendIntensity = L.ao.intensity;
@@ -308,7 +338,21 @@ ST.createPipeline = function (renderer, w, h) {
     u.letterbox.value = g.letterbox || 0; u.aspect.value = opt.fullAspect || (P.w / P.h); u.seed.value = opt.seed ?? (P.frame++ % 997); u.res.value.set(opt.fullW || P.w, opt.fullH || P.h);
     if (opt.offset) u.offset.value.set(...opt.offset); else u.offset.value.set(0, 0, 1, 1);
     lut.enabled = !!(L.lut && lutTex && lutId === L.lut); if (lut.enabled) { lut.lut = lutTex; lut.intensity = L.lutInt; }
+    { // hero post (v73)
+      const HP = ST.heroPost || { heat: [], dash: [], flash: 0, impact: -1 }, hu = hero.uniforms, off = opt.offset || [0, 0, 1, 1], fa = opt.fullAspect || (P.w / P.h);
+      const toFull = v => [off[0] + (v.x + 1) / 2 * off[2], off[1] + (v.y + 1) / 2 * off[3]];
+      cam.updateMatrixWorld(); const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0); let n = 0;
+      HP.heat.forEach(h => { if (n >= 4) return; const v = h.p.clone().project(cam); if (v.z > 1 || v.z < -1) return; const e = h.p.clone().addScaledVector(right, h.r).project(cam); const a = toFull(v), b = toFull(e); const r = Math.hypot((b[0] - a[0]) * fa, b[1] - a[1]); hu.heat.value[n++].set(a[0], a[1], Math.max(0.01, r), h.k); });
+      hu.nHeat.value = n; hu.t.value = ST.evalT ?? ST.time; hu.aspect.value = fa; hu.res.value.set(opt.fullW || P.w, opt.fullH || P.h); hu.offset.value.set(...off);
+      hu.streak.value = L.streak || 0; hu.streakCol.value.set(L.streakCol || '#5fb0ff'); hu.streakThr.value = L.streakThr ?? 1.1;
+      let dk = 0; hu.dash.value.set(0, 0, 0);
+      HP.dash.forEach(dd => { const a = dd.p.clone().project(cam), b = dd.p.clone().add(dd.dir).project(cam); const dx = (b.x - a.x) * fa, dy = b.y - a.y, L2 = Math.hypot(dx, dy); if (L2 > 1e-4 && dd.k > dk) { dk = dd.k; hu.dash.value.set(dx / L2 / fa / 2, dy / L2 / 2, dd.k); } });
+      hero.enabled = n > 0 || hu.streak.value > 0 || dk > 0;
+      const fu = flash.uniforms; fu.flash.value = HP.flash || 0; fu.impact.value = HP.impact >= 0 ? 1 : 0; fu.imode.value = HP.istyle === 'red' ? 2 : HP.istyle === 'ink' ? 1 : (HP.impact === 0 ? 0 : 1);
+      flash.enabled = fu.flash.value > 0.003 || HP.impact >= 0;
+    }
     comp.render();
+    if (unShake) unShake();
   };
   P.dispose = () => { comp.passes.forEach(p => p.dispose && p.dispose()); rt.dispose(); comp.dispose && comp.dispose(); };
   return P;
@@ -335,8 +379,10 @@ ST.renderView = function (cam) {
     vp.render(cam, { noGrain: !ST.playing });
   } else {
     R.toneMapping = TONES[ST.look.tone] ?? THREE.ACESFilmicToneMapping; R.toneMappingExposure = ST.look.exposure;
+    const un = ST.heroCamShake ? ST.heroCamShake(cam) : null;
     if (ST.shading === 'Wire') { scene.overrideMaterial = wireMat; R.render(scene, cam); scene.overrideMaterial = null; }
     else R.render(scene, cam);
+    if (un) un();
   }
 };
 const wireMat = new THREE.MeshBasicMaterial({ color: 0xc8ccd4, wireframe: true });
@@ -401,7 +447,10 @@ ST.addTab('look', 'Look', function (p) {
   ST.ui.range(fx, 'Chromatic aberr.', () => L.grade.ca, v => { L.grade.ca = v; }, { min: 0, max: 2, step: 0.05 });
   ST.ui.range(fx, 'Film grain', () => L.grade.grain, v => { L.grade.grain = v; }, { min: 0, max: 0.3, step: 0.005, dp: 3 });
   ST.ui.range(fx, 'Vignette', () => L.grade.vignette, v => { L.grade.vignette = v; }, { min: 0, max: 1, step: 0.01 });
-  ST.ui.select(fx, 'Letterbox', [[0, 'Off'], [1.85, '1.85 : 1'], [2.39, '2.39 : 1 (scope)']], () => L.grade.letterbox || 0, v => { L.grade.letterbox = +v; });
+  ST.ui.select(fx, 'Letterbox', [[0, 'Off'], [1.85, '1.85 : 1'], [2.39, '2.39 : 1 (scope / IMAX)']], () => L.grade.letterbox || 0, v => { L.grade.letterbox = +v; });
+  ST.ui.range(fx, 'Anamorphic streaks', () => L.streak || 0, v => { L.streak = v; }, { min: 0, max: 2, step: 0.05 });
+  ST.ui.color(fx, 'Streak colour', () => L.streakCol || '#5fb0ff', v => { L.streakCol = v; });
+  ST.ui.range(fx, 'Streak threshold', () => L.streakThr ?? 1.1, v => { L.streakThr = v; }, { min: 0.3, max: 4, step: 0.05 });
   const gr = ST.ui.sec(p, 'Colour grade');
   ST.ui.range(gr, 'Contrast', () => L.grade.contrast, v => { L.grade.contrast = v; }, { min: 0.5, max: 2, step: 0.01 });
   ST.ui.range(gr, 'Saturation', () => L.grade.saturation, v => { L.grade.saturation = v; }, { min: 0, max: 2, step: 0.01 });
