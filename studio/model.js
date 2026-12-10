@@ -277,10 +277,21 @@ function hasSharp(pm) { // sharp edges -> keep the shape (plain split); soft sha
   return sharp;
 }
 function sculptGeo(o) { // indexed smooth geometry sharing points 1:1 with the polygon mesh
-  ST.meshRebuild(o, { base: true, shade: 'smooth' });
+  ST.meshRebuild(o, { base: true, shade: 'smooth' }); maskShow(o);
 }
+/* v72 mask: painted points are protected from the other brushes (darker on the model while sculpting) */
+function maskOf(o) { const n = o.userData.pm.nv; let m = o.userData.smask; if (!m || m.length !== n) m = o.userData.smask = new Float32Array(n); return m; }
+function maskShow(o) {
+  if (!o || !o.geometry || !o.userData.pm) return; const m = maskOf(o), n = o.geometry.attributes.position.count;
+  if (n !== m.length) return;
+  let c = o.geometry.attributes.color; if (!c || c.count !== n) { c = new THREE.BufferAttribute(new Float32Array(n * 3), 3); o.geometry.setAttribute('color', c); }
+  for (let i = 0; i < n; i++) { const v = 1 - 0.65 * m[i]; c.array[i * 3] = v; c.array[i * 3 + 1] = v; c.array[i * 3 + 2] = v * (1 - 0.25 * m[i]); }
+  c.needsUpdate = true; const mt = o.material; if (mt && !Array.isArray(mt) && !mt.vertexColors) { mt.vertexColors = true; mt.needsUpdate = true; }
+}
+function maskHide(o) { const mt = o && o.material; if (mt && !Array.isArray(mt) && mt.vertexColors) { mt.vertexColors = false; mt.needsUpdate = true; } if (o && o.geometry && o.geometry.attributes.color) o.geometry.deleteAttribute('color'); }
+ST.sculptMask = { clear() { const o = SC.obj; if (!o) return; maskOf(o).fill(0); maskShow(o); ST.dirty(); }, invert() { const o = SC.obj; if (!o) return; const m = maskOf(o); for (let i = 0; i < m.length; i++) m[i] = 1 - m[i]; maskShow(o); ST.dirty(); } };
 function sculptBar() {
-  const brushes = [['draw', 'Draw'], ['smooth', 'Smooth'], ['grab', 'Grab'], ['inflate', 'Inflate'], ['flatten', 'Flatten'], ['pinch', 'Pinch']];
+  const brushes = [['draw', 'Draw'], ['smooth', 'Smooth'], ['grab', 'Grab'], ['inflate', 'Inflate'], ['flatten', 'Flatten'], ['pinch', 'Pinch'], ['crease', 'Crease'], ['mask', 'Mask']];
   const r = el('input', { type: 'range', min: 10, max: 200, step: 1, value: SC.radius, style: 'width:90px' }); r.oninput = () => { SC.radius = +r.value; };
   const s = el('input', { type: 'range', min: 0.05, max: 1, step: 0.05, value: SC.strength, style: 'width:80px' }); s.oninput = () => { SC.strength = +s.value; };
   showBar(brushes.map(([k, t]) => bb(t, () => { SC.brush = k; sculptBar(); }, SC.brush === k)).concat([
@@ -300,7 +311,7 @@ function applyBrush(o, hit, first) {
   const inv = o.matrixWorld.clone().invert(), lp = hit.point.clone().applyMatrix4(inv);
   const sc = o.getWorldScale(new THREE.Vector3()), R = worldRadius(hit) / Math.max(1e-6, (sc.x + sc.y + sc.z) / 3), R2 = R * R;
   const centers = [lp]; if (SC.sym) { const m = lp.clone(); m.x = -m.x; if (Math.abs(m.x) > R * 0.2) centers.push(m); }
-  const sgn = SC.invert ? -1 : 1, st = SC.strength;
+  const sgn = SC.invert ? -1 : 1, st = SC.strength, MK = maskOf(o);
   const changed = [];
   centers.forEach((c, ci) => {
     const idx = [], w = [];
@@ -314,12 +325,14 @@ function applyBrush(o, hit, first) {
     const ws = w.reduce((a, b) => a + b, 0) || 1; an = PMx.V.norm(an); ac = PMx.V.mul(ac, 1 / ws);
     const b = SC.brush, k = R * 0.06 * st;
     if (b === 'smooth' && !nbCache) nbCache = PMx.neighbors(pm);
+    if (b === 'mask') { idx.forEach((i, j) => { MK[i] = Math.max(0, Math.min(1, MK[i] + sgn * st * w[j] * 0.8)); changed.push(i); }); return; }
     idx.forEach((i, j) => {
-      const f = w[j]; let x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
+      const f = w[j] * (1 - MK[i]); if (f <= 0) return; let x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
       if (b === 'draw') { x += an[0] * k * f * sgn; y += an[1] * k * f * sgn; z += an[2] * k * f * sgn; }
       else if (b === 'inflate') { x += nrm[i * 3] * k * f * sgn; y += nrm[i * 3 + 1] * k * f * sgn; z += nrm[i * 3 + 2] * k * f * sgn; }
       else if (b === 'smooth') { const nb = nbCache[i]; if (!nb.length) return; let sx = 0, sy = 0, sz = 0; for (const q of nb) { sx += pos[q * 3]; sy += pos[q * 3 + 1]; sz += pos[q * 3 + 2]; } const a = Math.min(1, st * f); x += (sx / nb.length - x) * a; y += (sy / nb.length - y) * a; z += (sz / nb.length - z) * a; }
       else if (b === 'flatten') { const d = (x - ac[0]) * an[0] + (y - ac[1]) * an[1] + (z - ac[2]) * an[2]; const a = 0.3 * st * f * sgn; x -= an[0] * d * a; y -= an[1] * d * a; z -= an[2] * d * a; }
+      else if (b === 'crease') { const a = 0.22 * st * f; x += (c.x - x) * a - an[0] * k * f * sgn * 0.7; y += (c.y - y) * a - an[1] * k * f * sgn * 0.7; z += (c.z - z) * a - an[2] * k * f * sgn * 0.7; }
       else if (b === 'pinch') { const a = 0.15 * st * f * sgn; x += (c.x - x) * a; y += (c.y - y) * a; z += (c.z - z) * a; }
       pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z; pm.v[i * 3] = x; pm.v[i * 3 + 1] = y; pm.v[i * 3 + 2] = z; changed.push(i);
     });
@@ -327,11 +340,12 @@ function applyBrush(o, hit, first) {
   return changed.length;
 }
 function grabStart(o, hit) {
+  const MKg = maskOf(o);
   const pm = o.userData.pm, inv = o.matrixWorld.clone().invert(), lp = hit.point.clone().applyMatrix4(inv);
   const sc = o.getWorldScale(new THREE.Vector3()), R = worldRadius(hit) / Math.max(1e-6, (sc.x + sc.y + sc.z) / 3);
   const sets = [];
   const centers = [lp]; if (SC.sym) { const m = lp.clone(); m.x = -m.x; if (Math.abs(m.x) > R * 0.2) centers.push(m); }
-  centers.forEach((c, ci) => { const idx = [], w = [], p0 = []; for (let i = 0; i < pm.nv; i++) { const p = pm.p(i), d = Math.hypot(p[0] - c.x, p[1] - c.y, p[2] - c.z); if (d < R) { const t = 1 - d / R; idx.push(i); w.push(t * t * (3 - 2 * t)); p0.push(p); } } sets.push({ idx, w, p0, mirror: ci === 1 }); });
+  centers.forEach((c, ci) => { const idx = [], w = [], p0 = []; for (let i = 0; i < pm.nv; i++) { const p = pm.p(i), d = Math.hypot(p[0] - c.x, p[1] - c.y, p[2] - c.z); if (d < R) { const t = 1 - d / R; idx.push(i); w.push(t * t * (3 - 2 * t) * (1 - MKg[i])); p0.push(p); } } sets.push({ idx, w, p0, mirror: ci === 1 }); });
   const n = new THREE.Vector3(); ST.activeCamera().getWorldDirection(n);
   return { sets, plane: new THREE.Plane().setFromNormalAndCoplanarPoint(n, hit.point), start: hit.point.clone(), inv };
 }
@@ -351,11 +365,11 @@ ST.addMode('sculpt', 'Sculpt', {
     if (n) ST.toast('Added detail for sculpting (' + o.userData.pm.nv + ' points)');
     nbCache = null; sculptGeo(o); sculptBar(); ST.showTab('mesh');
   },
-  exit() { const o = SC.obj; SC.obj = null; showBar(null); if (cursor) cursor.visible = false; nbCache = null; if (o) { ST.meshRebuild(o); ST.commit('Sculpt'); } },
+  exit() { const o = SC.obj; SC.obj = null; maskHide(o); showBar(null); if (cursor) cursor.visible = false; nbCache = null; if (o) { ST.meshRebuild(o); ST.commit('Sculpt'); } },
   down(e) {
     const o = SC.obj; if (!o) return false; const hit = hitMesh(o, e.clientX, e.clientY); if (!hit) return false;
     SC.stroke = { last: { x: e.clientX, y: e.clientY }, n: 0 };
-    if (SC.brush === 'grab') SC.stroke.grab = grabStart(o, hit); else { applyBrush(o, hit, true); sculptUpdateGeo(o, true); }
+    if (SC.brush === 'grab') SC.stroke.grab = grabStart(o, hit); else { applyBrush(o, hit, true); if (SC.brush === 'mask') { maskShow(o); ST.dirty(); } else sculptUpdateGeo(o, true); }
     showCursor(o, hit); return true;
   },
   move(e) {
@@ -364,7 +378,7 @@ ST.addMode('sculpt', 'Sculpt', {
     if (Math.hypot(e.clientX - s.last.x, e.clientY - s.last.y) < Math.max(3, SC.radius * 0.15)) return;
     s.last = { x: e.clientX, y: e.clientY };
     const hit = hitMesh(o, e.clientX, e.clientY); showCursor(o, hit); if (!hit) return;
-    applyBrush(o, hit); sculptUpdateGeo(o, true);
+    applyBrush(o, hit); if (SC.brush === 'mask') { maskShow(o); ST.dirty(); } else sculptUpdateGeo(o, true);
   },
   up() { const o = SC.obj; if (!o) return; SC.stroke = null; sculptUpdateGeo(o, true); if (cursor) cursor.visible = false; ST.commit('Sculpt stroke'); },
   cancel() { SC.stroke = null; },
@@ -501,11 +515,12 @@ ST.addTab('mesh', 'Mesh', function (p) {
   }
   if (ST.mode === 'sculpt' && SC.obj) {
     const b = ST.ui.sec(p, 'Sculpt · ' + SC.obj.userData.st.name);
-    ST.ui.select(b, 'Brush', [['draw', 'Draw'], ['smooth', 'Smooth'], ['grab', 'Grab'], ['inflate', 'Inflate'], ['flatten', 'Flatten'], ['pinch', 'Pinch']], () => SC.brush, v => { SC.brush = v; sculptBar(); });
+    ST.ui.select(b, 'Brush', [['draw', 'Draw'], ['smooth', 'Smooth'], ['grab', 'Grab'], ['inflate', 'Inflate'], ['flatten', 'Flatten'], ['pinch', 'Pinch'], ['crease', 'Crease'], ['mask', 'Mask']], () => SC.brush, v => { SC.brush = v; sculptBar(); });
     ST.ui.range(b, 'Size (px)', () => SC.radius, v => { SC.radius = v; sculptBar(); }, { min: 10, max: 200, step: 1, dp: 0 });
     ST.ui.range(b, 'Strength', () => SC.strength, v => { SC.strength = v; sculptBar(); }, { min: 0.05, max: 1, step: 0.05 });
     ST.ui.check(b, 'Subtract', () => SC.invert, v => { SC.invert = v; sculptBar(); });
     ST.ui.check(b, 'Mirror X', () => SC.sym, v => { SC.sym = v; sculptBar(); });
+    ST.ui.btns(b, [['Clear mask', () => ST.sculptMask.clear()], ['Invert mask', () => ST.sculptMask.invert()]]);
     ST.ui.btns(b, [['Add detail (×4 points)', () => { const o = SC.obj; if (o.userData.pm.nv > 250000) return ST.toast('Already very dense'); o.userData.pm = PMx.subdivide(o.userData.pm, hasSharp(o.userData.pm)); nbCache = null; sculptGeo(o); ST.commit('Add detail'); ST.refresh(); ST.hud(); }], ['Smooth all', () => { const o = SC.obj, pm = o.userData.pm, nb = PMx.neighbors(pm), v = pm.v.slice(); for (let i = 0; i < pm.nv; i++) { const n = nb[i]; if (!n.length) continue; let s = [0, 0, 0]; n.forEach(q => { s[0] += v[q * 3]; s[1] += v[q * 3 + 1]; s[2] += v[q * 3 + 2]; }); pm.set(i, (v[i * 3] + s[0] / n.length) / 2, (v[i * 3 + 1] + s[1] / n.length) / 2, (v[i * 3 + 2] + s[2] / n.length) / 2); } sculptGeo(o); ST.commit('Smooth all'); }]]);
     b.append(el('p', { class: 'muted', text: SC.obj.userData.pm.nv + ' points. One finger on the model sculpts; starting off the model orbits; two fingers zoom/pan.' }));
     ST.ui.btns(p, [['◀ Back to Object mode', () => ST.setMode('object'), 'pri']]);

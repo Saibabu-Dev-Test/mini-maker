@@ -741,9 +741,37 @@ function buildEnv(kind, bg) {
     return;
   }
 }
+
+/* ---------- v72: models sent from the 3D Studio stand in the story sets (S.v3.models; GLB kept in IndexedDB) ---------- */
+var umg = new THREE.Group(); umg.name = "studio-models"; envScene.add(umg);
+var UM = new Map(); // id -> { obj, state: "loading" | "ok" | "fail" }
+function mdb() { return new Promise(function (ok, no) { var r = indexedDB.open("mm-studio-models", 1); r.onupgradeneeded = function () { r.result.createObjectStore("m"); }; r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; }); }
+function mput(id, blob) { return mdb().then(function (d) { return new Promise(function (ok, no) { var t = d.transaction("m", "readwrite"); t.objectStore("m").put(blob, id); t.oncomplete = function () { ok(); }; t.onerror = function () { no(t.error); }; }); }); }
+function mget(id) { return mdb().then(function (d) { return new Promise(function (ok, no) { var q = d.transaction("m").objectStore("m").get(id); q.onsuccess = function () { ok(q.result || null); }; q.onerror = function () { no(q.error); }; }); }); }
+function umList() { var v = v3(); return Array.isArray(v.models) ? v.models : []; }
+function umLoad(e) {
+  var rec = UM.get(e.id); if (rec) return;
+  rec = { state: "loading", obj: null }; UM.set(e.id, rec);
+  mget(e.id).then(function (b) { if (!b) throw new Error("model file missing on this device"); return b.arrayBuffer(); }).then(function (buf) {
+    return new Promise(function (ok, no) { loader.parse(buf, "", ok, no); });
+  }).then(function (g) { rec.obj = g.scene; rec.state = "ok"; g.scene.traverse(function (o) { if (o.isMesh) { o.frustumCulled = true; } }); umg.add(g.scene); invalidate(); try { window.HS && window.HS.drawNow(); } catch (x) {} },
+    function (er) { rec.state = "fail"; if (window.console) console.warn("Studio model:", er); });
+}
+function umPlace(kind) {
+  var L = umList(), live = {};
+  L.forEach(function (e) { live[e.id] = 1; umLoad(e); var r = UM.get(e.id); if (!r || !r.obj) return; var o = r.obj;
+    o.visible = !e.off && (!e.env || e.env === "all" || e.env === kind); o.position.set(+e.x || 0, +e.y || 0, e.z == null ? -3 : +e.z); o.rotation.set(0, (+e.ry || 0) * Math.PI / 180, 0); var sc = e.s == null ? 1 : +e.s; o.scale.set(sc, sc, sc); });
+  UM.forEach(function (r, id) { if (!live[id] && r.obj) r.obj.visible = false; });
+  return JSON.stringify(L) + "|" + Array.from(UM.values()).filter(function (r) { return r.state === "ok"; }).length;
+}
+function addModel(file, name) {
+  var id = "um" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), S0 = window.HS && window.HS.S; if (!S0) return Promise.reject(new Error("editor not ready"));
+  if (!S0.v3) S0.v3 = { on: true, env: "park", cam: { angle: "front", zoom: 1, height: 0 } };
+  return mput(id, file).then(function () { (S0.v3.models = S0.v3.models || []).push({ id: id, name: String(name || "Studio model").slice(0, 40), env: "all", x: 0, z: -3, ry: 0, s: 1 }); invalidate(); umPlace(S0.v3.env || "park"); return id; });
+}
 var envCv = document.createElement("canvas"), envCx = envCv.getContext("2d");
 function envDraw(W, H, kind, bg, z) {
-  var k = [kind, bg, W, H, Math.round(capFor(H, z)), JSON.stringify(camNow()), proLights(envScene)].join("|");
+  var k = [kind, bg, W, H, Math.round(capFor(H, z)), JSON.stringify(camNow()), proLights(envScene), umPlace(kind)].join("|");
   if (k === envKey) return envCv;
   if (kind + bg !== envKey.split("|").slice(0, 2).join("")) buildEnv(kind, bg);
   envKey = k;
@@ -1103,4 +1131,4 @@ function probe(c) {
   var f = function (n) { var b = it.bones[n]; return b ? b.getWorldPosition(new THREE.Vector3()).toArray().map(function (v) { return +v.toFixed(3); }) : null; };
   return { ball_l: f("ball_l"), ball_r: f("ball_r"), head: f("Head"), hand_r: f("hand_r"), pelvis: f("pelvis"), yaw: +it.holder.rotation.y.toFixed(3), acts: Object.keys(it.on) };
 }
-export { init, chars, bg, set, invalidate, info, probe, ACT, SHAPE_PRESETS, OUTFITS };
+export { init, chars, bg, set, invalidate, info, probe, ACT, SHAPE_PRESETS, OUTFITS, addModel };

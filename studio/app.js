@@ -803,6 +803,7 @@ ST.renderNow = renderNow;
 let lastT = performance.now();
 function loop(now) {
   requestAnimationFrame(loop);
+  if (ST.rendering) { lastT = now; return; } // v72: the final render owns the GPU and the timeline
   const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
   ST.emit('tick', dt);
   const moving = controls.update();

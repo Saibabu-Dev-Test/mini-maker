@@ -268,7 +268,7 @@ body.mm-rdy-open { overflow: hidden; }
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v71</p>
+        <p class="x-note" id="appver">Mini Maker v72</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -9096,15 +9096,81 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
       ov.appendChild(f); document.body.appendChild(ov);
     } else ov.style.display = "block";
     document.documentElement.style.overflow = "hidden";
+    landscape();
   }
-  function close() { if (ov) ov.style.display = "none"; document.documentElement.style.overflow = ""; }
-  window.HS3DSTUDIO = { open: open, close: close };
+  // v72: the Studio is a landscape workspace. Ask for full screen + landscape lock; where the lock is not allowed
+  // (iPhone, desktop, some WebViews) a phone held upright gets the Studio drawn turned 90° so it still shows landscape.
+  var rot = false;
+  function layout() {
+    if (!ov || ov.style.display === "none") return;
+    var f = ov.firstChild, por = innerHeight > innerWidth, small = Math.min(innerWidth, innerHeight) < 760;
+    rot = por && small;
+    if (rot) f.style.cssText = "border:0;display:block;position:absolute;left:0;top:0;width:" + innerHeight + "px;height:" + innerWidth + "px;transform-origin:0 0;transform:translateX(" + innerWidth + "px) rotate(90deg)";
+    else f.style.cssText = "border:0;width:100%;height:100%;display:block";
+    ov.dataset.rot = rot ? "1" : "";
+  }
+  function landscape() {
+    var d = document.documentElement, fs = d.requestFullscreen || d.webkitRequestFullscreen;
+    var p = Promise.resolve();
+    try { if (fs && !document.fullscreenElement && Math.min(innerWidth, innerHeight) < 760 && (!navigator.userActivation || navigator.userActivation.isActive)) p = Promise.resolve(fs.call(d, { navigationUI: "hide" })).catch(function () {}); } catch (e) {}
+    p.then(function () { try { if (screen.orientation && screen.orientation.lock) return screen.orientation.lock("landscape").catch(function () {}); } catch (e) {} }).then(function () { setTimeout(layout, 300); });
+    layout();
+  }
+  addEventListener("resize", function () { setTimeout(layout, 60); });
+  function close() {
+    if (ov) ov.style.display = "none"; document.documentElement.style.overflow = "";
+    try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
+    try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {}); } catch (e) {}
+  }
+  window.HS3DSTUDIO = { open: open, close: close, layout: layout, rotated: function () { return rot; } };
+  // v72: 🧊 3D Studio button in the top bar, next to Pro / Landscape
+  (function topBtn() {
+    var pro = document.getElementById("mmprobtn"); if (!pro) { setTimeout(topBtn, 300); return; }
+    if (document.getElementById("st3top")) return;
+    var b2 = document.createElement("button"); b2.className = "x-btn"; b2.type = "button"; b2.id = "st3top"; b2.textContent = "🧊 3D Studio"; b2.setAttribute("aria-label", "Open 3D Studio (landscape)");
+    pro.parentNode.insertBefore(b2, pro.nextSibling); b2.addEventListener("click", open);
+  })();
+  /* models sent from the Studio: where they stand in the story sets */
+  function models() { var S0 = window.HS && window.HS.S; return S0 && S0.v3 && Array.isArray(S0.v3.models) ? S0.v3.models : []; }
+  function umUi() {
+    var o = document.getElementById("v3opts"); if (!o) return;
+    var b3 = document.getElementById("v3models");
+    if (!b3) { b3 = document.createElement("button"); b3.className = "x-btn x-btn--small"; b3.type = "button"; b3.id = "v3models"; o.appendChild(b3); b3.addEventListener("click", umDlg); }
+    var n = models().length; b3.hidden = !n; b3.textContent = "🧊 Studio models (" + n + ")";
+  }
+  setInterval(umUi, 1500);
+  var umd = null;
+  function umDlg() {
+    if (umd) umd.remove();
+    var L = models(); if (!L.length) return;
+    umd = document.createElement("div"); umd.className = "x-scdlg"; umd.setAttribute("role", "dialog"); umd.setAttribute("aria-label", "Studio models in the 3D sets");
+    var envs = [["all", "All sets"], ["park", "Park"], ["road", "Road"], ["room", "Room"], ["studio", "Studio"]];
+    umd.innerHTML = '<div class="x-scdlg__box"><p class="x-scth">Studio models in the 3D sets</p><p class="x-note">They stand behind the people in every blank scene that uses that 3D set, and are in the MP4 export.</p>' + L.map(function (e, i) {
+      function num(k, lab, mn, mx, st, v) { return '<label class="x-lab">' + lab + ' <input type="range" data-um="' + i + '" data-k="' + k + '" min="' + mn + '" max="' + mx + '" step="' + st + '" value="' + v + '"></label>'; }
+      return '<div style="border:1px solid rgba(255,255,255,.15);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:4px"><b>' + String(e.name).replace(/[<&]/g, "") + '</b><label class="x-lab">In <select data-um="' + i + '" data-k="env">' + envs.map(function (v) { return '<option value="' + v[0] + '"' + ((e.env || "all") === v[0] ? " selected" : "") + ">" + v[1] + "</option>"; }).join("") + "</select></label>" +
+        num("x", "Left / right", -15, 15, 0.1, e.x || 0) + num("z", "Near / far", -40, 3, 0.1, e.z == null ? -3 : e.z) + num("ry", "Turn", -180, 180, 1, e.ry || 0) + num("s", "Size", 0.1, 10, 0.05, e.s == null ? 1 : e.s) +
+        '<div class="x-row"><label class="x-lab"><input type="checkbox" data-um="' + i + '" data-k="off"' + (e.off ? " checked" : "") + '> Hide</label><button class="x-btn x-btn--small" type="button" data-umx="' + i + '">Remove</button></div></div>';
+    }).join("") + '<button class="x-btn" type="button" data-umc="1">Done</button></div>';
+    document.body.appendChild(umd);
+    function redraw() { try { var m = window.HS3D.mod(); if (m) m.invalidate(); window.HS.drawNow(); } catch (e) {} }
+    umd.addEventListener("input", function (e) { var t = e.target, i = t.dataset.um; if (i == null) return; var en = models()[+i]; if (!en) return; en[t.dataset.k] = t.type === "checkbox" ? t.checked : t.tagName === "SELECT" ? t.value : +t.value; redraw(); });
+    umd.addEventListener("change", function (e) { var t = e.target, i = t.dataset.um; if (i == null) return; var en = models()[+i]; if (!en) return; en[t.dataset.k] = t.type === "checkbox" ? t.checked : t.tagName === "SELECT" ? t.value : +t.value; redraw(); });
+    umd.addEventListener("click", function (e) { var b = e.target.closest("[data-umx],[data-umc]"); if (!b) { if (e.target === umd) { umd.remove(); umd = null; } return; } if (b.dataset.umx != null) { models().splice(+b.dataset.umx, 1); redraw(); umUi(); umDlg(); return; } umd.remove(); umd = null; });
+  }
+  window.HSstudioModels = { dialog: umDlg, list: models };
   var t = document.getElementById("tab-studio3d"), b = document.getElementById("st3open");
   if (t) t.addEventListener("click", open);
   if (b) b.addEventListener("click", open);
   window.addEventListener("message", function (e) {
     var d = e.data; if (!d || !d.mmstudio || !ov || e.source !== ov.firstChild.contentWindow) return;
     if (d.mmstudio === "close") close();
+    if (d.mmstudio === "model" && d.file) {
+      close();
+      var S0 = window.HS && window.HS.S; if (S0 && !S0.v3) S0.v3 = { on: true, env: "park", cam: { angle: "front", zoom: 1, height: 0 } };
+      if (S0) S0.v3.on = true;
+      window.HS3D.load().then(function (m) { return m.addModel(d.file, d.name); }).then(function () { window.HS3D.sync(); umUi(); umDlg(); if (window.HS) window.HS.toast("Model added to the 3D story sets"); }, function (er) { if (window.HS) window.HS.toast("Couldn't add the model: " + (er && er.message || er)); });
+      return;
+    }
     if (d.mmstudio === "clip" && d.file && window.HSaddClipFile) {
       close();
       var ed = document.getElementById("tab-edit"); if (ed) ed.click();
