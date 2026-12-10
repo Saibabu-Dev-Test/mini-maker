@@ -1,8 +1,9 @@
-/* Mini Maker v63 · Pro studio
+/* Mini Maker v64 · Pro studio
    Tapping "Pro" opens a separate full-screen studio (portrait and landscape) with its own preview, play button and
    scrubber. "Work on" picks a character, object, effect layer or the camera. Tabs reuse the v60/v62 Pro engine in pro.js
    (keys, graph, lights, particles, VFX, Hero FX, layer settings). Done keeps the changes as one undo step,
-   ← puts the project back exactly as it was when the studio opened. Nothing here renders frames itself: the studio shows the
+   ← puts the project back exactly as it was when the studio opened. v64: ↶ / ↷ (and Ctrl+Z / Ctrl+Shift+Z) undo and redo
+   single changes inside the session; they use the editor's own undo stacks, floored at the state the studio opened with. Nothing here renders frames itself: the studio shows the
    editor's own preview canvas, so preview smoothness and export quality are unchanged. */
 (function () {
   "use strict";
@@ -33,6 +34,9 @@
     ".mm-st-top label{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600}",
     ".mm-st-top select{flex:1 1 auto;min-width:0;max-width:100%;background:#e5e5ea;color:#000;border:0;border-radius:8px;padding:6px;font-size:14px}",
     ".mm-st-done{background:#ffd60a !important;color:#000 !important;font-weight:800}",
+    ".mm-st-top .mm-st-ur{min-width:36px;font-size:18px;padding:4px 6px;flex:none}",
+    ".mm-st-top .mm-st-ur:disabled{opacity:.35}",
+    "@media (max-width:520px){.mm-st-top>b{display:none}.mm-st-top{gap:5px;padding:6px}}", // phone portrait: room for Work on + ↶ ↷
     ".mm-st-view{flex:none;padding:4px 8px 0;background:#0b0b0d}",
     ".mm-st-view #stage{height:min(40vh,56.25vw);height:min(40dvh,56.25vw)}",
     ".mm-st-play{flex:none;display:flex;align-items:center;gap:8px;padding:4px 8px}",
@@ -58,6 +62,8 @@
   st.innerHTML =
     '<div class="mm-st-top"><button class="x-btn x-btn--small mm-st-back" type="button" id="mmstback" aria-label="Cancel and go back">←</button><b>Pro studio</b>' +
     '<label>Work on <select id="mmstwho" aria-label="Work on"></select></label>' +
+    '<button class="x-btn x-btn--small mm-st-ur" type="button" id="mmstundo" aria-label="Undo" title="Undo (Ctrl+Z)" disabled>↶</button>' +
+    '<button class="x-btn x-btn--small mm-st-ur" type="button" id="mmstredo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled>↷</button>' +
     '<button class="x-btn x-btn--small mm-st-done" type="button" id="mmstdone">Done</button></div>' +
     '<div class="mm-st-view" id="mmstview"></div>' +
     '<div class="mm-st-play"><button class="x-btn x-btn--icon" type="button" id="mmstplay" aria-label="Play or pause">▶</button>' +
@@ -167,6 +173,32 @@
     raf = requestAnimationFrame(loop);
   }
 
+  /* ---------- v64: undo / redo inside the studio session ---------- */
+  function urSync(u, r) {
+    if (!open) return;
+    var U = window.HSundo; if (!U) return;
+    if (u == null) { u = U.size(); r = U.rsize ? U.rsize() : 0; }
+    $("mmstundo").disabled = !(u > n0); $("mmstredo").disabled = !(r > 0);
+  }
+  // undo/redo rebuilds chars/objs and clears the timeline selection: pick the same item again (by its place in the list)
+  function urAfter() {
+    if (!open) return;
+    var v = $("mmstwho").value;
+    try { if (window.HS3D && window.HS3D.mod && window.HS3D.mod()) window.HS3D.mod().invalidate(); } catch (e) {}
+    var ok = v === "cam" || items().some(function (x) { return x.v === v; });
+    var tab = P.tab();
+    pick(ok ? v : "");
+    try { if (TABS_FOR[ctxKind()].indexOf(tab) >= 0) { P.showTab(tab); updTabs(true); } } catch (e) {}
+    try { H().drawNow(); } catch (e) {}
+  }
+  function urHook(on) {
+    var U = window.HSundo; if (!U || !U.begin) return;
+    if (on) { U.onSync = urSync; U.onStep = urAfter; U.begin(n0); urSync(); }
+    else { U.onSync = null; U.onStep = null; U.end(); }
+  }
+  $("mmstundo").addEventListener("click", function (e) { e.stopPropagation(); try { window.HSundo.undo(); } catch (er) {} urSync(); });
+  $("mmstredo").addEventListener("click", function (e) { e.stopPropagation(); try { window.HSundo.redo(); } catch (er) {} urSync(); });
+
   /* ---------- open / Done / cancel ---------- */
   function openStudio(want) {
     if (open) return;
@@ -175,6 +207,7 @@
     try { h.editStart(); } catch (e) {}
     try { if (window.HSundo) { window.HSundo.flush(); n0 = window.HSundo.size(); snap = window.HSundo.snapshot(); } } catch (e) { snap = null; }
     open = true; st.hidden = false; document.body.classList.add("mm-studio");
+    urHook(true);
     park($("stage"), "stage", $("mmstview"));
     park(P.panel, "panel", $("mmsttools"));
     camMode = !!(want && want.cam);
@@ -190,6 +223,7 @@
   var pushed = false;
   window.addEventListener("popstate", function () { if (open && pushed) { pushed = false; cancel(); } });
   function closeStudio() {
+    urHook(false);
     if (pushed) { pushed = false; try { history.back(); } catch (e) {} }
     open = false; st.hidden = true; document.body.classList.remove("mm-studio");
     try { if (H().S.playing) H().setPlaying(false); } catch (e) {}
@@ -216,5 +250,5 @@
   // Android back button / browser back while the studio is open = cancel
   document.addEventListener("keydown", function (e) { if (open && e.key === "Escape") { e.preventDefault(); cancel(); } });
 
-  window.MMSTUDIO = { open: openStudio, done: done, cancel: cancel, isOpen: function () { return open; }, pick: pick, ctx: ctxKind };
+  window.MMSTUDIO = { open: openStudio, done: done, cancel: cancel, undo: function () { $("mmstundo").click(); }, redo: function () { $("mmstredo").click(); }, isOpen: function () { return open; }, pick: pick, ctx: ctxKind };
 })();

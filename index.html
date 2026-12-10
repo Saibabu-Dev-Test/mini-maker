@@ -267,7 +267,7 @@ body.mm-rdy-open { overflow: hidden; }
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v63</p>
+        <p class="x-note" id="appver">Mini Maker v64</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -3943,6 +3943,8 @@ fade out last 3 seconds
         function plain(k, v) {
           if (k === "el" || k === "thumb") return undefined;
           if (v && typeof v === "object" && !Array.isArray(v) && Object.getPrototypeOf(v) !== Object.prototype) return undefined;
+          // v64: an empty key set (made just by picking an item in the Pro studio) is not a change
+          if ((k === "kf" || k === "ck") && v && typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length) return k === "ck" ? null : undefined;
           return v;
         }
         function snapshot() {
@@ -3960,8 +3962,9 @@ fade out last 3 seconds
             sel: h.sel()
           };
         }
+        var floor = -1;
         function ser(s) { return JSON.stringify({ c: s.clips, h: s.chars, o: s.objs, l: s.lines, s: s.sky, q: s.slo, x: s.sfx, mm: s.mmu, ck: s.ck }, plain); }
-        function sync() { bU.disabled = !undo.length; bR.disabled = !redo.length; }
+        function sync() { bU.disabled = !undo.length; bR.disabled = !redo.length; try { if (window.HSundo && window.HSundo.onSync) window.HSundo.onSync(undo.length, redo.length); } catch (e) {} }
         function take() { lastSnap = snapshot(); last = ser(lastSnap); }
         function check() {
           timer = 0;
@@ -4008,15 +4011,18 @@ fade out last 3 seconds
           if (!H()) return;
           if (timer) { clearTimeout(timer); check(); }
           if (!from.length) return;
+          // v64: inside the Pro studio, undo stops at the state the studio opened with
+          if (from === undo && floor >= 0 && undo.length <= floor) return;
           to.push(snapshot()); if (to.length > MAX) to.shift();
           restore(from.pop());
+          try { if (window.HSundo && window.HSundo.onStep) window.HSundo.onStep(); } catch (e) {}
           H().toast && H().toast(from === undo ? "Undone" : "Redone");
         }
         function doUndo() { step(undo, redo); }
         function doRedo() { step(redo, undo); }
         bU.addEventListener("click", function (e) { e.stopPropagation(); doUndo(); });
         bR.addEventListener("click", function (e) { e.stopPropagation(); doRedo(); });
-        function own(e) { return e.target === bU || e.target === bR || (e.target.closest && e.target.closest("#tlundo,#tlredo")); }
+        function own(e) { return e.target === bU || e.target === bR || (e.target.closest && e.target.closest("#tlundo,#tlredo,#mmstundo,#mmstredo")); }
         ["pointerup", "change", "input", "click", "keyup"].forEach(function (t) {
           document.addEventListener(t, function (e) { if (!own(e)) later(); }, true);
         });
@@ -4040,9 +4046,15 @@ fade out last 3 seconds
           flush: function () { if (timer) { clearTimeout(timer); check(); } },
           size: function () { return undo.length; },
           commit: function (n) { if (timer) { clearTimeout(timer); check(); } if (undo.length > n + 1) undo.splice(n + 1); redo.length = 0; sync(); },
-          cancel: function (n, snap) { if (timer) { clearTimeout(timer); timer = 0; } restore(snap); undo.length = Math.min(undo.length, n); redo.length = 0; take(); sync(); }
+          cancel: function (n, snap) { if (timer) { clearTimeout(timer); timer = 0; } restore(snap); undo.length = Math.min(undo.length, n); redo.length = 0; take(); sync(); },
+          // v64: studio session history (Undo / Redo buttons inside the Pro studio use the same stacks, floored at the session start)
+          begin: function (n) { floor = n; redo.length = 0; sync(); },
+          end: function () { floor = -1; sync(); },
+          undo: doUndo, redo: doRedo,
+          rsize: function () { return redo.length; },
+          onSync: null, onStep: null
         };
-        window.HSundoReset = function () { if (timer) { clearTimeout(timer); timer = 0; } undo.length = 0; redo.length = 0; take(); sync(); };
+        window.HSundoReset = function () { floor = -1; if (timer) { clearTimeout(timer); timer = 0; } undo.length = 0; redo.length = 0; take(); sync(); };
         function init() { if (H()) { take(); sync(); } else setTimeout(init, 200); }
         init();
       })();
