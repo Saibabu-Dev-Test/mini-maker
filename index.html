@@ -268,7 +268,7 @@ body.mm-rdy-open { overflow: hidden; }
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v76</p>
+        <p class="x-note" id="appver">Mini Maker v77</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -9122,6 +9122,18 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
     try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
     try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {}); } catch (e) {}
   }
+  // a non-video file from the Studio: download from the top page; where downloads are blocked (WebView) share it instead
+  function saveTop(file, nm) {
+    var toast = function (m) { try { window.HS.toast(m); } catch (e) {} };
+    try {
+      var url = URL.createObjectURL(file), a = document.createElement("a"); a.href = url; a.download = nm; a.rel = "noopener"; document.body.appendChild(a); a.click();
+      setTimeout(function () { try { a.remove(); URL.revokeObjectURL(url); } catch (e) {} }, 60000);
+      toast("Saved " + nm + " · see Downloads");
+    } catch (e) {
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], title: nm }).catch(function () {});
+      else toast("Couldn't save " + nm);
+    }
+  }
   window.HS3DSTUDIO = { open: open, close: close, layout: layout, rotated: function () { return rot; } };
   // v72: 🧊 3D Studio button in the top bar, next to Pro / Landscape
   (function topBtn() {
@@ -9170,6 +9182,20 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
       if (S0) S0.v3.on = true;
       window.HS3D.load().then(function (m) { return m.addModel(d.file, d.name); }).then(function () { window.HS3D.sync(); umUi(); umDlg(); if (window.HS) window.HS.toast("Model added to the 3D story sets"); }, function (er) { if (window.HS) window.HS.toast("Couldn't add the model: " + (er && er.message || er)); });
       return;
+    }
+    // v77: files the Studio exports (video, still, project file, model) are saved from here, not from inside the frame
+    if (d.mmstudio === "fs") {
+      var dd = document, fe = dd.fullscreenElement || dd.webkitFullscreenElement;
+      try {
+        if (d.on && !fe) { var rq = dd.documentElement.requestFullscreen || dd.documentElement.webkitRequestFullscreen; if (rq) Promise.resolve(rq.call(dd.documentElement, { navigationUI: "hide" })).catch(function () {}).then(function () { try { screen.orientation.lock("landscape").catch(function () {}); } catch (e) {} setTimeout(layout, 300); }); }
+        else if (!d.on && fe && Math.min(innerWidth, innerHeight) >= 760) { var ex = dd.exitFullscreen || dd.webkitExitFullscreen; if (ex) Promise.resolve(ex.call(dd)).catch(function () {}); }
+      } catch (er) {}
+      return;
+    }
+    if (d.mmstudio === "save" && d.file) {
+      var nm = d.name || d.file.name || "studio-file", ty = d.file.type || "";
+      if (/^video\//.test(ty) && window.HSexport) { close(); window.HSexport.show(d.file, nm, false); return; }
+      saveTop(d.file, nm); return;
     }
     if (d.mmstudio === "clip" && d.file && window.HSaddClipFile) {
       close();

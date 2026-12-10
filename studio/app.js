@@ -49,6 +49,11 @@ ST.pickFile = (accept, multiple) => new Promise(res => {
   i.click();
 });
 ST.download = (blob, name) => {
+  // v77: inside Mini Maker (iframe / APK WebView) a download from the frame is often blocked, so the editor saves it:
+  // videos open its "Your video is ready" panel (Download, Download alt, Share / Save to gallery, Save in app)
+  if (window.parent && window.parent !== window) {
+    try { window.parent.postMessage({ mmstudio: 'save', file: new File([blob], name, { type: blob.type || '' }), name }, '*'); ST.toast(/^video\//.test(blob.type) ? 'Opening the save panel…' : 'Saving ' + name + '…'); return; } catch (e) { console.warn('save via editor', e); }
+  }
   const a = el('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
 };

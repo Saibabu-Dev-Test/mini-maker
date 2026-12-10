@@ -15,10 +15,16 @@ const RS = ST.rset = { res: 1080, fps: 30, mb: 0, shutter: 0.5, from: null, to: 
 ST.on('save', P => { P.rset = Object.assign({}, RS); });
 ST.on('load', P => { Object.assign(RS, { res: 1080, fps: 30, mb: 0, shutter: 0.5, from: null, to: null, ao: true, cam: '', fmt: 'mp4', tiles: 'auto' }, P.rset || {}); });
 
-function H264(w, h) { return w * h > 2560 * 1440 ? 'avc1.640034' : w * h > 1920 * 1080 ? 'avc1.640033' : 'avc1.640028'; }
+// v77: High profile first, then Main and Baseline (many phone encoders only take Baseline / Main)
+const CODEC = {};
+function H264(w, h) { return CODEC[w + 'x' + h] || (w * h > 2560 * 1440 ? 'avc1.640034' : w * h > 1920 * 1080 ? 'avc1.640033' : 'avc1.640028'); }
 async function encOK(w, h, fps) {
   if (!window.VideoEncoder || !VideoEncoder.isConfigSupported) return false;
-  try { const r = await VideoEncoder.isConfigSupported({ codec: H264(w, h), width: w, height: h, bitrate: bitrate(w, h), framerate: fps }); return !!(r && r.supported); } catch (e) { return false; }
+  const lv = w * h > 2560 * 1440 ? '34' : w * h > 1920 * 1080 ? '33' : '28';
+  for (const c of ['avc1.6400' + lv, 'avc1.4D40' + lv, 'avc1.42E0' + lv, 'avc1.42001f']) {
+    try { const r = await VideoEncoder.isConfigSupported({ codec: c, width: w, height: h, bitrate: bitrate(w, h), framerate: fps }); if (r && r.supported) { CODEC[w + 'x' + h] = c; return true; } } catch (e) {}
+  }
+  return false;
 }
 function bitrate(w, h) { return w * h >= 3840 * 2160 ? 40e6 : w * h >= 2560 * 1440 ? 20e6 : 12e6; }
 // the largest frame this GPU draws in one go (bigger frames are drawn in tiles)
@@ -48,7 +54,14 @@ function drawFrame(cam, W, H, out, tile) {
   cam.clearViewOffset(); L.ao.on = aoKeep;
 }
 let cancel = false, lastBlob = null, lastName = '';
+const RETRY = {};
+// v77: when the phone's MP4 encoder fails part way, render again as WebM (MediaRecorder) instead of failing
 ST.renderVideo = async function (opt) {
+  let r = await renderOnce(opt);
+  if (r === RETRY) { ST.toast('MP4 encoder failed on this phone · making WebM instead', 5000); r = await renderOnce(Object.assign({}, opt || {}, { fmt: 'webm' })); }
+  return r === RETRY ? null : r;
+};
+async function renderOnce(opt) {
   opt = Object.assign({}, RS, opt || {});
   if (ST.rendering) return null;
   let [W, H] = RES[opt.res] || RES[1080];
@@ -112,7 +125,10 @@ ST.renderVideo = async function (opt) {
     lastBlob = blob; lastName = name;
     ST.toast('Rendered ' + N + ' frame' + (N > 1 ? 's' : '') + ' in ' + Math.round((performance.now() - t0) / 1000) + ' s', 4000);
     return { blob, name, w: W, h: H, frames: N, encoder: enc ? 'webcodecs-h264' : rec ? 'mediarecorder' : 'png' };
-  } catch (e) { console.warn(e); ST.toast('Render failed: ' + (e.message || e), 6000); return null; }
+  } catch (e) {
+    if (enc && !cancel && window.MediaRecorder) { console.warn('mp4 encoder', e); try { enc.close(); } catch (e2) {} return RETRY; }
+    console.warn(e); ST.toast('Render failed: ' + (e.message || e), 6000); return null;
+  }
   finally {
     ST.rendering = false; ST.busy(false);
     if (pipe) { pipe.dispose(); pipe = null; pipeKey = ''; }
@@ -121,9 +137,10 @@ ST.renderVideo = async function (opt) {
     ST.setTime(keepT); if (keepSel && keepSel.parent) ST.select(keepSel); if (keepMode !== 'object') try { ST.setMode(keepMode); } catch (e) {}
     ST.dirty();
   }
-};
-ST.renderStill = async function () {
+}
+ST.renderStill = async function (keep) {
   const r = await ST.renderVideo({ fmt: 'png', from: ST.time, to: ST.time + 1 / (+RS.fps || 30), mb: 0 });
+  if (r && !keep) ST.download(r.blob, r.name); // v77: the shelf / menu Still used to render and then save nothing
   return r;
 };
 function sendClip(blob, name) {
@@ -166,7 +183,7 @@ ST.addTab('render', 'Render', function (p) {
   ST.ui.check(b, 'Ambient occlusion', () => RS.ao, v => { RS.ao = v; });
   ST.ui.select(b, 'File', [['mp4', 'MP4 video (H.264)'], ['webm', 'WebM video']], () => RS.fmt, v => { RS.fmt = v; });
   b.append(el('p', { class: 'muted', text: 'Uses the Look tab: tone mapping, bloom, depth of field, AO, grade, LUT, grain, letterbox. Big frames are drawn in tiles on phones. It is not real time: 4K takes a while – keep the screen on.' }));
-  ST.ui.btns(b, [['🎬 Render video', async () => { const r = await ST.renderVideo(); if (r) { ST.refresh(); showDone(r); } }], ['🖼 Render still (PNG)', async () => { const r = await ST.renderStill(); if (r) ST.download(r.blob, r.name); }]]);
+  ST.ui.btns(b, [['🎬 Render video', async () => { const r = await ST.renderVideo(); if (r) { ST.refresh(); showDone(r); } }], ['🖼 Render still (PNG)', () => ST.renderStill()]]);
   if (lastBlob) ST.ui.btns(b, [['⬇ Download ' + lastName, () => ST.download(lastBlob, lastName)], ['➡ Send to video timeline', () => sendClip(lastBlob, lastName)]]);
   const s = ST.ui.sec(p, 'Use in Mini Maker');
   s.append(el('p', { class: 'muted', text: 'Send to story scenes: the model (GLB) stands in the 3D sets of your story video (all scenes, or only one kind of set) and is in the MP4 export. Lights, cameras and effects stay here.' }));

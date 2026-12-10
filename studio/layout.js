@@ -90,7 +90,7 @@ document.head.append(el('style', { text: `
   @media (max-width: 700px) { #rpanel { position: absolute; right: 0; top: 0; bottom: 0; z-index: 8; width: min(280px, 80vw); box-shadow: -8px 0 20px rgba(0,0,0,.4); } body.pro #mid { position: relative; } }
 ` }));
 document.head.append(el('style', { text: `
-  body.vpmax #shelf, body.vpmax #rpanel, body.vpmax #tl { display: none !important; }
+  body.vpmax #top, body.vpmax #shelf, body.vpmax #rpanel, body.vpmax #tl, body.vpmax #views { display: none !important; }
   #bvpx { position: absolute; right: 8px; top: 8px; z-index: 9; display: none; min-height: 40px; min-width: 40px; font-size: 18px; background: rgba(30,32,36,.85); }
   body.vpmax #bvpx { display: block; }
   #bmax.on { background: var(--ac, #ff8c1a); color: #111; }
@@ -219,6 +219,8 @@ function setMax(on) {
   document.body.classList.toggle('vpmax', on); bMax.classList.toggle('on', on);
   try { localStorage.setItem('mmstudio.max', on ? '1' : ''); } catch (e) {}
   const d = document, fe = d.fullscreenElement || d.webkitFullscreenElement;
+  // inside Mini Maker the editor page owns full screen (the frame alone cannot hide the phone bars)
+  if (window.parent !== window) try { window.parent.postMessage({ mmstudio: 'fs', on }, '*'); } catch (e) {}
   try {
     if (on && !fe) { const r = d.documentElement, f = r.requestFullscreen || r.webkitRequestFullscreen; if (f) { const p = f.call(r); if (p && p.catch) p.catch(() => {}); } }
     else if (!on && fe) { const x = d.exitFullscreen || d.webkitExitFullscreen; if (x) { const p = x.call(d); if (p && p.catch) p.catch(() => {}); } }
