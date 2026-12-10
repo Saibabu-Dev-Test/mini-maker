@@ -1,3 +1,4 @@
 /* Mini Maker Studio entry: core + feature modules (each registers itself on ST) */
 import ST from './app.js';
+import './model.js';
 ST.start().catch(e => { console.error(e); ST.toast('Studio failed to start: ' + e.message, 6000); });

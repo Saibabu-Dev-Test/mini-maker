@@ -266,6 +266,7 @@ ST.select = function (o) {
   refreshTabs(); dirty = true;
 };
 function attachGizmo() {
+  if (ST.mode !== 'object') return; // edit/sculpt modes manage the gizmo themselves
   const o = ST.sel;
   if (o && ST.tool !== 'select' && ST.mode === 'object') { gizmo.attach(o); gizmo.setMode(ST.tool); } else gizmo.detach();
 }
@@ -655,7 +656,7 @@ function meshProps(p, o) {
     const P = Object.assign({}, ST.prims[g.prim].p, g.p);
     Object.keys(ST.prims[g.prim].p).forEach(k => {
       const isInt = k === 'seg' || k === 'detail';
-      ST.ui.num(b, { w: 'Width', h: 'Height', d: 'Depth', r: 'Radius', seg: 'Segments', detail: 'Detail', tube: 'Tube' }[k] || k, () => P[k], v => { P[k] = isInt ? Math.max(k === 'detail' ? 0 : 1, Math.min(k === 'detail' ? 5 : 128, Math.round(v))) : Math.max(0.001, v); g.p = Object.assign({}, P); o.geometry.dispose(); o.geometry = ST.geoFrom(g); ST.emit('geoChanged', o); }, { step: isInt ? 1 : 0.05, label: 'Shape' });
+      ST.ui.num(b, { w: 'Width', h: 'Height', d: 'Depth', r: 'Radius', seg: 'Segments', detail: 'Detail', tube: 'Tube' }[k] || k, () => P[k], v => { P[k] = isInt ? Math.max(k === 'detail' ? 0 : 1, Math.min(k === 'detail' ? 5 : 128, Math.round(v))) : Math.max(0.001, v); g.p = Object.assign({}, P); if (ST.meshRebuild) ST.meshRebuild(o); else { o.geometry.dispose(); o.geometry = ST.geoFrom(g); ST.emit('geoChanged', o); } }, { step: isInt ? 1 : 0.05, label: 'Shape' });
     });
   }
   const m = o.material, d = m.userData.d, b = ST.ui.sec(p, 'Material (quick)'), ap = () => ST.mat.apply(m, d);
@@ -693,17 +694,18 @@ function addMenu() {
 }
 ST.addMenu = addMenu;
 
-ST.duplicate = function () {
+ST.duplicate = async function () {
   const o = ST.sel; if (!o) return;
   const P = { objects: [] }; o.traverse(c => { if (c.userData.st) P.objects.push(saveObj(c)); });
   const map = {}; P.objects.forEach(d => { map[d.id] = ST.uid(); });
   const made = {};
-  P.objects.forEach((d, i) => {
-    const n = ST.types[d.type].create(JSON.parse(JSON.stringify(d.d)));
+  for (let i = 0; i < P.objects.length; i++) {
+    const d = P.objects[i];
+    let n = ST.types[d.type].create(JSON.parse(JSON.stringify(d.d))); if (n && n.then) n = await n;
     n.userData.st = { id: map[d.id], type: d.type, name: i === 0 ? uniqueName(d.name.replace(/\.\d{3}$/, '')) : d.name, x: d.x };
     n.position.fromArray(d.p); n.rotation.set(...d.r); n.scale.fromArray(d.s); n.visible = d.vis;
     (i === 0 ? o.parent : made[d.parent]).add(n); made[d.id] = n; ST.emit('added', n, true); ST.emit('duplicated', n, d.id);
-  });
+  }
   const n = made[P.objects[0].id]; ST.select(n); if (ST.tool === 'select') ST.setTool('translate'); ST.commit('Duplicate'); ST.toast('Duplicated - drag the arrows to move it');
 };
 
@@ -793,7 +795,7 @@ function renderNow() {
   const hid = [];
   if (cam !== vcam) { const { w, h } = ST.size(); cam.aspect = w / h; cam.updateProjectionMatrix(); cam.children.forEach(c => { if (c.userData.helper && c.visible) { c.visible = false; hid.push(c); } }); }
   gizmo.camera = cam;
-  if (selBox) selBox.update();
+  if (selBox) { selBox.update(); selBox.visible = ST.mode === 'object' && helpers.visible; }
   if (ST.renderView) ST.renderView(cam); else renderer.render(scene, cam);
   hid.forEach(c => { c.visible = true; });
 }

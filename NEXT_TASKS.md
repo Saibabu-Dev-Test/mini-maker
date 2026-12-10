@@ -16,6 +16,12 @@ A mobile Blender/Maya-style space in its own tab **🧊 3D Studio** (+ Home butt
 ### v66 (2026-12-10) 3D Studio shell
 - 🧊 3D Studio tab + Home button; full-screen viewport, touch gestures (1 finger orbit, 2 fingers zoom/pan, ✋ Pan toggle for 1-finger pan, double-tap focus, Front/Side/Top/🎥 Cam views), move/rotate/scale gizmos (bigger on touch), tap to select, Outliner (show/hide, select), Object properties (name, location/rotation/scale fields: drag to scrub or tap to type, visible, shadows, parent), primitive shape settings, quick material, lights (point/spot/sun/sky: colour, power, range, cone, soft shadows), cameras (FOV / focal mm, look through, camera = view), add/duplicate/delete, undo/redo (60 steps), autosave to Drafts, Drafts list, export/open project file. Desktop: side panel + keys G/R/S/X/F, Shift+D, Ctrl+Z/Y.
 
+### v67 (2026-12-10) 3D Studio modelling + sculpt + import/export
+- `studio/polymesh.js` (pure maths, tested in Node): polygon meshes (quads/n-gons), Catmull-Clark + plain subdivision, mirror, region extrude (faces), extrude border edges, inset, single-segment edge bevel (one edge, loops, all edges; stays closed/manifold), loop cut through quad rings (n-gon ends get the new point), merge, fill, delete, flip, select linked.
+- `studio/model.js`: Mode menu → **Edit** (Vert/Edge/Face, tap to toggle, All/None/X-ray, gizmo moves/rotates/scales the selection, Extrude/Inset/Bevel/Loop cut buttons + amounts in the Mesh tab, desktop keys E/I/M/F/1/2/3, Ctrl+B, Ctrl+R) and **Sculpt** (Draw, Smooth, Grab, Inflate, Flatten, Pinch; size, strength, subtract, mirror X; 1 finger on the model sculpts, off the model orbits; low-poly meshes get detail added automatically, Add detail button). Modifiers in the Object tab: Mirror (X/Y/Z), Subdivision (1–3), on/off, apply; shading Auto smooth (angle) / Smooth / Flat. Undo/redo stays inside Edit/Sculpt mode.
+- Import GLB / GLTF (single file) / OBJ / FBX (assets kept in IndexedDB + project file; too big/small models are resized to ~1.8 m and put on the ground; rigs + animations kept), "Make editable copy" for non-rigged models, Export GLB (scene or selected, with animations later).
+- Limits: bevel = 1 segment; extrude for vertices not supported; concave n-gons are drawn as fans; sculpt is brute-force (fine to ~100k points, slower on phones); .gltf with separate .bin/textures needs .glb; no UV editing (edited meshes get automatic box-projected UVs).
+
 ## Bug fixes – after the 3D Studio versions (next free version number)
 Owner's bug list, still to do: playhead expression override, powers leaving frame, duplicate character from the 3D frame-reuse cache, blur. (v61 already made 3D export render at export size; check what is still wrong on a real phone before changing code.)
 - An older uncommitted work-in-progress for "blur" (3d/mm3d.js on top of v58: phone anti-aliasing, 1080p cap, an unused tile-render limit) was found in the build clone. It is UNTESTED and older than v61, so it was not shipped: kept in git stash `v59-wip` of the local build clone and as a diff in the Hark workspace (`/workspace/work/v59-wip-mm3d.patch`). Re-check against the current mm3d.js before using any of it.
@@ -31,7 +37,7 @@ Owner's bug list, still to do: playhead expression override, powers leaving fram
 - `index.html` – the whole 2D editor (timeline, layers, music lane, drafts, MP4 export). Single file.
 - `3d/mm3d.js` – 3D mode (three.js r170, rigged CC0 Quaternius humans, offscreen WebGL canvas composited into the 2D preview/export). Everything is a pure function of timeline time `t`.
 - `3d/*.glb` – body_m / body_f / anims (CC0). Rebuild steps: `3d/tools/README.md`. Licences: `3d/LICENSES.txt`.
-- `sw.js` – service worker, cache name `mm-v66` (as of v66). **Bump the cache name on every release**.
+- `sw.js` – service worker, cache name `mm-v67` (as of v67). **Bump the cache name on every release**.
 - `MiniMaker.apk` – Android wrapper of the Pages site. README links the release APK.
 - Commit style: one commit per version, message `vNN: what changed`.
 
