@@ -298,7 +298,7 @@ Setup: `pip install playwright; python3 -m playwright install chromium`; if libs
 - [x] Select-mode drag = own undo step (`HSundo.later()` in index.html, called from tlsync.js end())
 - [x] t14_v81 412x915 + 915x412 pass; t0 pass
 - [x] t13_v80 index.html 412x915: passes on wip/v81 a57c09c (audio mus 1->2.5, 0 errors; the earlier audio_mus fail was not reproducible = timing flake, re-run in chain). 915x412 passes.
-- [ ] t13_v80 on studio/index.html at 412x915 and 915x412
+- [x] t13_v80 on studio/index.html at 412x915 and 915x412 (pass, 0 errors)
 - [ ] t12_hqexport (background)
 - [ ] rerun t14 once more at 412x915
 - [ ] update RESUME block, merge wip/v81 → main, push as "v81: ..."
@@ -306,8 +306,8 @@ Commands: `python3 studio/tests/run.py index.html studio/tests/t14_v81.js shot.p
 
 ### v82 story file upload (code on wip/v82-v84)
 - [x] storyfile.js (.txt UTF-8/16, .md, .docx, .pdf via lib/pdfjs 4.10.38 Apache-2.0), Telugu/Tenglish name romanising; director.js buttons "📄 Open story file" + "🎬 Story file → 3D video"; wider Tenglish punch words (director.js + script.js)
-- [ ] after v81 is on main: branch from main, bring over storyfile.js, lib/pdfjs, t15_story.js and ONLY the v82 hunks of director.js/script.js (`git checkout -p wip/v82-v84 -- director.js script.js`)
-- [ ] add `<script src="storyfile.js"></script>` BEFORE director.js in index.html; add files to sw.js list; cache mm-v82 + label
+- [x] (done early on branch `wip/v82` = 7de03e8, built on wip/v81 a57c09c: storyfile.js, lib/pdfjs, t15_story.js, v82-only hunks of director.js + script.js, `<script src=storyfile.js>` before director.js, sw mm-v82 + storyfile.js in list, label v82; NOT tested yet) after v81 is on main: branch from main, bring over storyfile.js, lib/pdfjs, t15_story.js and ONLY the v82 hunks of director.js/script.js (`git checkout -p wip/v82-v84 -- director.js script.js`)
+- [x] add `<script src="storyfile.js"></script>` BEFORE director.js in index.html; add files to sw.js list; cache mm-v82 + label
 - [ ] run t15_story (both English .docx and Telugu .txt one-tap build) + t0, t13, t14 → 0 errors; commit "v82: ...", push main
 
 ### v83 video → pose → 3D moves (code on wip/v82-v84, never run)
