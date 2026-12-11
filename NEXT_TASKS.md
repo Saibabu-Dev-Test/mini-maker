@@ -1,9 +1,10 @@
 <!-- RESUME-START -->
 ## ▶ RESUME HERE
-_Updated 2026-12-11 after v83. If you are picking this up, start here, then the 🔁 HANDOFF section at the end of this file._
-- **Live on main:** v83 = 🎞 Copy moves from a video (character box, 3D): `pose.js` (`window.MMPose`: detect / fromFrames / apply) reads one person per frame on the device with MediaPipe Pose Landmarker (`lib/mediapipe/`, Apache-2.0, ~25 MB, loaded only when used; nothing uploaded), 17 world landmarks per frame, 1-2-1 smoothing, missing frames take the nearest found one; the moves start at the playhead on the selected character (`c.mocap` = {fps,n,d,a,w}), `3d/mm3d.js` `mocapLayer()` aims pelvis/spine/neck/arms/legs/feet at the recorded directions as a pure function of time (preview = export), 0.2 s ease in/out, strength slider, Remove; saved in projects + undo. MediaPipe's own glog lines are kept off the console. Test `studio/tests/t16_pose.js` (412x915 + 915x412). v82 = story file upload in Auto Director (`storyfile.js`, t15_story). v81 = main editor timeline sync (`tlsync.js`, t14_v81).
+_Updated 2026-12-11 after v84. If you are picking this up, start here, then the 🔁 HANDOFF section at the end of this file._
+- **Live on main:** v84 = 🎬 movie camera shots + bug fixes. Camera: 8 shots (Dolly in, Orbit around, Crane, Over the shoulder, Close-up, Wide, Dutch tilt, Tracking) on new camera channels Dutch tilt `r` / Track `x` / Aim height `y` (pro.js CAMCH, 3d/mm3d.js setCam), picked from story words (`CAM_KW`; a camera sentence with no action, e.g. "Close-up on Ravi.", gives its shot to the next one), `MMDIR.camShot(a,e,cam,char)` (holds the base camera before a shot = a cut, eases back at the end), Script tab Camera choice per line (in Scene details). Bugs: (1) "Expression at playhead" now writes a 2 s range `c.emos` (own list, shown + deletable in the steps list) instead of repainting the whole action step under the playhead; the People tab's picked face no longer leaks onto people without an outfit object; (2) powers stay in frame: after posing, jumps / flying / lifts are moved back inside the 3D camera view (top 90 %, sides 88 %), Sky jump still leaves on purpose (`inFrame` in mm3d.js); (3) the 3D frame cache now also checks a signature of the people list + camera (`frameSig`), so the People preview copy can't show up on the main screen (duplicate person) or the other way round; (4) blur: a paused phone preview draws 3D at 720p (`STILL_CAP`, 540p while playing), high-quality upscaling of the 3D layer; (5) hero FX that follow a person use the person's projected 3D bones (`anchors()` → `HS3D.anchor(c,t)`, `MMHERO.figure`), so they stay on the hand/head/feet through 3D camera orbit / zoom / track / tilt; people are posed before effects behind them (`HS3D.prep`). Tests `studio/tests/t17_cam.js`, `studio/tests/t17_fix.js` (412x915 + 915x412).
+- Earlier: v83 = 🎞 Copy moves from a video (character box, 3D): `pose.js` (`window.MMPose`: detect / fromFrames / apply) reads one person per frame on the device with MediaPipe Pose Landmarker (`lib/mediapipe/`, Apache-2.0, ~25 MB, loaded only when used; nothing uploaded), 17 world landmarks per frame, 1-2-1 smoothing, missing frames take the nearest found one; the moves start at the playhead on the selected character (`c.mocap` = {fps,n,d,a,w}), `3d/mm3d.js` `mocapLayer()` aims pelvis/spine/neck/arms/legs/feet at the recorded directions as a pure function of time (preview = export), 0.2 s ease in/out, strength slider, Remove; saved in projects + undo. MediaPipe's own glog lines are kept off the console. Test `studio/tests/t16_pose.js` (412x915 + 915x412). v82 = story file upload in Auto Director (`storyfile.js`, t15_story). v81 = main editor timeline sync (`tlsync.js`, t14_v81).
 - **v81 limits:** headless-tested only; group drags stop at the next clip / need free space ("No free space there · move the clips after it too"); background (non-Director) music never links to a clip.
-- **Next:** see 🔁 HANDOFF (v84 camera shots + bug list on `wip/v84`, then v85 timeline lanes/icons/trim).
+- **Next:** see 🔁 HANDOFF (v85 timeline: auto-packed lanes, track icons, trim from both ends).
 - **How to test:** `python3 studio/tests/run.py index.html studio/tests/t0_main_app.js -`; `… index.html studio/tests/t14_v81.js shot.png 412 915` (and `915 412`); `… index.html studio/tests/t13_v80.js shot.png 412 915` / `915 412`; `… studio/index.html studio/tests/t13_v80.js shot.png 412 915` / `915 412`; `… index.html studio/tests/t12_hqexport.js shot.png` (~6 min). Long tests: `setsid nohup … > /tmp/x.log 2>&1 &`. run.py serves on port 8766: run ONE test at a time. Need 0 errors (`MMScript.state().voice=false`). Then bump `sw.js` cache + `#appver`, commit `vNN: …` as "Mini Maker Bot <saibabu8870@gmail.com>", push main.
 - **Rules:** no Marvel/Avengers names, logos or look-alike costumes; don't change pay.js prices or UPI ID; never commit /workspace/work/keys. Owner decisions open: Studio pricing (free for now). `wip/studio`, `wip/v82-v84` (old mixed branch) = superseded, ignore.
 <!-- RESUME-END -->
@@ -269,7 +270,7 @@ Owner (with a screenshot of a desktop 3D app): full-screen workspace, more space
 - Limits: the three non-active cells are drawn in plain solid shading (not the Rendered film look) and only redraw when the scene changes; gestures act in the active cell only; not tested on a real phone.
 
 ## 🔁 HANDOFF – PENDING (continue from here)
-_Updated 2026-12-11 19:30 IST. Next session: start at the first unticked item. Main = v83 (released). NEXT: rebase wip/v84 onto main (`git rebase --onto main 48e35b5 wip/v84`), run t17_cam, then the v84 bug list, then v85._
+_Updated 2026-12-11 20:40 IST. Next session: start at the first unticked item. Main = v84 (released). NEXT: v85 timeline (see ### v85 below)._
 
 Branches:
 - `wip/v81` = a57c09c: v81 timeline sync. t14_v81 passes at 412x915 and 915x412 (0 errors), t0 passes. Includes boundClip fix in tlsync.js (linked scene drags only its real members). sw.js mm-v81 + v81 label already set.
@@ -302,13 +303,13 @@ Commands: `python3 studio/tests/run.py index.html studio/tests/t14_v81.js shot.p
 
 ### v84 camera shots + bug list (partly written)
 - [x] camera channels Dutch tilt / Track / Aim height (pro.js, mm3d.js); 8 shots in director.js (Dolly in, Orbit around, Crane, Over the shoulder, Close-up, Wide, Dutch tilt, Tracking) picked from story words, `MMDIR.camShot`; Camera choice per line in script.js
-- [ ] write + run v84 test (written: studio/tests/t17_cam.js on wip/v84; not run yet)
-- [ ] bug: playhead expression override
-- [ ] bug: powers leaving frame
-- [ ] bug: duplicate character from the 3D frame-reuse cache
-- [ ] bug: blur
-- [ ] bug: hero FX drift on 3D camera orbit/zoom (anchor follow-effects to projected 3D bone positions from 3d/mm3d.js)
-- [ ] commit "v84: ...", push
+- [x] t17_cam run + fixed (story camera words carried to the next shot, base camera held before a shot, test renders to update pro.js time, opens Scene details) → passes 412x915 + 915x412
+- [x] bug: playhead expression override (2 s `c.emos` range instead of the whole step)
+- [x] bug: powers leaving frame (`inFrame`, Sky jump excepted)
+- [x] bug: duplicate character from the 3D frame-reuse cache (`frameSig`)
+- [x] bug: blur (720p still frames on phones, smooth upscale) — still needs a real-phone look
+- [x] bug: hero FX drift on 3D camera orbit/zoom (`HS3D.anchor` + `HS3D.prep`)
+- [x] t17_fix (new) 412x915 + 915x412, t16, t13 412x915, t14 412x915, t0, t12 pass, 0 errors → RELEASED as v84
 
 ### After v84
 - [ ] real phone test (Realme RMX5116): HQ export speed/memory, AAC vs Opus, AudioWorklet in APK WebView, one-row UI by thumb

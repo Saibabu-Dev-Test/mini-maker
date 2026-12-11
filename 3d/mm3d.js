@@ -10,9 +10,10 @@ import { MeshoptDecoder } from "./meshopt_decoder.module.js";
 var BASE = new URL(".", import.meta.url).href;
 var MOBILE = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || "");
 var CAP_H = MOBILE ? 540 : 720;          // internal WebGL height cap for the live preview
-var EXP_CAP = MOBILE ? 1440 : 2160;      // v61: export renders 3D at the export size (up to this), so 4K and close-ups stay sharp
+var EXP_CAP = MOBILE ? 1440 : 2160;
+var STILL_CAP = 720;                      // v84: a paused phone preview draws 3D sharper (720p); while playing it stays at CAP_H for speed      // v61: export renders 3D at the export size (up to this), so 4K and close-ups stay sharp
 // v61: pixel height to render 3D at: the frame height times any zoom on the 2D canvas (close-up shots), capped
-function capFor(H, z) { var S0 = window.HS && window.HS.S, cap = S0 && (S0.recording || S0.hq) && !S0.draft ? EXP_CAP : CAP_H; /* v62: Quick draft keeps 3D at preview resolution */ return Math.min(cap, H * Math.max(1, z || 1)); }
+function capFor(H, z) { var S0 = window.HS && window.HS.S, cap = S0 && (S0.recording || S0.hq) && !S0.draft ? EXP_CAP : MOBILE && S0 && !S0.playing ? STILL_CAP : CAP_H; /* v62: Quick draft keeps 3D at preview resolution */ return Math.min(cap, H * Math.max(1, z || 1)); }
 function zoomOf(ctx) { try { var m = ctx.getTransform(); return Math.max(1, Math.hypot(m.a, m.b)); } catch (e) { return 1; } }
 var SHADOW = MOBILE ? 512 : 1024;
 var REF = { y: 1.27, d: 3.88, fov: 40 }; // reference camera: an adult (1.78 m) at the 2D default spot is ~62% of frame height
@@ -683,8 +684,10 @@ function setCam(aspect) {
   var c = camNow(), a = CAMS[c.angle] || CAMS.front, z = Math.max(0.3, +c.zoom || 1), h = +c.height || 0;
   var yaw = (a[0] + (+c.orbit || 0)) * Math.PI / 180, pit = a[1] * Math.PI / 180, d = REF.d / z, ty = REF.y * (1 - Math.min(0.6, pit / 1.6));
   cam.aspect = aspect; cam.fov = REF.fov;
-  cam.position.set(Math.sin(yaw) * Math.cos(pit) * d, ty + Math.sin(pit) * d + h, Math.cos(yaw) * Math.cos(pit) * d);
-  cam.lookAt(0, ty, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  // v84 movie shots: track = slide sideways with the action, aim = look higher (faces) or lower, roll = dutch tilt
+  var tx = +c.track || 0, ay = +c.aim || 0, rl = (+c.roll || 0) * Math.PI / 180;
+  cam.position.set(Math.sin(yaw) * Math.cos(pit) * d + tx * Math.cos(yaw), ty + Math.sin(pit) * d + h + ay * 0.5, Math.cos(yaw) * Math.cos(pit) * d - tx * Math.sin(yaw));
+  cam.lookAt(tx * Math.cos(yaw), ty + ay, -tx * Math.sin(yaw)); if (rl) cam.rotateZ(rl); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
 }
 
 /* ---------- environments (built from simple geometry) ---------- */
@@ -834,7 +837,7 @@ function pose(it, c, t, W, H) {
   ["thigh_l", "thigh_r"].forEach(function (n) { var b = it.bones[n], r0 = it.restPos[n]; if (b && r0) b.position.copy(r0).multiplyScalar(1 + 0.18 * sh.hips + 0.08 * Math.max(0, sh.weight)); });
   resetScales(it);
   var size = hgt / 1.78; it.fxl = [];
-  holderPowers(it, c, cur.ex, sc, size, yaw);
+  holderPowers(it, c, cur.ex, sc, size, yaw); it.ex = cur.ex;
   if (r.kq && Math.abs(r.kq - 1) > 1e-3) squash(it, sc, r.kq); // v71 squash & stretch key
   it.holder.updateMatrixWorld(true);
   if (o.type === "oldman" || o.type === "oldwoman") turn(it, "spine_03", X, 0.16);
@@ -1096,42 +1099,90 @@ function faceAnim(it, c, pp, t) {
   M.arc.position.y = M.y + (cu >= 0 ? M.w * Math.abs(cu) * 0.3 : -M.w * Math.abs(cu) * 0.3);
   if (pp.emo === "Scared") M.arc.rotation.z += 0.08 * Math.sin(t * 40);
 }
-function chars(ctx, W, H, t) {
+// v84: what a cached 3D people frame was drawn from: the people list (the People preview draws its own copy of the edited
+// person at the same time), their settings and the camera. The old cache only checked time + size, so a frame drawn for
+// the preview could be reused for the main screen (a duplicate person) and the other way round.
+var lastSig = "";
+function sigRep(k, v) { if (k === "mocap") return v ? [v.n, v.a, v.w, v.fps] : v; if (k === "el" || k === "thumb" || k === "buf") return undefined; return v; }
+function frameSig(cs, w, h) { var s = w + "x" + h; try { s += JSON.stringify(camNow()) + "|" + JSON.stringify(cs, sigRep); } catch (e) { s += Math.random(); } return s; }
+function frame(ctx, W, H, t) {
   var cs = window.chars || [], now = performance.now(), asp = W / H;
-  var s = capFor(H, zoomOf(ctx)) / H, w = Math.max(2, Math.round(W * s)), h = Math.max(2, Math.round(H * s));
+  var s = capFor(H, zoomOf(ctx)) / H, w = Math.max(2, Math.round(W * s)), h = Math.max(2, Math.round(H * s)), sig = frameSig(cs, w, h);
   // export draws the same time right after the preview: reuse that frame
   // reuse a frame only when it was drawn for the same time AND the same pixel size (v61: the export used to reuse the small preview frame, which made 3D exports blurry)
-  if (!(t === lastT && Math.abs(asp - lastAsp) < 1e-3 && now - lastAt < 40 && cv.width === w && cv.height === h)) {
-    var live = new Set(), cx = 0, cz = 0, n = 0;
-    setRef(asp);
-    cs.forEach(function (c) {
-      if (!c || !c.o) return; var it = inst(c); live.add(c); it.seen = now;
-      var on = t >= c.a && t <= c.b; it.holder.visible = on;
-      if (!on) { it.seat.visible = false; if (it.acc) it.acc.group.visible = false; return; }
-      dress(it, c); var P = pose(it, c, t, W, H); cx += P.x; cz += P.z; n++;
-      if (!(it.pw && it.pw.inflate != null)) unInflate(it);
-    });
-    // keep a person that is only briefly off the list (the People preview draws its own copy) instead of rebuilding it
-    INST.forEach(function (it, c) {
-      if (live.has(c)) { it.seen = now; return; }
-      it.holder.visible = false; it.seat.visible = false; if (it.acc) it.acc.group.visible = false;
-      if (now - (it.seen || 0) > 4000) drop(c);
-    });
-    if (n) { cx /= n; cz /= n; }
-    chL.sun.position.set(cx + 4, 9, cz + 6); chL.sun.target.position.set(cx, 0, cz); chL.sun.target.updateMatrixWorld();
-    catcher.position.set(cx, 0.001, cz);
-    if (cv.width !== w || cv.height !== h) R.setSize(w, h, false);
-    setCam(asp); proLights(charScene);
-    FXL = []; cs.forEach(function (c) { var it = INST.get(c); if (it && it.holder.visible) collectFx(it); });
-    R.render(charScene, cam);
-    if (window.__mm3dProbe) { window.__mm3dProbeLive = 1; cs.forEach(function (c) { var it = INST.get(c); if (it) { it.pr = null; it.pr = probe(c); } }); window.__mm3dProbeLive = 0; }
-    INST.forEach(function (it) { if (it.sv) it.bl.forEach(function (b, i) { b.quaternion.fromArray(it.sv, i * 7); b.position.fromArray(it.sv, i * 7 + 4); }); });
-    lastT = t; lastAt = now; lastAsp = asp;
-  }
+  // and (v84) for the same people and camera
+  if (t === lastT && Math.abs(asp - lastAsp) < 1e-3 && now - lastAt < 40 && cv.width === w && cv.height === h && sig === lastSig) return;
+  var live = new Set(), cx = 0, cz = 0, n = 0;
+  setRef(asp);
+  cs.forEach(function (c) {
+    if (!c || !c.o) return; var it = inst(c); live.add(c); it.seen = now; it.anc = null;
+    var on = t >= c.a && t <= c.b; it.holder.visible = on;
+    if (!on) { it.seat.visible = false; if (it.acc) it.acc.group.visible = false; return; }
+    dress(it, c); var P = pose(it, c, t, W, H); cx += P.x; cz += P.z; n++;
+    if (!(it.pw && it.pw.inflate != null)) unInflate(it);
+  });
+  // keep a person that is only briefly off the list (the People preview draws its own copy) instead of rebuilding it
+  INST.forEach(function (it, c) {
+    if (live.has(c)) { it.seen = now; return; }
+    it.holder.visible = false; it.seat.visible = false; if (it.acc) it.acc.group.visible = false;
+    if (now - (it.seen || 0) > 4000) drop(c);
+  });
+  if (n) { cx /= n; cz /= n; }
+  chL.sun.position.set(cx + 4, 9, cz + 6); chL.sun.target.position.set(cx, 0, cz); chL.sun.target.updateMatrixWorld();
+  catcher.position.set(cx, 0.001, cz);
+  if (cv.width !== w || cv.height !== h) R.setSize(w, h, false);
+  setCam(asp);
+  // v84: powers (jumps, flying, lifts) stay inside the frame (Sky jump is the one that leaves on purpose); then where each person is on screen
+  cs.forEach(function (c) { var it = c && INST.get(c); if (it && it.holder.visible) { inFrame(it); anchors(it, t); } });
+  proLights(charScene);
+  FXL = []; cs.forEach(function (c) { var it = INST.get(c); if (it && it.holder.visible) collectFx(it); });
+  R.render(charScene, cam);
+  if (window.__mm3dProbe) { window.__mm3dProbeLive = 1; cs.forEach(function (c) { var it = INST.get(c); if (it) { it.pr = null; it.pr = probe(c); } }); window.__mm3dProbeLive = 0; }
+  INST.forEach(function (it) { if (it.sv) it.bl.forEach(function (b, i) { b.quaternion.fromArray(it.sv, i * 7); b.position.fromArray(it.sv, i * 7 + 4); }); });
+  lastT = t; lastAt = now; lastAsp = asp; lastSig = sig;
+}
+function chars(ctx, W, H, t) {
+  frame(ctx, W, H, t);
   cloudsFx(ctx, W, H, t);
+  // v84: smooth (not blocky) scaling of the 3D frame up to the screen
+  var q = ctx.imageSmoothingQuality; try { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high"; } catch (e) {}
   ctx.drawImage(cv, 0, 0, cv.width, cv.height, 0, 0, W, H);
+  try { ctx.imageSmoothingQuality = q; } catch (e) {}
   drawFx(ctx, W, H, t);
 }
+// v84: pose the people before effects that follow them are drawn (effects behind the people come first)
+function prep(ctx, W, H, t) { frame(ctx, W, H, t); }
+var _a = new THREE.Vector3(), _b = new THREE.Vector3();
+function ndc(b, out) { return b.getWorldPosition(out).project(cam); }
+var FRAME_KEEP = { "Sky jump": 1 };
+function inFrame(it) {
+  var ex = it.ex; if (!ex || !(ex.jp || ex.fp || (ex.pw && ex.pw.lift)) || FRAME_KEEP[ex.pname]) return;
+  var hb = it.bones.Head, ft = it.bones.ball_l || it.bones.foot_l; if (!hb) return;
+  it.holder.updateMatrixWorld(true);
+  var tan = Math.tan(cam.fov * Math.PI / 360), fw = new THREE.Vector3(); cam.getWorldDirection(fw);
+  var hp = hb.getWorldPosition(new THREE.Vector3()), dist = Math.max(0.5, hp.clone().sub(cam.position).dot(fw)), top = 0.9, side = 0.88;
+  _a.copy(hp).project(cam);
+  var dy = 0, dx = 0, hh = it.h * it.holder.scale.y * 0.12; // keep the top of the head (≈ 12% above the head bone) in
+  var ny = _a.y + hh / (dist * tan); if (ny > top) dy = (ny - top) * dist * tan;
+  var hx = _a.x; if (Math.abs(hx) > side) dx = (Math.abs(hx) - side) * dist * tan * cam.aspect * Math.sign(hx);
+  if (!dy && !dx) return;
+  var up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), rt = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion);
+  it.holder.position.addScaledVector(up, -dy).addScaledVector(rt, -dx);
+  if (it.holder.position.y < 0 && ft) it.holder.position.y = Math.max(it.holder.position.y, 0);
+  it.holder.updateMatrixWorld(true); it.kept = [dx, dy];
+}
+// screen points (0..1 of the frame) of a person's feet, middle, chest, head, eyes and hands, for effects that follow them
+function anchors(it, t) {
+  var B = it.bones, f = function (n) { var b = B[n]; if (!b) return null; ndc(b, _a); return [(_a.x + 1) / 2, (1 - _a.y) / 2]; };
+  var fl = f("ball_l") || f("foot_l"), fr = f("ball_r") || f("foot_r"), hd = f("Head"); if (!fl || !fr || !hd) return;
+  var feet = [(fl[0] + fr[0]) / 2, Math.max(fl[1], fr[1])], pel = f("pelvis") || feet, ch = f("spine_03") || pel;
+  // which way the person faces on screen: a point in front of the hips, projected
+  var pb = B.pelvis, d = 1;
+  if (pb) { pb.getWorldPosition(_a); _b.set(0, 0, 0.4).applyQuaternion(it.holder.quaternion).add(_a); var x0 = _a.project(cam).x, x1 = _b.project(cam).x; if (Math.abs(x1 - x0) > 0.01) d = x1 > x0 ? 1 : -1; else d = 0; }
+  var hl = f("hand_l") || ch, hr = f("hand_r") || ch, hand = d < 0 ? (hl[0] < hr[0] ? hl : hr) : (hl[0] > hr[0] ? hl : hr);
+  it.anc = { t: t, feet: feet, pel: pel, chest: ch, head: hd, hand: hand, d: d };
+}
+function anchor(c, t) { var it = INST.get(c); return it && it.anc && it.holder.visible && Math.abs(it.anc.t - t) < 1e-6 ? it.anc : null; }
 // blank scenes: a sky gradient into the work canvas (graded like 2D), then the 2D sky layer (sun, clouds, weather)
 // draws over it, then the 3D set (ground, trees, buildings) on top with a see-through sky
 function useSet(clip) { if (!clip || clip.kind !== "blank" || clip.bg === "green") return null; var k = clip.env || v3().env || "park"; return k === "none" ? null : k; }
@@ -1148,14 +1199,14 @@ function set(ctx, W, H, t, clip) {
   ctx.save(); ctx.globalAlpha = clip.op == null ? 1 : Math.max(0, Math.min(1, +clip.op)); ctx.drawImage(c, 0, 0, c.width, c.height, 0, 0, W, H); ctx.restore();
   return true;
 }
-function invalidate() { lastT = -1; envKey = ""; }
+function invalidate() { lastT = -1; lastSig = ""; envKey = ""; }
 // v79: Studio models still loading (the HQ export waits for them before frame 1)
 function pending() { var n = 0; UM.forEach(function (r) { if (r.state === "loading") n++; }); return n; }
-function info() { return { approx: APPROX, clips: Object.keys(CLIPS.m || {}), mobile: MOBILE, cap: CAP_H, gl: !!R.getContext() }; }
+function info() { return { approx: APPROX, clips: Object.keys(CLIPS.m || {}), mobile: MOBILE, cap: CAP_H, still: STILL_CAP, capNow: function (H) { return capFor(H, 1); }, gl: !!R.getContext() }; }
 // debug: world-space feet/head of a character (for tests)
 function probe(c) {
   var it = INST.get(c); if (!it) return null; if (it.pr && !window.__mm3dProbeLive) return it.pr; it.holder.updateMatrixWorld(true);
   var f = function (n) { var b = it.bones[n]; return b ? b.getWorldPosition(new THREE.Vector3()).toArray().map(function (v) { return +v.toFixed(3); }) : null; };
   return { ball_l: f("ball_l"), ball_r: f("ball_r"), head: f("Head"), hand_r: f("hand_r"), pelvis: f("pelvis"), yaw: +it.holder.rotation.y.toFixed(3), acts: Object.keys(it.on) };
 }
-export { init, chars, bg, set, invalidate, info, probe, pending, ACT, SHAPE_PRESETS, OUTFITS, addModel };
+export { init, chars, prep, anchor, bg, set, invalidate, info, probe, pending, ACT, SHAPE_PRESETS, OUTFITS, addModel };

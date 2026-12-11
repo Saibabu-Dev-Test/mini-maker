@@ -29,7 +29,11 @@
   var CAMCH = {
     z: { n: "Zoom", min: 0.5, max: 2.5, st: 0.01, d: 1, u: "×" },
     h: { n: "Height", min: -1, max: 4, st: 0.05, d: 0, u: "m" },
-    o: { n: "Orbit", min: -90, max: 90, st: 1, d: 0, u: "°" }
+    o: { n: "Orbit", min: -90, max: 90, st: 1, d: 0, u: "°" },
+    // v84: movie shots
+    r: { n: "Dutch tilt", min: -30, max: 30, st: 1, d: 0, u: "°" },
+    x: { n: "Track", min: -4, max: 4, st: 0.05, d: 0, u: "m" },
+    y: { n: "Aim height", min: -1, max: 1.5, st: 0.05, d: 0, u: "m" }
   };
   var EASES = { lin: "Linear", in: "Ease in", out: "Ease out", io: "Ease in-out", hold: "Hold" };
   function ease(e, p) {
@@ -365,13 +369,13 @@
   function camKf() { var s = S(); return s && s.v3 && s.v3.ck && hasKeys(s.v3.ck) ? s.v3.ck : null; }
   function camAt(t) {
     var ck = camKf(); if (!ck) return null;
-    return { z: sample(ck.z, t, CAMCH.z.d), h: sample(ck.h, t, CAMCH.h.d), o: sample(ck.o, t, CAMCH.o.d) };
+    return { z: sample(ck.z, t, CAMCH.z.d), h: sample(ck.h, t, CAMCH.h.d), o: sample(ck.o, t, CAMCH.o.d), r: sample(ck.r, t, 0), x: sample(ck.x, t, 0), y: sample(ck.y, t, 0) };
   }
   // 3D: mm3d reads this when it places its camera
   window.HSproCam = function () {
     var s = S(), c = camAt(curT); if (!c) return null;
     var base = (s && s.v3 && s.v3.cam) || {};
-    return { angle: base.angle || "front", zoom: (+base.zoom || 1) * c.z, height: (+base.height || 0) + c.h, orbit: c.o };
+    return { angle: base.angle || "front", zoom: (+base.zoom || 1) * c.z, height: (+base.height || 0) + c.h, orbit: c.o, roll: c.r, track: c.x, aim: c.y };
   };
   // 3D lights from Light layers on screen at the current time
   window.HSproLights = function () {

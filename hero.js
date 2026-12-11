@@ -174,6 +174,14 @@
     var pre = BY[idOf(ob.type)], anc = pre ? pre[3] : "body", sc = (ob.s || 100) / 100 * (k ? k.s : 1);
     var kx = k ? k.x / 100 * W : 0, ky = k ? k.y / 100 * H : 0, d = 1, cx, fy, U, c = p.fol ? findChar(p.fol) : null, cs = null;
     if (c && t >= c.a && t <= c.b && typeof window.charAt === "function") { try { cs = window.charAt(c, t, W, H); } catch (e) { cs = null; } }
+    // v84: in 3D the effect follows the person as the 3D camera shows them (orbit, zoom, track, tilt), not the 2D spot
+    var A3 = cs && cs.pz && window.HS3D && window.HS3D.anchor ? window.HS3D.anchor(c, t) : null;
+    if (A3) {
+      cx = A3.feet[0] * W; fy = A3.feet[1] * H; U = Math.max(4, (A3.feet[1] - A3.head[1]) * H / 0.93); d = A3.d || 1;
+      if (p.dir === "l") d = -1; else if (p.dir === "r") d = 1;
+      var R3 = U * 0.07, hx = A3.head[0] * W, hy = A3.head[1] * H;
+      return { cx: cx + kx, fy: fy + ky, U: U, d: d, R: R3, hx: hx + kx, hy: hy + ky, ex: hx + d * R3 * 0.15 + kx, ey: hy + U * 0.005 + ky, chx: A3.chest[0] * W + kx, chy: A3.chest[1] * H + ky, bx: A3.pel[0] * W + kx, by: A3.pel[1] * H + ky, hdx: A3.hand[0] * W + kx, hdy: A3.hand[1] * H + ky, a3: 1 };
+    }
     if (cs && cs.pz) {
       U = cs.pz.U; cx = cs.pz.cx; fy = cs.pz.fy + ((cs.pp && cs.pp.by) || 0) * U;
       var fc = (cs.pp && cs.pp.face) || c.face || "front"; d = fc === "left" || fc === "tql" ? -1 : 1; if (c.flip) d = -d;
@@ -545,7 +553,7 @@
     t: 0, PRE: PRE, NAMES: NAMES, TXT: TXT, EMBLEMS: EMBLEMS, DEFS: DEFS,
     look2d: look2d, emblem: emblem, cape2d: cape2d, mask2d: mask2d, flow2d: flow2d,
     isHx: isHx, idOf: idOf, col: function (type) { var p = BY[idOf(type)]; return p ? p[2] : null; }, draw: function () { return draw.apply(null, arguments); },
-    add: add, buttons: buttons, onAdd: null, rgba: rgba, shade: shade
+    add: add, buttons: buttons, onAdd: null, rgba: rgba, shade: shade, figure: figure
   };
   window.MMHERO = api;
 })();
