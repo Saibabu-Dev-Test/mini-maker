@@ -683,8 +683,10 @@ function setCam(aspect) {
   var c = camNow(), a = CAMS[c.angle] || CAMS.front, z = Math.max(0.3, +c.zoom || 1), h = +c.height || 0;
   var yaw = (a[0] + (+c.orbit || 0)) * Math.PI / 180, pit = a[1] * Math.PI / 180, d = REF.d / z, ty = REF.y * (1 - Math.min(0.6, pit / 1.6));
   cam.aspect = aspect; cam.fov = REF.fov;
-  cam.position.set(Math.sin(yaw) * Math.cos(pit) * d, ty + Math.sin(pit) * d + h, Math.cos(yaw) * Math.cos(pit) * d);
-  cam.lookAt(0, ty, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  // v84 movie shots: track = slide sideways with the action, aim = look higher (faces) or lower, roll = dutch tilt
+  var tx = +c.track || 0, ay = +c.aim || 0, rl = (+c.roll || 0) * Math.PI / 180;
+  cam.position.set(Math.sin(yaw) * Math.cos(pit) * d + tx * Math.cos(yaw), ty + Math.sin(pit) * d + h + ay * 0.5, Math.cos(yaw) * Math.cos(pit) * d - tx * Math.sin(yaw));
+  cam.lookAt(tx * Math.cos(yaw), ty + ay, -tx * Math.sin(yaw)); if (rl) cam.rotateZ(rl); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
 }
 
 /* ---------- environments (built from simple geometry) ---------- */
