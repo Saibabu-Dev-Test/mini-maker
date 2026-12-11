@@ -302,6 +302,8 @@
     "#mmrbar .mmr-n{flex:none;color:#c7c7cc;font:600 12px system-ui,sans-serif;white-space:nowrap}",
     ".x-clip.mmr-s,.x-lbar.mmr-s{box-shadow:0 0 0 3px #ffd60a !important;touch-action:none}",
     ".mmr-on .x-clip,.mmr-on .x-lbar{touch-action:pan-y}",
+    // v85: in Select mode a tap anywhere on a bar or clip selects it; the 🔊 mute buttons rest (a finger near one used to mute the music instead)
+    ".mmr-on .x-mmute,.mmr-on .x-cmute{pointer-events:none;opacity:.45}",
     ".x-clip.is-sel{touch-action:pan-y}",
     ".mmr-gap{position:absolute;top:0;bottom:0;z-index:0;pointer-events:none;background:repeating-linear-gradient(135deg,rgba(255,69,58,.16) 0 6px,transparent 6px 12px);border-left:1px dashed rgba(255,69,58,.7);border-right:1px dashed rgba(255,69,58,.7)}",
     ".mmr-gap.is-on{background:rgba(255,214,10,.28);border-color:#ffd60a}"
@@ -413,6 +415,8 @@
     select: function (list) { if (list) { selOn = true; sel = list.map(norm); ui(); mark(); } return sel; },
     selOn: function () { return selOn; },
     pickGap: function (t) { var g = gaps().filter(function (x) { return t >= x[0] && t <= x[1]; })[0]; gsel = g || null; gsig = ""; drawGaps(); ui(); return g || null; },
-    prep: prep, t0: t0, t1: t1
+    prep: prep, t0: t0, t1: t1,
+    // v85: trim handles on the clip track (tlpack.js) keep everything after the clip in step, like the clip box does
+    clipSes: function () { return busy() ? null : startSes(); }, clipApply: function (z) { if (z && applySes(z)) refresh(true); }
   };
 })();

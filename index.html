@@ -268,7 +268,7 @@ body.mm-rdy-open { overflow: hidden; }
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v84</p>
+        <p class="x-note" id="appver">Mini Maker v85</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -4007,6 +4007,15 @@ fade out last 3 seconds
           return (window.HSobjects && window.HSobjects.names[r.type]) || r.type;
         }
         function minDur(it) { var m = MIN; if (it.kind === "char") (it.ref.acts || []).forEach(function (s) { m = Math.max(m, +s.to || 0); }); return m; }
+        // v85: characters, objects and effects get their own track icons
+        function kindOf(it) { return it.kind === "char" ? "char" : /^pro_/.test(it.ref.type || "") ? "fx" : "obj"; }
+        // v85: trim the front of a character / object: times inside it (steps, expressions, keys, moves) stay where they were on the timeline
+        function relShift(r, d) {
+          function L(a) { if (!a || !a.length) return a; return a.map(function (s) { var o = Object.assign({}, s); o.from = Math.round(Math.max(0, (+s.from || 0) - d) * 100) / 100; o.to = Math.round(((+s.to || 0) - d) * 100) / 100; return o; }).filter(function (s) { return s.to - s.from > 0.05; }); }
+          ["acts", "emos", "bp", "shots"].forEach(function (k) { if (r[k]) { r[k] = L(r[k]); if (!r[k].length && k !== "acts") delete r[k]; } });
+          if (r.kf && typeof r.kf === "object") for (var ch in r.kf) if (Array.isArray(r.kf[ch])) { r.kf[ch] = r.kf[ch].map(function (q) { var n = q.slice(); n[0] = Math.round((q[0] - d) * 1000) / 1000; return n; }).filter(function (q) { return q[0] >= -1e-6; }); }
+          if (r.mocap) { r.mocap.a = Math.round(((+r.mocap.a || 0) - d) * 100) / 100; if (r.mocap.a < 0) { var cut = Math.round(-r.mocap.a * r.mocap.fps), n0 = r.mocap.n; if (cut >= n0) delete r.mocap; else { r.mocap.d = r.mocap.d.slice(cut * 51); r.mocap.n = n0 - cut; r.mocap.a = 0; } } }
+        }
         function maxEnd() { var m = 0; items().forEach(function (it) { m = Math.max(m, +it.ref.b || 0); }); return m; }
         function refreshKind(kind) {
           if (kind === "char") { if (window.HSpeople) { window.HSpeople.list(); window.HSpeople.refresh(); } }
@@ -4027,6 +4036,7 @@ fade out last 3 seconds
             var r = b._it.ref;
             b.style.left = (LP + r.a * pps) + "px";
             b.style.width = Math.max(6, (r.b - r.a) * pps) + "px";
+            b.classList.toggle("is-short", (r.b - r.a) * pps < 52);
             if (b._it.kind === "char") steps(b, r);
           });
         }
@@ -4049,13 +4059,17 @@ fade out last 3 seconds
           var box = $("tllayers"), had = !!cur;
           valid();
           box.innerHTML = "";
-          // each layer sits on a row (ref.lane); split parts share their row, a bar can be dragged to another row
-          var all = items(), mx = -1, used = [], rows = {};
-          all.forEach(function (it) { if (it.ref.lane != null && isFinite(+it.ref.lane)) mx = Math.max(mx, +it.ref.lane); });
-          all.forEach(function (it) { if (it.ref.lane == null || !isFinite(+it.ref.lane)) it.ref.lane = ++mx; if (used.indexOf(+it.ref.lane) < 0) used.push(+it.ref.lane); });
-          used.sort(function (x, y) { return x - y; });
-          all.forEach(function (it) { it.ref.lane = used.indexOf(+it.ref.lane); }); // no empty rows
-          used.forEach(function (u, i) { var rw = document.createElement("div"); rw.className = "x-lrow"; rw.style.top = (i * ROW) + "px"; box.appendChild(rw); rows[i] = rw; });
+          // v85: items of one kind (characters · objects · effects) share the fewest rows: a 2nd row only where two of them overlap in time
+          var all = items(), rows = {}, kinds = [], base = 0, P = window.MMPack;
+          ["char", "obj", "fx"].forEach(function (k) {
+            var L = all.filter(function (it) { return kindOf(it) === k; }).map(function (it) { return { ref: it.ref, a: +it.ref.a || 0, b: +it.ref.b || 0, lane: it.ref.lane }; });
+            if (!L.length) return;
+            var n = P ? P.pack(L, P.hot) : 1;
+            L.forEach(function (q) { q.ref.lane = base + (P ? q.ln : 0); });
+            for (var i = 0; i < n; i++) kinds.push(k);
+            base += n;
+          });
+          kinds.forEach(function (k, i) { var rw = document.createElement("div"); rw.className = "x-lrow"; rw.setAttribute("data-k", k); rw.style.top = (i * ROW) + "px"; box.appendChild(rw); rows[i] = rw; });
           all.forEach(function (it) {
             var row = rows[it.ref.lane];
             var b = document.createElement("div");
@@ -4064,7 +4078,8 @@ fade out last 3 seconds
             b.setAttribute("aria-label", (it.kind === "char" ? "Character " : "Object ") + name(it) + ", " + it.ref.a.toFixed(1) + " to " + it.ref.b.toFixed(1) + " s");
             var sp = document.createElement("span"); sp.textContent = name(it);
             var hd = document.createElement("i"); hd.setAttribute("aria-hidden", "true");
-            b.appendChild(sp); b.appendChild(hd);
+            var hl = document.createElement("b"); hl.className = "x-lh"; hl.setAttribute("aria-hidden", "true"); // v85: trim from the front too
+            b.appendChild(hl); b.appendChild(sp); b.appendChild(hd);
             b._it = it; wire(b);
             row.appendChild(b);
           });
@@ -4096,7 +4111,7 @@ fade out last 3 seconds
             var h = H(); if (!h || (e.button != null && e.button > 0)) return;
             e.preventDefault(); e.stopPropagation();
             var it = b._it, p = h.lpt(e);
-            drag = { b: b, it: it, id: e.pointerId, x: p.x, y: e.clientY, dl: 0, a0: it.ref.a, b0: it.ref.b, mode: e.target.tagName === "I" ? "dur" : "move", moved: false, sp: e.target.tagName === "SPAN" };
+            drag = { b: b, it: it, id: e.pointerId, x: p.x, y: e.clientY, a0: it.ref.a, b0: it.ref.b, mode: e.target.tagName === "I" ? "dur" : e.target.tagName === "B" ? "in" : "move", moved: false, sp: e.target.tagName === "SPAN", d0: 0 };
             try { b.setPointerCapture(e.pointerId); } catch (er) {}
             if (!cur || cur.ref !== it.ref) select(it.kind, it.ref);
           });
@@ -4104,34 +4119,34 @@ fade out last 3 seconds
             if (!drag || drag.b !== b || e.pointerId !== drag.id) return;
             e.preventDefault();
             var h = H(), p = h.lpt(e), dx = p.x - drag.x, dy = e.clientY - drag.y;
-            if (!drag.moved && Math.abs(dx) < 4 && (drag.mode !== "move" || Math.abs(dy) < 8)) return;
-            if (!drag.moved) { drag.moved = true; b.classList.add("is-drag"); h.editStart(); }
+            if (!drag.moved && Math.abs(dx) < 4) return;
+            var P = window.MMPack;
+            if (!drag.moved) { drag.moved = true; b.classList.add("is-drag"); h.editStart(); drag.E = P ? P.edges([drag.it.ref]) : null; }
             var dt = dx / h.pps(), r = drag.it.ref;
             // v81: linked items (its scene clip, voices, sounds…) or a multi-selection move together (tlsync.js)
             if (drag.mode === "move" && drag.g === undefined) drag.g = window.MMR ? window.MMR.begin(drag.it) : null;
             if (drag.mode === "move" && drag.g) { window.MMR.move(drag.g, dt); }
             else if (drag.mode === "move") {
-              r.a = Math.max(0, drag.a0 + dt); r.b = r.a + (drag.b0 - drag.a0);
+              // v85: the start or the end snaps to the playhead and to other items' edges; a busy time moves it to the next free row on drop
+              var na = Math.max(0, drag.a0 + dt), ln = drag.b0 - drag.a0; if (P) na = Math.max(0, na + P.snapMove(na, ln, null, drag.E));
+              r.a = na; r.b = r.a + ln;
             }
-            if (drag.mode === "move") {
-              // up or down: snap to a row, one past the last makes a new row
-              var nr = $("tllayers").children.length, l0 = +r.lane || 0, tl = Math.max(0, Math.min(nr, l0 + Math.round(dy / ROW)));
-              drag.dl = tl - l0; b.style.transform = drag.dl ? "translateY(" + (drag.dl * ROW) + "px)" : "";
-              b.style.zIndex = drag.dl ? "3" : "";
+            else if (drag.mode === "in") {
+              // v85: left handle: a later / earlier start, the end stays; what is inside keeps its place on the timeline
+              var ia = Math.max(0, drag.a0 + dt); if (P) ia = P.snap(ia, null, drag.E);
+              ia = Math.max(0, Math.min(drag.b0 - MIN, ia));
+              var dd = ia - (+r.a || 0); if (Math.abs(dd) > 1e-6) { relShift(r, dd); r.a = ia; }
             }
-            else r.b = Math.min(r.a + 600, Math.max(r.a + minDur(drag.it), drag.b0 + dt));
+            else { var nb = drag.b0 + dt; if (P) nb = P.snap(nb, null, drag.E); r.b = Math.min(r.a + 600, Math.max(r.a + minDur(drag.it), nb)); }
             layout(); box2(); h.drawNow();
           });
           function end(e) {
             if (!drag || drag.b !== b || e.pointerId !== drag.id) return;
             var moved = drag.moved, it = drag.it, h = H(), sp = drag.sp;
-            var dl = drag.dl, gg = drag.g; drag = null; b.classList.remove("is-drag"); b.style.transform = ""; b.style.zIndex = "";
+            var gg = drag.g; drag = null; b.classList.remove("is-drag"); b.style.transform = ""; b.style.zIndex = "";
             if (gg && window.MMR) window.MMR.end(gg);
-            if (moved && dl) {
-              var to = (+it.ref.lane || 0) + dl, busy = items().some(function (o) { return o.ref !== it.ref && +o.ref.lane === to && o.ref.a < it.ref.b - 1e-6 && o.ref.b > it.ref.a + 1e-6; });
-              if (busy) say("That row is busy at this time · kept on its row"); else it.ref.lane = to;
-              draw();
-            }
+            // v85: re-pack the rows; the item just moved gives way (next free row) if its new time is busy
+            if (moved) { if (window.MMPack) window.MMPack.hot = it.ref; try { draw(); } finally { if (window.MMPack) window.MMPack.hot = null; } }
             if (moved) { refreshKind(it.kind); return; }
             if (sp && it.kind === "char" && window.HSopenChar) { window.HSopenChar(it.ref); return; }
             // a plain tap on a bar the playhead is outside of brings its start into view
@@ -8933,20 +8948,32 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
         function vls() { return (window.lines || []).filter(function (l) { return l && l.text; }); }
         function vch(l) { var cs = window.chars || []; for (var i = 0; i < cs.length; i++) if (cs[i].uid === l.cid) return cs[i]; return null; }
         function vmuted(l) { var c = vch(l), G = S().vox || {}; return !!(l.mute || (c && c.vmute) || G.mute); }
-        function rows() { var u = []; S().music.forEach(function (m, i) { var k = m.lane != null ? "L" + m.lane : "i" + i; if (u.indexOf(k) < 0) u.push(k); }); return u.length + (sfx().length ? 1 : 0) + (vls().length ? 1 : 0); }
-        function mrows() { return rows() - (sfx().length ? 1 : 0) - (vls().length ? 1 : 0); }
+        // v85: music, sounds and voices each share the fewest rows (a 2nd row only where two overlap in time)
+        var LN = new WeakMap(), hotA = null, PK = { mus: 0, sfx: 0, voc: 0 };
+        function sfxLen() { return Math.max(0.6, 14 / Math.max(1, H().pps())); }
+        function packA() {
+          var P = window.MMPack, h = H();
+          var M = S().music.map(function (m) { return { ref: m, a: +m.start || 0, b: h.mEnd(m), lane: m.lane }; });
+          var X = sfx().map(function (x) { return { ref: x, a: +x.t || 0, b: (+x.t || 0) + sfxLen(), lane: LN.get(x) }; });
+          var V = vls().map(function (l) { return { ref: l, a: +l.a || 0, b: Math.max((+l.a || 0) + 0.3, +l.b || 0), lane: LN.get(l) }; });
+          PK.mus = M.length ? (P ? P.pack(M, hotA) : 1) : 0; M.forEach(function (q) { q.ref.lane = P ? q.ln : 0; });
+          PK.sfx = X.length ? (P ? P.pack(X, hotA) : 1) : 0; X.forEach(function (q) { LN.set(q.ref, P ? q.ln : 0); });
+          PK.voc = V.length ? (P ? P.pack(V, hotA) : 1) : 0; V.forEach(function (q) { LN.set(q.ref, P ? q.ln : 0); });
+          return PK;
+        }
+        function rows() { var k = packA(); return k.mus + k.sfx + k.voc; }
+        function mrows() { return packA().mus; }
         function mlen(m) { return Math.max(0.1, H().mEnd(m) - m.start); }
         function sigOf() { var V = window.HSvoice; return JSON.stringify([S().music.map(function (m) { return [m.id, m.name, m.start, m.end, m.off, m.rate, m.mute, m.loop, m.lane]; }), sfx().map(function (x) { return [x.t, x.type]; }), S().duration,
           vls().map(function (l) { var c = vch(l); return [l.a, l.b, l.text.slice(0, 20), vmuted(l), c && c.name, !!(V && V.has(l))]; })]); }
         function draw() {
           var box = $("tlaudio"); box.innerHTML = "";
-          // music pieces sit on rows (m.lane): split parts share a row, a piece can be dragged to another row
-          var M = S().music, mx = -1, used = [], rws = {};
-          M.forEach(function (m) { if (m.lane != null && isFinite(+m.lane)) mx = Math.max(mx, +m.lane); });
-          M.forEach(function (m) { if (m.lane == null || !isFinite(+m.lane)) m.lane = ++mx; if (used.indexOf(+m.lane) < 0) used.push(+m.lane); });
-          used.sort(function (x, y) { return x - y; });
-          M.forEach(function (m) { m.lane = used.indexOf(+m.lane); });
-          used.forEach(function (u, i) { var rw = document.createElement("div"); rw.className = "x-lrow x-lrow--aud"; rw.style.top = (i * ROW) + "px"; box.appendChild(rw); rws[i] = rw; });
+          // v85: packed rows (packA): music rows, then sound rows, then voice rows, each with its track icon
+          var M = S().music, rws = {}, K = packA(), used = { length: K.mus }, sr = {}, vr2 = {};
+          function mkRow(top, k) { var rw = document.createElement("div"); rw.className = "x-lrow x-lrow--aud"; rw.setAttribute("data-k", k); rw.style.top = (top * ROW) + "px"; box.appendChild(rw); return rw; }
+          for (var ri = 0; ri < K.mus; ri++) rws[ri] = mkRow(ri, "mus");
+          for (ri = 0; ri < K.sfx; ri++) sr[ri] = mkRow(K.mus + ri, "sfx");
+          for (ri = 0; ri < K.voc; ri++) vr2[ri] = mkRow(K.mus + K.sfx + ri, "voc");
           M.forEach(function (m) {
             var row = rws[m.lane];
             var b = document.createElement("div"); b.className = "x-lbar x-lbar--mus" + (m.mute ? " is-mute" : ""); b.setAttribute("role", "button"); b.tabIndex = 0;
@@ -8955,27 +8982,24 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
             b._it = { kind: "mus", ref: m }; wire(b); row.appendChild(b);
           });
           if (sfx().length) {
-            var row = document.createElement("div"); row.className = "x-lrow x-lrow--aud"; row.style.top = (used.length * ROW) + "px";
             sfx().forEach(function (it) {
               var b = document.createElement("div"); b.className = "x-lbar x-lbar--sfx"; b.setAttribute("role", "button"); b.tabIndex = 0;
               b.setAttribute("aria-label", "Sound " + sfxName(it)); b.innerHTML = "<span>" + esc(sfxName(it)) + "</span>";
-              b._it = { kind: "sfx", ref: it }; wire(b); row.appendChild(b);
+              b._it = { kind: "sfx", ref: it }; wire(b); (sr[LN.get(it) || 0] || sr[0]).appendChild(b);
             });
-            box.appendChild(row);
           }
           // voices: one bar per dialogue line, with its own mute button; tap for its volume and the character's
           if (vls().length) {
-            var vr = document.createElement("div"); vr.className = "x-lrow x-lrow--aud"; vr.style.top = ((used.length + (sfx().length ? 1 : 0)) * ROW) + "px";
             vls().forEach(function (l) {
+              var vr = vr2[LN.get(l) || 0] || vr2[0];
               var c = vch(l), mu = vmuted(l), b = document.createElement("div"); b.className = "x-lbar x-lbar--voc" + (mu ? " is-mute" : ""); b.setAttribute("role", "button"); b.tabIndex = 0;
               b.setAttribute("aria-label", "Voice " + ((c && c.name) || "") + ": " + l.text);
               b.innerHTML = '<button type="button" class="x-mmute x-vmute" aria-label="' + (mu ? "Unmute" : "Mute") + ' voice">' + (mu ? "🔇" : "🔊") + '</button><span>🗣 ' + esc(((c && c.name) || "") + ": " + l.text) + "</span>";
               b._it = { kind: "voc", ref: l }; wire(b); vr.appendChild(b);
             });
-            box.appendChild(vr);
           }
           if (!S().music.length && !sfx().length && !vls().length) {
-            var er = document.createElement("div"); er.className = "x-lrow x-lrow--aud"; er.style.top = "0px";
+            var er = document.createElement("div"); er.className = "x-lrow x-lrow--aud"; er.setAttribute("data-k", "mus"); er.style.top = "0px";
             er.innerHTML = '<button type="button" class="x-addmus">♪ + Add music</button>';
             er.firstChild.addEventListener("click", function (e) { e.stopPropagation(); var g = document.querySelector('[data-go="tab-music"]'); if (g) g.click(); else $("tab-music").click(); });
             box.appendChild(er);
@@ -9020,13 +9044,18 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
             if (!drag || drag.b !== b || e.pointerId !== drag.id) return;
             e.preventDefault();
             var h = H(), dx = h.lpt(e).x - drag.x, dy = e.clientY - drag.y;
-            if (!drag.moved && Math.abs(dx) < 4 && (drag.it.kind !== "mus" || drag.mode !== "move" || Math.abs(dy) < 8)) return;
-            if (drag.it.kind === "mus" && drag.mode === "move") {
-              var nr = mrows(), l0 = +drag.it.ref.lane || 0, tl = Math.max(0, Math.min(nr, l0 + Math.round(dy / ROW)));
-              drag.dl = tl - l0; b.style.transform = drag.dl ? "translateY(" + (drag.dl * ROW) + "px)" : ""; b.style.zIndex = drag.dl ? "3" : "";
-            }
-            if (!drag.moved) { drag.moved = true; b.classList.add("is-drag"); h.editStart(); }
+            if (!drag.moved && Math.abs(dx) < 4) return;
+            var P = window.MMPack;
+            if (!drag.moved) { drag.moved = true; b.classList.add("is-drag"); h.editStart(); drag.E = P ? P.edges([drag.it.ref]) : null; }
             var dt = dx / h.pps(), r = drag.it.ref;
+            // v85: snap the moving edge to the playhead / other edges (a time shift, so every kind below stays as it was)
+            if (P && !(drag.mode === "move" && drag.g)) {
+              if (drag.it.kind === "sfx") dt += P.snap(drag.t0 + dt, null, drag.E) - (drag.t0 + dt);
+              else if (drag.it.kind === "voc") dt += P.snapMove(drag.a0 + dt, drag.b0 - drag.a0, null, drag.E);
+              else if (drag.mode === "move") dt += P.snapMove(drag.s0 + dt, drag.e0 - drag.s0, null, drag.E);
+              else if (drag.mode === "in") dt += P.snap(drag.s0 + dt, null, drag.E) - (drag.s0 + dt);
+              else dt += P.snap(drag.e0 + dt, null, drag.E) - (drag.e0 + dt);
+            }
             if (drag.mode === "move" && drag.g === undefined) drag.g = window.MMR ? window.MMR.begin(drag.it) : null;
             if (drag.mode === "move" && drag.g) window.MMR.move(drag.g, dt);
             else if (drag.it.kind === "sfx") r.t = r2(Math.max(0, drag.t0 + dt));
@@ -9045,14 +9074,10 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
           });
           function end(e) {
             if (!drag || drag.b !== b || e.pointerId !== drag.id) return;
-            var moved = drag.moved, it = drag.it, h = H(), dl = drag.dl, gg = drag.g; drag = null; b.classList.remove("is-drag"); b.style.transform = ""; b.style.zIndex = "";
+            var moved = drag.moved, it = drag.it, h = H(), gg = drag.g; drag = null; b.classList.remove("is-drag"); b.style.transform = ""; b.style.zIndex = "";
             if (gg && window.MMR) window.MMR.end(gg);
-            if (moved && dl && it.kind === "mus") {
-              var to = (+it.ref.lane || 0) + dl, a0 = it.ref.start, z0 = h.mEnd(it.ref);
-              var busy = S().music.some(function (o) { return o !== it.ref && +o.lane === to && o.start < z0 - 1e-6 && h.mEnd(o) > a0 + 1e-6; });
-              if (busy) say("That row is busy at this time · kept on its row"); else it.ref.lane = to;
-            }
-            if (moved) { changed(); return; }
+            // v85: re-pack; the piece just moved goes to the next free row if its new time is busy
+            if (moved) { hotA = it.ref; try { sig = ""; draw(); } finally { hotA = null; } changed(); return; }
             if (e.type === "pointercancel") return; // the page scrolled, not a tap
             var a = it.kind === "mus" ? it.ref.start : it.kind === "voc" ? +it.ref.a || 0 : +it.ref.t || 0, z = it.kind === "mus" ? h.mEnd(it.ref) : it.kind === "voc" ? +it.ref.b || a : a + 0.6;
             if (!h.S.playing && (h.S.time < a || h.S.time > z) && h.S.kind && a <= h.S.duration) h.seek(a);
@@ -9456,6 +9481,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
 <script src="clipopts.js"></script>
 <script src="tlrow.js"></script>
 <script src="tlsync.js"></script>
+<script src="tlpack.js"></script>
 <script src="storyfile.js"></script>
 <script src="director.js"></script>
 <script src="pose.js"></script>
