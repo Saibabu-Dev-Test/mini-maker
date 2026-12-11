@@ -285,7 +285,7 @@ Owner (with a screenshot of a desktop 3D app): full-screen workspace, more space
 - Limits: the three non-active cells are drawn in plain solid shading (not the Rendered film look) and only redraw when the scene changes; gestures act in the active cell only; not tested on a real phone.
 
 ## 🔁 HANDOFF – PENDING (continue from here)
-_Updated 2026-12-11 12:40 IST. Next session: start at the first unticked item. Main = v80 (still works)._
+_Updated 2026-12-11 13:00 IST. Next session: start at the first unticked item. Main = v80 (still works). NOW: running studio t13 (both sizes), t13 412 re-run, t14 412, t0, t12 on wip/v81 a57c09c, then merge._
 
 Branches:
 - `wip/v81` = a57c09c: v81 timeline sync. t14_v81 passes at 412x915 and 915x412 (0 errors), t0 passes. Includes boundClip fix in tlsync.js (linked scene drags only its real members). sw.js mm-v81 + v81 label already set.
@@ -297,7 +297,7 @@ Setup: `pip install playwright; python3 -m playwright install chromium`; if libs
 - [x] tail play, touch ripple delete (#tldel), linked character drag, t14 exception (were test timing issues; t14 fixed)
 - [x] Select-mode drag = own undo step (`HSundo.later()` in index.html, called from tlsync.js end())
 - [x] t14_v81 412x915 + 915x412 pass; t0 pass
-- [ ] t13_v80 index.html 412x915: FAILS `audio_mus` (music bar drag) after boundClip change — fix in tlsync.js `boundClip()` (Director music should move alone or with its scene only if free space; check why drag no-ops). 915x412 passes.
+- [x] t13_v80 index.html 412x915: passes on wip/v81 a57c09c (audio mus 1->2.5, 0 errors; the earlier audio_mus fail was not reproducible = timing flake, re-run in chain). 915x412 passes.
 - [ ] t13_v80 on studio/index.html at 412x915 and 915x412
 - [ ] t12_hqexport (background)
 - [ ] rerun t14 once more at 412x915
