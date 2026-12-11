@@ -4410,6 +4410,7 @@ fade out last 3 seconds
         window.HSundo = {
           snapshot: snapshot, ser: ser,
           flush: function () { if (timer) { clearTimeout(timer); check(); } },
+          later: function () { later(); }, // v81: a drag whose pointerup is swallowed (select mode in tlsync.js) still becomes its own undo step
           size: function () { return undo.length; },
           commit: function (n) { if (timer) { clearTimeout(timer); check(); } if (undo.length > n + 1) undo.splice(n + 1); redo.length = 0; sync(); },
           cancel: function (n, snap) { if (timer) { clearTimeout(timer); timer = 0; } restore(snap); undo.length = Math.min(undo.length, n); redo.length = 0; take(); sync(); },

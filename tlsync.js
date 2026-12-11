@@ -169,6 +169,7 @@
     gsig = ""; mark(); drawGaps();
   }
   function end(g) {
+    try { if (window.HSundo && window.HSundo.later) window.HSundo.later(); } catch (e) {}
     if (g.clamped) say(g.dt === 0 ? "No free space there · move the clips after it too (☑ Select)" : "Stopped at the next clip");
     refresh(false);
   }
