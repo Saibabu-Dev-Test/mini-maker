@@ -24,8 +24,9 @@
   var CLOTHES = ["casual", "shirt", "kurta", "saree", "dress", "military", "police", "doctor", "chef", "suit"];
   var EMOS = ["Normal", "Happy", "Sad", "Angry", "Surprised", "Crying", "Laughing", "Scared", "Shy"];
   var SHOTS = ["wide", "full", "mid", "close", "xclose"];
-  var CAMS = ["static", "push_in", "pull_out", "orbit_left", "orbit_right", "crane_up", "crane_down", "low_angle", "high_angle"];
-  var CAMN = { static: "Static", push_in: "Push in", pull_out: "Pull out", orbit_left: "Orbit left", orbit_right: "Orbit right", crane_up: "Crane up", crane_down: "Crane down", low_angle: "Low angle (hero)", high_angle: "High angle" };
+  var CAMS = ["static", "push_in", "pull_out", "orbit_left", "orbit_right", "crane_up", "crane_down", "low_angle", "high_angle", "dolly_in", "orbit", "crane", "over_shoulder", "close_up", "wide", "dutch_tilt", "tracking"];
+  var CAMN = { static: "Static", push_in: "Push in", pull_out: "Pull out", orbit_left: "Orbit left", orbit_right: "Orbit right", crane_up: "Crane up", crane_down: "Crane down", low_angle: "Low angle (hero)", high_angle: "High angle",
+    dolly_in: "🎬 Dolly in", orbit: "🎬 Orbit around", crane: "🎬 Crane shot", over_shoulder: "🎬 Over the shoulder", close_up: "🎬 Close-up", wide: "🎬 Wide shot", dutch_tilt: "🎬 Dutch tilt", tracking: "🎬 Tracking" };
   var MOODS = ["none", "happy", "comedy", "epic", "angry", "suspense", "sad", "love", "food"];
   var BASE_ACTS = ["Hi", "Wave", "Point", "Think", "Nod", "Shake head", "Laugh", "Cry", "Angry stomp", "Surprised", "Scared", "Shy", "Clap", "Celebrate", "Phone call", "Walk", "Dance", "Sit",
     // v80: fight / move actions that the 3D people play with real clips (mm3d.js ACT) and the 2D rig draws
@@ -235,7 +236,7 @@
     ["Hit", /\b(is|gets|got|was) (hit|punched|kicked|struck)\b/i],
     ["Kick", /\bkick(s|ed|ing)?\b|\bthann(adu|indi|utadu|utundi|u|i)\b|తన్న/i],
     ["Punch R", /\bblast(s|ed|ing)?\b(?! off)|\bshoot(s|ing)?\b|\bshot (at|a|an|the)\b|\bzap(s|ped)?\b|\bfires? (at|a|an)\b|\bthrows? (a |an |the )?(fire|energy|power|light)/i],
-    ["Punch", /\bpunch(es|ed|ing)?\b|\bhits?\b|\bstrikes?\b|\bsmash(es|ed)?\b|\bslaps?\b|\bgudd(u|adu|indi|utadu|utundi|esadu)\b|\bkott(u|adu|indi|utadu|utundi|esadu)\b|గుద్ద|కొట్ట/i],
+    ["Punch", /\bpunch(es|ed|ing)?\b|\bhits?\b|\bstrikes?\b|\bsmash(es|ed)?\b|\bslaps?\b|\bgudd(u|adu|indi|utadu|uthadu|utundi|uthundi|esadu|esindi|aadu|ataadu)\b|\bkott(u|adu|indi|utadu|uthadu|utundi|uthundi|esadu|esindi|aadu)\b|గుద్ద|కొట్ట/i],
     ["Fight", /\bfight(s|ing)?\b|\bfought\b|\battack(s|ed|ing)?\b|\bbattles?\b|\bpotla(du|ta|adu|duthunnaru)|\bkotlata|పోట్లా|యుద్ధ/i],
     ["Dodge", /\bdodg(e|es|ed|ing)\b|\bducks?\b/i], ["Block", /\bblocks? (the|his|her|a)\b/i],
     ["Fall down", /\bfalls? (down|over)\b|\bfell\b|\bcollaps|\bknocked (down|out)\b|\bpad(ipoyadu|ipoyindi|ipotadu)\b|పడిపో/i],
@@ -245,6 +246,10 @@
     ["Scared", /scared|afraid|terrified|trembl|bhay/i], ["Surprised", /surpris|shock|gasp/i], ["Shy", /\bshy|blush/i], ["Clap", /clap/i], ["Wave", /\bwav(e|es|ed|ing)\b|tata/i],
     ["Hi", /greets?|namaste|namaskar/i], ["Point", /\bpoints?\b|pointing/i], ["Think", /thinks?|ponder|wonder/i], ["Nod", /\bnods?\b/i], ["Shake head", /shakes? (his |her )?head/i],
     ["Phone call", /phone|calls?\b|calling/i], ["Sit", /\bsits?\b|\bsat\b/i], ["Walk", /\bwalk|enters?|arrives?|comes? in|nadus/i]];
+  // v84: camera words in the story pick a movie shot ("close-up on Ravi", "the camera circles around them", "dutch angle"…)
+  var CAM_KW = [["over_shoulder", /over (the|his|her|their) shoulders?/i], ["close_up", /close[- ]?up|extreme close/i], ["wide", /wide (shot|angle|view)|from far away|long shot|establishing/i], ["dutch_tilt", /dutch|tilted (camera|angle|frame)|camera tilts/i],
+    ["dolly_in", /dolly|camera (moves|pushes|creeps) (in|closer)|slowly closer/i], ["orbit", /orbit|circles? (a)?round|360|spins? around (him|her|them)/i], ["crane", /crane|from above|rises above|bird'?s[- ]eye/i], ["tracking", /tracking|camera follows|follows (him|her|them)|chases?|runs? after/i]];
+  function camWord(t) { for (var i = 0; i < CAM_KW.length; i++) if (CAM_KW[i][1].test(t || "")) return CAM_KW[i][0]; return ""; }
   function guessAct(t) { for (var i = 0; i < ACT_KW.length; i++) if (ACT_KW[i][1].test(t)) return ACT_KW[i][0]; return ""; }
   var VFX_KW = [["blast", /energy|blast|beam|power ?ball/i], ["laser", /laser|eye ?beam/i], ["fireball", /fire ?ball|fire\b|flame|burn/i], ["lightning", /lightning|thunder|electric|zap/i],
     ["ice", /\bice\b|freez|frost/i], ["shield", /shield|force ?field|protect/i], ["portal", /portal|wormhole|dimension/i], ["poof", /teleport|vanish|disappear|appear/i],
@@ -286,6 +291,7 @@
   function offlinePlan(story, cast) {
     story = String(story || "").replace(/\r\n?/g, "\n").trim();
     if (!story) throw new Error("Write a story first");
+    if (window.MMStory) story = window.MMStory.prep(story); // v82: Telugu-script / small-letter Tenglish names → Latin names the reader can follow
     cast = cast || [];
     // already a screenplay ("INT./EXT." headings or "Name: line") -> read it with the Script tab's own reader
     if (window.MMScript && (/^\s*(INT\.|EXT\.|INT |EXT |SCENE\b)/im.test(story) || (story.match(/^[^\n:：]{1,24}[:：]\s*\S/gm) || []).length >= 2)) {
@@ -323,7 +329,7 @@
           if (!who) who = names.length > 1 ? names[(spk + 1) % names.length] === lastWho ? names[spk % names.length] : lastWho === names[0] && spk ? names[1] : lastWho : names[0];
           spk++; lastWho = who;
           var emo = guessEmo(x.t + " " + bef.slice(-40)), v = guessVfx(x.t).filter(function (q) { return q !== "impact" || /^(pow|bam|boom|wham|zap)/i.test(x.t); });
-          cur.shots.push({ who: who, say: x.t, expression: emo, shot: emo === "Normal" ? (cur.shots.length ? "mid" : "full") : "close", camera: /Angry|Scared|Surprised/.test(emo) ? "push_in" : "static", vfx: v });
+          cur.shots.push({ who: who, say: x.t, expression: emo, shot: emo === "Normal" ? (cur.shots.length ? "mid" : "full") : "close", camera: camWord(bef.slice(-80)) || (/Angry|Scared|Surprised/.test(emo) ? "push_in" : "static"), vfx: v });
           return;
         }
         x.t.split(/(?<=[.!?])\s+/).forEach(function (st) {
@@ -342,7 +348,7 @@
           if (!who2 || (!act && !vf.length)) return;
           lastWho = who2;
           var big = window.MMPOW && window.MMPOW.kind(act);
-          var cam = /jump/i.test(act) ? "crane_up" : /Fly|Take off/.test(act) ? "orbit_right" : vf.length ? "push_in" : big ? "low_angle" : "static";
+          var cam = camWord(st) || (/jump/i.test(act) ? "crane_up" : /Fly|Take off/.test(act) ? "orbit_right" : /^Run|Chase/.test(act) ? "tracking" : vf.length ? "push_in" : big ? "low_angle" : "static");
           cur.shots.push({ who: who2, action: act || (vf.length ? "Point" : ""), expression: guessEmo(st), shot: big ? "full" : "mid", camera: cam, vfx: vf, impact: IMPACT.test(st) ? (/explo|boom/i.test(st) ? "BOOM!" : /kick|bam/i.test(st) ? "BAM!" : "POW!") : undefined });
         });
       });
@@ -473,8 +479,27 @@
       try { h.listMusic(); h.musicSync(); } catch (e) {}
     }, function () {});
   }
-  var CAMV = { push_in: ["z", 1, 1.4], pull_out: ["z", 1.4, 1], orbit_left: ["o", 0, -35], orbit_right: ["o", 0, 35], crane_up: ["h", 0, 1.6], crane_down: ["h", 1.6, 0], low_angle: ["h", -0.5, -0.5], high_angle: ["h", 2.4, 2.4] };
+  var CAMV = { push_in: ["z", 1, 1.4], pull_out: ["z", 1.4, 1], orbit_left: ["o", 0, -35], orbit_right: ["o", 0, 35], crane_up: ["h", 0, 1.6], crane_down: ["h", 1.6, 0], low_angle: ["h", -0.5, -0.5], high_angle: ["h", 2.4, 2.4],
+    // v84 movie shots: several camera channels at once [channel, at the shot start, at the shot end] (z zoom, h height, o orbit °, r dutch tilt °, x track m, y aim height m)
+    dolly_in: [["z", 1, 1.65], ["h", 0, -0.15]], orbit: [["o", -35, 35]], crane: [["h", -0.3, 2.1], ["z", 1.05, 0.85]],
+    over_shoulder: [["o", 30, 34], ["z", 1.5, 1.6], ["x", 0.45, 0.4], ["y", 0.3, 0.3]], close_up: [["z", 2.1, 2.25], ["y", 0.45, 0.45]], wide: [["z", 0.62, 0.58], ["h", 0.45, 0.55]],
+    dutch_tilt: [["r", 0, 14], ["z", 1.15, 1.2]], tracking: [["x", -0.9, 0.9], ["z", 1.1, 1.1]] };
+  CAMS.forEach(function (k) { var v = CAMV[k]; if (v && typeof v[0] === "string") CAMV[k] = [v]; });
+  var CAMBASE = { z: 1 };
   function setKey(L, t, v, e) { t = +(+t).toFixed(3); for (var i = 0; i < L.length; i++) if (Math.abs(L[i][0] - t) < 0.002) { L[i][1] = v; L[i][2] = e; return; } L.push([t, +v, e]); L.sort(function (a, b) { return a[0] - b[0]; }); }
+  // v84: one camera shot between a and e (timeline s): clears that time on the shot's channels, eases back to the base at the end
+  function camShot(a, e, cam, ch) {
+    var cv = CAMV[cam], S = H().S; if (!cv || !(e > a)) return false;
+    if (!S.v3) S.v3 = { on: false, env: "park", cam: { angle: "front", zoom: 1, height: 0 } }; var CK = S.v3.ck || (S.v3.ck = {});
+    cv.forEach(function (q) {
+      var ch2 = q[0], L = CK[ch2] || (CK[ch2] = []), base = CAMBASE[ch2] || 0, sgn = 1;
+      for (var i = L.length - 1; i >= 0; i--) if (L[i][0] >= a - 0.01 && L[i][0] <= e + 0.01) L.splice(i, 1);
+      if ((ch2 === "x" || (ch2 === "o" && cam === "over_shoulder")) && ch && +ch.x > 0.55) sgn = -1;
+      var k = ch2 === "z" ? 1 : sgn;
+      setKey(L, a, q[1] * k, "io"); setKey(L, Math.max(a + 0.1, e - 0.35), q[2] * k, "io"); setKey(L, e, base, "io");
+    });
+    return true;
+  }
   function afterBuild(plan) {
     var h = H(), S = h.S, tasks = [], M = window.MMScript;
     if (!S.v3) S.v3 = { on: plan.mode !== "2d", env: "park", cam: { angle: "front", zoom: 1, height: 0 } };
@@ -485,7 +510,7 @@
     plan.scenes.forEach(function (sc) {
       var sid = sc._sid, s = M.state().scenes.filter(function (x) { return x.sid === sid; })[0], sp = s && M.span(s); if (!sp) return;
       spans.push(sp);
-      ["z", "h", "o"].forEach(function (k) { if (CK[k]) CK[k] = CK[k].filter(function (q) { return q[0] < sp[0] - 0.01 || q[0] > sp[1] + 0.01; }); });
+      ["z", "h", "o", "r", "x", "y"].forEach(function (k) { if (CK[k]) CK[k] = CK[k].filter(function (q) { return q[0] < sp[0] - 0.01 || q[0] > sp[1] + 0.01; }); });
       var cs = charsOf(sid);
       // positions
       Object.keys(sc.pos || {}).forEach(function (n) { cs.forEach(function (c) { if (c.name === n) { c.x = sc.pos[n]; c.face = c.x < 0.42 ? "tqr" : c.x > 0.58 ? "tql" : "front"; } }); });
@@ -503,19 +528,15 @@
         if (a == null) return;
         b._t = [a, e];
         // camera move
-        var cv = CAMV[b.camera];
-        if (cv && plan.mode !== "2d") {
-          var ch2 = cv[0], L = CK[ch2] || (CK[ch2] = []), base = ch2 === "z" ? 1 : 0;
-          // v80: ease back to the base over the last 0.35 s (it used to hold and then jump back)
-          setKey(L, a, cv[1], "io"); setKey(L, Math.max(a + 0.1, e - 0.35), cv[2], "io"); setKey(L, e, base, "io");
-        }
+        // camera move (v80: eases back to the base over the last 0.35 s; v84: movie shots use several channels; tracking / over-the-shoulder follow the side the character is on)
+        if (CAMV[b.camera] && plan.mode !== "2d") camShot(a, e, b.camera, ch);
         // VFX on the character
         var pc = plan.cast.filter(function (c) { return c.name === b.who; })[0], fxc = pc && pc.hero && pc.hero.fxCol;
         (b.vfx || []).forEach(function (id, vi) { tasks.push({ t: a + 0.15 + vi * 0.2, id: id, ch: ch, txt: b.impact, col: fxc && TINT[id] ? fxc : null }); });
       });
       if (sc.music && sc.music !== "none") tasks.push({ music: sc.music, a: sp[0], b: sp[1] });
     });
-    ["z", "h", "o"].forEach(function (k) { if (CK[k] && !CK[k].length) delete CK[k]; });
+    ["z", "h", "o", "r", "x", "y"].forEach(function (k) { if (CK[k] && !CK[k].length) delete CK[k]; });
     if (plan.music && plan.music !== "none" && spans.length && !plan.scenes.some(function (s) { return s.music && s.music !== "none"; })) tasks.push({ music: plan.music, a: spans[0][0], b: spans[spans.length - 1][1] });
     // remove effect layers an older Director build added in these scenes
     window.objs = (window.objs || []).filter(function (o) { return !o.dirv; });
@@ -594,9 +615,10 @@
     var h = '<p class="x-pill">🤖 Auto Director</p><p class="x-note">Write a story (any language). The Director plans scenes, shots, actions, expressions, camera moves, VFX and music, then builds the video. Everything stays editable.</p>' +
       '<label>Story<textarea id="dirstory" spellcheck="false" placeholder="Ravi is a shy office boy who secretly has powers. At night a robot attacks the city road. Sita shouts &quot;Help!&quot;. Ravi puts on his mask, flies up and blasts the robot. Boom! Everyone cheers.">' + esc(D.story) + "</textarea></label>" +
       '<div class="x-row" style="flex-wrap:wrap;gap:6px;margin-top:6px"><button class="x-btn x-btn--go" type="button" data-dk="auto">✨ Make plan</button><button class="x-btn x-btn--small" type="button" data-dk="offline">Offline plan</button>' +
+      '<button class="x-btn x-btn--small" type="button" data-dk="file">📄 Open story file</button><button class="x-btn x-btn--go" type="button" data-dk="filego">🎬 Story file → 3D video</button>' +
       '<button class="x-btn x-btn--small" type="button" data-dk="copy">📋 Copy prompt for a free chat AI</button><button class="x-btn x-btn--small" type="button" data-dk="paste">📥 Paste JSON</button>' +
       '<label style="flex-direction:row;align-items:center">Mode <select id="dirmode">' + opts(["3d", "2d"], D.mode, function (x) { return x.toUpperCase(); }) + "</select></label></div>" +
-      '<p class="x-note" id="dirai"></p><div class="mm-dmsg" id="dirmsg" role="status"></div>';
+      '<p class="x-note">Story files: .txt, .md, .docx or .pdf · English, Telugu or Tenglish. 🎬 reads the file, writes the script and builds the 3D video in one tap.</p><p class="x-note" id="dirai"></p><div class="mm-dmsg" id="dirmsg" role="status"></div>';
     if (p) {
       var cast = p.cast.map(function (c) { return c.name; });
       h += '<p class="x-pill">Plan · ' + esc(p.title) + " · " + p.scenes.length + " scene" + (p.scenes.length > 1 ? "s" : "") + "</p>";
@@ -655,6 +677,38 @@
   }
   function castForPlan() { var se = series(), st0 = D.story || ""; var L = (se ? se.cast : []).concat(D.cast).concat(TEAM.filter(function (c) { return new RegExp("\\b" + c.name + "\\b", "i").test(st0); })); var seen = {}; return L.filter(function (c) { var k = c.name.toLowerCase(); if (seen[k]) return false; seen[k] = 1; return true; }); }
   function story() { var t = $("dirstory"); if (t) D.story = t.value; save(); return D.story; }
+  // v82: story file → text → plan (→ script → 3D build in one tap)
+  function pickStory() { return new Promise(function (ok) { var i = document.createElement("input"); i.type = "file"; i.accept = ".txt,.md,.markdown,.text,.docx,.pdf,text/plain,text/markdown,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"; i.onchange = function () { ok(i.files && i.files[0] || null); }; i.click(); }); }
+  function storyFile(f, go) {
+    if (!window.MMStory) { toast("Story reader not loaded"); return Promise.resolve(false); }
+    msg("📄 Reading " + f.name + "…");
+    return window.MMStory.read(f).then(function (r) {
+      D.story = r.text; save(); view();
+      msg("📄 " + r.name + " · " + r.text.length + " characters read" + (go ? " · making the plan…" : " · tap ✨ Make plan or 🎬"));
+      if (!go) return true;
+      return storyGo(r.text);
+    }, function (e) { msg("Couldn't read the story: " + ((e && e.message) || e)); toast((e && e.message) || "Couldn't read that file"); return false; });
+  }
+  // one tap: plan from the text (on-device AI when it is ready, else the offline reader), 3D mode, replace the script, build
+  function storyGo(text) {
+    var tok = ++aiTok, pre = window.MMStory ? window.MMStory.prep(text) : text;
+    return aiStatus().then(function (a) {
+      if (a !== "available") return null;
+      return Promise.race([aiPlan(text, castForPlan(), function (t) { msg(t); }), sleep(90000).then(function () { return null; })]).catch(function () { return null; });
+    }).then(function (j) {
+      if (tok !== aiTok) return false;
+      var plan = null;
+      if (j) { try { plan = validate(j).plan; if (!plan.scenes.length) plan = null; } catch (e) { plan = null; } }
+      if (!plan) plan = offlinePlan(pre, castForPlan());
+      D.mode = "3d"; plan.mode = "3d";
+      setPlan(plan, j ? "✨ On-device AI plan ready" : "Offline plan ready");
+      if (!D.plan || !D.plan.scenes.length) { msg("No scenes found in that story"); return false; }
+      return buildVideo(D.plan, "replace").then(function (ok) {
+        if (ok) { msg("🎬 Built " + D.plan.scenes.length + " scene(s) in 3D from the story · edit anything on the timeline"); try { $("tab-edit").click(); } catch (e) {} }
+        return ok;
+      });
+    });
+  }
   function onClick(e) {
     var b = e.target.closest("[data-dk]"); if (!b) return;
     var k = b.dataset.dk, p = D.plan, i = b.dataset.i;
@@ -676,6 +730,7 @@
         return;
       }
       if (k === "paste") { pasteDlg(); return; }
+      if (k === "file" || k === "filego") { pickStory().then(function (f) { if (f) storyFile(f, k === "filego"); }); return; }
       if (k === "build" || k === "append") { if (!p) return; var mode = k === "build" ? "replace" : "append"; if (mode === "replace" && window.MMScript.state().scenes.some(function (s) { return (s.src || "").trim(); }) && !confirm("Replace the Script tab scenes with this plan and rebuild them in the video?")) return; buildVideo(p, mode); return; }
       if (k === "teamcast" || k === "teamstart") {
         TEAM.forEach(function (c) { D.cast = D.cast.filter(function (x) { return x.name.toLowerCase() !== c.name.toLowerCase(); }); D.cast.push(JSON.parse(JSON.stringify(c))); });
@@ -751,7 +806,7 @@
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount); else mount();
   setTimeout(mount, 1200);
-  window.MMDIR = { validate: validate, offline: offlinePlan, prompt: promptText, schema: jsonSchema, parseJSON: parseJSON, build: buildVideo, screenplay: screenplay, state: function () { return D; }, setPlan: setPlan, aiStatus: aiStatus, view: view,
+  window.MMDIR = { camShot: camShot, CAMS: CAMS, CAMV: CAMV, storyFile: storyFile, storyGo: storyGo, validate: validate, offline: offlinePlan, prompt: promptText, schema: jsonSchema, parseJSON: parseJSON, build: buildVideo, screenplay: screenplay, state: function () { return D; }, setPlan: setPlan, aiStatus: aiStatus, view: view,
     snap: function () { try { return JSON.parse(JSON.stringify({ story: D.story, title: D.title, mode: D.mode, plan: D.plan ? stripTmp(D.plan) : null })); } catch (e) { return null; } },
     load: function (d) { if (!d || typeof d !== "object") return; D.story = d.story || ""; D.title = d.title || ""; D.mode = d.mode || "3d"; try { D.plan = d.plan ? validate(d.plan).plan : null; } catch (e) { D.plan = null; } save(); view(); } };
 })();

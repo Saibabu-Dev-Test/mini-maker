@@ -88,8 +88,17 @@
     (window.lines || []).forEach(function (l) { if (l.cid === c.uid && l.text) add(out, { k: "line", r: l }); });
     (window.objs || []).forEach(function (o) { if (o.pa && o.pa.fol === c.uid) add(out, { k: "obj", r: o }); });
   }
+  // v81: a dragged item brings its scene only when it really belongs to it (same script scene, its character's scene, Director music);
+  // a sound / object / music that only sits inside a clip's time moves alone when dragged (it still rides along when its clip moves)
+  function boundClip(it) {
+    if (it.k === "clip") return it.r;
+    var oc = ownerChar(it), c = clipOfSsc((oc && oc.ssc) || it.r.ssc);
+    if (c) return c;
+    if (it.k === "mus" && it.r.dir) return sceneClip(it);
+    return null;
+  }
   function group(it) {
-    var out = [], c = sceneClip(it);
+    var out = [], c = boundClip(it);
     if (c) {
       add(out, { k: "clip", r: c });
       var s = clipStart(c), e = s + H().cdur(c);

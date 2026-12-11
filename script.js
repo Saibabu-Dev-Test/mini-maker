@@ -42,7 +42,7 @@
     ["Hit", /\b(is|gets|got|was) (hit|punched|kicked|struck)\b|\bdebba ?(tini|tinnadu|tagil)/i],
     ["Kick", /\bkick(s|ed|ing)?\b|\bthann(adu|indi|utadu|utundi|u|i)\b/i, TE("తన్న")],
     ["Punch R", /\bblast(s|ed|ing)?\b(?! off)|\bshoot(s|ing)?\b|\bzap(s|ped)?\b|\bfires? (at|a|an)\b/i],
-    ["Punch", /\bpunch(es|ed|ing)?\b|\bhits?\b|\bstrikes?\b|\bsmash(es|ed)?\b|\bslaps?\b|\bgudd(u|adu|indi|utadu|utundi|esadu)\b|\bkott(u|adu|indi|utadu|utundi|esadu)\b/i, TE("(గుద్ద|కొట్ట)")],
+    ["Punch", /\bpunch(es|ed|ing)?\b|\bhits?\b|\bstrikes?\b|\bsmash(es|ed)?\b|\bslaps?\b|\bgudd(u|adu|indi|utadu|uthadu|utundi|uthundi|esadu|esindi|aadu|ataadu)\b|\bkott(u|adu|indi|utadu|uthadu|utundi|uthundi|esadu|esindi|aadu)\b/i, TE("(గుద్ద|కొట్ట)")],
     ["Fight", /\bfight(s|ing)?\b|\bfought\b|\battack(s|ed|ing)?\b|\bbattles?\b|\bpotla(du|ta|adu|duthunnaru)|\bkotlata/i, TE("(పోట్లా|యుద్ధ)")],
     ["Dodge", /\bdodg(e|es|ed|ing)\b/i], ["Block", /\bblocks? (the|his|her|a)\b/i],
     ["Fall down", /\bfalls? (down|over)\b|\bfell\b|\bcollaps|\bknocked (down|out)\b|\bpad(ipoyadu|ipoyindi|ipotadu)\b/i, TE("పడిపో")],
@@ -74,6 +74,8 @@
     return { said: said, dir: dir.join("; ") };
   }
   var SHOTS = [["wide", "Wide"], ["full", "Full"], ["mid", "Mid"], ["close", "Close-up"], ["xclose", "Extreme close"]];
+  // v84: a movie camera move for the line (3D): the Auto Director's camera shots, written as camera keys when the scene is built
+  var CAMSH = [["", "Static"], ["dolly_in", "Dolly in"], ["orbit", "Orbit around"], ["crane", "Crane shot"], ["over_shoulder", "Over the shoulder"], ["close_up", "Close-up"], ["wide", "Wide shot"], ["dutch_tilt", "Dutch tilt"], ["tracking", "Tracking"], ["push_in", "Push in"], ["pull_out", "Pull out"], ["low_angle", "Low angle (hero)"], ["high_angle", "High angle"]];
   var CLOTHES = [["casual", "Casual"], ["shirt", "Formal shirt"], ["kurta", "Kurta"], ["saree", "Saree"], ["dress", "Dress"], ["military", "Military 🔒"], ["police", "Police 🔒"], ["doctor", "Doctor 🔒"], ["chef", "Chef 🔒"], ["suit", "Suit 🔒"]];
   var OF2D = { military: ["#5b6b35", "#5b6b35"], police: ["#c2a46e", "#c2a46e"], doctor: ["#f5f7f8", "#5c8fc7"], chef: ["#fafafa", "#222222"], suit: ["#1f2937", "#1f2937"] };
   var TYPES = [["man", "Man"], ["woman", "Woman"], ["boy", "Boy"], ["girl", "Girl"], ["oldman", "Old man"], ["oldwoman", "Old woman"], ["baby", "Baby"]];
@@ -481,6 +483,7 @@
           (it.whos ? '<p class="x-pill x-scwide" style="margin:0">Said together: ' + esc(it.whos.join(", ")) + "</p>" : "") + (it.ext ? '<p class="x-pill x-scwide" style="margin:0">' + (it.ext === "V.O." ? "Voice-over (V.O.) · no lip movement" : "Off screen (O.S.) · voice only") + "</p>" : "") +
           '<label class="x-lab x-sccell x-scwide">Dialogue<textarea data-itx="' + k + '" rows="2">' + esc(it.text) + "</textarea></label>" + (it.dir ? '<p class="x-pill x-scwide" style="margin:0">Stage direction: (' + esc(it.dir) + ")</p>" : "") +
           '<label class="x-lab x-sccell">Shot<select data-ish="' + k + '">' + opts(SHOTS, it.shot) + "</select></label>" +
+          '<label class="x-lab x-sccell">Camera<select data-icam="' + k + '">' + opts(CAMSH, it.cam || "") + "</select></label>" +
           '<label class="x-lab x-sccell">Action<select data-iac="' + k + '">' + opts(ACTS, it.act) + "</select></label></div>" +
           '<div class="x-row" style="flex-wrap:wrap;margin-top:6px;gap:6px"><p class="x-pill">Voice: ' + (au ? "your voice ✓" : ST.voice !== false ? "AI" : "none") + "</p>" +
           '<button class="x-btn x-btn--small" type="button" data-irec="' + k + '" aria-pressed="' + rec + '">' + (rec ? "■ Stop" : "🎤 Record") + "</button>" +
@@ -608,6 +611,7 @@
     if (d.ssk != null) { var s1 = sc(d.ssk); s1.sky = t.value; s1.pickU = 1; s1.looks[0] = { place: s1.place, sky: s1.sky }; save(); view(); return; }
     if (d.swr != null) { var q = d.swr.split("|"); sc(q[0]).wear[q[1]] = t.value; save(); view(); return; }
     if (d.ish != null) { item(d.ish).shot = t.value; save(); return; }
+    if (d.icam != null) { var ic = item(d.icam); if (t.value) ic.cam = t.value; else delete ic.cam; save(); return; }
     if (d.iac != null) { var ia = item(d.iac); ia.act = t.value; ia.actU = 1; save(); return; }
     if (d.iem != null) { item(d.iem).emo = t.value; save(); return; }
     if (d.iwho != null) { var q2 = d.iwho.split(","); item(d.iwho).who = t.value; whoSync(sc(q2[0])); save(); view(); return; }
@@ -748,7 +752,7 @@
         if (!m) return; used.push(m);
         ["lid", "vol", "mute", "mod", "body"].forEach(function (k) { if (m[k] != null) it[k] = m[k]; });
         if (m.text === it.text && m.actU) { it.act = m.act; it.actU = 1; }
-        if (m.text === it.text) ["emo", "shot"].forEach(function (k) { if (m[k] != null) it[k] = m[k]; });
+        if (m.text === it.text) ["emo", "shot", "cam"].forEach(function (k) { if (m[k] != null) it[k] = m[k]; });
         var au = IAUD.get(m); if (au && m.text === it.text) IAUD.set(it, au);
       });
     });
@@ -951,7 +955,7 @@
   }
   // one scene's parts, starting at timeline time t0
   function partsOf(s, t0, V) {
-    var cur = 0.8, off = s.off || [], vis = s.who.filter(function (n) { return off.indexOf(n) < 0; }), pos = spots(vis.length), map = {}, out = { chars: [], lines: [], objs: [], voices: [], len: 0 }, defs = window.HSobjDefs || {};
+    var cur = 0.8, off = s.off || [], vis = s.who.filter(function (n) { return off.indexOf(n) < 0; }), pos = spots(vis.length), map = {}, out = { chars: [], lines: [], objs: [], voices: [], cams: [], len: 0 }, defs = window.HSobjDefs || {};
     s.who.forEach(function (n) {
       var c = castOf(n) || addCast(n), vi = vis.indexOf(n), x = vi >= 0 ? pos[vi] : 0.5; // v75: a pruned cast member comes back with their own look
       map[n] = { type: "person", name: n, uid: uid(), ssc: s.sid, o: outfitO(c, s.wear[n], s.hon && s.hon[n]), act: "Idle", dir: "lr", shot: "wide", face: faceAt(x), facePk: false, head: { turn: 0, tilt: 0 }, acts: [], shots: [], a: t0, b: t0, x: x, y: 0.95, sz: 100, op: vi >= 0 ? 1 : 0, flip: false };
@@ -1000,6 +1004,7 @@
           var hands = B.hands || (B.legs && HA[it.act]) || "";
           if (hands || B.head || B.body) (c.bp = c.bp || []).push({ from: +cur.toFixed(2), to: +(cur + Math.max(d, 1.2)).toFixed(2), hands: hands, head: B.head || "", body: B.body || "" });
           if (j === 0 && it.shot && it.shot !== "wide" && !c.offs) c.shots.push({ from: +cur.toFixed(2), to: +(cur + d).toFixed(2), k: it.shot });
+          if (j === 0 && it.cam) out.cams.push([+(t0 + cur).toFixed(2), +(t0 + cur + Math.max(d, 1.2)).toFixed(2), it.cam, c]);
         });
         cur += Math.max(d, it.act ? actDur(it.act, 0) : 0) + 0.35;
       } else if (it.act) {
@@ -1007,7 +1012,8 @@
         // v63: a stage direction plays only the action it actually writes (no default wave)
         var ws = (it.whos || (it.who ? [it.who] : [])).filter(function (n) { return map[n]; }); if (!ws.length) return;
         var ad = actDur(it.act, 2);
-        ws.forEach(function (n) { map[n].acts.push({ act: it.act, dir: "lr", from: +cur.toFixed(2), to: +(cur + ad).toFixed(2) }); }); cur += ad;
+        ws.forEach(function (n) { map[n].acts.push({ act: it.act, dir: "lr", from: +cur.toFixed(2), to: +(cur + ad).toFixed(2) }); });
+        if (it.cam) out.cams.push([+(t0 + cur).toFixed(2), +(t0 + cur + ad).toFixed(2), it.cam, map[ws[0]]]); cur += ad;
       } else if (it.kind === "action" && it.text) { if (heroFx(it, cur)) cur += 1.4; else cur += 0.6; } // an action line without a body action is a short beat
     });
     var len = Math.max(3, cur + 0.8 + (s.fout || 0)), T = t0 + len; out.len = len;
@@ -1075,6 +1081,7 @@
       p.lines.forEach(function (l) { window.lines.push(l); });
       p.objs.forEach(function (o) { window.objs.push(o); });
       VL = VL.concat(p.voices);
+      if (ST.mode3d && p.cams.length && window.MMDIR && window.MMDIR.camShot) p.cams.forEach(function (q) { try { window.MMDIR.camShot(q[0], q[1], q[2], q[3]); } catch (e) {} });
       var b = p.blank, c = { id: S.seq++, name: b.name, kind: "blank", url: "", el: null, bg: b.bg, a: 0, b: +b.len.toFixed(2), dur: 600, w: 1920, h: 1080, thumb: null };
       for (var q in h.TDEF) c[q] = h.TDEF[q];
       c.env = b.env; c.a = 0; c.b = +b.len.toFixed(2); c.ssc = b.ssc;
