@@ -236,7 +236,16 @@ body.mm-rdy-open { overflow: hidden; }
       .x-v3opts[hidden] { display: none; }
       .x-v3opts input[type=range] { width: 90px; }
     </style>
-  <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#111111"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>html,body{overscroll-behavior:none;overscroll-behavior-y:none}</style></head>
+  <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#111111"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>html,body{overscroll-behavior:none;overscroll-behavior-y:none}</style>
+  <style>
+    /* v86: every option once per screen. The copies stay in the page (code and other buttons still click them) but are
+       not shown: the tab row is the one place for Script / Director / Draw / Music / People / Export, the top bar for
+       3D Studio, the timeline toolbar for Delete / Duplicate / Split / Reverse, and the timeline track headers for the
+       list of characters and objects (select, show/hide, lock). */
+    #home [data-go^="tab-"], #tab-studio3d, #panel-studio3d,
+    #csplit, #cdup, #cdel, #crev, #cerev, #oerev, #cebox [data-ce="del"], #oebox [data-oe="del"],
+    #plist, #oblist { display: none !important; }
+  </style></head>
   <body>
     <div class="x-app" id="top">
       <div class="x-left">
@@ -268,7 +277,7 @@ body.mm-rdy-open { overflow: hidden; }
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v85</p>
+        <p class="x-note" id="appver">Mini Maker v86</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -278,7 +287,7 @@ body.mm-rdy-open { overflow: hidden; }
       <div class="x-sticky">
         <div class="x-stage" id="stage">
           <canvas id="preview" width="720" height="405" aria-label="Video preview"></canvas>
-          <div class="x-empty" id="empty"><p class="x-pill">Add a video</p></div>
+          <div class="x-empty" id="empty"><p class="x-pill">Empty stage · add a character, object or video</p></div>
         </div>
         <div class="x-row">
           <button class="x-btn x-btn--icon" id="play" type="button" aria-label="Play or pause">▶</button>
@@ -809,7 +818,7 @@ fade out last 3 seconds
         function fillBg(ctx, bg, W, H) {
           var g, stops = { sky: ["#3a7bd5", "#a8d8ff"], sunset: ["#ff5e3a", "#ffb347"], night: ["#060a24", "#1d2a5c"] }[bg];
           if (stops) { g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, stops[0]); g.addColorStop(1, stops[1]); ctx.fillStyle = g; }
-          else ctx.fillStyle = bg === "black" ? "#000" : bg === "green" ? "#00ff00" : "#fff";
+          else ctx.fillStyle = bg === "black" ? "#000" : bg === "green" ? "#00ff00" : bg === "plain" ? "#f2f2f7" : "#fff"; // v86 plain = empty stage
           ctx.fillRect(0, 0, W, H);
         }
         // one clip with its crop, fit, scale, position, rotation, flips and opacity
@@ -1029,7 +1038,15 @@ fade out last 3 seconds
         }
 
         /* ---------- full frame ---------- */
+        // v86: a layer hidden from its track header (ref.hid) is left out of the frame: preview, 3D and export all read
+        // window.chars / window.objs while a frame draws, so they are taken out for the frame and put back right after
         function render(ctx, W, H, t) {
+          var out = [];
+          [window.chars, window.objs].forEach(function (A) { if (!A) return; for (var i = A.length - 1; i >= 0; i--) if (A[i] && A[i].hid) out.push([A, i, A.splice(i, 1)[0]]); });
+          if (!out.length) return render0(ctx, W, H, t);
+          try { return render0(ctx, W, H, t); } finally { for (var j = out.length - 1; j >= 0; j--) out[j][0].splice(out[j][1], 0, out[j][2]); }
+        }
+        function render0(ctx, W, H, t) {
           if (work.width !== W || work.height !== H) { work.width = W; work.height = H; }
           if (window.HSpro) window.HSpro.pre(t);
           if (window.MMHERO) window.MMHERO.t = t; // v62: capes sway with timeline time (preview = export)
@@ -1198,13 +1215,17 @@ fade out last 3 seconds
         /* ---------- timeline strip ---------- */
         /* every block sits at start × PPS and is exactly duration × PPS wide */
         var PPS = 40, LP = 12, rulerKey = ""; // px per second, left inset of time 0
+        // v86: time 0 starts after the track header column (icon, name, show/hide, lock) at the left of the timeline
+        function headW() { var w = $("tl") ? $("tl").clientWidth : 400; return w < 600 ? 124 : 150; }
+        function setLP() { var n = headW() + 6; if (n !== LP) { LP = n; rulerKey = ""; } return LP; }
         function tx(t) { return LP + t * PPS; }
         function layerSel() { return window.HSlayers ? window.HSlayers.sel() : null; }
         function layoutTL() {
-          var tl = $("tl"), tr = $("tltrack"), st = starts();
+          var tl = $("tl"), tr = $("tltrack"), st = starts(); setLP();
           var end = Math.max(S.duration, window.HSlayers ? window.HSlayers.maxEnd() : 0);
           tr.style.width = Math.max(tl.clientWidth, Math.ceil(tx(end) + tl.clientWidth / 2)) + "px";
           Array.prototype.forEach.call($("tlclips").children, function (b, i) {
+            if (!clips[i]) return; // v86: a clip button left over after the clip list was emptied (New project) must not stop the layout
             var w = cdur(clips[i]) * PPS;
             b.style.left = tx(st[i]) + "px"; b.style.width = w + "px";
             b.classList.toggle("is-thin", w < 28);
@@ -1497,6 +1518,17 @@ fade out last 3 seconds
           if (!S.playing) seek(starts()[sel]);
           toast("Blank scene added (10s) · " + clips.length + " clip" + (clips.length > 1 ? "s" : ""));
         });
+        // v86: a blank (new) project gets a plain empty stage the first time a character or object is added to it, so the
+        // item shows on screen and plays (no sky, no ground, nothing else); a Blank Scene or video can be added any time
+        window.HSstage = function (len) {
+          if (clips.length) return false;
+          var c = { id: S.seq++, name: "Stage", kind: "blank", url: "", el: null, bg: "plain", a: 0, b: Math.min(600, Math.max(10, Math.ceil(+len || 0))), dur: 600, w: 1920, h: 1080, thumb: null };
+          for (var tk in TDEF) c[tk] = TDEF[tk];
+          makeThumb(c); clips.push(c); sel = -1;
+          recompute(); drawTimeline();
+          if (!S.playing) seek(Math.min(S.time, S.duration));
+          return true;
+        };
         Array.prototype.forEach.call(document.querySelectorAll("[data-bg]"), function (b) {
           b.addEventListener("click", function () {
             var c = clips[sel]; if (!c || c.kind !== "blank") return;
@@ -2720,7 +2752,7 @@ fade out last 3 seconds
             }
             if (S.recording && !S.audioPass) progress((S.time - S.trimA) / Math.max(0.01, S.trimB - S.trimA));
           } else {
-            pctx.fillStyle = "#000";
+            pctx.fillStyle = "#f2f2f7"; // v86: empty stage
             pctx.fillRect(0, 0, preview.width, preview.height);
           }
           requestAnimationFrame(tick);
@@ -2731,7 +2763,7 @@ fade out last 3 seconds
           showGrade: showGrade, listFx: listFx, listAnims: listAnims, listMusic: listMusic, musicSync: musicSync,
           genTrack: genTrack, audio: audio, showClip: showClip, drawTimeline: drawTimeline, recompute: recompute, drawNow: drawNow,
           sel: function () { return sel; }, setSel: function (v) { sel = v; }, locate: locate, seek: seek, editStart: editStart, layoutTL: layoutTL,
-          pps: function () { return PPS; }, LP: LP, lpt: lpt, lrect: lrect, cdur: cdur,
+          pps: function () { return PPS; }, get LP() { return LP; }, headW: headW, lpt: lpt, lrect: lrect, cdur: cdur,
           master: function () { audio(); return master; }, dest: function () { audio(); return dest; },
           mEnd: mEnd, starts: starts, cgap: cgap, contentEnd: contentEnd, durSync: durSync, clipVol: clipVol, setPlaying: setPlaying, readBuffer: readBuffer,
           addClip: addClip, makeThumb: makeThumb, render: render
@@ -4073,7 +4105,7 @@ fade out last 3 seconds
           all.forEach(function (it) {
             var row = rows[it.ref.lane];
             var b = document.createElement("div");
-            b.className = "x-lbar x-lbar--" + it.kind + (cur && cur.ref === it.ref ? " is-sel" : "");
+            b.className = "x-lbar x-lbar--" + it.kind + (cur && cur.ref === it.ref ? " is-sel" : "") + (it.ref.hid ? " is-hid" : "") + (it.ref.lk ? " is-lk" : "");
             b.setAttribute("role", "button"); b.tabIndex = 0;
             b.setAttribute("aria-label", (it.kind === "char" ? "Character " : "Object ") + name(it) + ", " + it.ref.a.toFixed(1) + " to " + it.ref.b.toFixed(1) + " s");
             var sp = document.createElement("span"); sp.textContent = name(it);
@@ -4120,6 +4152,7 @@ fade out last 3 seconds
             e.preventDefault();
             var h = H(), p = h.lpt(e), dx = p.x - drag.x, dy = e.clientY - drag.y;
             if (!drag.moved && Math.abs(dx) < 4) return;
+            if (drag.it.ref.lk) { if (!drag.lkw) { drag.lkw = 1; if (H()) H().toast("🔒 Locked · tap 🔒 on its track to unlock"); } return; } // v86
             var P = window.MMPack;
             if (!drag.moved) { drag.moved = true; b.classList.add("is-drag"); h.editStart(); drag.E = P ? P.edges([drag.it.ref]) : null; }
             var dt = dx / h.pps(), r = drag.it.ref;
@@ -4163,7 +4196,7 @@ fade out last 3 seconds
           var h = H(); if (!h || !r.width) return null;
           var cv = $("preview"), W = cv.width, Hh = cv.height, x = (p.x - r.left) * W / r.width, y = (p.y - r.top) * Hh / r.height, t = h.S.time;
           for (var i = window.chars.length - 1; i >= 0; i--) {
-            var c = window.chars[i]; if (t < c.a || t > c.b) continue;
+            var c = window.chars[i]; if (t < c.a || t > c.b || c.hid || c.lk) continue;
             var cs = charAt(c, t, W, Hh), U = cs.pz.U, top = cs.pz.fy - U + (cs.pp.by || 0) * U;
             if (Math.abs(x - cs.pz.cx) <= Math.max(U * 0.3, 14) && y >= top - 8 && y <= cs.pz.fy + 8) return { kind: "char", ref: c };
           }
@@ -4284,7 +4317,7 @@ fade out last 3 seconds
           place(c, n); say("Split into two at " + t.toFixed(1) + "s");
         }
         function aud() { return window.HSalane && window.HSalane.sel(); }
-        $("tldel").addEventListener("click", function () { if (aud()) { window.HSalane.act("del"); upd(); return; } if (valid()) removeSel(); else if (clipSel() >= 0) $("cdel").click(); upd(); });
+        $("tldel").addEventListener("click", function () { if (!aud() && valid() && cur.ref.lk) { if (H()) H().toast("🔒 Locked · unlock it on its track first"); return; } if (aud()) { window.HSalane.act("del"); upd(); return; } if (valid()) removeSel(); else if (clipSel() >= 0) $("cdel").click(); upd(); });
         $("tldup").addEventListener("click", function () { if (aud()) { window.HSalane.act("dup"); upd(); return; } if (valid()) dupLayer(); else if (clipSel() >= 0) $("cdup").click(); upd(); });
         $("tlsplit").addEventListener("click", function () { if (aud()) { window.HSalane.act("split"); upd(); return; } if (valid()) splitLayer(); else if (clipSel() >= 0) $("csplit").click(); upd(); });
         function setDis(id, off) { var b = $(id); if (b.disabled !== off) b.disabled = off; }
@@ -6930,14 +6963,35 @@ fade out last 3 seconds
               off = false;
               drCount().then(function (n) {
                 var d0 = JSON.parse(JSON.stringify(DEF || { app: "hark-studio", name: "my-movie", clips: [], fx: [], anims: [], chars: [], objs: [], lines: [], music: [] }));
+                // v86: a new project is fully blank: no clips, characters, objects, effects, drawings, music, voices, script or story
+                ["clips", "fx", "anims", "chars", "objs", "lines", "music"].forEach(function (k) { d0[k] = []; });
+                d0.script = null; d0.slo = null; d0.dir = { story: "", title: "", mode: (d0.dir && d0.dir.mode) || "3d", plan: null };
+                if (d0.sfx && typeof d0.sfx === "object") d0.sfx.items = [];
+                if (d0.v3 && typeof d0.v3 === "object") { delete d0.v3.ck; delete d0.v3.models; }
                 d0.pid = nid("p"); d0.name = "Movie " + (n + 1);
-                continueFrom(d0, {}, "New project started · the last one is in Drafts");
+                continueFrom(d0, {}, "New project · empty stage, add a character, object or video");
+                blankUp();
                 setTimeout(drList, 600);
                 if (cb) setTimeout(cb, 250);
               });
             }
             idbCleared().then(reset, reset);
           });
+        }
+        // v86: after New project nothing of the old one stays on screen: no selection, open editor, sheet or undo history
+        function blankUp() {
+          var h = H(); if (!h) return;
+          try { if (window.HSlayers) window.HSlayers.deselect(true); } catch (e) {}
+          try { h.setSel(-1); h.drawTimeline(); } catch (e) {}
+          try { if (window.HSlayers) window.HSlayers.draw(); } catch (e) {}
+          try { if (window.HSobjects) window.HSobjects.list(); } catch (e) {}
+          try { if (!$("pedit").disabled) { $("pedit").disabled = true; } if (window.HSpeople) { window.HSpeople.list(); window.HSpeople.refresh(); } } catch (e) {}
+          try { if (window.MMR && window.MMR.clear) window.MMR.clear(); } catch (e) {}
+          try { h.seek(0); } catch (e) {}
+          try { $("clock").textContent = "0:00 / 0:00"; $("scrub").value = 0; } catch (e) {}
+          try { if (!$("tlsheet").hidden) $("tlshclose").click(); } catch (e) {}
+          try { $("tab-edit").click(); } catch (e) {}
+          setTimeout(function () { try { if (window.HSundoReset) window.HSundoReset(); } catch (e) {} try { if (window.MMHeads) window.MMHeads.refresh(); } catch (e) {} }, 400);
         }
         function idbCleared() {
           return db().then(function (d) {
@@ -7131,6 +7185,10 @@ fade out last 3 seconds
         nb.addEventListener("click", function () {
           if (armed) { clearTimeout(armed); armed = 0; wipe(); return; }
           var t0 = Date.now(), ok = false;
+          // v86: an empty project needs no question; one with work asks first (it stays in Drafts either way)
+          var h0 = H(), work = false;
+          try { work = !!(h0.clips().length || window.chars.length || window.objs.length || h0.S.music.length || h0.S.fx.length || h0.S.anims.length || (window.lines || []).length); } catch (e) { work = true; }
+          if (!work) { wipe(); return; }
           try { ok = window.confirm("Start a new project? The current one stays in Drafts."); } catch (e) { ok = false; }
           if (ok) { wipe(); return; }
           if (Date.now() - t0 < 60) { // dialogs blocked (sandboxed frame): tap twice instead
@@ -7406,7 +7464,7 @@ fade out last 3 seconds
           var list = window.objs || [], ms = Date.now();
           if (memo.t === t && memo.n === list.length && ms - memo.at < 40 && memo.v) return memo.v;
           var h = H(), cl = h ? h.clips() : [], blank = true, full = false, indoor = false, bg = "";
-          if (cl.length) { var c = cl[h.locate(t).i]; blank = !c || ((c.kind === "blank" || !c.el) && c.bg !== "green"); if (c && c.kind === "blank") bg = c.bg || ""; }
+          if (cl.length) { var c = cl[h.locate(t).i]; blank = !c || ((c.kind === "blank" || !c.el) && c.bg !== "green" && c.bg !== "plain"); if (c && c.kind === "blank") bg = c.bg || ""; }
           for (var i = 0; i < list.length; i++) { var o = list[i]; if (t >= o.a && t < o.b && FULL[o.type]) { full = true; if (ROOMS[o.type]) indoor = true; } }
           memo = { t: t, n: list.length, at: ms, v: { blank: blank, full: full, indoor: indoor, bg: bg } };
           return memo.v;
@@ -7769,9 +7827,8 @@ fade out last 3 seconds
             sync(false);
             var h = H();
             if (h && pc && !h.S.kind) {
-              var t = performance.now() / 1000, A = at(0), p = look(A), W = pv.width, Hh = pv.height;
-              if (p.a > 0.001) drawSky(pc, W, Hh, t, p);
-              weather(pc, W, Hh, t, weights(A), amt(), false);
+              // v86: an empty project shows an empty stage (no sky, sun or ground) until something is added
+              pc.fillStyle = "#f2f2f7"; pc.fillRect(0, 0, pv.width, pv.height);
             }
           } catch (e) {}
           requestAnimationFrame(loop);
@@ -7883,7 +7940,7 @@ fade out last 3 seconds
           mark(); segRender(true);
         }
         var tlbar = document.querySelector(".x-tlbar"), smb = document.createElement("button");
-        smb.type = "button"; smb.className = "x-btn x-btn--small"; smb.id = "xsmany"; smb.textContent = "Select many"; smb.setAttribute("aria-pressed", "false");
+        smb.type = "button"; smb.className = "x-btn x-btn--small"; smb.id = "xsmany"; smb.textContent = "👥 Group on stage"; smb.setAttribute("aria-label", "Select many characters and objects to move or change together on the stage"); smb.setAttribute("aria-pressed", "false");
         tlbar.insertBefore(smb, $("tldel"));
         var bar = document.createElement("div");
         bar.className = "x-mbar"; bar.id = "xmbar"; bar.hidden = true; bar.setAttribute("aria-label", "Selection");
@@ -7949,9 +8006,9 @@ fade out last 3 seconds
         }
         function hitAll(pt) {
           var cv = $("preview"), W = cv.width, Hh = cv.height, t = now(), i, b;
-          for (i = window.chars.length - 1; i >= 0; i--) { b = boxOf(window.chars[i], W, Hh, t); if (b && pt.x >= b[0] && pt.x <= b[0] + b[2] && pt.y >= b[1] && pt.y <= b[1] + b[3]) return window.chars[i]; }
+          for (i = window.chars.length - 1; i >= 0; i--) { if (window.chars[i].hid || window.chars[i].lk) continue; b = boxOf(window.chars[i], W, Hh, t); if (b && pt.x >= b[0] && pt.x <= b[0] + b[2] && pt.y >= b[1] && pt.y <= b[1] + b[3]) return window.chars[i]; }
           for (i = window.objs.length - 1; i >= 0; i--) {
-            var o = window.objs[i]; if (window.HSobjects && window.HSobjects.fullw[o.type]) continue;
+            var o = window.objs[i]; if (o.hid || o.lk || (window.HSobjects && window.HSobjects.fullw[o.type])) continue;
             b = boxOf(o, W, Hh, t); if (b && pt.x >= b[0] && pt.x <= b[0] + b[2] && pt.y >= b[1] && pt.y <= b[1] + b[3]) return o;
           }
           return null;
@@ -8065,8 +8122,8 @@ fade out last 3 seconds
           sp.innerHTML =
             '<label class="x-slider"><span>Motion speed</span><input type="range" id="xts" min="0.25" max="3" step="0.05" value="' + ts + '" aria-label="Motion speed" /><output id="xtsv">' + ts + '×</output></label>' +
             '<details class="x-acc"' + (open ? " open" : "") + '><summary>Move from–to' + (g.length ? " · " + g.length : "") + '</summary><div class="x-clipbar">' +
-            '<div class="x-row">' + num("a", "Start (s)") + '<button class="x-btn x-btn--small" type="button" data-sg="pa">Use playhead</button></div>' +
-            '<div class="x-row">' + num("b", "End (s)") + '<button class="x-btn x-btn--small" type="button" data-sg="pb">Use playhead</button></div>' +
+            '<div class="x-row">' + num("a", "Start (s)") + '<button class="x-btn x-btn--small" type="button" data-sg="pa">Start at playhead</button></div>' +
+            '<div class="x-row">' + num("b", "End (s)") + '<button class="x-btn x-btn--small" type="button" data-sg="pb">End at playhead</button></div>' +
             '<div class="x-chips">' + Object.keys(ACTN).map(function (k) { return '<button class="x-btn x-btn--small" type="button" data-sact="' + k + '" aria-pressed="' + (dft.act === k) + '">' + ACTN[k] + "</button>"; }).join("") + "</div>" +
             '<div class="x-row">' + num("x0", "From X %") + num("y0", "Y %") + '<button class="x-btn x-btn--small" type="button" data-sg="s0">Set start here</button></div>' +
             '<div class="x-row">' + num("x1", "To X %") + num("y1", "Y %") + '<button class="x-btn x-btn--small" type="button" data-sg="s1">Set end here</button></div>' +
@@ -8114,8 +8171,8 @@ fade out last 3 seconds
           if (s) sd = { a: +s.a, b: +s.b, f: +s.f };
           var F = [0.25, 0.5, 1.5, 2, 3];
           sm.innerHTML = '<summary>Slow-mo from–to' + (s ? " · " + s.f + "× " + (+s.a).toFixed(1) + "–" + (+s.b).toFixed(1) + "s" : "") + '</summary><div class="x-clipbar">' +
-            '<div class="x-row"><label class="x-lab">Start (s) <input type="number" data-so="a" step="0.1" min="0" value="' + sd.a + '" /></label><button class="x-btn x-btn--small" type="button" data-sop="a">Use playhead</button></div>' +
-            '<div class="x-row"><label class="x-lab">End (s) <input type="number" data-so="b" step="0.1" min="0" value="' + sd.b + '" /></label><button class="x-btn x-btn--small" type="button" data-sop="b">Use playhead</button></div>' +
+            '<div class="x-row"><label class="x-lab">Start (s) <input type="number" data-so="a" step="0.1" min="0" value="' + sd.a + '" /></label><button class="x-btn x-btn--small" type="button" data-sop="a">Slow-mo starts here</button></div>' +
+            '<div class="x-row"><label class="x-lab">End (s) <input type="number" data-so="b" step="0.1" min="0" value="' + sd.b + '" /></label><button class="x-btn x-btn--small" type="button" data-sop="b">Slow-mo ends here</button></div>' +
             '<div class="x-chips">' + F.map(function (f) { return '<button class="x-btn x-btn--small" type="button" data-sof="' + f + '" aria-pressed="' + (sd.f === f) + '">' + f + "×" + (f < 1 ? " slow" : " fast") + "</button>"; }).join("") + "</div>" +
             '<div class="x-row"><button class="x-btn x-btn--go" type="button" data-soa="1">Apply</button><button class="x-btn x-btn--small" type="button" data-soc="1"' + (s ? "" : " disabled") + '>Clear</button></div>' +
             '<p class="x-note">Scales every character and object animation inside the range. Video clips keep their own clip Speed.</p></div>';
@@ -9470,6 +9527,21 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
     document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-gvm]"); if (b) window.HSvox.toggle(); });
     document.addEventListener("input", function (e) { if (e.target.dataset && e.target.dataset.gvv != null) window.HSvox.setVol(e.target.value); });
     setInterval(sync, 1000); sync();
+  })();
+</script>
+<script>
+  /* v86: adding the first character or object to an empty project puts it on a plain stage (HSstage) */
+  (function () {
+    function stage(r) { try { if (r && window.HSstage && window.HSstage(r.b)) { if (window.HSlayers) window.HSlayers.draw(); } } catch (e) {} }
+    var pa = document.getElementById("padd"), oa = document.getElementById("obadd");
+    if (pa) pa.addEventListener("click", function () { setTimeout(function () { stage(window.chars[window.chars.length - 1]); }, 0); });
+    if (oa) oa.addEventListener("click", function () { setTimeout(function () { stage(window.objs[window.objs.length - 1]); }, 0); });
+    function wrap() {
+      var O = window.HSobjects; if (!O || !O.insert) { setTimeout(wrap, 300); return; }
+      if (O.insert._v86) return;
+      var ins = O.insert; O.insert = function (ob) { var r = ins.apply(this, arguments); stage(ob); return r; }; O.insert._v86 = 1;
+    }
+    wrap();
   })();
 </script>
 <script src="lang.js"></script>

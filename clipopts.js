@@ -33,7 +33,7 @@
     el.dataset.cg = g === "base" ? "base" : g;
   });
 
-  var NAMES = { bg: "Background", pos: "Position & size", spd: "Speed & sound", crop: "Crop", col: "Colour", tr: "Transition" };
+  var NAMES = { bg: "Background", pos: "Position & size", spd: "Speed & sound", crop: "Crop", col: "Clip colour", tr: "Transition" };
   var FOR = { blank: ["bg", "col", "tr"], image: ["pos", "crop", "col", "tr"], video: ["pos", "spd", "crop", "col", "tr"] };
   var row = document.createElement("div"); row.className = "mm-cgrow"; row.id = "mmcgrow"; row.setAttribute("aria-label", "Clip options");
   var note = document.createElement("p"); note.className = "mm-cgnote"; note.textContent = "Tap an option to open it.";

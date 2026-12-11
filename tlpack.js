@@ -1,4 +1,4 @@
-/* Mini Maker v85 · Timeline lanes, track icons and trim handles for the main editor.
+/* Mini Maker v85/v86 · Timeline lanes, track headers (v86: icon, name, show/hide, lock) and trim handles for the main editor.
    - Auto-pack: items of one kind (characters · objects/stickers · FX layers · music · sound effects · voices) share the
      fewest lanes. An item stays on the first lane where nothing else is at that time; a 2nd lane only appears when two
      items really overlap; empty lanes disappear. An item dropped onto a busy time goes to the next free lane (the item
@@ -71,32 +71,115 @@
     ".x-clip .x-ch-l{left:0;border-radius:8px 0 0 8px}.x-clip .x-ch-r{right:0;border-radius:0 8px 8px 0}",
     ".x-clip.is-sel .x-ch{width:22px;background:#ffd60a}.x-clip.is-sel .x-ch::after{background:#000}",
     ".x-clip.is-thin .x-ch{width:7px}",
-    "#tlicons{position:absolute;left:0;top:0;width:0;height:0;z-index:6;pointer-events:none}",
-    "#tlicons s{position:absolute;left:0;width:14px;height:20px;display:flex;align-items:center;justify-content:center;text-decoration:none;font-size:10px;line-height:1;background:rgba(28,28,30,0.88);border-radius:0 6px 6px 0}",
-    "#tlicons s.is-clip{height:26px;font-size:12px;width:16px}"
+    ".x-tlbox{--v86:1}"
   ].join("\n");
   document.head.appendChild(css);
 
-  /* ---------- track icons ---------- */
+  /* ---------- v86: track headers (the Layers list lives in the timeline) ----------
+     Every track row starts with a header that stays at the left edge while the timeline scrolls: its icon, its name
+     (the layer on it, or "Ravi +1" when auto-packing put several on one row) and, for characters / objects / effects,
+     👁 show/hide and 🔒 lock. Hide and lock are kept on each item (ref.hid / ref.lk), so they survive re-packing, undo,
+     drafts and project files. A hidden layer is left out of the preview and the export (render() in index.html); a locked
+     one can't be moved, trimmed, deleted or picked on the preview. Only 👁 / 🔒 take taps: the rest of the header lets a
+     finger through to the bar under it. */
   var ICON = { clip: "🎬", mus: "🎵", voc: "🎤", sfx: "🔊", char: "👤", obj: "🧸", fx: "✨", text: "🔤" };
-  var NAME = { clip: "Video track", mus: "Music track", voc: "Voice track", sfx: "Sound effects track", char: "Characters track", obj: "Objects track", fx: "Effects track", text: "Text track" };
-  var box = document.createElement("div"); box.id = "tlicons"; box.setAttribute("aria-hidden", "true"); $("tltrack").appendChild(box);
-  var isig = "";
-  function icons() {
+  var NAME = { clip: "Video", mus: "Music", voc: "Voices", sfx: "Sounds", char: "Characters", obj: "Objects", fx: "Effects", text: "Text" };
+  var LAYER = { char: 1, obj: 1, fx: 1 };
+  var box = document.createElement("div"); box.id = "tlicons"; $("tltrack").appendChild(box);
+  var hcss = document.createElement("style");
+  hcss.textContent = [
+    "#tlicons{position:absolute;left:0;top:0;width:0;height:0;z-index:7;pointer-events:none}",
+    "#tlicons .x-th{position:absolute;left:0;height:22px;display:flex;align-items:center;gap:2px;box-sizing:border-box;padding:0 2px 0 0;background:#1c1c1e;border-right:1px solid #48484a;border-radius:0 6px 6px 0;pointer-events:none;box-shadow:4px 0 6px rgba(0,0,0,0.35)}",
+    "#tlicons .x-th s{position:static;flex:none;width:18px;height:100%;display:flex;align-items:center;justify-content:center;text-decoration:none;font-size:11px;line-height:1;background:none;border-radius:0}",
+    "#tlicons .x-th.is-clip s{font-size:13px}",
+    "#tlicons .x-thn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 11px/1.2 system-ui,sans-serif;color:#e5e5ea}",
+    "#tlicons .x-th:not(.is-lay) .x-thn{color:#aeaeb2}",
+    "#tlicons .x-thb{pointer-events:auto;flex:none;width:23px;height:20px;padding:0;border:0;border-radius:5px;background:#2c2c2e;color:#fff;font-size:11px;line-height:20px;text-align:center;cursor:pointer}",
+    "#tlicons .x-thb[aria-pressed=true]{background:#ffd60a;color:#000}",
+    "#tlicons .x-thv[aria-pressed=true]{background:#636366}",
+    "#tlicons .x-th.is-off .x-thn{color:#8e8e93;text-decoration:line-through}",
+    ".x-lbar.is-hid{opacity:0.35;background-image:repeating-linear-gradient(45deg,transparent 0 6px,rgba(0,0,0,0.18) 6px 12px)}",
+    ".x-lbar.is-lk{outline:1px dashed rgba(255,214,10,0.9);outline-offset:-1px}",
+    ".x-lbar.is-lk b.x-lh,.x-lbar.is-lk i{display:none}"
+  ].join("\n");
+  document.head.appendChild(hcss);
+  function headW() { try { return H().headW(); } catch (e) { return 112; } }
+  function rowItems(rw) {
+    var out = [];
+    Array.prototype.forEach.call(rw.querySelectorAll(".x-lbar"), function (b) { if (b._it && b._it.ref) out.push({ kind: b._it.kind, ref: b._it.ref, name: ((b.querySelector("span") || b).textContent || "").trim() }); });
+    return out;
+  }
+  function rowName(k, its) {
+    var ns = its.map(function (x) { return x.name; }).filter(Boolean);
+    if (!ns.length) return NAME[k] || "";
+    return ns.length > 1 ? ns[0] + " +" + (ns.length - 1) : ns[0];
+  }
+  var rowsNow = [], isig = "";
+  function heads() {
     var tr = $("tltrack"), tl = $("tl"); if (!tr) return;
     if (box.parentNode !== tr) tr.appendChild(box);
-    var R = tr.getBoundingClientRect(), list = [], cl = $("tlclips");
-    if (cl && cl.children.length) { var c0 = cl.children[0].getBoundingClientRect(); list.push(["clip", Math.round(c0.top - R.top + c0.height / 2 - 13)]); }
-    Array.prototype.forEach.call(tr.querySelectorAll(".x-lrow[data-k]"), function (rw) { var r = rw.getBoundingClientRect(); if (r.height) list.push([rw.getAttribute("data-k"), Math.round(r.top - R.top + 1)]); });
-    var k = JSON.stringify(list);
-    if (k !== isig) {
-      isig = k; box.innerHTML = "";
-      list.forEach(function (x) { var s = document.createElement("s"); s.className = "is-" + x[0]; s.style.top = x[1] + "px"; s.textContent = ICON[x[0]] || "•"; s.title = NAME[x[0]] || ""; s.setAttribute("data-k", x[0]); box.appendChild(s); });
+    var R = tr.getBoundingClientRect(), list = [], cl = $("tlclips"), W = headW();
+    if (cl && cl.children.length) { var c0 = cl.children[0].getBoundingClientRect(); list.push({ k: "clip", top: Math.round(c0.top - R.top), h: Math.round(c0.height) || 26, its: [] }); }
+    Array.prototype.forEach.call(tr.querySelectorAll(".x-lrow[data-k]"), function (rw) {
+      var r = rw.getBoundingClientRect(); if (!r.height) return;
+      list.push({ k: rw.getAttribute("data-k"), top: Math.round(r.top - R.top), h: Math.round(r.height), its: rowItems(rw) });
+    });
+    var sig = W + "|" + list.map(function (x) { return x.k + x.top + "/" + x.h + ":" + x.its.map(function (i) { return i.name + (i.ref.hid ? "h" : "") + (i.ref.lk ? "l" : ""); }).join(","); }).join(";");
+    rowsNow = list;
+    if (sig !== isig) {
+      isig = sig; box.innerHTML = "";
+      list.forEach(function (x, n) {
+        var d = document.createElement("div"); d.className = "x-th is-" + x.k; d.setAttribute("data-k", x.k); d.setAttribute("data-row", n);
+        d.style.top = x.top + "px"; d.style.height = Math.max(18, x.h) + "px"; d.style.width = W + "px";
+        var s = document.createElement("s"); s.className = "is-" + x.k; s.textContent = ICON[x.k] || "•"; s.title = (NAME[x.k] || "") + " track"; s.setAttribute("data-k", x.k); s.setAttribute("aria-hidden", "true");
+        d.appendChild(s);
+        var lay = LAYER[x.k] && x.its.length, nm = rowName(x.k, x.its);
+        // the header lets a finger through to the bars under it (a bar that starts under the header can still be dragged);
+        // only 👁 and 🔒 take taps. Tap a bar to select its layer.
+        var n1 = document.createElement("span"); n1.className = "x-thn"; n1.textContent = nm;
+        d.appendChild(n1); if (lay) d.classList.add("is-lay");
+        if (lay) {
+          var hid = x.its.every(function (i) { return i.ref.hid; }), lk = x.its.every(function (i) { return i.ref.lk; });
+          var v = document.createElement("button"); v.type = "button"; v.className = "x-thb x-thv"; v.setAttribute("data-th", "vis");
+          v.textContent = hid ? "🚫" : "👁"; v.setAttribute("aria-pressed", hid ? "true" : "false"); v.setAttribute("aria-label", (hid ? "Show " : "Hide ") + nm); v.title = hid ? "Hidden · tap to show" : "Shown · tap to hide";
+          var l = document.createElement("button"); l.type = "button"; l.className = "x-thb x-thl"; l.setAttribute("data-th", "lock");
+          l.textContent = lk ? "🔒" : "🔓"; l.setAttribute("aria-pressed", lk ? "true" : "false"); l.setAttribute("aria-label", (lk ? "Unlock " : "Lock ") + nm); l.title = lk ? "Locked · tap to unlock" : "Unlocked · tap to lock";
+          d.appendChild(v); d.appendChild(l);
+          if (hid) d.classList.add("is-off");
+        } else d.setAttribute("aria-label", (NAME[x.k] || "") + " track");
+        box.appendChild(d);
+      });
     }
     box.style.transform = "translateX(" + (tl ? tl.scrollLeft : 0) + "px)";
+    // the "+ Add music" shortcut on an empty music row starts after the header; it rests while the Music tab (with its own + Add Music) is open
+    var mp = $("panel-music"), mOn = !!(mp && mp.classList.contains("is-on"));
+    Array.prototype.forEach.call(tr.querySelectorAll(".x-addmus"), function (b) { var L = (H().LP || 0) + 4 + "px"; if (b.style.left !== L) b.style.left = L; if (b.hidden !== mOn) b.hidden = mOn; });
   }
-  setInterval(icons, 300);
+  function stop(e) { if (e.target.closest && e.target.closest(".x-th")) e.stopPropagation(); }
+  ["pointerdown", "pointerup", "mousedown", "touchstart", "touchend"].forEach(function (ev) { box.addEventListener(ev, stop); });
+  box.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-th]"), d = e.target.closest(".x-th"); e.stopPropagation();
+    if (!b || !d) return; e.preventDefault();
+    var x = rowsNow[+d.getAttribute("data-row")]; if (!x || !x.its.length) return;
+    var h = H(), act = b.getAttribute("data-th"), nm = rowName(x.k, x.its);
+    try { h.editStart(); } catch (er) {}
+    if (act === "vis") {
+      var hide = !x.its.every(function (i) { return i.ref.hid; });
+      x.its.forEach(function (i) { if (hide) i.ref.hid = true; else delete i.ref.hid; });
+      say(hide ? "🚫 " + nm + " hidden · it won't show in the video" : "👁 " + nm + " shown");
+    } else if (act === "lock") {
+      var lock = !x.its.every(function (i) { return i.ref.lk; });
+      x.its.forEach(function (i) { if (lock) i.ref.lk = true; else delete i.ref.lk; });
+      say(lock ? "🔒 " + nm + " locked" : "🔓 " + nm + " unlocked");
+    }
+    try { if (window.HSundo && window.HSundo.later) window.HSundo.later(); } catch (er) {}
+    try { if (window.HSlayers) window.HSlayers.draw(); h.drawNow(); } catch (er) {}
+    isig = ""; heads();
+  });
+  setInterval(heads, 300);
   if ($("tl")) $("tl").addEventListener("scroll", function () { box.style.transform = "translateX(" + $("tl").scrollLeft + "px)"; }, { passive: true });
+  window.addEventListener("resize", function () { try { H().layoutTL(); } catch (e) {} isig = ""; });
+  window.MMHeads = { refresh: function () { isig = ""; heads(); }, rows: function () { return rowsNow; } };
 
   /* ---------- clip track: trim handles on both ends ---------- */
   var cdrag = null, eatClick = 0;
@@ -160,5 +243,5 @@
   // a tap on a clip right after a trim is not a click on the clip
   $("tlclips").addEventListener("click", function (e) { if (Date.now() - eatClick < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
 
-  window.MMPack = { pack: pack, snap: snap, snapMove: snapMove, edges: edges, icons: icons, ICON: ICON, hot: null, MIN: MINC };
+  window.MMPack = { pack: pack, snap: snap, snapMove: snapMove, edges: edges, icons: heads, heads: heads, ICON: ICON, hot: null, MIN: MINC };
 })();

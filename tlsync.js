@@ -189,6 +189,7 @@
     if (selOn && has(sel, it)) set = expand(sel);
     else if (link) set = group(it);
     else return null;
+    set = set.filter(function (x) { return !(x && x.r && x.r.lk && x.r !== it.r); }); // v86: a locked layer stays where it is
     if (set.length <= 1 && set[0] && set[0].k !== "clip") return null;
     try { H().editStart(); } catch (e) {}
     return prep(set);
