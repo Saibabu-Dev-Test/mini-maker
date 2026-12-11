@@ -285,43 +285,50 @@ Owner (with a screenshot of a desktop 3D app): full-screen workspace, more space
 - Limits: the three non-active cells are drawn in plain solid shading (not the Rendered film look) and only redraw when the scene changes; gestures act in the active cell only; not tested on a real phone.
 
 ## 🔁 HANDOFF – PENDING (continue from here)
-_Started 2026-12-11 12:00 IST. Each line is ticked and pushed as soon as it is done. Resume at the first unticked box._
+_Updated 2026-12-11 12:40 IST. Next session: start at the first unticked item. Main = v80 (still works)._
 
-**Setup (every session, fresh box):**
-- Clone: `git clone https://github.com/Saibabu-Dev-Test/mini-maker` (this session: `/workspace/work/mini-maker`). Commit as `git -c user.name="Mini Maker Bot" -c user.email=saibabu8870@gmail.com commit -m "vNN: ..."`. Never commit `keys/`, never touch `pay.js` pricing or the UPI ID.
-- Browser: `pip install playwright && python3 -m playwright install chromium` (gives chrome-headless-shell). On ARM boxes it then fails with `libatk-1.0.so.0` missing → `export LD_LIBRARY_PATH=/workspace/work/libs/root/usr/lib/aarch64-linux-gnu` (extracted .deb libs: libatk, libatspi, libxcomposite, libxdamage; on a new box: `apt-get download libatk1.0-0t64 libatspi2.0-0t64 libxcomposite1 libxdamage1` and `dpkg -x` each into that root). Fallback if Playwright's shell can't be installed: system Chromium via `executable_path` in run.py + the same LD_LIBRARY_PATH, and route CDN requests (AI voices, three.js CDN) to local copies in `/tmp/cdn` with `page.route`. This session needed neither /tmp/cdn nor system Chromium: the CDN was reachable and t0 passed with the Playwright shell.
-- Long tests (>120 s, i.e. t12, t13, t14) must run in the background: `(setsid nohup python3 studio/tests/run.py index.html studio/tests/t14_v81.js /tmp/t14.png 412 915 > /tmp/t14.log 2>&1 &)` then `cat /tmp/t14.log` after ~4–5 min. Pass = `"pass": true` and `ERRORS/WARN: 0`. Set `MMScript.state().voice=false` in tests.
+Branches:
+- `wip/v81` = a57c09c: v81 timeline sync. t14_v81 passes at 412x915 and 915x412 (0 errors), t0 passes. Includes boundClip fix in tlsync.js (linked scene drags only its real members). sw.js mm-v81 + v81 label already set.
+- `wip/v82-v84` = 797472d (built on wip/v81 8714a25, before a57c09c): ALL v82/v83/v84 working code. `storyfile.js` + `lib/pdfjs/` (v82), `pose.js` + `lib/mediapipe/` ~25 MB (v83), camera shots (v84). Hunks for v82/v84 are MIXED in script.js + director.js, v83/v84 MIXED in 3d/mm3d.js, v84 in pro.js. Not wired in index.html.
 
-**v81 — timeline sync (branch `wip/v81`, base commit 1de0019; test fixes pushed on top of it)**
-- [x] tail play: playback past the last clip keeps running to content end. Code was already right; the test sampled after a fixed 700 ms and headless 3D frames are so slow (tick dt is capped at 0.1 s/frame) that time moved only 0.15 s. t14 now polls up to 5 s. Passes.
-- [x] ripple delete by touch on `#tldel`: passes now (clip goes, later clips/characters/voices/SFX/music/camera keys move left, undo/redo exact). Nothing to change.
-- [ ] linked character drag (`linkedDrag`), plus `unlinkedDrag`, `selectTapDrag`, `gapsShown` (cascade). Root cause found: in 3D projects a tap on a bar opens the v80 option row (`tlrow.js` pointerup → `#edopen` click → `openSheet("hard")` → `reveal()` smooth `scrollBy` in index.html ~line 8866). Under slow headless frames the smooth scroll starts 1–3 s later, so the test's drag began mid-scroll → `pointercancel` on `.x-lrow`. Fix in `studio/tests/t14_v81.js`: `settle()` after every tap (2 rAF + scroll stable 1 s). Also taps on voice bars hit the 30 px `.x-mmute` button → test taps at x+48 now. VERIFYING (412x915 run). If it still fails, read `o.ev` (pointer log) in a debug copy of the test (see how it was built in this commit's history) — do not loop more than twice.
-- [x] t14 exception (`reading 'a'` / `scrollIntoView` of undefined): the last scene's first character had no voice lines and the episode had no music (Director adds music only when an AudioContext exists). Test now picks a character with lines and adds a "Happy 1" music track (`H.genTrack`) after the project-open check.
-- [ ] t14 at 915x412: `... t14_v81.js /tmp/t14l.png 915 412` (background).
-- [ ] Re-run old tests, all 0 errors: `python3 studio/tests/run.py index.html studio/tests/t0_main_app.js -` (passed on main this session, 15 s) · `index.html t12_hqexport.js shot.png` (background) · `t13_v80.js` on `index.html` and `studio/index.html`, each at `412 915` and `915 412` (background).
-- [ ] v81 push: sw.js cache `mm-v81` + `#appver` v81 (already on wip/v81, check), update the RESUME block at the top of this file, merge wip/v81 → main (fast-forward or merge commit "v81: ..."), push main. Never push a broken main.
+Setup: `pip install playwright; python3 -m playwright install chromium`; if libs missing, `export LD_LIBRARY_PATH=/workspace/work/libs/root/usr/lib/aarch64-linux-gnu` (fresh box: `python3 -m playwright install-deps chromium`). Long tests 6–8 min on 2 cores: run with `setsid nohup ... > /tmp/x.log 2>&1 &`. Set `MMScript.state().voice=false` in tests.
 
-**v82 — story file upload in 🤖 Auto Director**
-- [ ] `director.js` `view()` (~line 594): add "📄 Upload story" (.txt/.md/.docx/.pdf) + "🎬 One tap: story → 3D video". .txt/.md: TextDecoder (UTF-8/UTF-16 BOM), strip markdown. .docx: tiny zip reader (central directory + `DecompressionStream('deflate-raw')`) → `word/document.xml` `<w:t>`/`<w:p>`. .pdf: vendor pdf.js (Apache-2.0, `pdfjs-dist@4.10.38` legacy `pdf.min.mjs` + `pdf.worker.min.mjs`, downloaded to `/tmp/pdfjs/package/legacy/build/` this session) into `lib/pdfjs/` with its LICENSE, lazy `import()`. Then D.story = text → offlinePlan (on-device AI if available) → mode 3d → `buildVideo(plan,'replace')`. Check Telugu script names (JS `\b` does not work on Telugu letters: `findNames`/`offlinePlan`), Tenglish, English. Add to sw.js cache list if precached.
-- [ ] Test `studio/tests/t15_story.js` (make .txt/.md/.docx/.pdf in the page: docx via a hand-built zip with `CompressionStream`, pdf as a minimal hand-written PDF): each → text → plan → build has scenes/characters, 0 errors, 412x915 + 915x412. Then bump `mm-v82`/#appver, RESUME block, commit "v82: ...", push main.
+### v81
+- [x] tail play, touch ripple delete (#tldel), linked character drag, t14 exception (were test timing issues; t14 fixed)
+- [x] Select-mode drag = own undo step (`HSundo.later()` in index.html, called from tlsync.js end())
+- [x] t14_v81 412x915 + 915x412 pass; t0 pass
+- [ ] t13_v80 index.html 412x915: FAILS `audio_mus` (music bar drag) after boundClip change — fix in tlsync.js `boundClip()` (Director music should move alone or with its scene only if free space; check why drag no-ops). 915x412 passes.
+- [ ] t13_v80 on studio/index.html at 412x915 and 915x412
+- [ ] t12_hqexport (background)
+- [ ] rerun t14 once more at 412x915
+- [ ] update RESUME block, merge wip/v81 → main, push as "v81: ..."
+Commands: `python3 studio/tests/run.py index.html studio/tests/t14_v81.js shot.png 412 915` (and `915 412`); same for t13_v80.js; `python3 studio/tests/run.py studio/index.html studio/tests/t13_v80.js shot.png 412 915`; `python3 studio/tests/run.py index.html studio/tests/t12_hqexport.js shot.png`; `python3 studio/tests/run.py index.html studio/tests/t0_main_app.js -`.
 
-**v83 — video upload → pose → 3D motion**
-- [ ] On-device pose: MediaPipe Tasks Vision (`@mediapipe/tasks-vision@1.3.0`, Apache-2.0) PoseLandmarker lite model vendored locally (or TF.js MoveNet, Apache-2.0). New file e.g. `pose.js`; seek the video frame by frame, landmarks → bone rotations for the `3d/mm3d.js` rig (Quaternius humans), keyframed motion on a character (new track type stored per character, played as a pure function of t, so preview = export). UI in the editor (character options) + Auto Director.
-- [ ] Test `t16_pose.js` with mock landmark data (headless has no camera/model GPU guarantees) + one tiny synthetic video if feasible; 0 errors both sizes. Bump `mm-v83`, RESUME, commit, push.
+### v82 story file upload (code on wip/v82-v84)
+- [x] storyfile.js (.txt UTF-8/16, .md, .docx, .pdf via lib/pdfjs 4.10.38 Apache-2.0), Telugu/Tenglish name romanising; director.js buttons "📄 Open story file" + "🎬 Story file → 3D video"; wider Tenglish punch words (director.js + script.js)
+- [ ] after v81 is on main: branch from main, bring over storyfile.js, lib/pdfjs, t15_story.js and ONLY the v82 hunks of director.js/script.js (`git checkout -p wip/v82-v84 -- director.js script.js`)
+- [ ] add `<script src="storyfile.js"></script>` BEFORE director.js in index.html; add files to sw.js list; cache mm-v82 + label
+- [ ] run t15_story (both English .docx and Telugu .txt one-tap build) + t0, t13, t14 → 0 errors; commit "v82: ...", push main
 
-**v84 — movie camera shots + owner bug list**
-- [ ] Camera shot presets per shot (Auto Director `CAMS`/`CAMN` in director.js, Script tab in script.js, camera keys `S.v3.ck` z/h/o): dolly in, orbit, crane, over-shoulder, close-up, wide, dutch tilt, tracking.
-- [ ] Bug: playhead expression override (expression set at the playhead overrides the scripted one).
-- [ ] Bug: powers leaving the frame (hero FX/powers drawn outside the video frame).
-- [ ] Bug: duplicate character from the 3D frame-reuse cache (`3d/mm3d.js`).
-- [ ] Bug: blur (3D on phones; see `/workspace/work/v59-wip-mm3d.patch` notes above, re-check against current mm3d.js).
-- [ ] Bug: hero FX drift on 3D camera orbit/zoom → anchor follow-effects to projected 3D bone positions from `3d/mm3d.js` (hero.js / powers.js draw at 2D char positions now).
-- [ ] Test `t17_camera.js`, 0 errors both sizes. Bump `mm-v84`, RESUME, commit, push.
+### v83 video → pose → 3D moves (code on wip/v82-v84, never run)
+- [x] pose.js (MediaPipe pose landmarker on device, "🎞 Copy moves from a video" in character box), lib/mediapipe (Apache-2.0), mocapLayer() in 3d/mm3d.js, t16_pose.js written
+- [ ] bring v83 hunks of mm3d.js only; add `<script src="pose.js">` in index.html; sw.js list (consider NOT precaching 25 MB model: load on demand); mm-v83
+- [ ] first run of t16_pose (mock pose data in headless), fix, + old tests; commit "v83: ...", push
 
-**After v84 (owner / real device)**
-- [ ] Real phone test (Realme RMX5116): HQ export speed/memory, AAC vs Opus, AudioWorklet in the APK WebView, one-row UI by thumb, timeline drag/ripple/link by touch.
-- [ ] APK rebuild (`MiniMaker.apk`, Android wrapper of the Pages site; README links the release) — only after the phone test, not in v81–v84.
-- [ ] Owner gives the UPI ID → `pay.js` `UPI_ID` (only the owner's value; leaves test mode).
-- [ ] Owner gives the Google OAuth Client ID → `pay.js` `GOOGLE_CLIENT_ID` (owner sign-in saibabu8870@gmail.com).
+### v84 camera shots + bug list (partly written)
+- [x] camera channels Dutch tilt / Track / Aim height (pro.js, mm3d.js); 8 shots in director.js (Dolly in, Orbit around, Crane, Over the shoulder, Close-up, Wide, Dutch tilt, Tracking) picked from story words, `MMDIR.camShot`; Camera choice per line in script.js
+- [ ] write + run v84 test
+- [ ] bug: playhead expression override
+- [ ] bug: powers leaving frame
+- [ ] bug: duplicate character from the 3D frame-reuse cache
+- [ ] bug: blur
+- [ ] bug: hero FX drift on 3D camera orbit/zoom (anchor follow-effects to projected 3D bone positions from 3d/mm3d.js)
+- [ ] commit "v84: ...", push
 
-**Next exact step:** wait for / re-run the 412x915 t14 run on `wip/v81` and read `linkedDrag`.
+### After v84
+- [ ] real phone test (Realme RMX5116): HQ export speed/memory, AAC vs Opus, AudioWorklet in APK WebView, one-row UI by thumb
+- [ ] APK rebuild
+- [ ] owner gives UPI ID → set `UPI_ID` in pay.js (only after final testing)
+- [ ] Google OAuth Client ID → `GOOGLE_CLIENT_ID`
+- [ ] owner decisions open: Razorpay/Cashfree auto-approve; Studio pricing
+Rules: commit as "Mini Maker Bot" <saibabu8870@gmail.com>; never push broken main; no Marvel/Avengers names/logos/look-alike costumes; never commit owner private key; don't change pay.js prices.
