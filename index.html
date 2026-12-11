@@ -268,7 +268,7 @@ body.mm-rdy-open { overflow: hidden; }
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v78</p>
+        <p class="x-note" id="appver">Mini Maker v79</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -2268,15 +2268,11 @@ fade out last 3 seconds
           $("prog").style.width = (p * 100).toFixed(1) + "%";
           $("pct").textContent = Math.round(p * 100) + "%";
         }
+        // v79: Render = frame-by-frame HQ export (startHQ); the old real-time recorder is its fallback (oldRender)
         $("render").addEventListener("click", function () {
           if (!S.kind) { toast("Add a video first"); return; }
-          var hq = +$("res").value;
-          if (hq < 2160) { startExport(); return; }
-          var z0 = exportSize(hq);
-          canEncode(z0[0], z0[1]).then(function (ok) {
-            if (!ok) { $("res").value = "1080"; showExportSize(); toast("This phone can't record 4K video · exporting in 1080p"); }
-            startExport();
-          });
+          if (S.recording || hqRun) return;
+          startHQ();
         });
         // v62: Quick draft = 480p, 15 fps, low bitrate, 3D at preview resolution, "DRAFT" mark; free (no export price)
         $("renderdraft").addEventListener("click", function () {
@@ -2371,6 +2367,274 @@ fade out last 3 seconds
           if (rec && rec.state !== "inactive") rec.stop();
         }
         $("stop").addEventListener("click", finishRecording);
+        $("stop").addEventListener("click", function () { if (hqRun) { hqRun.cancel = true; $("pct").textContent = "Stopping…"; } });
+
+        /* ---------- v79: HQ export = frame by frame (not real time) ----------
+           Each frame t = trimA + i/30 is drawn with render() at the export size (video clips seeked and decoded first),
+           encoded with WebCodecs H.264 (High → Main → Baseline) and put into an MP4 with mp4-muxer (studio/lib/mp4.js).
+           Slow phones no longer drop frames: a heavy 3D frame just takes longer to make. Sound: the timeline's audio
+           (voices, music, SFX, auto sounds, clip sound) is played once more on its own in real time with the speakers
+           off (no drawing, so it does not stutter), taken from the master bus sample by sample, and encoded with
+           AudioEncoder (AAC, or Opus) into the same MP4. No WebCodecs / no encoder → the old real-time recorder. */
+        var hqRun = null, HQ_FPS = 30;
+        function hqSleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+        function hqBits(w, h) { var p = w * h; return p >= 3840 * 2160 ? 40e6 : p >= 2560 * 1440 ? 20e6 : p >= 1920 * 1080 ? 12e6 : 8e6; }
+        function hqCodec(w, h) {
+          if (!window.VideoEncoder || !VideoEncoder.isConfigSupported || !window.VideoFrame) return Promise.resolve(null);
+          var lv = w * h > 2560 * 1440 ? "34" : w * h > 1920 * 1080 ? "33" : "28", list = ["avc1.6400" + lv, "avc1.4D40" + lv, "avc1.42E0" + lv, "avc1.42001f"], i = 0;
+          function next() {
+            if (i >= list.length) return Promise.resolve(null);
+            var c = list[i++];
+            return VideoEncoder.isConfigSupported({ codec: c, width: w, height: h, bitrate: hqBits(w, h), framerate: HQ_FPS }).then(function (r) { return r && r.supported ? c : next(); }, next);
+          }
+          return next();
+        }
+        function hqMux() { var imp = new Function("u", "return import(u)"); return imp(new URL("studio/lib/mp4.js", location.href).href); }
+        // the old Render path (MediaRecorder, real time), unchanged
+        function oldRender() {
+          var hq = +$("res").value;
+          if (hq < 2160) { startExport(); return; }
+          var z0 = exportSize(hq);
+          canEncode(z0[0], z0[1]).then(function (ok) {
+            if (!ok) { $("res").value = "1080"; showExportSize(); toast("This phone can't record 4K video · exporting in 1080p"); }
+            startExport();
+          });
+        }
+        function startHQ() {
+          if (S.recording || hqRun) return;
+          var h = +$("res").value, z = exportSize(h);
+          hqCodec(z[0], z[1]).then(function (c) {
+            if (c || h < 2160) return c ? { c: c, z: z } : null;
+            var z2 = exportSize(1080); // v61 rule kept: 4K the encoder can't take → 1080p
+            return hqCodec(z2[0], z2[1]).then(function (c2) {
+              if (!c2) return null;
+              $("res").value = "1080"; showExportSize(); toast("This phone can't encode 4K video · exporting in 1080p");
+              return { c: c2, z: z2 };
+            });
+          }).then(function (p) { if (p) hqExport(p.c, p.z[0], p.z[1]); else oldRender(); }, function () { oldRender(); });
+        }
+        // the clip's <video> at the frame's time, decoded
+        function hqSeek(t) {
+          if (!clips.length) return Promise.resolve();
+          var L = locate(t), c = clips[L.i];
+          if (L.i !== cur) { pauseAll(null); cur = L.i; }
+          if (!c || c.kind !== "video" || !c.el) return Promise.resolve();
+          var el = c.el; if (!el.paused) el.pause();
+          var tg = c.rev ? Math.max(c.a, c.b - L.off * (c.spd || 1) - 0.001) : c.a + L.off * (c.spd || 1);
+          if (isFinite(el.duration) && el.duration > 0) tg = Math.min(tg, el.duration - 0.001);
+          if (Math.abs(el.currentTime - tg) < 0.002 && el.readyState >= 2 && !el.seeking) return Promise.resolve();
+          return new Promise(function (ok) {
+            var done = false, to = null;
+            function fin() { if (done) return; done = true; clearTimeout(to); el.removeEventListener("seeked", fin); ok(); }
+            el.addEventListener("seeked", fin); to = setTimeout(fin, 4000);
+            try { el.currentTime = tg; } catch (e) { fin(); }
+          }).then(function () {
+            if (el.readyState >= 2) return;
+            return new Promise(function (ok) { var to = setTimeout(ok, 1500); el.addEventListener("loadeddata", function f() { clearTimeout(to); el.removeEventListener("loadeddata", f); ok(); }); });
+          });
+        }
+        // 3D people / sets / Studio models finished loading before the first frame
+        function hq3D() {
+          var H3 = window.HS3D;
+          if (!H3 || !H3.want || !H3.want()) return Promise.resolve();
+          return Promise.resolve(H3.ready() ? null : H3.load()).catch(function () {}).then(function () {
+            var n = 0;
+            return (function wait() {
+              var m = H3.mod && H3.mod(), p = m && m.pending ? m.pending() : 0;
+              if (!p || n++ > 150) return;
+              return hqSleep(100).then(wait);
+            })();
+          });
+        }
+        function hqHasAudio() {
+          if (!AC && !(window.AudioContext || window.webkitAudioContext)) return false;
+          if (S.music.some(function (m) { return m.buf && !m.mute; })) return true;
+          if ((window.lines || []).length) return true;
+          if (clips.some(function (c) { return c.kind === "video" && c.el && !c.mute; })) return true;
+          var f = S.sfx; if (f && typeof f === "object" && ((f.items && f.items.length) || f.auto !== false)) return true;
+          return false;
+        }
+        /* the timeline audio, played once in real time with no drawing; the master bus is read sample by sample
+           (AudioWorklet, or ScriptProcessor) and placed by its context time, so it lines up with frame 0 = trimA */
+        function hqAudio(a, b, run) {
+          var A = audio(); if (!A || !master) return Promise.resolve(null);
+          var sr = A.sampleRate, total = Math.max(1, Math.ceil((b - a) * sr)), L = new Float32Array(total), R = new Float32Array(total), t0 = null, peak = 0;
+          function put(pos, l, r) {
+            for (var k = 0; k < l.length; k++) { var p = pos + k; if (p < 0 || p >= total) continue; L[p] = l[k]; R[p] = r[k]; var v = Math.abs(l[k]) + Math.abs(r[k]); if (v > peak) peak = v; }
+          }
+          var tap = null, zero = A.createGain(); zero.gain.value = 0; zero.connect(A.destination);
+          var mk = (A.audioWorklet && window.AudioWorkletNode) ? (function () {
+            var src = "registerProcessor('mmtap',class extends AudioWorkletProcessor{constructor(){super();this.b=[[],[]];this.n=0;this.f=-1;}process(i){var x=i[0];if(x&&x.length){if(this.f<0)this.f=currentFrame;this.b[0].push(new Float32Array(x[0]));this.b[1].push(new Float32Array(x[1]||x[0]));this.n+=x[0].length;if(this.n>=2048)this.flush();}return true;}flush(){if(!this.n)return;var l=new Float32Array(this.n),r=new Float32Array(this.n),o=0;for(var k=0;k<this.b[0].length;k++){l.set(this.b[0][k],o);r.set(this.b[1][k],o);o+=this.b[0][k].length;}this.port.postMessage({f:this.f,l:l,r:r},[l.buffer,r.buffer]);this.b=[[],[]];this.n=0;this.f=-1;}})";
+            var u = URL.createObjectURL(new Blob([src], { type: "application/javascript" }));
+            return A.audioWorklet.addModule(u).then(function () {
+              var n = new AudioWorkletNode(A, "mmtap", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: "explicit" });
+              n.port.onmessage = function (e) { if (t0 != null) put(e.data.f - Math.round(t0 * sr), e.data.l, e.data.r); };
+              return n;
+            });
+          })().catch(function () { return null; }) : Promise.resolve(null);
+          return mk.then(function (n) {
+            if (!n) { // older WebViews: ScriptProcessor (its input is one buffer behind its playbackTime)
+              n = A.createScriptProcessor(4096, 2, 2);
+              n.onaudioprocess = function (e) { if (t0 == null) return; var ib = e.inputBuffer, l = ib.getChannelData(0), r = ib.numberOfChannels > 1 ? ib.getChannelData(1) : l; put(Math.round((e.playbackTime - 4096 / sr - t0) * sr), l, r); };
+            }
+            tap = n; master.connect(tap); tap.connect(zero);
+            var spk = true; try { master.disconnect(A.destination); spk = false; } catch (e) {}
+            return new Promise(function (done) {
+              S.audioPass = true; S.recording = true; S.draft = false;
+              stopPreview(); seek(a); setPlaying(true);
+              t0 = A.currentTime; // musicSync: timeline a plays at this context time
+              var w0 = performance.now(), D = b - a;
+              (function poll() {
+                var left = Math.max(0, D - (S.time - a));
+                progress(0.85 + 0.15 * Math.min(1, (S.time - a) / Math.max(0.01, D)));
+                $("pct").textContent = "Adding sound · ~" + Math.ceil(left) + " s left";
+                var over = !S.playing || S.time >= b - 0.001 || run.cancel || performance.now() - w0 > (D * 1.6 + 8) * 1000;
+                if (!over) { setTimeout(poll, 100); return; }
+                setTimeout(function () { // let the last blocks arrive
+                  if (S.playing) setPlaying(false);
+                  S.recording = false; S.audioPass = false;
+                  try { master.disconnect(tap); } catch (e) {} try { tap.disconnect(); zero.disconnect(); } catch (e) {}
+                  if (tap.port) try { tap.port.onmessage = null; } catch (e) {}
+                  if (!spk) try { master.connect(A.destination); } catch (e) {}
+                  done(run.cancel ? null : { sr: sr, L: L, R: R, peak: peak, got: true });
+                }, 400);
+              })();
+            });
+          });
+        }
+        function hqAudioCodec(sr) {
+          if (!window.AudioEncoder || !AudioEncoder.isConfigSupported || !window.AudioData) return Promise.resolve(null);
+          var opts = [{ codec: "mp4a.40.2", mux: "aac", sr: sr }, { codec: "mp4a.40.2", mux: "aac", sr: 48000 }, { codec: "opus", mux: "opus", sr: 48000 }], i = 0;
+          function next() {
+            if (i >= opts.length) return Promise.resolve(null);
+            var o = opts[i++];
+            return AudioEncoder.isConfigSupported({ codec: o.codec, sampleRate: o.sr, numberOfChannels: 2, bitrate: 192000 }).then(function (r) { return r && r.supported ? o : next(); }, next);
+          }
+          return next();
+        }
+        function hqResample(au, sr2) {
+          if (au.sr === sr2) return Promise.resolve(au);
+          var O = window.OfflineAudioContext || window.webkitOfflineAudioContext, n = Math.ceil(au.L.length * sr2 / au.sr);
+          var c = new O(2, n, sr2), buf = c.createBuffer(2, au.L.length, au.sr); buf.copyToChannel ? (buf.copyToChannel(au.L, 0), buf.copyToChannel(au.R, 1)) : (buf.getChannelData(0).set(au.L), buf.getChannelData(1).set(au.R));
+          var s = c.createBufferSource(); s.buffer = buf; s.connect(c.destination); s.start(0);
+          return c.startRendering().then(function (r) { return { sr: sr2, L: r.getChannelData(0), R: r.getChannelData(1) }; });
+        }
+        function hqEncAudio(mux, ac, au) {
+          return hqResample(au, ac.sr).then(function (x) {
+            var err = null, enc = new AudioEncoder({ output: function (c, m) { mux.addAudioChunk(c, m); }, error: function (e) { err = e; } });
+            enc.configure({ codec: ac.codec, sampleRate: x.sr, numberOfChannels: 2, bitrate: 192000 });
+            var N = x.L.length, B = 4096;
+            for (var p = 0; p < N; p += B) {
+              var n = Math.min(B, N - p), d = new Float32Array(n * 2); d.set(x.L.subarray(p, p + n), 0); d.set(x.R.subarray(p, p + n), n);
+              var ad = new AudioData({ format: "f32-planar", sampleRate: x.sr, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(p * 1e6 / x.sr), data: d });
+              enc.encode(ad); ad.close();
+              if (err) throw err;
+            }
+            return enc.flush().then(function () { enc.close(); if (err) throw err; });
+          });
+        }
+        function hqDone(blob, fname, meta) {
+          var a = document.createElement("a");
+          a.className = "x-btn x-btn--go";
+          if (lastDlUrl) { try { URL.revokeObjectURL(lastDlUrl); } catch (e) {} }
+          a.href = lastDlUrl = URL.createObjectURL(blob); a.download = fname;
+          a.textContent = "Download MP4 · " + (blob.size / 1048576).toFixed(1) + " MB";
+          var row = $("dlrow"); row.innerHTML = ""; row.appendChild(a);
+          var shb = document.createElement("button");
+          shb.type = "button"; shb.className = "x-btn x-btn--small"; shb.textContent = "Share / Save to gallery";
+          shb.addEventListener("click", function () {
+            var f = null; try { f = new File([blob], fname, { type: "video/mp4" }); } catch (e) {}
+            if (!f || !navigator.share) { toast("Download, then open Files/Gallery → Downloads; upload to YouTube from the YouTube app"); return; }
+            try { navigator.share({ files: [f], title: "Mini Maker video" }).catch(function (e) { if (!e || e.name !== "AbortError") toast("Share failed: " + ((e && e.name) || "error") + " — use Download instead"); }); }
+            catch (e) { toast("Share failed: " + (e.name || "error") + " — use Download instead"); }
+          });
+          if (navigator.share) row.appendChild(shb);
+          progress(1);
+          toast("Export ready · " + meta.w + "×" + meta.h + ", " + meta.frames + " frames" + (meta.audio ? "" : " · no sound"));
+          try { if (window.HSexport) window.HSexport.show(blob, fname, false, { dur: meta.frames / HQ_FPS, err: "", chunks: meta.frames }); } catch (e) {}
+          try { if ($("rdyh")) $("rdyh").textContent = "Your video is ready"; } catch (e) {}
+        }
+        function hqExport(codec, W, H) {
+          var run = hqRun = { cancel: false, frames: 0, audio: null, codec: codec, w: W, h: H };
+          var a = S.trimA, b = S.trimB, N = Math.max(1, Math.round((b - a) * HQ_FPS)), keepT = S.time;
+          if (S.playing) setPlaying(false);
+          stopPreview();
+          ex = document.createElement("canvas"); ex.width = W; ex.height = H;
+          exCtx = ex.getContext("2d");
+          if (!exCtx) { hqRun = null; toast(H >= 2160 ? "Not enough memory for 4K · try 1080p" : "Couldn't make the export canvas"); return; }
+          exCtx.imageSmoothingEnabled = true; exCtx.imageSmoothingQuality = "high";
+          try { if (document.fonts && document.fonts.load) window.HSlangFonts && window.HSlangFonts(); } catch (e) {}
+          $("dlrow").innerHTML = ""; $("render").disabled = true; $("renderdraft").disabled = true; $("stop").disabled = false;
+          progress(0); $("pct").textContent = "Preparing…";
+          S.hq = true; S.draft = false;
+          toast("Rendering " + W + "×" + H + " frame by frame (best quality)");
+          var chunks = [], enc = null, encErr = null, t0 = performance.now(), audioUsed = false;
+          function cleanup() {
+            S.hq = false; S.audioPass = false; exCtx = null; ex = null; hqRun = null;
+            $("render").disabled = false; $("renderdraft").disabled = false; $("stop").disabled = true;
+            try { if (enc && enc.state !== "closed") enc.close(); } catch (e) {}
+            chunks = null; seek(Math.min(keepT, S.duration));
+          }
+          (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(hq3D).then(function () {
+            enc = new VideoEncoder({ output: function (c, m) { chunks.push([c, m]); }, error: function (e) { encErr = e; } });
+            enc.configure({ codec: codec, width: W, height: H, bitrate: hqBits(W, H), framerate: HQ_FPS, latencyMode: "quality", hardwareAcceleration: "no-preference" });
+            var i = 0;
+            return (function frame() {
+              if (run.cancel || i >= N) return;
+              var t = Math.min(a + i / HQ_FPS, b);
+              return hqSeek(t).then(function () {
+                S.time = t;
+                render(exCtx, W, H, t);
+                var vf = new VideoFrame(ex, { timestamp: Math.round(i * 1e6 / HQ_FPS), duration: Math.round(1e6 / HQ_FPS) });
+                enc.encode(vf, { keyFrame: i % (HQ_FPS * 2) === 0 }); vf.close();
+                if (encErr) throw encErr;
+                if (i % 3 === 0) { pctx.imageSmoothingQuality = "high"; pctx.drawImage(ex, 0, 0, W, H, 0, 0, preview.width, preview.height); }
+                i++; run.frames = i;
+                var el = (performance.now() - t0) / 1000, left = el / i * (N - i);
+                progress((hqHasAudio() ? 0.85 : 1) * i / N);
+                $("pct").textContent = "Frame " + i + "/" + N + " · ~" + Math.ceil(left) + " s left";
+                return (function drain() { return enc.encodeQueueSize > 3 ? hqSleep(4).then(drain) : hqSleep(0); })();
+              }).then(frame);
+            })();
+          }).then(function () {
+            if (run.cancel) return null;
+            return enc.flush().then(function () { enc.close(); if (encErr) throw encErr; });
+          }).then(function () {
+            if (run.cancel) return null;
+            return hqHasAudio() ? hqAudio(a, b, run) : null;
+          }).then(function (au) {
+            if (run.cancel) return null;
+            var useAu = au && au.peak > 1e-4 ? au : null;
+            return (useAu ? hqAudioCodec(useAu.sr) : Promise.resolve(null)).then(function (ac) {
+              return hqMux().then(function (M) {
+                var o = { target: new M.ArrayBufferTarget(), video: { codec: "avc", width: W, height: H, frameRate: HQ_FPS }, fastStart: "in-memory", firstTimestampBehavior: "offset" };
+                if (ac) o.audio = { codec: ac.mux, numberOfChannels: 2, sampleRate: ac.sr };
+                var mux = new M.Muxer(o);
+                chunks.forEach(function (x) { mux.addVideoChunk(x[0], x[1]); }); chunks.length = 0;
+                return (ac ? hqEncAudio(mux, ac, useAu).then(function () { audioUsed = ac.mux; }, function (e) { if (window.console) console.log("HQ audio encode skipped:", e && e.message); }) : Promise.resolve()).then(function () {
+                  // (an audio track already added cannot be removed; on an audio encode error the MP4 keeps what was written)
+                  mux.finalize(); return new Blob([mux.target.buffer], { type: "video/mp4" });
+                });
+              });
+            });
+          }).then(function (blob) {
+            if (run.cancel || !blob) { cleanup(); progress(0); $("pct").textContent = "Stopped"; toast("Export stopped"); return; }
+            var dn = new Date(), p2 = function (n) { return (n < 10 ? "0" : "") + n; };
+            var fname = "MiniMaker-" + dn.getFullYear() + p2(dn.getMonth() + 1) + p2(dn.getDate()) + "-" + p2(dn.getHours()) + p2(dn.getMinutes()) + ".mp4";
+            var meta = { w: W, h: H, frames: run.frames, audio: audioUsed, secs: (performance.now() - t0) / 1000 };
+            window.HSlastHQ = { blob: blob, name: fname, codec: codec, audio: audioUsed, frames: run.frames, w: W, h: H, secs: meta.secs };
+            cleanup(); $("pct").textContent = "100%";
+            hqDone(blob, fname, meta);
+          }).catch(function (e) {
+            var wasCancel = run.cancel;
+            cleanup();
+            if (wasCancel) { progress(0); $("pct").textContent = "Stopped"; toast("Export stopped"); return; }
+            if (window.console) console.log("HQ export failed, using the real-time recorder:", e && (e.message || e));
+            toast("Best-quality encoder failed on this phone · recording in real time instead");
+            window.HSlastHQ = { failed: String(e && (e.message || e)) };
+            oldRender();
+          });
+        }
 
         /* ---------- loop ---------- */
         var last = performance.now();
@@ -2397,7 +2661,8 @@ fade out last 3 seconds
             if (frameReady(clips[locate(S.time).i])) {
               // v61: while exporting, draw the full-size export frame once and show a scaled copy in the preview
               // (the preview used to be drawn first at preview size and its 3D frame reused for the export = blurry MP4)
-              if (S.recording && exCtx) {
+              if (S.hq || S.audioPass) { /* v79: the HQ export draws the frames itself; the sound pass draws nothing */ }
+              else if (S.recording && exCtx) {
                 // v62 draft: draw at most 15 frames a second (half the work on slow phones), with the DRAFT mark
                 if (!S.draft || draftLast < 0 || now - draftLast >= 1000 / 15 - 4 || S.time >= S.trimB) {
                   draftLast = now;
@@ -2407,7 +2672,7 @@ fade out last 3 seconds
                 }
               } else render(pctx, preview.width, preview.height, S.time);
             }
-            if (S.recording) progress((S.time - S.trimA) / Math.max(0.01, S.trimB - S.trimA));
+            if (S.recording && !S.audioPass) progress((S.time - S.trimA) / Math.max(0.01, S.trimB - S.trimA));
           } else {
             pctx.fillStyle = "#000";
             pctx.fillRect(0, 0, preview.width, preview.height);

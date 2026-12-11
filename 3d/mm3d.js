@@ -12,7 +12,7 @@ var MOBILE = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || "");
 var CAP_H = MOBILE ? 540 : 720;          // internal WebGL height cap for the live preview
 var EXP_CAP = MOBILE ? 1440 : 2160;      // v61: export renders 3D at the export size (up to this), so 4K and close-ups stay sharp
 // v61: pixel height to render 3D at: the frame height times any zoom on the 2D canvas (close-up shots), capped
-function capFor(H, z) { var S0 = window.HS && window.HS.S, cap = S0 && S0.recording && !S0.draft ? EXP_CAP : CAP_H; /* v62: Quick draft keeps 3D at preview resolution */ return Math.min(cap, H * Math.max(1, z || 1)); }
+function capFor(H, z) { var S0 = window.HS && window.HS.S, cap = S0 && (S0.recording || S0.hq) && !S0.draft ? EXP_CAP : CAP_H; /* v62: Quick draft keeps 3D at preview resolution */ return Math.min(cap, H * Math.max(1, z || 1)); }
 function zoomOf(ctx) { try { var m = ctx.getTransform(); return Math.max(1, Math.hypot(m.a, m.b)); } catch (e) { return 1; } }
 var SHADOW = MOBILE ? 512 : 1024;
 var REF = { y: 1.27, d: 3.88, fov: 40 }; // reference camera: an adult (1.78 m) at the 2D default spot is ~62% of frame height
@@ -1124,6 +1124,8 @@ function set(ctx, W, H, t, clip) {
   return true;
 }
 function invalidate() { lastT = -1; envKey = ""; }
+// v79: Studio models still loading (the HQ export waits for them before frame 1)
+function pending() { var n = 0; UM.forEach(function (r) { if (r.state === "loading") n++; }); return n; }
 function info() { return { approx: APPROX, clips: Object.keys(CLIPS.m || {}), mobile: MOBILE, cap: CAP_H, gl: !!R.getContext() }; }
 // debug: world-space feet/head of a character (for tests)
 function probe(c) {
@@ -1131,4 +1133,4 @@ function probe(c) {
   var f = function (n) { var b = it.bones[n]; return b ? b.getWorldPosition(new THREE.Vector3()).toArray().map(function (v) { return +v.toFixed(3); }) : null; };
   return { ball_l: f("ball_l"), ball_r: f("ball_r"), head: f("Head"), hand_r: f("hand_r"), pelvis: f("pelvis"), yaw: +it.holder.rotation.y.toFixed(3), acts: Object.keys(it.on) };
 }
-export { init, chars, bg, set, invalidate, info, probe, ACT, SHAPE_PRESETS, OUTFITS, addModel };
+export { init, chars, bg, set, invalidate, info, probe, pending, ACT, SHAPE_PRESETS, OUTFITS, addModel };
