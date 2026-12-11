@@ -273,7 +273,7 @@ _Updated 2026-12-11 13:30 IST. Next session: start at the first unticked item. M
 
 Branches:
 - `wip/v81` = a57c09c: v81 timeline sync. t14_v81 passes at 412x915 and 915x412 (0 errors), t0 passes. Includes boundClip fix in tlsync.js (linked scene drags only its real members). sw.js mm-v81 + v81 label already set.
-- NEW stacked split branches (2026-12-11 13:10): `wip/v82` = 7de03e8 (on wip/v81 a57c09c) → `wip/v83` = ec3b3dd (on wip/v82) → `wip/v84` = 0dcf181 (on wip/v83). Each holds ONLY its own hunks, already wired in index.html, sw cache + label per version. wip/v84 code = exactly wip/v82-v84 code (diff checked). Merge order: v81 → v82 → v83 → v84 (fast-forward each after its tests pass).
+- NEW stacked split branches (2026-12-11 13:10): `wip/v82` = 1c2add5 (rebased on main v81 80a2d69) → `wip/v83` = 48e35b5 (on wip/v82) → `wip/v84` = 28dd860 (on wip/v83, includes new test studio/tests/t17_cam.js, not run yet). Each holds ONLY its own hunks, already wired in index.html, sw cache + label per version. wip/v84 code = exactly wip/v82-v84 code (diff checked). Merge order: v81 → v82 → v83 → v84 (fast-forward each after its tests pass).
 - `wip/v82-v84` = 797472d (OLD mixed branch, superseded by the split branches above; built on wip/v81 8714a25, before a57c09c): ALL v82/v83/v84 working code. `storyfile.js` + `lib/pdfjs/` (v82), `pose.js` + `lib/mediapipe/` ~25 MB (v83), camera shots (v84). Hunks for v82/v84 are MIXED in script.js + director.js, v83/v84 MIXED in 3d/mm3d.js, v84 in pro.js. Not wired in index.html.
 
 Setup: `pip install playwright; python3 -m playwright install chromium`; if libs missing, `export LD_LIBRARY_PATH=/workspace/work/libs/root/usr/lib/aarch64-linux-gnu` (fresh box: `python3 -m playwright install-deps chromium`). Long tests 6–8 min on 2 cores: run with `setsid nohup ... > /tmp/x.log 2>&1 &`. Set `MMScript.state().voice=false` in tests.
@@ -291,7 +291,7 @@ Commands: `python3 studio/tests/run.py index.html studio/tests/t14_v81.js shot.p
 
 ### v82 story file upload (code on wip/v82-v84)
 - [x] storyfile.js (.txt UTF-8/16, .md, .docx, .pdf via lib/pdfjs 4.10.38 Apache-2.0), Telugu/Tenglish name romanising; director.js buttons "📄 Open story file" + "🎬 Story file → 3D video"; wider Tenglish punch words (director.js + script.js)
-- [x] (done early on branch `wip/v82` = 7de03e8, built on wip/v81 a57c09c: storyfile.js, lib/pdfjs, t15_story.js, v82-only hunks of director.js + script.js, `<script src=storyfile.js>` before director.js, sw mm-v82 + storyfile.js in list, label v82; NOT tested yet) after v81 is on main: branch from main, bring over storyfile.js, lib/pdfjs, t15_story.js and ONLY the v82 hunks of director.js/script.js (`git checkout -p wip/v82-v84 -- director.js script.js`)
+- [x] (done on branch `wip/v82` = 1c2add5, rebased on main v81: storyfile.js, lib/pdfjs, t15_story.js, v82-only hunks of director.js + script.js, `<script src=storyfile.js>` before director.js, sw mm-v82 + storyfile.js in list, label v82; NOT tested yet) after v81 is on main: branch from main, bring over storyfile.js, lib/pdfjs, t15_story.js and ONLY the v82 hunks of director.js/script.js (`git checkout -p wip/v82-v84 -- director.js script.js`)
 - [x] add `<script src="storyfile.js"></script>` BEFORE director.js in index.html; add files to sw.js list; cache mm-v82 + label
 - [ ] run t15_story (both English .docx and Telugu .txt one-tap build) + t0, t13, t14 → 0 errors; commit "v82: ...", push main
 
@@ -302,7 +302,7 @@ Commands: `python3 studio/tests/run.py index.html studio/tests/t14_v81.js shot.p
 
 ### v84 camera shots + bug list (partly written)
 - [x] camera channels Dutch tilt / Track / Aim height (pro.js, mm3d.js); 8 shots in director.js (Dolly in, Orbit around, Crane, Over the shoulder, Close-up, Wide, Dutch tilt, Tracking) picked from story words, `MMDIR.camShot`; Camera choice per line in script.js
-- [ ] write + run v84 test
+- [ ] write + run v84 test (written: studio/tests/t17_cam.js on wip/v84; not run yet)
 - [ ] bug: playhead expression override
 - [ ] bug: powers leaving frame
 - [ ] bug: duplicate character from the 3D frame-reuse cache
