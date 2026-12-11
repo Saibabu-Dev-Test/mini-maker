@@ -15,6 +15,9 @@ try:
     pg.on("console", lambda m: (errs.append("console."+m.type+": "+m.text) if m.type in ("error","warning") else logs.append(m.text)))
     pg.on("pageerror", lambda e: errs.append("pageerror: "+str(e)))
     pg.on("dialog", lambda d: d.accept())
+    # v80: real (trusted) touch input for tests: await window.__touch(type, [{x,y}]) with type touchStart / touchMove / touchEnd
+    cdp = ctx.new_cdp_session(pg)
+    pg.expose_function("__touch", lambda typ, pts: (cdp.send("Input.dispatchTouchEvent", {"type": typ, "touchPoints": pts}), True)[1])
     pg.goto("http://localhost:8766/"+path); pg.wait_for_timeout(1500)
     if "studio" in path: pg.wait_for_function("window.ST && ST.ready", timeout=60000)
     if js!='-':

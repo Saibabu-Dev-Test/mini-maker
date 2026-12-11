@@ -268,7 +268,7 @@ body.mm-rdy-open { overflow: hidden; }
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v79</p>
+        <p class="x-note" id="appver">Mini Maker v80</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -7304,10 +7304,10 @@ fade out last 3 seconds
         function info(t) {
           var list = window.objs || [], ms = Date.now();
           if (memo.t === t && memo.n === list.length && ms - memo.at < 40 && memo.v) return memo.v;
-          var h = H(), cl = h ? h.clips() : [], blank = true, full = false, indoor = false;
-          if (cl.length) { var c = cl[h.locate(t).i]; blank = !c || ((c.kind === "blank" || !c.el) && c.bg !== "green"); }
+          var h = H(), cl = h ? h.clips() : [], blank = true, full = false, indoor = false, bg = "";
+          if (cl.length) { var c = cl[h.locate(t).i]; blank = !c || ((c.kind === "blank" || !c.el) && c.bg !== "green"); if (c && c.kind === "blank") bg = c.bg || ""; }
           for (var i = 0; i < list.length; i++) { var o = list[i]; if (t >= o.a && t < o.b && FULL[o.type]) { full = true; if (ROOMS[o.type]) indoor = true; } }
-          memo = { t: t, n: list.length, at: ms, v: { blank: blank, full: full, indoor: indoor } };
+          memo = { t: t, n: list.length, at: ms, v: { blank: blank, full: full, indoor: indoor, bg: bg } };
           return memo.v;
         }
 
@@ -7357,9 +7357,17 @@ fade out last 3 seconds
           ctx.lineTo(W, Hh); ctx.closePath(); ctx.fill();
           ctx.restore();
         }
+        // v80: a blank scene set to Night / Evening (Script tab, Auto Director) keeps its own time of day; the project sky
+        // (default Afternoon) used to paint a day sky over every night scene, in 2D and behind the see-through 3D set
+        var BGTOD = { night: "night", sunset: "evening" };
+        function atS(t, I) {
+          var A = at(t), o = I && I.blank && !I.full && BGTOD[I.bg]; if (!o || sky().tod === "off") return A;
+          return { L: A.L, j: A.j, a: { t: A.a.t, tod: o, weather: A.a.weather }, b: { t: A.b.t, tod: o, weather: A.b.weather }, f: A.f };
+        }
+        window.HSskyTod = function (t) { var I = info(t), A = atS(t, I); return A.f >= 0.5 ? A.b.tod : A.a.tod; };
         window.HSskyBack = function (ctx, W, Hh, t) {
           var I = info(t); if (!I.blank || I.full) return;
-          var p = look(at(t)); if (p.a <= 0.001) return;
+          var p = look(atS(t, I)); if (p.a <= 0.001) return;
           drawSky(ctx, W, Hh, t, p);
         };
 
@@ -7529,7 +7537,7 @@ fade out last 3 seconds
           }
         }
         window.HSskyFront = function (ctx, W, Hh, t) {
-          var I = info(t), A = at(t), p = look(A), k = I.full ? 1 : I.blank ? 0.5 : 0;
+          var I = info(t), A = atS(t, I), p = look(A), k = I.full ? 1 : I.blank ? 0.5 : 0;
           if (k && p.ta > 0.003) tint(ctx, W, Hh, t, p, k);
           ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
           weather(ctx, W, Hh, t, weights(A), amt(), I.indoor);
@@ -8807,7 +8815,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
           var n = Date.now(), d = k != null && lastTap.k === k && n - lastTap.t < 500;
           lastTap = d ? { k: null, t: 0 } : { k: k, t: n };
           if (d) return true;
-          if (!sheet.hidden) openSheet(null); else if (!hinted) { hinted = true; say("Tap again to edit"); }
+          if (!sheet.hidden) openSheet(null); else if (!hinted && !(H() && H().S.v3 && H().S.v3.on)) { hinted = true; say("Tap again to edit"); } // v80: 3D opens on one tap (tlrow.js)
           return false;
         }
         $("tlclips").addEventListener("click", function (e) { if (!e.target.closest(".x-clip")) return; setA(null); if (tap2("clip" + H().sel())) openSheet("soft"); });
@@ -8915,10 +8923,10 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
             var h = H(); if (!h || (e.button != null && e.button > 0)) return;
             if (e.target.closest && e.target.closest(".x-vmute")) { e.preventDefault(); e.stopPropagation(); var vl = b._it && b._it.ref; if (vl) { if (vmuted(vl) && !vl.mute) { var vc = vch(vl); if (vc && vc.vmute) delete vc.vmute; else if (S().vox) S().vox.mute = false; } else if (vl.mute) delete vl.mute; else vl.mute = true; changed(); if (window.HSdList) window.HSdList(); if (window.HSvoxSync) window.HSvoxSync(); try { h.toast(vmuted(vl) ? "Voice muted" : "Voice on"); } catch (er) {} } return; }
             if (e.target.closest && e.target.closest(".x-mmute")) { e.preventDefault(); e.stopPropagation(); var mm = b._it && b._it.ref; if (mm) { mm.mute = !mm.mute; changed(); try { h.toast(mm.mute ? "Music muted" : "Music on"); } catch (er) {} } return; }
-            if (b._it && b._it.kind === "voc") { e.preventDefault(); e.stopPropagation(); var vr0 = b._it.ref; setA(b._it); if (!h.S.playing && h.S.kind) h.seek(Math.min(h.S.duration, +vr0.a || 0)); if (tap2(vr0)) openSheet("soft"); return; }
+            // v80: voice bars are dragged in time like music and sounds (they used to only select, so a voice could not be moved on a phone)
             e.preventDefault(); e.stopPropagation();
-            var it = b._it, r = it.ref, p = h.lpt(e), mode = e.target.tagName === "B" ? "in" : e.target.tagName === "I" ? "out" : "move";
-            drag = { b: b, it: it, id: e.pointerId, x: p.x, y: e.clientY, dl: 0, s0: r.start, t0: +r.t || 0, off0: +r.off || 0, e0: it.kind === "mus" ? h.mEnd(r) : 0, mode: mode, moved: false };
+            var it = b._it, r = it.ref, p = h.lpt(e), mode = it.kind === "voc" ? "move" : e.target.tagName === "B" ? "in" : e.target.tagName === "I" ? "out" : "move";
+            drag = { b: b, it: it, id: e.pointerId, x: p.x, y: e.clientY, dl: 0, s0: r.start, t0: +r.t || 0, off0: +r.off || 0, e0: it.kind === "mus" ? h.mEnd(r) : 0, a0: +r.a || 0, b0: +r.b || 0, mode: mode, moved: false };
             try { b.setPointerCapture(e.pointerId); } catch (er) {}
             if (!asel || asel.ref !== r) setA(it);
           });
@@ -8934,6 +8942,11 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
             if (!drag.moved) { drag.moved = true; b.classList.add("is-drag"); h.editStart(); }
             var dt = dx / h.pps(), r = drag.it.ref;
             if (drag.it.kind === "sfx") r.t = r2(Math.max(0, drag.t0 + dt));
+            else if (drag.it.kind === "voc") {
+              // the line keeps its length and stays inside its character's time on screen (it is only spoken while they are)
+              var vc = vch(r), ln = drag.b0 - drag.a0, lo = vc ? +vc.a || 0 : 0, hi = vc ? Math.max(lo, (+vc.b || 0) - ln) : 1e9;
+              r.a = r2(cl(drag.a0 + dt, Math.max(0, lo), hi)); r.b = r2(r.a + ln);
+            }
             else {
               var rt = +r.rate || 1, D = r.buf ? r.buf.duration : 600;
               if (drag.mode === "move") { var len = drag.e0 - drag.s0; r.start = r2(Math.max(0, drag.s0 + dt)); if (r.end != null) r.end = r2(r.start + len); }
@@ -8952,7 +8965,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
             }
             if (moved) { changed(); return; }
             if (e.type === "pointercancel") return; // the page scrolled, not a tap
-            var a = it.kind === "mus" ? it.ref.start : +it.ref.t || 0, z = it.kind === "mus" ? h.mEnd(it.ref) : a + 0.6;
+            var a = it.kind === "mus" ? it.ref.start : it.kind === "voc" ? +it.ref.a || 0 : +it.ref.t || 0, z = it.kind === "mus" ? h.mEnd(it.ref) : it.kind === "voc" ? +it.ref.b || a : a + 0.6;
             if (!h.S.playing && (h.S.time < a || h.S.time > z) && h.S.kind && a <= h.S.duration) h.seek(a);
             if (tap2(it.ref)) openSheet("soft");
           }
@@ -9345,6 +9358,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
 <script src="pro.js"></script>
 <script src="studio.js"></script>
 <script src="clipopts.js"></script>
+<script src="tlrow.js"></script>
 <script src="director.js"></script>
 <script>
 /* 3D Studio: full-screen 3D creation space in studio/ (its own page, shown in an overlay frame) */

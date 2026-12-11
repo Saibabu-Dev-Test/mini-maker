@@ -24,18 +24,29 @@
     ["home", /home|house|illu|intlo|inti|room|hall|ఇల్లు|ఇంట్లో|ఇంటి|school|class|hospital|station/i], ["park", /park|garden|thota|తోట|పార్క్/i],
     ["road", /road|street|city|town|market|bazaar|bus ?stop|rodd|రోడ్|వీధి|సిటీ/i], ["village", /village|palle|palleturu|ooru|గ్రామ|పల్లె|ఊరు/i],
     ["forest", /forest|jungle|adavi|అడవి/i], ["studio", /studio|stage|స్టూడియో/i]];
-  var SKY_KW = [["night", /night|raatri|ratri|రాత్రి|midnight/i], ["sunset", /evening|sunset|saayantram|sayantram|సాయంత్రం|dusk/i], ["sky", /morning|day|udayam|podduna|పొద్దున|ఉదయం|afternoon|madhyahnam/i]];
+  var SKY_KW = [["night", /night|raa?th?i?ri\b|ratri|rathri|రాత్రి|midnight/i], ["sunset", /evening|sunset|saayantram|sayantram|sandhya|సాయంత్రం|dusk/i], ["sky", /morning|day|udayam|podduna|పొద్దున|ఉదయం|afternoon|madhyahnam/i]];
   var PROP_KW = [["car", /\bcar\b|కారు/i], ["bike", /bike|scooter|బైక్/i], ["bus", /\bbus\b|బస్/i], ["auto", /\bauto\b|ఆటో/i], ["train", /train|రైలు/i], ["plane", /plane|flight|విమాన/i], ["boat", /boat|పడవ/i],
     ["tv", /\btv\b|television|టీవీ/i], ["fridge", /fridge|ఫ్రిజ్/i], ["door", /door|thalupu|తలుపు/i], ["clock", /clock|time|gadiyaram|గడియారం/i], ["ntree", /tree|chettu|చెట్టు/i], ["nflow", /flower|puvvu|పువ్వు/i],
     ["crow", /crow|kaaki|కాకి/i], ["peacock", /peacock|nemali|నెమలి/i], ["duck", /duck|బాతు/i], ["bed", /\bbed\b|mancham|మంచం/i], ["table", /table|బల్ల/i], ["chair", /chair|kurchi|కుర్చీ/i]];
   var ACTS = [["", "Talk"], ["Hi", "Hi"], ["Wave", "Wave"], ["Point", "Point"], ["Think", "Think"], ["Nod", "Nod (yes)"], ["Shake head", "Shake head (no)"], ["Laugh", "Laugh"], ["Cry", "Cry"], ["Angry stomp", "Angry"],
-    ["Surprised", "Surprised"], ["Scared", "Scared"], ["Shy", "Shy"], ["Clap", "Clap"], ["Celebrate", "Celebrate"], ["Phone call", "Phone call"], ["Walk", "Walk"], ["Dance", "Dance"], ["Sit", "Sit"]];
+    ["Surprised", "Surprised"], ["Scared", "Scared"], ["Shy", "Shy"], ["Clap", "Clap"], ["Celebrate", "Celebrate"], ["Phone call", "Phone call"], ["Walk", "Walk"], ["Dance", "Dance"], ["Sit", "Sit"],
+    // v80: fight / move actions (real 3D clips in mm3d.js, 2D rig poses in index.html)
+    ["Run", "🏃 Run"], ["Punch", "👊 Punch"], ["Punch R", "👊 Blast punch"], ["Kick", "🦵 Kick"], ["Fight", "🥊 Fight"], ["Block", "🛡 Block"], ["Dodge", "Dodge"], ["Hit", "Hit (gets hit)"], ["Fall down", "Fall down"]];
   if (window.MMPOW) window.MMPOW.GROUPS.forEach(function (g) { var ic = g[0] === "Jumps" ? "🦘 " : g[0] === "Sky powers" ? "🦸 " : "⚡ "; g[1].forEach(function (a) { ACTS.push([a, ic + a]); }); });
   /* v63: body actions are read ONLY from written stage directions (action lines, "(…)" / "[…]" / "*…*" inside a line, or
      "Name (doing): …"), never from what a character says. Verb forms / whole words only (no "are", "call" in "recall", "there"). */
   var TB = "(?:^|[\\s.,!?;:()\\[\\]\"'-])";
   function TE(src) { return new RegExp(TB + src); }
   var ACT_KW = [
+    // v80: fight / move words (English, Tenglish, Telugu) -> real 3D actions
+    ["Hit", /\b(is|gets|got|was) (hit|punched|kicked|struck)\b|\bdebba ?(tini|tinnadu|tagil)/i],
+    ["Kick", /\bkick(s|ed|ing)?\b|\bthann(adu|indi|utadu|utundi|u|i)\b/i, TE("తన్న")],
+    ["Punch R", /\bblast(s|ed|ing)?\b(?! off)|\bshoot(s|ing)?\b|\bzap(s|ped)?\b|\bfires? (at|a|an)\b/i],
+    ["Punch", /\bpunch(es|ed|ing)?\b|\bhits?\b|\bstrikes?\b|\bsmash(es|ed)?\b|\bslaps?\b|\bgudd(u|adu|indi|utadu|utundi|esadu)\b|\bkott(u|adu|indi|utadu|utundi|esadu)\b/i, TE("(గుద్ద|కొట్ట)")],
+    ["Fight", /\bfight(s|ing)?\b|\bfought\b|\battack(s|ed|ing)?\b|\bbattles?\b|\bpotla(du|ta|adu|duthunnaru)|\bkotlata/i, TE("(పోట్లా|యుద్ధ)")],
+    ["Dodge", /\bdodg(e|es|ed|ing)\b/i], ["Block", /\bblocks? (the|his|her|a)\b/i],
+    ["Fall down", /\bfalls? (down|over)\b|\bfell\b|\bcollaps|\bknocked (down|out)\b|\bpad(ipoyadu|ipoyindi|ipotadu)\b/i, TE("పడిపో")],
+    ["Run", /\bru(n|ns|nning)\b|\bran\b|\bsprint|\bdash(es|ed)\b|\bparige(tt|t)(u|adu|indi|utadu|utundi|uthu)/i, TE("(పరిగెత్త|పరుగు)")],
     ["Phone call", /\b(on the phone|phones?|calls?|calling|called|dials?|dialing)\b|\bphone ?(chest|chesta|chestunnadu|matlad)/i, TE("ఫోన్")],
     ["Laugh", /\blaugh(s|ed|ing)?\b|\bgiggl|\bchuckl|\bnavv(u|utu|utadu|utundi|utunnadu|indi|adu)\b/i, TE("నవ్వ")],
     ["Cry", /\bcr(y|ies|ied|ying)\b|\bsob(s|bing)?\b|\bweep|\bedu(stu|stadu|stundi|stunnadu|pu|chadu|chindi)\b|\bedch/i, TE("(ఏడుస్త|ఏడ్చ|ఏడుపు)")],
@@ -954,7 +965,7 @@
       var n0 = 0;
       ws.slice(0, 3).forEach(function (n, wi) {
         var cc = castOf(n) || {}, ids = T.fxWords(it.text, cc), col = cc.hero && cc.hero.fxCol;
-        if (/\b(punch\w*|hits?|kick\w*|smash\w*|slam\w*|explod\w*|boom|pow|bam|strikes?)\b/i.test(it.text) && ids.length && ids.length < 3) ids.push("impact");
+        if (/\b(punch\w*|hits?|kick\w*|smash\w*|slam\w*|explod\w*|boom|pow|bam|strikes?|gudd\w*|kott\w*|thann\w*)\b|గుద్ద|కొట్ట|తన్న/i.test(it.text) && ids.length && ids.length < 3) ids.push("impact");
         ids.forEach(function (id, k) {
           var pre = HX.PRE.filter(function (p) { return p[0] === id; })[0]; if (!pre) return;
           var a = +(t0 + at + 0.15 + k * 0.2 + wi * 0.1).toFixed(2), ob = { type: "pro_hx_" + id, a: a, b: +(a + pre[4]).toFixed(2), x: Math.round(map[n].x * 100), y: 95, s: 100, layer: pre[5], ssc: s.sid,

@@ -27,7 +27,9 @@
   var CAMS = ["static", "push_in", "pull_out", "orbit_left", "orbit_right", "crane_up", "crane_down", "low_angle", "high_angle"];
   var CAMN = { static: "Static", push_in: "Push in", pull_out: "Pull out", orbit_left: "Orbit left", orbit_right: "Orbit right", crane_up: "Crane up", crane_down: "Crane down", low_angle: "Low angle (hero)", high_angle: "High angle" };
   var MOODS = ["none", "happy", "comedy", "epic", "angry", "suspense", "sad", "love", "food"];
-  var BASE_ACTS = ["Hi", "Wave", "Point", "Think", "Nod", "Shake head", "Laugh", "Cry", "Angry stomp", "Surprised", "Scared", "Shy", "Clap", "Celebrate", "Phone call", "Walk", "Dance", "Sit"];
+  var BASE_ACTS = ["Hi", "Wave", "Point", "Think", "Nod", "Shake head", "Laugh", "Cry", "Angry stomp", "Surprised", "Scared", "Shy", "Clap", "Celebrate", "Phone call", "Walk", "Dance", "Sit",
+    // v80: fight / move actions that the 3D people play with real clips (mm3d.js ACT) and the 2D rig draws
+    "Run", "Punch", "Punch R", "Kick", "Fight", "Block", "Dodge", "Hit", "Fall down"];
   function ACTS() { var a = BASE_ACTS.slice(); if (window.MMPOW) window.MMPOW.ALL.forEach(function (x) { if (a.indexOf(x) < 0) a.push(x); }); return a; }
   function VFX() { return window.MMHERO ? window.MMHERO.PRE.map(function (p) { return p[0]; }) : []; }
   function vfxName(id) { var p = window.MMHERO && window.MMHERO.PRE.filter(function (x) { return x[0] === id; })[0]; return p ? p[1] : id; }
@@ -218,7 +220,7 @@
     PLACE_KW.forEach(function (k) { var m = t.match(k[1]); if (m && m.index < bi) { bi = m.index; best = k[0]; } });
     return best;
   }
-  function guessTime(t) { return /night|midnight|raatri|రాత్రి|dark/i.test(t) ? "night" : /evening|sunset|dusk|saayantram|సాయంత్రం/i.test(t) ? "evening" : /morning|day|noon|udayam|పొద్దున/i.test(t) ? "day" : null; }
+  function guessTime(t) { return /night|midnight|raa?th?i?ri\b|ratri|rathri|రాత్రి|dark/i.test(t) ? "night" : /evening|sunset|dusk|saa?yantram|sandhya|సాయంత్రం/i.test(t) ? "evening" : /morning|day|noon|udayam|పొద్దున/i.test(t) ? "day" : null; }
   function guessType(n) {
     var s = String(n).toLowerCase();
     if (/thatha|grandpa|old ?man|తాత/.test(s)) return "oldman"; if (/ammamma|nanamma|grandma|old ?woman|బామ్మ/.test(s)) return "oldwoman";
@@ -228,7 +230,16 @@
   }
   var ACT_KW = [["Super jump", /super ?jump|leaps? (high|into the sky)|jumps? over the building/i], ["Fly punch", /fly(ing)? punch|punch(es)? (him|her|them)? ?(while|in the air)/i], ["Take off", /takes? off|lifts? off|blasts? off/i],
     ["Land", /\blands?\b|landing/i], ["Fly", /\bfl(y|ies|ew|ying)\b|egur|egir|ఎగుర/i], ["Hover", /hover/i], ["Double jump", /double jump/i], ["Long jump", /long jump|leaps? across/i],
-    ["Jump", /\bjump(s|ed|ing)?\b|\bleap(s|ed)?\b|dook|దూక/i], ["Stretch punch", /stretch(es|y)? (arm )?punch|punch(es|ed)?\b|hits?\b|kick(s|ed)?\b|fight(s|ing)?\b|attack(s|ed)?/i],
+    ["Jump", /\bjump(s|ed|ing)?\b|\bleap(s|ed)?\b|dook|దూక/i], ["Stretch punch", /stretch(es|y)? (arm )?punch|long punch/i],
+    // v80: action words become real 3D actions (were all read as the cartoon "Stretch punch", and run / blast were dropped)
+    ["Hit", /\b(is|gets|got|was) (hit|punched|kicked|struck)\b/i],
+    ["Kick", /\bkick(s|ed|ing)?\b|\bthann(adu|indi|utadu|utundi|u|i)\b|తన్న/i],
+    ["Punch R", /\bblast(s|ed|ing)?\b(?! off)|\bshoot(s|ing)?\b|\bshot (at|a|an|the)\b|\bzap(s|ped)?\b|\bfires? (at|a|an)\b|\bthrows? (a |an |the )?(fire|energy|power|light)/i],
+    ["Punch", /\bpunch(es|ed|ing)?\b|\bhits?\b|\bstrikes?\b|\bsmash(es|ed)?\b|\bslaps?\b|\bgudd(u|adu|indi|utadu|utundi|esadu)\b|\bkott(u|adu|indi|utadu|utundi|esadu)\b|గుద్ద|కొట్ట/i],
+    ["Fight", /\bfight(s|ing)?\b|\bfought\b|\battack(s|ed|ing)?\b|\bbattles?\b|\bpotla(du|ta|adu|duthunnaru)|\bkotlata|పోట్లా|యుద్ధ/i],
+    ["Dodge", /\bdodg(e|es|ed|ing)\b|\bducks?\b/i], ["Block", /\bblocks? (the|his|her|a)\b/i],
+    ["Fall down", /\bfalls? (down|over)\b|\bfell\b|\bcollaps|\bknocked (down|out)\b|\bpad(ipoyadu|ipoyindi|ipotadu)\b|పడిపో/i],
+    ["Run", /\bru(n|ns|nning)\b|\bran\b|\brush(es|ed)? (to|at|toward|away|in)\b|\bsprint|\bdash(es|ed)\b|\bparige(tt|t)(u|adu|indi|utadu|utundi|uthu)|పరిగెత్త|పరుగు/i],
     ["Inflate body", /inflat|balloon|puffs? up/i], ["Eyes pop out", /eyes? pop/i], ["Jaw drop", /jaw drop/i], ["Big head", /big head/i], ["Bounce", /bounc/i],
     ["Dance", /danc/i], ["Celebrate", /celebrat|cheer/i], ["Laugh", /laugh|navv/i], ["Cry", /\bcr(y|ies|ied|ying)\b|sob|weep|edch|edust/i], ["Angry stomp", /stomp|furious/i],
     ["Scared", /scared|afraid|terrified|trembl|bhay/i], ["Surprised", /surpris|shock|gasp/i], ["Shy", /\bshy|blush/i], ["Clap", /clap/i], ["Wave", /\bwav(e|es|ed|ing)\b|tata/i],
@@ -238,9 +249,9 @@
   var VFX_KW = [["blast", /energy|blast|beam|power ?ball/i], ["laser", /laser|eye ?beam/i], ["fireball", /fire ?ball|fire\b|flame|burn/i], ["lightning", /lightning|thunder|electric|zap/i],
     ["ice", /\bice\b|freez|frost/i], ["shield", /shield|force ?field|protect/i], ["portal", /portal|wormhole|dimension/i], ["poof", /teleport|vanish|disappear|appear/i],
     ["aura", /aura|powers? up|glow(s|ing)?|transform/i], ["trail", /speed|fast|dash|zoom(s|ed)? (off|away)|runs? fast/i], ["shock", /shock ?wave|ground ?pound|slam/i],
-    ["crack", /crack|smash(es)? the ground|crater/i], ["smoke", /smoke|dust/i], ["magic", /magic|spell|wand/i], ["dizzy", /dizzy|knocked out|faint/i], ["sweat", /sweat|nervous|tired/i],
+    ["crack", /crack|smash(es)? the ground|crater/i], ["shock", /explo(de|des|ded|sion)|\bboom\b|blows? up|pel(indi|ipoyindi|utundi)|పేలి/i], ["smoke", /smoke|dust|explo(de|des|ded|sion)/i], ["magic", /magic|spell|wand/i], ["dizzy", /dizzy|knocked out|faint/i], ["sweat", /sweat|nervous|tired/i],
     ["anger", /angry|furious|kopam/i], ["heart", /\blove|heart|crush/i], ["sparkle", /sparkl|shin(e|y)|wow/i], ["confetti", /confetti|party|win(s|ner)?\b|celebrat/i]];
-  var IMPACT = /\b(punch\w*|hit|hits|kick\w*|smash\w*|crash\w*|explod\w*|explosion|boom|bam|pow|strikes?)\b/i;
+  var IMPACT = /\b(punch\w*|hit|hits|kick\w*|smash\w*|crash\w*|explod\w*|explosion|boom|bam|pow|strikes?|blows? up|gudd\w*|kott\w*|thann\w*|pel(indi|ipoyindi))\b|గుద్ద|కొట్ట|తన్న|పేలి/i;
   function guessVfx(t) { var r = []; VFX_KW.forEach(function (k) { if (r.length < 2 && k[1].test(t)) r.push(k[0]); }); if (IMPACT.test(t)) r.push("impact"); return r; }
   function guessEmo(t) {
     t = String(t).toLowerCase();
@@ -319,11 +330,15 @@
           st = st.trim(); if (st.length < 3) return;
           var dm = st.match(/^([A-Z][a-z]{1,14})\s*[:：]\s*(.+)$/);
           if (dm && names.indexOf(dm[1]) >= 0) { lastWho = dm[1]; var e2 = guessEmo(dm[2]); cur.shots.push({ who: dm[1], say: dm[2], expression: e2, shot: e2 === "Normal" ? "mid" : "close", camera: "static" }); return; }
-          var who2 = names.filter(function (n) { return new RegExp("\\b" + n + "\\b", "i").test(st); })[0] || (/^(he|she|they)\b/i.test(st) ? lastWho : null);
+          // v80: the doer is the name that comes FIRST in the sentence ("Sita runs to Ravi" is Sita), not the first name in the cast list
+          var who2 = null, wp = 1e9; names.forEach(function (n) { var q = st.search(new RegExp("\\b" + n + "\\b", "i")); if (q >= 0 && q < wp) { wp = q; who2 = n; } });
+          if (!who2 && /^(he|she|they)\b/i.test(st)) who2 = lastWho;
           var expo = /\b(is|was|are|were) (a|an|the|very|so)\b|\bwho\b/i.test(st) && !/\b(fl(y|ies|ew)|jumps?|blasts?|punch\w*|kicks?|runs?|dances?|waves?|laughs?|cries)\b/i.test(st);
           var act = expo ? "" : guessAct(st), vf = expo ? [] : guessVfx(st);
           var kc = who2 && plan.cast.filter(function (c) { return c.name === who2; })[0];
           if (!expo && kc && kc.powers) { var own = fxWords(st, kc); if (own.length) vf = own.concat(vf.filter(function (q) { return q === "impact"; })).slice(0, 3); if (!act && own.length && POWERS[kc.powers[0]][2] && /fl(y|ies)|slam|lands?/i.test(st)) act = POWERS[kc.powers[0]][2]; }
+          // v80: "The robot explodes." (no cast name): its effects go on the shot before it
+          if (!who2 && vf.length && cur.shots.length && !expo) { var ls = cur.shots[cur.shots.length - 1]; ls.vfx = (ls.vfx || []).concat(vf.filter(function (q) { return (ls.vfx || []).indexOf(q) < 0; })).slice(0, 3); if (IMPACT.test(st) && !ls.impact) ls.impact = /explo|boom|blows? up|pel/i.test(st) ? "BOOM!" : "POW!"; return; }
           if (!who2 || (!act && !vf.length)) return;
           lastWho = who2;
           var big = window.MMPOW && window.MMPOW.kind(act);
@@ -481,8 +496,9 @@
         var a = null, e = null, ch = cs.filter(function (c) { return c.name === b.who; })[0];
         if (lit && lit.lid) { var ln = (window.lines || []).filter(function (l) { return l.sl === lit.lid; })[0]; if (ln) { a = +ln.a; e = +ln.b; } }
         if (a == null && ch && ch.acts) {
-          var k = (used[b.who] = (used[b.who] || 0)), list = ch.acts.filter(function (x) { return x.act === b.action; });
-          var x = list[k]; if (x) { used[b.who]++; a = +ch.a + +x.from; e = +ch.a + +x.to; }
+          // v80: count per character AND action (one counter per character skipped every later shot with another action: no camera move, no VFX)
+          var uk = b.who + "|" + b.action, k = (used[uk] = (used[uk] || 0)), list = ch.acts.filter(function (x) { return x.act === b.action; });
+          var x = list[k]; if (x) { used[uk]++; a = +ch.a + +x.from; e = +ch.a + +x.to; }
         }
         if (a == null) return;
         b._t = [a, e];
@@ -490,7 +506,8 @@
         var cv = CAMV[b.camera];
         if (cv && plan.mode !== "2d") {
           var ch2 = cv[0], L = CK[ch2] || (CK[ch2] = []), base = ch2 === "z" ? 1 : 0;
-          setKey(L, a, cv[1], "io"); setKey(L, Math.max(a + 0.1, e - 0.05), cv[2], "hold"); setKey(L, e, base, "io");
+          // v80: ease back to the base over the last 0.35 s (it used to hold and then jump back)
+          setKey(L, a, cv[1], "io"); setKey(L, Math.max(a + 0.1, e - 0.35), cv[2], "io"); setKey(L, e, base, "io");
         }
         // VFX on the character
         var pc = plan.cast.filter(function (c) { return c.name === b.who; })[0], fxc = pc && pc.hero && pc.hero.fxCol;
