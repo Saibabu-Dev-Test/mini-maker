@@ -1,0 +1,1 @@
+MediaPipe Tasks Vision 0.10.21 (@mediapipe/tasks-vision, Google, Apache License 2.0 – see LICENSE) and the Pose Landmarker lite model (pose_landmarker_lite.task, Apache-2.0, from storage.googleapis.com/mediapipe-models). Used by pose.js to read body moves from a video on the phone.
