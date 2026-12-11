@@ -300,8 +300,8 @@ Setup: `pip install playwright; python3 -m playwright install chromium`; if libs
 - [x] t14_v81 412x915 + 915x412 pass; t0 pass
 - [x] t13_v80 index.html 412x915: passes on wip/v81 a57c09c (audio mus 1->2.5, 0 errors; the earlier audio_mus fail was not reproducible = timing flake, re-run in chain). 915x412 passes.
 - [x] t13_v80 on studio/index.html at 412x915 and 915x412 (pass, 0 errors)
-- [ ] t12_hqexport (background)
-- [ ] rerun t14 once more at 412x915
+- [ ] t12_hqexport (background): HQ export + Baseline fallback pass (0 errors) after the test waits longer (v81 video lasts as long as its content ≈ 5.8 s, not the 0.5 s clip); wip/v81 = 1 more test-only commit; re-checking the real-time recorder path (oldPath panel) with a longer wait
+- [x] rerun t14 once more at 412x915 (pass, 0 errors); t0 pass; t13 412x915 re-run pass
 - [ ] update RESUME block, merge wip/v81 → main, push as "v81: ..."
 Commands: `python3 studio/tests/run.py index.html studio/tests/t14_v81.js shot.png 412 915` (and `915 412`); same for t13_v80.js; `python3 studio/tests/run.py studio/index.html studio/tests/t13_v80.js shot.png 412 915`; `python3 studio/tests/run.py index.html studio/tests/t12_hqexport.js shot.png`; `python3 studio/tests/run.py index.html studio/tests/t0_main_app.js -`.
 
