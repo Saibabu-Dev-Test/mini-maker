@@ -268,7 +268,7 @@ body.mm-rdy-open { overflow: hidden; }
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v80</p>
+        <p class="x-note" id="appver">Mini Maker v81</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -766,13 +766,31 @@ fade out last 3 seconds
 
         /* ---------- source frames ---------- */
         function cdur(c) { return Math.max(0, c.b - c.a) / (c.spd || 1); }
-        function starts() { var s = [], acc = 0; clips.forEach(function (c) { s.push(acc); acc += cdur(c); }); s.push(acc); return s; }
+        // v81: a clip can have empty time before it (c.gap, seconds); starts()[i] is where clip i begins, starts()[n] the end of the last clip
+        function cgap(c) { var g = c ? +c.gap || 0 : 0; return g > 0.0005 ? g : 0; }
+        function starts() { var s = [], acc = 0; clips.forEach(function (c) { acc += cgap(c); s.push(acc); acc += cdur(c); }); s.push(acc); return s; }
         function locate(t) {
-          var acc = 0, i, d;
-          for (i = 0; i < clips.length; i++) { d = cdur(clips[i]); if (d > 0 && t < acc + d) return { i: i, off: t - acc }; acc += d; }
+          var acc = 0, i, d, g;
+          for (i = 0; i < clips.length; i++) {
+            g = cgap(clips[i]); if (g && t < acc + g) return { i: i, off: 0, gap: true };
+            acc += g; d = cdur(clips[i]); if (d > 0 && t < acc + d) return { i: i, off: t - acc }; acc += d;
+          }
           for (i = clips.length - 1; i > 0 && !cdur(clips[i]); i--);
-          return { i: Math.max(0, i), off: clips[i] ? cdur(clips[i]) : 0 };
+          return { i: Math.max(0, i), off: clips[i] ? cdur(clips[i]) : 0, tail: t > acc + 1e-4 };
         }
+        // v81: the video lasts as long as its content: characters, objects, voices, sounds, texts and drawings past the last clip keep playing
+        function contentEnd() {
+          var m = 0;
+          function u(x) { x = +x; if (isFinite(x) && x < 1e5 && x > m) m = x; }
+          (window.chars || []).forEach(function (c) { u(c.b); });
+          (window.objs || []).forEach(function (o) { u(o.b); });
+          (window.lines || []).forEach(function (l) { u(l.b); });
+          (S.fx || []).forEach(function (f) { if (!f.rel || f.rel === "range") u(f.b); else if (f.rel === "from") u(f.a); });
+          (S.anims || []).forEach(function (a) { u(a.b); });
+          if (S.sfx && Array.isArray(S.sfx.items)) S.sfx.items.forEach(function (x) { u(+x.t + 0.5); });
+          return m;
+        }
+        function totalDur() { return clips.length ? Math.max(starts()[clips.length], contentEnd()) : 0; }
         // draws a frame with the clip's own aspect: fit = letterbox, fill = crop, stretch = ignore aspect
         function drawFit(ctx, el, sw, sh, W, H, fit) {
           if (fit === "stretch") { ctx.drawImage(el, 0, 0, W, H); return; }
@@ -832,7 +850,7 @@ fade out last 3 seconds
           ctx.fillRect(0, 0, W, H);
           if (!clips.length) return;
           var L = locate(t), c = clips[L.i];
-          if (!c || !c.w) return;
+          if (!c || !c.w || L.gap) return; // v81: an empty gap on the clip track is black
           try { drawTrans(ctx, c, W, H, L.off, L.i); } catch (e) {}
         }
         // transitions in and out of a clip: fade (black/white), dissolve, slide, zoom, wipe
@@ -1092,7 +1110,7 @@ fade out last 3 seconds
         /* ---------- sources & transport ---------- */
         /* the timeline: effects use 0 … total, so trimA/trimB span the whole sequence */
         function recompute() {
-          var tot = starts()[clips.length];
+          var tot = totalDur();
           S.duration = tot; S.trimA = 0; S.trimB = tot;
           S.kind = tot > 0 ? "clips" : null;
           $("scrub").max = tot; $("empty").hidden = !!S.kind;
@@ -1133,25 +1151,47 @@ fade out last 3 seconds
           S.playing = on;
           $("play").textContent = on ? "❚❚" : "▶";
           if (on && S.time >= S.duration - 0.05) S.time = 0;
-          if (on) { audio(); var L = locate(S.time); activate(L.i, L.off); }
-          else pauseAll(null);
+          if (on) { audio(); goTo(S.time); }
+          else { pauseAll(null); free = false; }
           musicSync();
         }
         function seek(t) {
           S.time = clamp(t, 0, S.duration);
-          if (clips.length) { var L = locate(S.time); activate(L.i, L.off); }
+          if (clips.length) goTo(S.time);
           if (S.playing) musicSync();
         }
+        // v81: in a gap or after the last clip (content still playing) time runs on its own until the next clip
+        var free = false;
+        function goTo(t) {
+          var L = locate(t);
+          if (L.gap || L.tail) { pauseAll(null); cur = L.i; free = true; }
+          else { free = false; activate(L.i, L.off); }
+        }
+        function endPlay() {
+          free = false;
+          if (S.recording) { S.time = S.duration; finishRecording(); }
+          else seek(0);
+        }
         function nextClip() {
-          var n = cur + 1;
+          var n = cur + 1, st = starts(), end = clips[cur] ? st[cur] + cdur(clips[cur]) : S.time;
           while (n < clips.length && !cdur(clips[n])) n++;
           if (n >= clips.length) {
-            if (S.recording) { S.time = S.duration; finishRecording(); }
-            else seek(0);
+            if (S.duration > end + 0.02) { S.time = end; pauseAll(null); free = true; return; }
+            endPlay();
             return;
           }
-          S.time = starts()[n];
+          if (st[n] > end + 0.001) { S.time = end; pauseAll(null); cur = n; free = true; return; }
+          S.time = st[n];
           activate(n, 0);
+        }
+        var durT = 0;
+        function durSync() {
+          if (S.recording || S.hq || S.audioPass) return;
+          var tot = totalDur();
+          if (Math.abs(tot - S.duration) < 0.005) return;
+          S.duration = tot; S.trimA = 0; S.trimB = tot; S.kind = tot > 0 ? "clips" : null;
+          $("scrub").max = tot; if (S.time > tot) S.time = tot; rulerKey = "";
+          try { layoutTL(); } catch (e) {}
         }
 
         /* ---------- timeline strip ---------- */
@@ -1494,7 +1534,7 @@ fade out last 3 seconds
           var c = clips[sel]; if (!c || !c.w) return;
           editStart();
           c.b = clamp(+this.value || 0, c.a + 0.1, c.dur);
-          recompute(); seek(Math.min(S.time, starts()[sel + 1] - 0.01));
+          recompute(); seek(Math.min(S.time, starts()[sel] + cdur(clips[sel]) - 0.01));
         });
         // duration on the timeline = (b - a) / speed; photos up to 60 s, blank scenes up to 600 s, videos their real length
         $("cdur").addEventListener("change", function () {
@@ -1503,7 +1543,7 @@ fade out last 3 seconds
           var cap = c.kind === "image" ? 60 : c.kind === "blank" ? 600 : c.dur;
           if (c.kind !== "video") c.dur = cap;
           c.b = clamp(c.a + Math.max(0.1, +this.value || 0) * (c.spd || 1), c.a + 0.1, cap);
-          recompute(); seek(Math.min(S.time, starts()[sel + 1] - 0.01));
+          recompute(); seek(Math.min(S.time, starts()[sel] + cdur(clips[sel]) - 0.01));
         });
         Array.prototype.forEach.call(document.querySelectorAll("[data-fit]"), function (b) {
           b.addEventListener("click", function () { var c = clips[sel]; if (!c) return; c.fit = b.getAttribute("data-fit"); showTransform(c); drawNow(); });
@@ -1531,7 +1571,7 @@ fade out last 3 seconds
         $("ctin").addEventListener("change", function () { var c = clips[sel]; if (!c) return; c.tin = this.value; drawNow(); });
         $("ctout").addEventListener("change", function () { var c = clips[sel]; if (!c) return; c.tout = this.value; drawNow(); });
         $("cfin").addEventListener("click", function () { var c = clips[sel]; if (!c) return; c.tin = "fade"; showTransform(c); seek(starts()[sel]); drawNow(); toast("Fade in added"); });
-        $("cfout").addEventListener("click", function () { var c = clips[sel]; if (!c) return; c.tout = "fade"; showTransform(c); seek(Math.max(starts()[sel], starts()[sel + 1] - (+c.td || 0.6) / 2)); drawNow(); toast("Fade out added"); });
+        $("cfout").addEventListener("click", function () { var c = clips[sel]; if (!c) return; c.tout = "fade"; showTransform(c); seek(Math.max(starts()[sel], starts()[sel] + cdur(c) - (+c.td || 0.6) / 2)); drawNow(); toast("Fade out added"); });
         $("ctrx").addEventListener("click", function () { var c = clips[sel]; if (!c) return; c.tin = "none"; c.tout = "none"; showTransform(c); drawNow(); toast("Transitions removed"); });
         $("rot90").addEventListener("click", function () {
           var c = clips[sel]; if (!c) return;
@@ -2641,7 +2681,12 @@ fade out last 3 seconds
         function tick(now) {
           var dt = Math.min(0.1, (now - last) / 1000);
           last = now;
-          if (S.kind && S.playing) {
+          if (now - durT > 400) { durT = now; durSync(); }
+          if (S.kind && S.playing && free) {
+            S.time += dt;
+            if (S.time >= S.duration - 1e-4) endPlay();
+            else { var Lf = locate(S.time); if (!Lf.gap && !Lf.tail) { free = false; activate(Lf.i, Lf.off); } }
+          } else if (S.kind && S.playing) {
             var c = clips[cur], st = starts()[cur];
             if (c && c.kind === "video" && c.el && !c.rev) {
               var lt = c.el.currentTime;
@@ -2687,7 +2732,7 @@ fade out last 3 seconds
           sel: function () { return sel; }, setSel: function (v) { sel = v; }, locate: locate, seek: seek, editStart: editStart, layoutTL: layoutTL,
           pps: function () { return PPS; }, LP: LP, lpt: lpt, lrect: lrect, cdur: cdur,
           master: function () { audio(); return master; }, dest: function () { audio(); return dest; },
-          mEnd: mEnd, starts: starts, clipVol: clipVol, setPlaying: setPlaying, readBuffer: readBuffer,
+          mEnd: mEnd, starts: starts, cgap: cgap, contentEnd: contentEnd, durSync: durSync, clipVol: clipVol, setPlaying: setPlaying, readBuffer: readBuffer,
           addClip: addClip, makeThumb: makeThumb, render: render
         };
         showGrade();
@@ -3758,6 +3803,7 @@ fade out last 3 seconds
               var o = { name: c.name, kind: c.kind, a: c.a, b: c.b, dur: c.dur };
               if (c.kind === "blank") { o.bg = c.bg; if (c.env) o.env = c.env; if (c.sfi) o.sfi = c.sfi; if (c.sfo) o.sfo = c.sfo; }
               if (c.ssc) o.ssc = c.ssc;
+              if (+c.gap > 0) o.gap = +c.gap;
               tk.forEach(function (k) { o[k] = c[k]; });
               return o;
             }),
@@ -3820,6 +3866,7 @@ fade out last 3 seconds
         function applyClip(c, s) {
           var tk = Object.keys(H().TDEF);
           tk.forEach(function (k) { if (s[k] !== undefined) c[k] = s[k]; });
+          if (+s.gap > 0) c.gap = +s.gap;
           var max = c.dur || s.dur || 0;
           c.a = Math.max(0, Math.min(+s.a || 0, max));
           c.b = Math.max(c.a + 0.1, Math.min(+s.b || max, max || +s.b));
@@ -3880,8 +3927,23 @@ fade out last 3 seconds
             });
           });
           pending = {};
-          var names = [];
+          var names = [], hc = h.clips();
+          // v81: blank scenes need no file: put them back now (they used to wait for a re-add that never came, leaving the
+          // scene's characters and voices on the timeline with no clip under them)
+          if ((d.clips || []).some(function (c) { return c && c.kind === "blank"; })) {
+            hc.forEach(function (c) { if (c.el && c.el.pause) try { c.el.pause(); } catch (e) {} }); hc.length = 0;
+            (d.clips || []).forEach(function (s) {
+              if (!s || s.kind !== "blank") return;
+              var c = { id: S.seq++, name: s.name || "Blank Scene", kind: "blank", url: "", el: null, bg: s.bg || "white", a: 0, b: 10, dur: 600, w: 1920, h: 1080, thumb: null };
+              for (var tk in h.TDEF) c[tk] = s[tk] !== undefined ? s[tk] : h.TDEF[tk];
+              if (s.env) c.env = s.env; if (s.ssc) c.ssc = s.ssc; if (+s.gap > 0) c.gap = +s.gap; if (s.sfi) c.sfi = +s.sfi; if (s.sfo) c.sfo = +s.sfo;
+              c.a = Math.max(0, +s.a || 0); c.b = Math.max(c.a + 0.1, +s.b || 10);
+              try { h.makeThumb(c); } catch (e) {} hc.push(c);
+            });
+            try { h.recompute(); h.drawTimeline(); h.showClip(); } catch (e) {}
+          }
           (d.clips || []).forEach(function (c) {
+            if (c && c.kind === "blank") return;
             (pending[c.name] = pending[c.name] || []).push(c);
             if (names.indexOf(c.name) < 0) names.push(c.name);
           });
@@ -4044,8 +4106,13 @@ fade out last 3 seconds
             if (!drag.moved && Math.abs(dx) < 4 && (drag.mode !== "move" || Math.abs(dy) < 8)) return;
             if (!drag.moved) { drag.moved = true; b.classList.add("is-drag"); h.editStart(); }
             var dt = dx / h.pps(), r = drag.it.ref;
-            if (drag.mode === "move") {
+            // v81: linked items (its scene clip, voices, sounds…) or a multi-selection move together (tlsync.js)
+            if (drag.mode === "move" && drag.g === undefined) drag.g = window.MMR ? window.MMR.begin(drag.it) : null;
+            if (drag.mode === "move" && drag.g) { window.MMR.move(drag.g, dt); }
+            else if (drag.mode === "move") {
               r.a = Math.max(0, drag.a0 + dt); r.b = r.a + (drag.b0 - drag.a0);
+            }
+            if (drag.mode === "move") {
               // up or down: snap to a row, one past the last makes a new row
               var nr = $("tllayers").children.length, l0 = +r.lane || 0, tl = Math.max(0, Math.min(nr, l0 + Math.round(dy / ROW)));
               drag.dl = tl - l0; b.style.transform = drag.dl ? "translateY(" + (drag.dl * ROW) + "px)" : "";
@@ -4057,7 +4124,8 @@ fade out last 3 seconds
           function end(e) {
             if (!drag || drag.b !== b || e.pointerId !== drag.id) return;
             var moved = drag.moved, it = drag.it, h = H(), sp = drag.sp;
-            var dl = drag.dl; drag = null; b.classList.remove("is-drag"); b.style.transform = ""; b.style.zIndex = "";
+            var dl = drag.dl, gg = drag.g; drag = null; b.classList.remove("is-drag"); b.style.transform = ""; b.style.zIndex = "";
+            if (gg && window.MMR) window.MMR.end(gg);
             if (moved && dl) {
               var to = (+it.ref.lane || 0) + dl, busy = items().some(function (o) { return o.ref !== it.ref && +o.ref.lane === to && o.ref.a < it.ref.b - 1e-6 && o.ref.b > it.ref.a + 1e-6; });
               if (busy) say("That row is busy at this time · kept on its row"); else it.ref.lane = to;
@@ -4248,11 +4316,14 @@ fade out last 3 seconds
             sfx: h.S.sfx ? JSON.parse(JSON.stringify(h.S.sfx)) : null,
             mmu: (h.S.music || []).map(function (m) { return [m.id, !!m.mute]; }),
             ck: h.S.v3 && h.S.v3.ck ? JSON.parse(JSON.stringify(h.S.v3.ck)) : null,
+            mt: (h.S.music || []).map(function (m) { return [m.id, m.start, m.end, m.off, m.lane]; }),
+            ft: (h.S.fx || []).map(function (f) { return [f.id, f.a, f.b]; }),
+            at: (h.S.anims || []).map(function (a) { return [a.id, a.a, a.b]; }),
             sel: h.sel()
           };
         }
         var floor = -1;
-        function ser(s) { return JSON.stringify({ c: s.clips, h: s.chars, o: s.objs, l: s.lines, s: s.sky, q: s.slo, x: s.sfx, mm: s.mmu, ck: s.ck }, plain); }
+        function ser(s) { return JSON.stringify({ c: s.clips, h: s.chars, o: s.objs, l: s.lines, s: s.sky, q: s.slo, x: s.sfx, mm: s.mmu, ck: s.ck, mt: s.mt, ft: s.ft, at: s.at }, plain); }
         function sync() { bU.disabled = !undo.length; bR.disabled = !redo.length; try { if (window.HSundo && window.HSundo.onSync) window.HSundo.onSync(undo.length, redo.length); } catch (e) {} }
         function take() { lastSnap = snapshot(); last = ser(lastSnap); }
         function check() {
@@ -4291,6 +4362,12 @@ fade out last 3 seconds
           h.S.sfx = s.sfx ? JSON.parse(JSON.stringify(s.sfx)) : null;
           if (h.S.v3 || s.ck) { if (!h.S.v3) h.S.v3 = { on: false, env: "park", cam: { angle: "front", zoom: 1, height: 0 } }; h.S.v3.ck = s.ck ? JSON.parse(JSON.stringify(s.ck)) : {}; }
           if (s.mmu) { var mmap = {}; s.mmu.forEach(function (x) { mmap[x[0]] = x[1]; }); (h.S.music || []).forEach(function (m) { if (m.id in mmap) m.mute = mmap[m.id]; }); try { h.listMusic(); h.musicSync(); } catch (e) {} try { if (window.HSalane) window.HSalane.layout(); } catch (e) {} }
+          // v81: music starts, text / effect and drawing times come back too (ripple edits move them)
+          function byId(L, list, f) { if (!L) return; var mp = {}; L.forEach(function (x) { mp[x[0]] = x; }); (list || []).forEach(function (o) { if (o.id in mp) f(o, mp[o.id]); }); }
+          byId(s.mt, h.S.music, function (m, x) { m.start = x[1]; m.end = x[2]; if (x[3] != null) m.off = x[3]; else delete m.off; if (x[4] != null) m.lane = x[4]; });
+          byId(s.ft, h.S.fx, function (f, x) { if (x[1] != null) f.a = x[1]; if (x[2] != null) f.b = x[2]; });
+          byId(s.at, h.S.anims, function (a, x) { a.a = x[1]; a.b = x[2]; });
+          if (s.mt) { try { h.listMusic(); h.musicSync(); } catch (e) {} try { if (window.HSalane) window.HSalane.layout(); } catch (e) {} }
           h.setSel(Math.min(s.sel, clips.length - 1));
           redraw();
           busy = false;
@@ -4333,6 +4410,7 @@ fade out last 3 seconds
         window.HSundo = {
           snapshot: snapshot, ser: ser,
           flush: function () { if (timer) { clearTimeout(timer); check(); } },
+          later: function () { later(); }, // v81: a drag whose pointerup is swallowed (select mode in tlsync.js) still becomes its own undo step
           size: function () { return undo.length; },
           commit: function (n) { if (timer) { clearTimeout(timer); check(); } if (undo.length > n + 1) undo.splice(n + 1); redo.length = 0; sync(); },
           cancel: function (n, snap) { if (timer) { clearTimeout(timer); timer = 0; } restore(snap); undo.length = Math.min(undo.length, n); redo.length = 0; take(); sync(); },
@@ -6631,6 +6709,7 @@ fade out last 3 seconds
         /* a restored clip gets its trims and transform once it has loaded */
         function applyClip(c, s) {
           Object.keys(H().TDEF).forEach(function (k) { if (s[k] !== undefined) c[k] = s[k]; });
+          if (+s.gap > 0) c.gap = +s.gap;
           var max = c.dur || s.dur || 0;
           c.a = Math.max(0, Math.min(+s.a || 0, max));
           c.b = Math.max(c.a + 0.1, Math.min(+s.b || max, max || +s.b));
@@ -6678,6 +6757,7 @@ fade out last 3 seconds
                 for (var tk in h.TDEF) c[tk] = s[tk] !== undefined ? s[tk] : h.TDEF[tk];
                 if (s.env) c.env = s.env;
                 if (s.ssc) c.ssc = s.ssc;
+                if (+s.gap > 0) c.gap = +s.gap;
                 if (s.sfi) c.sfi = +s.sfi; if (s.sfo) c.sfo = +s.sfo;
                 c.a = Math.max(0, +s.a || 0); c.b = Math.max(c.a + 0.1, +s.b || 10);
                 h.makeThumb(c); cl.push(c);
@@ -6685,7 +6765,7 @@ fade out last 3 seconds
                 var b = med[s.mid];
                 h.addClip(asFile(b, s.name || "clip"));
                 var n = cl[cl.length - 1];
-                if (n) { UM[n.url] = s.mid; BL[s.mid] = b; WAIT.push([n, s]); }
+                if (n) { UM[n.url] = s.mid; BL[s.mid] = b; WAIT.push([n, s]); if (+s.gap > 0) n.gap = +s.gap; }
               }
             } catch (e) {}
           });
@@ -8941,7 +9021,9 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
             }
             if (!drag.moved) { drag.moved = true; b.classList.add("is-drag"); h.editStart(); }
             var dt = dx / h.pps(), r = drag.it.ref;
-            if (drag.it.kind === "sfx") r.t = r2(Math.max(0, drag.t0 + dt));
+            if (drag.mode === "move" && drag.g === undefined) drag.g = window.MMR ? window.MMR.begin(drag.it) : null;
+            if (drag.mode === "move" && drag.g) window.MMR.move(drag.g, dt);
+            else if (drag.it.kind === "sfx") r.t = r2(Math.max(0, drag.t0 + dt));
             else if (drag.it.kind === "voc") {
               // the line keeps its length and stays inside its character's time on screen (it is only spoken while they are)
               var vc = vch(r), ln = drag.b0 - drag.a0, lo = vc ? +vc.a || 0 : 0, hi = vc ? Math.max(lo, (+vc.b || 0) - ln) : 1e9;
@@ -8957,7 +9039,8 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
           });
           function end(e) {
             if (!drag || drag.b !== b || e.pointerId !== drag.id) return;
-            var moved = drag.moved, it = drag.it, h = H(), dl = drag.dl; drag = null; b.classList.remove("is-drag"); b.style.transform = ""; b.style.zIndex = "";
+            var moved = drag.moved, it = drag.it, h = H(), dl = drag.dl, gg = drag.g; drag = null; b.classList.remove("is-drag"); b.style.transform = ""; b.style.zIndex = "";
+            if (gg && window.MMR) window.MMR.end(gg);
             if (moved && dl && it.kind === "mus") {
               var to = (+it.ref.lane || 0) + dl, a0 = it.ref.start, z0 = h.mEnd(it.ref);
               var busy = S().music.some(function (o) { return o !== it.ref && +o.lane === to && o.start < z0 - 1e-6 && h.mEnd(o) > a0 + 1e-6; });
@@ -9226,7 +9309,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
           var n = cl0[cl0.length - 1];
           waitClip(n, function () {
             var at = cl0.indexOf(old), len = h.cdur(old);
-            Object.keys(h.TDEF).forEach(function (k) { if (k !== "rev") n[k] = old[k]; });
+            Object.keys(h.TDEF).forEach(function (k) { if (k !== "rev") n[k] = old[k]; }); if (old.gap) n.gap = old.gap; if (old.ssc) n.ssc = old.ssc;
             n.a = 0; n.b = Math.max(0.1, Math.min(n.kind === "image" ? 600 : n.dur, len * (n.spd || 1)));
             if (n.kind === "image") n.dur = Math.max(n.dur, n.b);
             cl0.splice(cl0.indexOf(n), 1);
@@ -9359,6 +9442,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
 <script src="studio.js"></script>
 <script src="clipopts.js"></script>
 <script src="tlrow.js"></script>
+<script src="tlsync.js"></script>
 <script src="director.js"></script>
 <script>
 /* 3D Studio: full-screen 3D creation space in studio/ (its own page, shown in an overlay frame) */

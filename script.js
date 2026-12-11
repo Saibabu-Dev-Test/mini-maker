@@ -446,7 +446,7 @@
       return '<p class="sp-a">' + esc(t.text) + "</p>";
     }).join("");
   }
-  function sceneSpan(s) { var h = H(); if (!h || !s.sid) return null; var cl = h.clips(), st = h.starts(); for (var i = 0; i < cl.length; i++) if (cl[i].ssc === s.sid) return [st[i], st[i + 1]]; return null; }
+  function sceneSpan(s) { var h = H(); if (!h || !s.sid) return null; var cl = h.clips(), st = h.starts(); for (var i = 0; i < cl.length; i++) if (cl[i].ssc === s.sid) return [st[i], st[i] + h.cdur(cl[i])]; return null; }
   function mmss(t) { t = Math.max(0, Math.round(t || 0)); return Math.floor(t / 60) + ":" + ("0" + (t % 60)).slice(-2); }
   var PH = "INT. PLACE - DAY\n\nAction: who is here and what they do.\n\nRAVI\n(happy)\nYour line here.";
   function boxHTML(s, si) {
@@ -943,9 +943,11 @@
   function insertPos(k) {
     var h = H(), cl = h.clips(), st = h.starts(), j, i;
     function idx(id) { for (var q = 0; q < cl.length; q++) if (cl[q].ssc === id) return q; return -1; }
-    for (j = k - 1; j >= 0; j--) { i = idx(ST.scenes[j].sid); if (i >= 0) return { i: i + 1, t: st[i + 1] }; }
-    for (j = k + 1; j < ST.scenes.length; j++) { i = idx(ST.scenes[j].sid); if (i >= 0) return { i: i, t: st[i] }; }
-    return { i: cl.length, t: st[cl.length] };
+    // v81: clips can have empty time before them (c.gap): a new scene goes right after the end of the clip before it
+    function endOf(q) { return q < 0 ? 0 : st[q] + h.cdur(cl[q]); }
+    for (j = k - 1; j >= 0; j--) { i = idx(ST.scenes[j].sid); if (i >= 0) return { i: i + 1, t: endOf(i) }; }
+    for (j = k + 1; j < ST.scenes.length; j++) { i = idx(ST.scenes[j].sid); if (i >= 0) return { i: i, t: endOf(i - 1) }; }
+    return { i: cl.length, t: endOf(cl.length - 1) };
   }
   // one scene's parts, starting at timeline time t0
   function partsOf(s, t0, V) {
@@ -1029,6 +1031,10 @@
     (S.fx || []).forEach(mv); (S.anims || []).forEach(mv);
     if (S.sfx && Array.isArray(S.sfx.items)) S.sfx.items.forEach(function (x) { if (+x.t >= at - e) x.t = +(+x.t + dt).toFixed(2); });
     (S.music || []).forEach(function (m) { if (+m.start >= at - e) { m.start = +(+m.start + dt).toFixed(2); if (m.end != null) m.end = +(+m.end + dt).toFixed(2); } });
+    // v81: camera keys, move segments and slow-mo follow too (later scenes kept their old camera moves after a rebuild)
+    var ck = S.v3 && S.v3.ck; if (ck) Object.keys(ck).forEach(function (k) { (ck[k] || []).forEach(function (q) { if (+q[0] >= at - e) q[0] = +(+q[0] + dt).toFixed(3); }); });
+    (window.chars || []).concat(window.objs || []).forEach(function (o) { if (o.segs && +o.a >= at - e) o.segs.forEach(function (g) { g.a = +(+g.a + dt).toFixed(2); g.b = +(+g.b + dt).toFixed(2); }); });
+    if (S.slo && +S.slo.a >= at - e) { S.slo.a = +(+S.slo.a + dt).toFixed(2); S.slo.b = +(+S.slo.b + dt).toFixed(2); }
   }
   // take a built scene out of the timeline; returns where it was ({ i: clip index, t: start time }) or null
   function removeScene(id) {
@@ -1036,20 +1042,33 @@
     for (i = 0; i < cl.length; i++) if (cl[i].ssc === id) { ci = i; break; }
     var cs = (window.chars || []).filter(function (c) { return c.ssc === id; });
     if (ci < 0 && !cs.length) return null;
-    var t0, t1;
-    if (ci >= 0) { t0 = st[ci]; t1 = st[ci + 1]; }
-    else { t0 = Math.min.apply(null, cs.map(function (c) { return +c.a; })); t1 = Math.max.apply(null, cs.map(function (c) { return +c.b; })); for (i = 0; i < cl.length; i++) if (Math.abs(st[i] - t0) < 0.06 && cl[i].kind === "blank") { ci = i; t1 = st[i + 1]; break; } }
+    var t0, t1, lost = false;
+    if (ci >= 0) { t0 = st[ci]; t1 = st[ci] + h.cdur(cl[ci]); }
+    else {
+      t0 = Math.min.apply(null, cs.map(function (c) { return +c.a; })); t1 = Math.max.apply(null, cs.map(function (c) { return +c.b; }));
+      for (i = 0; i < cl.length; i++) if (Math.abs(st[i] - t0) < 0.06 && cl[i].kind === "blank") { ci = i; t1 = st[i] + h.cdur(cl[i]); break; }
+      lost = ci < 0; // v81: characters with no scene clip under them (an old out-of-sync project): rebuild at the clip-track position
+    }
     var uids = cs.map(function (c) { return c.uid; });
     for (i = window.lines.length - 1; i >= 0; i--) if (uids.indexOf(window.lines[i].cid) >= 0) window.lines.splice(i, 1);
     for (i = window.chars.length - 1; i >= 0; i--) if (window.chars[i].ssc === id) window.chars.splice(i, 1);
     for (i = window.objs.length - 1; i >= 0; i--) if (window.objs[i].ssc === id) window.objs.splice(i, 1);
-    if (ci >= 0) { var c = cl[ci]; if (c.el && c.el.parentNode) c.el.parentNode.removeChild(c.el); cl.splice(ci, 1); }
+    var g = 0, moved = false;
+    if (ci >= 0) {
+      var c = cl[ci]; if (c.el && c.el.parentNode) c.el.parentNode.removeChild(c.el);
+      g = +c.gap > 0 ? +c.gap : 0;
+      // v81: the empty time before the scene stays where it is (the next clip holds it until the new scene takes it back)
+      if (g && cl[ci + 1]) { cl[ci + 1].gap = (+cl[ci + 1].gap || 0) + g; moved = true; }
+      cl.splice(ci, 1);
+    }
     shiftFrom(t1, -(t1 - t0));
-    return { i: ci >= 0 ? ci : cl.length, t: t0 };
+    if (lost) return null;
+    return { i: ci >= 0 ? ci : cl.length, t: t0, gap: g, moved: moved };
   }
   function insertScenes(list, at, V) {
     var h = H(), S = h.S, cl = h.clips(), parts = [], T = at.t, VL = [];
     list.forEach(function (s) { var p = partsOf(s, T, V); parts.push(p); T += p.len; });
+    if (at.gap && at.moved && cl[at.i]) cl[at.i].gap = Math.max(0, (+cl[at.i].gap || 0) - at.gap);
     shiftFrom(at.t, T - at.t);
     parts.forEach(function (p, j) {
       p.chars.forEach(function (c) { window.chars.push(c); });
@@ -1060,6 +1079,7 @@
       for (var q in h.TDEF) c[q] = h.TDEF[q];
       c.env = b.env; c.a = 0; c.b = +b.len.toFixed(2); c.ssc = b.ssc;
       if (b.fin) c.sfi = b.fin; if (b.fout) c.sfo = b.fout; // v65: FADE IN / FADE OUT = whole-frame fade on this scene
+      if (j === 0 && at.gap) c.gap = at.gap;
       h.makeThumb(c); cl.splice(Math.min(at.i + j, cl.length), 0, c);
     });
     return { t0: at.t, t1: T, voices: VL };
