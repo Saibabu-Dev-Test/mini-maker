@@ -847,6 +847,7 @@ function pose(it, c, t, W, H) {
   if (!ex.jp && !ex.fp && !(ex.pw && ex.pw.lift)) it.holder.position.y = (ex.lift || 0) * sc;
   bonePowers(it, c, ex, sc, size, u);
   bodyLayer(it, c, lt);
+  mocapLayer(it, c, lt); // v83: moves copied from a video (pose.js)
   faceAnim(it, c, pp, t);
   // seat under the hips while sitting
   if (ex.seat) {
@@ -890,6 +891,30 @@ function bodyLayer(it, c, lt) {
     case "bow": turn(it, "spine_01", X, 0.75 * w * Math.min(1, u / 0.6)); turn(it, "Head", X, 0.2 * w); break;
     case "dance": turn(it, "spine_01", Z, 0.18 * w * sn(u * PI * 2.4)); turn(it, "spine_03", Y, 0.25 * w * sn(u * PI * 1.2)); it.holder.position.y += 0.04 * Math.abs(sn(u * PI * 2.4)) * it.holder.scale.x * it.h / 1.78 * 1.78; arm(it, "l", [0.6, 0.6 + 0.3 * sn(u * 7), 0.2], [0.2, 1, 0.2], w * 0.8); arm(it, "r", [0.6, 0.6 - 0.3 * sn(u * 7), 0.2], [0.2, 1, 0.2], w * 0.8); break;
   }
+}
+/* ---------- v83: moves copied from a video (pose.js · MediaPipe world landmarks, metres, x = the person's left as seen, y down, z away from the camera) ---------- */
+var MC_I = {}; [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 31, 32].forEach(function (k, i) { MC_I[k] = i; });
+var MC_A = [], MC_B = []; for (var mci = 0; mci < 17; mci++) { MC_A.push(new THREE.Vector3()); MC_B.push(new THREE.Vector3()); }
+function mocapLayer(it, c, lt) {
+  var M = c.mocap; if (!M || !M.d || !(M.n > 0) || !(M.fps > 0)) return;
+  var u = lt - (+M.a || 0), D = M.n / M.fps; if (u < 0 || u > D) return;
+  var fin = (+M.a || 0) > 0.01 ? u / 0.2 : 1, fout = lt >= (c.b - c.a) - 0.25 ? 1 : (D - u) / 0.2; // ease in/out of the clip pose, no fade at the character's own start/end
+  var w = Math.min(1, fin, fout) * (M.w == null ? 1 : +M.w); if (!(w > 0)) return;
+  var f = Math.min(M.n - 1, u * M.fps), i = Math.floor(f), j = Math.min(M.n - 1, i + 1), a = f - i, d = M.d;
+  for (var k = 0; k < 17; k++) { var p = (i * 17 + k) * 3, q = (j * 17 + k) * 3; MC_A[k].set(d[p] + (d[q] - d[p]) * a, -(d[p + 1] + (d[q + 1] - d[p + 1]) * a), -(d[p + 2] + (d[q + 2] - d[p + 2]) * a)); }
+  var P = function (n) { return MC_A[MC_I[n]]; }, dv = function (x, y) { return MC_B[0].copy(P(y)).sub(P(x)); }, mid = function (x, y, o) { return o.copy(P(x)).add(P(y)).multiplyScalar(0.5); };
+  // hips: turn the body to the recorded hip line (left hip − right hip points to the character's left, +x)
+  var L = dv(24, 23), yaw = Math.atan2(-L.z, L.x); if (isFinite(yaw)) turn(it, "pelvis", Y, yaw * w);
+  var hm = mid(23, 24, MC_B[1]), sm = mid(11, 12, MC_B[2]), em = mid(7, 8, MC_B[3]);
+  aim(it, "spine_01", "neck_01", MC_B[4].copy(sm).sub(hm), w);
+  aim(it, "neck_01", "Head", MC_B[5].copy(em).sub(sm), w * 0.8);
+  [["l", 11, 13, 15, 23, 25, 27, 31], ["r", 12, 14, 16, 24, 26, 28, 32]].forEach(function (s) {
+    aim(it, "upperarm_" + s[0], "lowerarm_" + s[0], dv(s[1], s[2]).clone(), w);
+    aim(it, "lowerarm_" + s[0], "hand_" + s[0], dv(s[2], s[3]).clone(), w);
+    aim(it, "thigh_" + s[0], "calf_" + s[0], dv(s[4], s[5]).clone(), w);
+    aim(it, "calf_" + s[0], "foot_" + s[0], dv(s[5], s[6]).clone(), w);
+    aim(it, "foot_" + s[0], "ball_" + s[0], dv(s[6], s[7]).clone(), w * 0.7);
+  });
 }
 /* ---------- v57 powers: squash & stretch, jumps, superhero flying (pure functions of timeline time) ---------- */
 function resetScales(it) {
