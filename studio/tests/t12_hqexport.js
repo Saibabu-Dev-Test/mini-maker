@@ -63,6 +63,6 @@ VideoEncoder.isConfigSupported=isc; o.baseline=window.HSlastHQ&&{codec:HSlastHQ.
 document.getElementById('rdy').hidden=true; const VE=window.VideoEncoder; window.VideoEncoder=undefined; window.HSlastHQ=null;
 document.getElementById('render').click(); await unlock(); for(let i=0;i<60 && !H.S.recording;i++) await sleep(100);
 o.oldPath={recording:!!H.S.recording, hq:!!H.S.hq};
-for(let i=0;i<80 && document.getElementById('rdy').hidden;i++) await sleep(250);
+for(let i=0;i<480 && document.getElementById('rdy').hidden;i++) await sleep(250); // v81: ~6 s video in real time
 window.VideoEncoder=VE; o.oldPath.panel=!document.getElementById('rdy').hidden; o.oldPath.name=document.getElementById('rdyn').textContent; o.oldPath.dl=document.getElementById('dlrow').textContent;
 return o;})()
