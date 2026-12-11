@@ -42,7 +42,7 @@
     ["Hit", /\b(is|gets|got|was) (hit|punched|kicked|struck)\b|\bdebba ?(tini|tinnadu|tagil)/i],
     ["Kick", /\bkick(s|ed|ing)?\b|\bthann(adu|indi|utadu|utundi|u|i)\b/i, TE("తన్న")],
     ["Punch R", /\bblast(s|ed|ing)?\b(?! off)|\bshoot(s|ing)?\b|\bzap(s|ped)?\b|\bfires? (at|a|an)\b/i],
-    ["Punch", /\bpunch(es|ed|ing)?\b|\bhits?\b|\bstrikes?\b|\bsmash(es|ed)?\b|\bslaps?\b|\bgudd(u|adu|indi|utadu|utundi|esadu)\b|\bkott(u|adu|indi|utadu|utundi|esadu)\b/i, TE("(గుద్ద|కొట్ట)")],
+    ["Punch", /\bpunch(es|ed|ing)?\b|\bhits?\b|\bstrikes?\b|\bsmash(es|ed)?\b|\bslaps?\b|\bgudd(u|adu|indi|utadu|uthadu|utundi|uthundi|esadu|esindi|aadu|ataadu)\b|\bkott(u|adu|indi|utadu|uthadu|utundi|uthundi|esadu|esindi|aadu)\b/i, TE("(గుద్ద|కొట్ట)")],
     ["Fight", /\bfight(s|ing)?\b|\bfought\b|\battack(s|ed|ing)?\b|\bbattles?\b|\bpotla(du|ta|adu|duthunnaru)|\bkotlata/i, TE("(పోట్లా|యుద్ధ)")],
     ["Dodge", /\bdodg(e|es|ed|ing)\b/i], ["Block", /\bblocks? (the|his|her|a)\b/i],
     ["Fall down", /\bfalls? (down|over)\b|\bfell\b|\bcollaps|\bknocked (down|out)\b|\bpad(ipoyadu|ipoyindi|ipotadu)\b/i, TE("పడిపో")],
