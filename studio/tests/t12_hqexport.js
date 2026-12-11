@@ -57,7 +57,7 @@ o.stopped=document.getElementById('pct').textContent; o.afterStop={hq:!!H.S.hq, 
 // codec fallback: this "phone" only takes Baseline H.264 (High and Main refused)
 cl[0].b=cl[0].a+0.5*(cl[0].spd||1); H.recompute(); document.getElementById('rdy').hidden=true;
 const isc=VideoEncoder.isConfigSupported; VideoEncoder.isConfigSupported=c=>/^avc1\.(64|4D)/.test(c.codec)?Promise.resolve({supported:false,config:c}):isc.call(VideoEncoder,c);
-window.HSlastHQ=null; document.getElementById('render').click(); await unlock(); for(let i=0;i<400 && !window.HSlastHQ;i++) await sleep(250);
+window.HSlastHQ=null; document.getElementById('render').click(); await unlock(); for(let i=0;i<1000 && !window.HSlastHQ;i++) await sleep(250); // v81: the video now lasts as long as its content (character + line), so this export is ~6 s long
 VideoEncoder.isConfigSupported=isc; o.baseline=window.HSlastHQ&&{codec:HSlastHQ.codec,frames:HSlastHQ.frames,audio:HSlastHQ.audio,panel:!document.getElementById('rdy').hidden};
 // no WebCodecs at all: the old real-time recorder runs unchanged
 document.getElementById('rdy').hidden=true; const VE=window.VideoEncoder; window.VideoEncoder=undefined; window.HSlastHQ=null;
