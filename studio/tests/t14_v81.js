@@ -5,7 +5,8 @@ const fails=[]; const ok=(k,v)=>{ o[k]=v; if(v!==true) fails.push(k); };
 o.viewport=innerWidth+'x'+innerHeight;
 try{
 const closeSheets=()=>document.querySelectorAll('.x-scsheet button').forEach(b=>{ if(/^Close$/.test(b.textContent.trim())) b.click(); });
-const tap=async(el,dx)=>{ await sleep(300); el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}); await sleep(250); const r=el.getBoundingClientRect(); let x=r.left+(dx!=null?dx:r.width/2); const y=r.top+r.height/2; const cb=(el.closest('.x-tl')||document.documentElement).getBoundingClientRect(), vl=Math.max(r.left,cb.left,0), vr=Math.min(r.right,cb.right,innerWidth); x=Math.max(vl+Math.min(24,(vr-vl)/2),Math.min(x,vr-Math.min(10,(vr-vl)/2))); const hit=document.elementFromPoint(x,y); (o.hits=o.hits||[]).push((el.contains(hit)||hit===el?'ok:':'MISS:')+(hit&&(hit.tagName+'#'+hit.id+'.'+String(hit.className).slice(0,30)))); await __touch('touchStart',[{x,y}]); await sleep(50); await __touch('touchEnd',[]); await sleep(250); };
+const settle=async()=>{ await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))); let y=-1,n=0; for(let q=0;q<80&&n<10;q++){ const sy=scrollY+':'+((document.querySelector('.x-right')||{}).scrollTop||0); if(sy===y) n++; else { n=0; y=sy; } await sleep(100);} };
+const tap=async(el,dx)=>{ await sleep(300); el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}); await sleep(250); const r=el.getBoundingClientRect(); let x=r.left+(dx!=null?dx:r.width/2); const y=r.top+r.height/2; const cb=(el.closest('.x-tl')||document.documentElement).getBoundingClientRect(), vl=Math.max(r.left,cb.left,0), vr=Math.min(r.right,cb.right,innerWidth); x=Math.max(vl+Math.min(24,(vr-vl)/2),Math.min(x,vr-Math.min(10,(vr-vl)/2))); const hit=document.elementFromPoint(x,y); (o.hits=o.hits||[]).push((el.contains(hit)||hit===el?'ok:':'MISS:')+(hit&&(hit.tagName+'#'+hit.id+'.'+String(hit.className).slice(0,30)))); await __touch('touchStart',[{x,y}]); await sleep(50); await __touch('touchEnd',[]); await sleep(250); await settle(); };
 const tapXY=async(x,y)=>{ const hit=document.elementFromPoint(x,y); (o.hits=o.hits||[]).push('xy:'+(hit&&(hit.tagName+'#'+hit.id))); await __touch('touchStart',[{x,y}]); await sleep(50); await __touch('touchEnd',[]); await sleep(300); };
 const drag=async(el,px,dx0)=>{ await sleep(400); el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}); await sleep(250); const r=el.getBoundingClientRect(); const cb=(el.closest('.x-tl')||document.documentElement).getBoundingClientRect(); let x=r.left+(dx0!=null?dx0:Math.min(r.width*0.5,30)); x=Math.max(Math.max(r.left,cb.left)+8,Math.min(x,Math.min(r.right,cb.right)-12)); const y=r.top+r.height/2; const hit=document.elementFromPoint(x,y); (o.hits=o.hits||[]).push('drag '+(el.contains(hit)||hit===el?'ok:':'MISS:')+(hit&&String(hit.className).slice(0,30))); await __touch('touchStart',[{x,y}]); for(let k=1;k<=10;k++){ await __touch('touchMove',[{x:x+k*px/10,y}]); await sleep(16);} await __touch('touchEnd',[]); await sleep(400); };
 const M=MMScript, S=M.state(); S.voice=false; const H=HS;
@@ -29,10 +30,11 @@ H.S.sfx={auto:false,vol:0.6,items:[{t:+(st()[2]+1).toFixed(2),type:'Punch',vol:1
 // root cause: a saved project opened without media used to drop every blank scene clip (characters + voices stayed with no clip)
 const snapP=HSproj.snapshot(); HSproj.restore(JSON.parse(JSON.stringify(snapP))); await sleep(600);
 se=syncErr(); ok('projectOpenKeepsScenes', cl().length===4 && se.e===0); o.afterOpen=cl().length+' clips, '+se.out;
+if(!H.S.music.length){ const mbuf=await H.genTrack('happy',0); H.S.music.push({id:H.S.seq++,name:'Happy 1',buf:mbuf,start:+(st()[2]+0.5).toFixed(1),end:null,vol:0.5,fade:false,loop:true,dir:1}); H.listMusic(); }
 H.S.sfx={auto:false,vol:0.6,items:[{t:+(st()[2]+1).toFixed(2),type:'Punch',vol:1}]}; HSundo.flush&&HSundo.flush(); H.layoutTL(); await sleep(600);
 // the video lasts as long as its content: an object past the last clip extends it and plays to the end
 const endC=st()[cl().length]; window.objs.push({type:'star',x:50,y:50,s:100,layer:'front',a:endC-1,b:endC+3,tmp:1}); H.durSync(); ok('durationGrows', Math.abs(H.S.duration-(endC+3))<0.02);
-H.seek(endC+0.5); H.setPlaying(true); await sleep(700); const tPlay=H.S.time; H.setPlaying(false); ok('tailPlays', tPlay>endC+0.8 && tPlay<=endC+3.01); o.tail=endC.toFixed(2)+'->'+tPlay.toFixed(2);
+H.seek(endC+0.5); H.setPlaying(true); for(let q=0;q<50 && H.S.playing && H.S.time<endC+0.85;q++) await sleep(100); const tPlay=H.S.time; H.setPlaying(false); ok('tailPlays', tPlay>endC+0.8 && tPlay<=endC+3.01); o.tail=endC.toFixed(2)+'->'+tPlay.toFixed(2);
 window.objs=window.objs.filter(x=>!x.tmp); H.durSync(); H.seek(0); await sleep(300); HSundo.flush&&HSundo.flush();
 
 /* ---- 1: ripple delete by touch: clip 2 goes, everything after moves left, its own characters / voices go with it (🔗 on) ---- */
@@ -67,7 +69,7 @@ ok('trimSync', Math.abs(H.cdur(cl()[0])-(d0-2))<0.05 && Math.abs(st()[1]-(s1b-2)
 await sleep(400); await tap(tlBtn('tlundo')); await sleep(500); ok('undoTrim', sig()===afterDel && syncErr().e===0);
 
 /* ---- 2: 🔗 linked: dragging a character drags its whole scene (clip, voices, SFX); unlinked moves it alone ---- */
-const lastC=cl()[cl().length-1], lch=window.chars.find(c=>c.ssc===lastC.ssc), lln=(window.lines||[]).find(l=>l.cid===lch.uid);
+const lastC=cl()[cl().length-1], lch=window.chars.find(c=>c.ssc===lastC.ssc&&(window.lines||[]).some(l=>l.cid===c.uid&&l.text))||window.chars.find(c=>c.ssc===lastC.ssc), lln=(window.lines||[]).find(l=>l.cid===lch.uid);
 const a0=lch.a, l0=lln?lln.a:0, g0=+lastC.gap||0;
 let bar=[...document.querySelectorAll('#tllayers .x-lbar')].find(b=>b._it&&b._it.ref===lch);
 await tap(bar, 20); bar=[...document.querySelectorAll('#tllayers .x-lbar')].find(b=>b._it&&b._it.ref===lch); await drag(bar, 60);
@@ -76,7 +78,7 @@ ok('linkedDrag', dA>0.5 && Math.abs(((+lastC.gap||0)-g0)-dA)<0.03 && (!lln || Ma
 if(!tsh.hidden) document.getElementById('tlshclose').click();
 await tap(tlBtn('mmrlink')); ok('unlinkButton', MMR.link()===false && /Unlinked/.test(tlBtn('mmrlink').textContent));
 const ls=(window.lines||[]).filter(l=>l.cid===lch.uid); const vl=ls[ls.length-1]; const va=vl.a, ca=lch.a, cg=+lastC.gap||0;
-let vb=[...document.querySelectorAll('#tlaudio .x-lbar')].find(b=>b._it&&b._it.ref===vl); await tap(vb, 10); vb=[...document.querySelectorAll('#tlaudio .x-lbar')].find(b=>b._it&&b._it.ref===vl); await drag(vb, -30, 10);
+let vb=[...document.querySelectorAll('#tlaudio .x-lbar')].find(b=>b._it&&b._it.ref===vl); await tap(vb, 48); vb=[...document.querySelectorAll('#tlaudio .x-lbar')].find(b=>b._it&&b._it.ref===vl); await drag(vb, -30, 48);
 o.unlinked='voice '+(vl.a-va).toFixed(2)+' char '+(lch.a-ca).toFixed(2);
 ok('unlinkedDrag', Math.abs(vl.a-va)>0.2 && Math.abs(lch.a-ca)<0.001 && Math.abs((+lastC.gap||0)-cg)<0.001);
 await tap(tlBtn('tlundo')); await sleep(400);
@@ -95,9 +97,9 @@ ok('selectAllDrag', dmin>0.5 && dmax-dmin<0.01 && Math.abs((+(cl()[0].gap||0))-d
 // several by tap: a music bar and a voice bar only
 await tap(tlBtn('mmrclr'));
 const mb=[...document.querySelectorAll('#tlaudio .x-lbar')].find(b=>b._it&&b._it.kind==='mus'), vb2=[...document.querySelectorAll('#tlaudio .x-lbar')].find(b=>b._it&&b._it.kind==='voc');
-await tap(mb, 12); await tap(vb2, 8); ok('selectTwoByTap', MMR.select().length===2);
+await tap(mb, 60); await tap(vb2, 48); ok('selectTwoByTap', MMR.select().length===2);
 const mS=mb._it.ref.start, vA=vb2._it.ref.a, vch=window.chars.find(c=>c.uid===vb2._it.ref.cid), vcA=vch.a, others=window.chars.map(c=>c.a);
-await drag(mb, 50, 12);
+await drag(mb, 50, 60);
 const dm=mb._it.ref.start-mS, dv=vb2._it.ref.a-vA; o.twoDrag='mus +'+dm.toFixed(2)+' voice +'+dv.toFixed(2);
 // 🔗 on: the voice brings its scene; the music moves the same time
 ok('selectTapDrag', dm>0.3 && Math.abs(dm-dv)<0.02 && Math.abs((vch.a-vcA)-dv)<0.02);
