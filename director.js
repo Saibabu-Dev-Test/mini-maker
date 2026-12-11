@@ -235,7 +235,7 @@
     ["Hit", /\b(is|gets|got|was) (hit|punched|kicked|struck)\b/i],
     ["Kick", /\bkick(s|ed|ing)?\b|\bthann(adu|indi|utadu|utundi|u|i)\b|తన్న/i],
     ["Punch R", /\bblast(s|ed|ing)?\b(?! off)|\bshoot(s|ing)?\b|\bshot (at|a|an|the)\b|\bzap(s|ped)?\b|\bfires? (at|a|an)\b|\bthrows? (a |an |the )?(fire|energy|power|light)/i],
-    ["Punch", /\bpunch(es|ed|ing)?\b|\bhits?\b|\bstrikes?\b|\bsmash(es|ed)?\b|\bslaps?\b|\bgudd(u|adu|indi|utadu|utundi|esadu)\b|\bkott(u|adu|indi|utadu|utundi|esadu)\b|గుద్ద|కొట్ట/i],
+    ["Punch", /\bpunch(es|ed|ing)?\b|\bhits?\b|\bstrikes?\b|\bsmash(es|ed)?\b|\bslaps?\b|\bgudd(u|adu|indi|utadu|uthadu|utundi|uthundi|esadu|esindi|aadu|ataadu)\b|\bkott(u|adu|indi|utadu|uthadu|utundi|uthundi|esadu|esindi|aadu)\b|గుద్ద|కొట్ట/i],
     ["Fight", /\bfight(s|ing)?\b|\bfought\b|\battack(s|ed|ing)?\b|\bbattles?\b|\bpotla(du|ta|adu|duthunnaru)|\bkotlata|పోట్లా|యుద్ధ/i],
     ["Dodge", /\bdodg(e|es|ed|ing)\b|\bducks?\b/i], ["Block", /\bblocks? (the|his|her|a)\b/i],
     ["Fall down", /\bfalls? (down|over)\b|\bfell\b|\bcollaps|\bknocked (down|out)\b|\bpad(ipoyadu|ipoyindi|ipotadu)\b|పడిపో/i],
@@ -286,6 +286,7 @@
   function offlinePlan(story, cast) {
     story = String(story || "").replace(/\r\n?/g, "\n").trim();
     if (!story) throw new Error("Write a story first");
+    if (window.MMStory) story = window.MMStory.prep(story); // v82: Telugu-script / small-letter Tenglish names → Latin names the reader can follow
     cast = cast || [];
     // already a screenplay ("INT./EXT." headings or "Name: line") -> read it with the Script tab's own reader
     if (window.MMScript && (/^\s*(INT\.|EXT\.|INT |EXT |SCENE\b)/im.test(story) || (story.match(/^[^\n:：]{1,24}[:：]\s*\S/gm) || []).length >= 2)) {
@@ -594,9 +595,10 @@
     var h = '<p class="x-pill">🤖 Auto Director</p><p class="x-note">Write a story (any language). The Director plans scenes, shots, actions, expressions, camera moves, VFX and music, then builds the video. Everything stays editable.</p>' +
       '<label>Story<textarea id="dirstory" spellcheck="false" placeholder="Ravi is a shy office boy who secretly has powers. At night a robot attacks the city road. Sita shouts &quot;Help!&quot;. Ravi puts on his mask, flies up and blasts the robot. Boom! Everyone cheers.">' + esc(D.story) + "</textarea></label>" +
       '<div class="x-row" style="flex-wrap:wrap;gap:6px;margin-top:6px"><button class="x-btn x-btn--go" type="button" data-dk="auto">✨ Make plan</button><button class="x-btn x-btn--small" type="button" data-dk="offline">Offline plan</button>' +
+      '<button class="x-btn x-btn--small" type="button" data-dk="file">📄 Open story file</button><button class="x-btn x-btn--go" type="button" data-dk="filego">🎬 Story file → 3D video</button>' +
       '<button class="x-btn x-btn--small" type="button" data-dk="copy">📋 Copy prompt for a free chat AI</button><button class="x-btn x-btn--small" type="button" data-dk="paste">📥 Paste JSON</button>' +
       '<label style="flex-direction:row;align-items:center">Mode <select id="dirmode">' + opts(["3d", "2d"], D.mode, function (x) { return x.toUpperCase(); }) + "</select></label></div>" +
-      '<p class="x-note" id="dirai"></p><div class="mm-dmsg" id="dirmsg" role="status"></div>';
+      '<p class="x-note">Story files: .txt, .md, .docx or .pdf · English, Telugu or Tenglish. 🎬 reads the file, writes the script and builds the 3D video in one tap.</p><p class="x-note" id="dirai"></p><div class="mm-dmsg" id="dirmsg" role="status"></div>';
     if (p) {
       var cast = p.cast.map(function (c) { return c.name; });
       h += '<p class="x-pill">Plan · ' + esc(p.title) + " · " + p.scenes.length + " scene" + (p.scenes.length > 1 ? "s" : "") + "</p>";
@@ -655,6 +657,38 @@
   }
   function castForPlan() { var se = series(), st0 = D.story || ""; var L = (se ? se.cast : []).concat(D.cast).concat(TEAM.filter(function (c) { return new RegExp("\\b" + c.name + "\\b", "i").test(st0); })); var seen = {}; return L.filter(function (c) { var k = c.name.toLowerCase(); if (seen[k]) return false; seen[k] = 1; return true; }); }
   function story() { var t = $("dirstory"); if (t) D.story = t.value; save(); return D.story; }
+  // v82: story file → text → plan (→ script → 3D build in one tap)
+  function pickStory() { return new Promise(function (ok) { var i = document.createElement("input"); i.type = "file"; i.accept = ".txt,.md,.markdown,.text,.docx,.pdf,text/plain,text/markdown,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"; i.onchange = function () { ok(i.files && i.files[0] || null); }; i.click(); }); }
+  function storyFile(f, go) {
+    if (!window.MMStory) { toast("Story reader not loaded"); return Promise.resolve(false); }
+    msg("📄 Reading " + f.name + "…");
+    return window.MMStory.read(f).then(function (r) {
+      D.story = r.text; save(); view();
+      msg("📄 " + r.name + " · " + r.text.length + " characters read" + (go ? " · making the plan…" : " · tap ✨ Make plan or 🎬"));
+      if (!go) return true;
+      return storyGo(r.text);
+    }, function (e) { msg("Couldn't read the story: " + ((e && e.message) || e)); toast((e && e.message) || "Couldn't read that file"); return false; });
+  }
+  // one tap: plan from the text (on-device AI when it is ready, else the offline reader), 3D mode, replace the script, build
+  function storyGo(text) {
+    var tok = ++aiTok, pre = window.MMStory ? window.MMStory.prep(text) : text;
+    return aiStatus().then(function (a) {
+      if (a !== "available") return null;
+      return Promise.race([aiPlan(text, castForPlan(), function (t) { msg(t); }), sleep(90000).then(function () { return null; })]).catch(function () { return null; });
+    }).then(function (j) {
+      if (tok !== aiTok) return false;
+      var plan = null;
+      if (j) { try { plan = validate(j).plan; if (!plan.scenes.length) plan = null; } catch (e) { plan = null; } }
+      if (!plan) plan = offlinePlan(pre, castForPlan());
+      D.mode = "3d"; plan.mode = "3d";
+      setPlan(plan, j ? "✨ On-device AI plan ready" : "Offline plan ready");
+      if (!D.plan || !D.plan.scenes.length) { msg("No scenes found in that story"); return false; }
+      return buildVideo(D.plan, "replace").then(function (ok) {
+        if (ok) { msg("🎬 Built " + D.plan.scenes.length + " scene(s) in 3D from the story · edit anything on the timeline"); try { $("tab-edit").click(); } catch (e) {} }
+        return ok;
+      });
+    });
+  }
   function onClick(e) {
     var b = e.target.closest("[data-dk]"); if (!b) return;
     var k = b.dataset.dk, p = D.plan, i = b.dataset.i;
@@ -676,6 +710,7 @@
         return;
       }
       if (k === "paste") { pasteDlg(); return; }
+      if (k === "file" || k === "filego") { pickStory().then(function (f) { if (f) storyFile(f, k === "filego"); }); return; }
       if (k === "build" || k === "append") { if (!p) return; var mode = k === "build" ? "replace" : "append"; if (mode === "replace" && window.MMScript.state().scenes.some(function (s) { return (s.src || "").trim(); }) && !confirm("Replace the Script tab scenes with this plan and rebuild them in the video?")) return; buildVideo(p, mode); return; }
       if (k === "teamcast" || k === "teamstart") {
         TEAM.forEach(function (c) { D.cast = D.cast.filter(function (x) { return x.name.toLowerCase() !== c.name.toLowerCase(); }); D.cast.push(JSON.parse(JSON.stringify(c))); });
@@ -751,7 +786,7 @@
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount); else mount();
   setTimeout(mount, 1200);
-  window.MMDIR = { validate: validate, offline: offlinePlan, prompt: promptText, schema: jsonSchema, parseJSON: parseJSON, build: buildVideo, screenplay: screenplay, state: function () { return D; }, setPlan: setPlan, aiStatus: aiStatus, view: view,
+  window.MMDIR = { storyFile: storyFile, storyGo: storyGo, validate: validate, offline: offlinePlan, prompt: promptText, schema: jsonSchema, parseJSON: parseJSON, build: buildVideo, screenplay: screenplay, state: function () { return D; }, setPlan: setPlan, aiStatus: aiStatus, view: view,
     snap: function () { try { return JSON.parse(JSON.stringify({ story: D.story, title: D.title, mode: D.mode, plan: D.plan ? stripTmp(D.plan) : null })); } catch (e) { return null; } },
     load: function (d) { if (!d || typeof d !== "object") return; D.story = d.story || ""; D.title = d.title || ""; D.mode = d.mode || "3d"; try { D.plan = d.plan ? validate(d.plan).plan : null; } catch (e) { D.plan = null; } save(); view(); } };
 })();
