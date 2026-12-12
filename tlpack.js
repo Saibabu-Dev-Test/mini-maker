@@ -92,12 +92,12 @@
     // timeline is swiped. It used to be absolute + a translateX(scrollLeft) set from a scroll handler: the compositor scrolls first and
     // the JS caught up a frame later, so on a phone the names / 👁 / 🔒 jumped left and back on every swipe frame.
     "#tlicons{position:-webkit-sticky;position:sticky;left:0;top:auto;display:block;float:none;width:0;height:0;margin:0;padding:0;z-index:7;pointer-events:none;transform:none!important}",
-    "#tlicons .x-th{position:absolute;left:0;height:22px;display:flex;align-items:center;gap:2px;box-sizing:border-box;padding:0 2px 0 0;background:#1c1c1e;border-right:1px solid #48484a;border-radius:0 6px 6px 0;pointer-events:none;box-shadow:4px 0 6px rgba(0,0,0,0.35)}",
-    "#tlicons .x-th s{position:static;flex:none;width:18px;height:100%;display:flex;align-items:center;justify-content:center;text-decoration:none;font-size:11px;line-height:1;background:none;border-radius:0}",
-    "#tlicons .x-th.is-clip s{font-size:13px}",
-    "#tlicons .x-thn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 11px/1.2 system-ui,sans-serif;color:#e5e5ea}",
+    "#tlicons .x-th{position:absolute;left:0;height:22px;display:flex;align-items:center;gap:1px;box-sizing:border-box;padding:0 2px 0 0;background:#1c1c1e;border-right:1px solid #48484a;border-radius:0 6px 6px 0;pointer-events:none;box-shadow:4px 0 6px rgba(0,0,0,0.35)}",
+    "#tlicons .x-th s{position:static;flex:none;width:15px;height:100%;display:flex;align-items:center;justify-content:center;text-decoration:none;font-size:10px;line-height:1;background:none;border-radius:0}",
+    "#tlicons .x-th.is-clip s{font-size:11px}",
+    "#tlicons .x-thn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 10px/1.2 system-ui,sans-serif;color:#e5e5ea}",
     "#tlicons .x-th:not(.is-lay) .x-thn{color:#aeaeb2}",
-    "#tlicons .x-thb{pointer-events:auto;flex:none;width:23px;height:20px;padding:0;border:0;border-radius:5px;background:#2c2c2e;color:#fff;font-size:11px;line-height:20px;text-align:center;cursor:pointer}",
+    "#tlicons .x-thb{pointer-events:auto;flex:none;width:17px;height:18px;padding:0;border:0;border-radius:5px;background:#2c2c2e;color:#fff;font-size:9px;line-height:18px;text-align:center;cursor:pointer}",
     "#tlicons .x-thb[aria-pressed=true]{background:#ffd60a;color:#000}",
     "#tlicons .x-thv[aria-pressed=true]{background:#636366}",
     "#tlicons .x-th.is-off .x-thn{color:#8e8e93;text-decoration:line-through}",

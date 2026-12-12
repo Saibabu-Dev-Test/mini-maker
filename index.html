@@ -310,7 +310,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v89</p>
+        <p class="x-note" id="appver">Mini Maker v90</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -344,7 +344,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <button class="x-btn x-btn--small" id="v3reset" type="button">Reset camera</button>
         </span>
       </div>
-      <div class="x-row">
+      <div class="x-row x-addrow">
         <label class="x-btn x-file" for="file">+ Add Video<input id="file" type="file" accept="video/*,image/*" multiple aria-label="Add videos" /></label>
         <button class="x-btn" id="blank" type="button">+ Blank Scene</button>
         <button class="x-btn" id="addchar" type="button">+ Character</button>
@@ -1250,7 +1250,7 @@ fade out last 3 seconds
         /* every block sits at start × PPS and is exactly duration × PPS wide */
         var PPS = 40, LP = 12, rulerKey = ""; // px per second, left inset of time 0
         // v86: time 0 starts after the track header column (icon, name, show/hide, lock) at the left of the timeline
-        function headW() { var w = $("tl") ? $("tl").clientWidth : 400; return w < 600 ? 124 : 150; }
+        function headW() { var w = $("tl") ? $("tl").clientWidth : 400; return w < 600 ? 96 : 120; } // v90: narrower header column (was 124 / 150) so more timeline shows
         function setLP() { var n = headW() + 6; if (n !== LP) { LP = n; rulerKey = ""; } return LP; }
         function tx(t) { return LP + t * PPS; }
         function layerSel() { return window.HSlayers ? window.HSlayers.sel() : null; }
@@ -9680,6 +9680,7 @@ navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(function(
 <script src="tlrow.js"></script>
 <script src="tlsync.js"></script>
 <script src="tlpack.js"></script>
+<script src="tabrow.js"></script>
 <script src="storyfile.js"></script>
 <script src="director.js"></script>
 <script src="pose.js"></script>
