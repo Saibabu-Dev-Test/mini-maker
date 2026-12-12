@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
     <title>Mini Maker</title>
     <style>
       /* Self-contained: no external CSS, JS or fonts. */
@@ -236,7 +236,20 @@ body.mm-rdy-open { overflow: hidden; }
       .x-v3opts[hidden] { display: none; }
       .x-v3opts input[type=range] { width: 90px; }
     </style>
-  <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#111111"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>html,body{overscroll-behavior:none;overscroll-behavior-y:none}</style>
+  <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#111111"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>html,body{overscroll-behavior:none;overscroll-behavior-y:none}</style><style>
+/* v88: the page never moves sideways. Only the timeline scrolls left / right, the preview stays still.
+   html overflow-x:hidden goes to the viewport (body stays a normal box, so the sticky preview keeps working);
+   body overflow-x:clip cuts anything too wide without making body a scroller; no page pinch-zoom (the timeline and
+   the preview have their own pinch); the timeline keeps its sideways swipes to itself. */
+html{overflow-x:hidden;touch-action:pan-x pan-y;overscroll-behavior-x:none}
+body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
+.x-tl{overscroll-behavior-x:contain}
+#draftnote{white-space:normal}
+.x-stage canvas{max-height:calc(45vh - 66px);max-height:calc(45svh - 66px)}
+.x-sticky{max-height:45vh;max-height:45svh}
+.x-land .x-sticky{max-height:none}
+.x-land .x-stage canvas{max-height:100%}
+</style>
   <style>
     /* v87: New project dialog (name; Save to Drafts / Delete / Cancel), project name chip, and a blank project shows only
        what is needed to start (add a video, blank scene, character or object · Script · Director · People · Objects ·
@@ -297,7 +310,7 @@ body.mm-rdy-open { overflow: hidden; }
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v87</p>
+        <p class="x-note" id="appver">Mini Maker v88</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -2330,9 +2343,14 @@ fade out last 3 seconds
         }
         function showExportSize() { var z = exportSize(+$("res").value); $("exsize").textContent = z[0] + "×" + z[1]; }
         // the preview always shows the whole frame: full width of its area, height by ratio, centred
+        // v88: the portrait preview size follows the screen, not the moving address bar / keyboard: the height only
+        // changes when the width changes (rotation, split screen); a shorter window with the same width keeps the old size.
+        var stW = 0, stH = 0;
+        function steadyH() { var w = window.innerWidth, h = window.innerHeight; if (w !== stW || !stH) { stW = w; stH = h; } else if (h > stH) stH = h; return stH; }
+        window.HSsteadyH = steadyH;
         function fitPreview() {
           var st = $("stage"), r = FR(), aw = st.clientWidth;
-          var ah = landOn || autoOn ? st.clientHeight : window.innerHeight * 0.45 - 66;
+          var ah = landOn || autoOn ? st.clientHeight : steadyH() * 0.45 - 66;
           if (!aw || !ah) return;
           var w = Math.max(1, Math.floor(Math.min(aw, ah * r)));
           preview.style.width = w + "px"; preview.style.height = Math.round(w / r) + "px";
@@ -9501,7 +9519,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
           } else if (hold.getBoundingClientRect().top >= 0) unpin();
         }
         window.addEventListener("scroll", pinCheck, { passive: true });
-        window.addEventListener("resize", function () { unpin(); pinCheck(); });
+        var pinW = window.innerWidth; window.addEventListener("resize", function () { if (window.innerWidth === pinW && pinned) { pinCheck(); return; } pinW = window.innerWidth; unpin(); pinCheck(); }); // v88: an address bar showing / hiding (same width) does not unpin + re-pin the preview (that made it jump)
       })();
     </script>
 <script>
@@ -9555,7 +9573,17 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
     (function wait() { if (!window.HS) { setTimeout(wait, 100); return; } ui(); if (on()) load().catch(function () {}); })();
   })();
   </script>
-<script>if("serviceWorker" in navigator&&location.protocol==="https:"){navigator.serviceWorker.register("sw.js").catch(function(){});}var mmDP;window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();mmDP=e;var b=document.createElement("button");b.textContent="Install app";b.style.cssText="position:fixed;right:12px;bottom:12px;z-index:99999;background:#fff;color:#000;border:0;border-radius:12px;padding:10px 16px;font:600 15px system-ui";b.onclick=function(){mmDP.prompt();mmDP.userChoice.finally(function(){b.remove();});};document.body.appendChild(b);});</script><script>(function(){var b=document.getElementById("appshare");if(!b)return;var u="https://saibabu-dev-test.github.io/mini-maker/";b.addEventListener("click",function(){if(navigator.share){navigator.share({title:"Mini Maker",text:"Mini Maker animation app",url:u}).catch(function(){});}else if(navigator.clipboard){navigator.clipboard.writeText(u).then(function(){alert("Link copied");});}else{prompt("Copy link",u);}});})();</script><script>
+<script>/* v88: a new version reaches the phone quickly: check for a new sw.js at start and each time the app comes back;
+   the new worker takes over at once (skipWaiting + clients.claim in sw.js) and the page reloads into it: right away when
+   the project is empty, else a "New version ready · Reload" button (an open project is never reloaded away by itself). */
+if("serviceWorker" in navigator&&location.protocol==="https:"){(function(){var had=!!navigator.serviceWorker.controller,done=false,reg=null;
+function empty(){try{var h=window.HS;return !h||(!h.clips().length&&!(window.chars||[]).length&&!(window.objs||[]).length);}catch(e){return false;}}
+function busy(){try{var S=window.HS&&window.HS.S;return !!(S&&(S.recording||S.playing));}catch(e){return false;}}
+function reload(){if(done)return;done=true;location.reload();}
+function offer(){if(document.getElementById("mmupd"))return;var b=document.createElement("button");b.id="mmupd";b.type="button";b.textContent="New version ready · Reload";b.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:99999;background:#ffd60a;color:#000;border:0;border-radius:14px;padding:10px 16px;min-height:44px;font:700 14px system-ui";b.onclick=reload;document.body.appendChild(b);}
+navigator.serviceWorker.addEventListener("controllerchange",function(){if(!had){had=true;return;}if(empty()&&!busy())reload();else offer();});
+document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"&&reg){try{reg.update();}catch(e){}}});
+navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(function(r){reg=r;try{r.update();}catch(e){}}).catch(function(){});})();}var mmDP;window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();mmDP=e;var b=document.createElement("button");b.textContent="Install app";b.style.cssText="position:fixed;right:12px;bottom:12px;z-index:99999;background:#fff;color:#000;border:0;border-radius:12px;padding:10px 16px;font:600 15px system-ui";b.onclick=function(){mmDP.prompt();mmDP.userChoice.finally(function(){b.remove();});};document.body.appendChild(b);});</script><script>(function(){var b=document.getElementById("appshare");if(!b)return;var u="https://saibabu-dev-test.github.io/mini-maker/";b.addEventListener("click",function(){if(navigator.share){navigator.share({title:"Mini Maker",text:"Mini Maker animation app",url:u}).catch(function(){});}else if(navigator.clipboard){navigator.clipboard.writeText(u).then(function(){alert("Link copied");});}else{prompt("Copy link",u);}});})();</script><script>
 /* v49 paid export + advanced-model check (pay.js). Runs before the Render button's own handler. */
 (function () {
   var P = window.MMPay; if (!P) return;

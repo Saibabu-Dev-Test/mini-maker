@@ -10,7 +10,8 @@ to=int(sys.argv[6]) if len(sys.argv)>6 else 600000
 try:
   with sync_playwright() as p:
     b = p.chromium.launch(args=["--use-gl=angle","--use-angle=swiftshader","--enable-webgl","--ignore-gpu-blocklist","--enable-unsafe-swiftshader","--autoplay-policy=no-user-gesture-required"])
-    ctx = b.new_context(viewport={"width":w,"height":h}, has_touch=True, accept_downloads=True)
+    mob = __import__("os").environ.get("MM_MOBILE")=="1"  # v88: MM_MOBILE=1 = phone emulation (isMobile, DPR 2.625, meta viewport, overlay scrollbars)
+    ctx = b.new_context(viewport={"width":w,"height":h}, has_touch=True, accept_downloads=True, **({"is_mobile":True,"device_scale_factor":2.625} if mob else {}))
     pg = ctx.new_page(); pg.set_default_timeout(to)
     pg.on("console", lambda m: (errs.append("console."+m.type+": "+m.text) if m.type in ("error","warning") else logs.append(m.text)))
     pg.on("pageerror", lambda e: errs.append("pageerror: "+str(e)))
@@ -18,6 +19,8 @@ try:
     # v80: real (trusted) touch input for tests: await window.__touch(type, [{x,y}]) with type touchStart / touchMove / touchEnd
     cdp = ctx.new_cdp_session(pg)
     pg.expose_function("__touch", lambda typ, pts: (cdp.send("Input.dispatchTouchEvent", {"type": typ, "touchPoints": pts}), True)[1])
+    # v88: await window.__vh(h) changes the viewport height the way a phone's address bar showing / hiding does (resize event, same width)
+    pg.expose_function("__vh", lambda hh: (cdp.send("Emulation.setDeviceMetricsOverride", {"width": w, "height": int(hh), "deviceScaleFactor": 2.625 if mob else 1, "mobile": bool(mob)}), True)[1])
     pg.goto("http://localhost:8766/"+path); pg.wait_for_timeout(1500)
     if "studio" in path: pg.wait_for_function("window.ST && ST.ready", timeout=60000)
     if js!='-':

@@ -457,14 +457,50 @@
     if ((selOn && itemAt(e.target)) || Date.now() - noClick < 400) { e.stopPropagation(); e.preventDefault(); }
   }, true);
 
+  /* v88: a real finger is never still. On a phone a tap that moves a few pixels makes the browser start a sideways
+     scroll of the timeline (pointercancel) and then it sends no click, so a tap on a gap, an empty row or a bar did
+     nothing. Watch the touch ourselves: one finger, under 1 s, moved no more than TAPMOVE px (and the strip scrolled no
+     more than that) = a tap; when the browser cancelled it, send the click it would have sent, at the first touch point. */
+  var TAPMOVE = 20, tt = null;
+  function tpt(e) { var t = (e.changedTouches && e.changedTouches[0]) || (e.touches && e.touches[0]); return t ? { x: t.clientX, y: t.clientY } : null; }
+  win.addEventListener("touchstart", function (e) {
+    if (e.touches.length !== 1) { tt = null; return; }
+    var p = tpt(e); if (!p) return;
+    tt = { x: p.x, y: p.y, t: Date.now(), m: 0, sl: $("tl").scrollLeft, el: e.target, cancel: false, clicked: false };
+  }, { capture: true, passive: true });
+  win.addEventListener("touchmove", function (e) {
+    if (!tt) return; if (e.touches.length !== 1) { tt = null; return; }
+    var p = tpt(e); if (p) tt.m = Math.max(tt.m, Math.abs(p.x - tt.x), Math.abs(p.y - tt.y));
+  }, { capture: true, passive: true });
+  win.addEventListener("pointercancel", function (e) { if (tt && e.pointerType === "touch") tt.cancel = true; }, true);
+  win.addEventListener("click", function () { if (tt) tt.clicked = true; }, true);
+  win.addEventListener("touchcancel", function () { tt = null; }, { capture: true, passive: true });
+  win.addEventListener("touchend", function (e) {
+    var g = tt; tt = null;
+    if (!g || e.touches.length) return;
+    var p = tpt(e); if (p) g.m = Math.max(g.m, Math.abs(p.x - g.x), Math.abs(p.y - g.y));
+    if (g.m > TAPMOVE || Date.now() - g.t > 1000 || Math.abs($("tl").scrollLeft - g.sl) > TAPMOVE) return;
+    if (!g.cancel || pd || (Date.now() - noClick < 400)) return; // the browser's own click comes (or a drag ran): nothing to do
+    var el = g.el; if (!el || !el.isConnected || !$("tltrack").contains(el) && el !== $("tltrack")) return;
+    if (el.closest && el.closest("input,select,textarea")) return;
+    tt = g; // so a late real click is seen
+    setTimeout(function () {
+      if (g.clicked) { tt = null; return; }
+      tt = null; lastTap = { x: g.x, y: g.y, at: Date.now() };
+      if (!el.isConnected) { el = document.elementFromPoint(g.x, g.y); if (!el || !$("tltrack").contains(el)) return; } // redrawn meanwhile: what is under the finger now
+      try { el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window, clientX: g.x, clientY: g.y, screenX: g.x, screenY: g.y })); } catch (er) {}
+    }, 30);
+  }, { capture: true, passive: true });
+  var lastTap = null;
   setInterval(function () { if (!H()) return; if (selOn) { prune(); ui(); } mark(); drawGaps(); rowWatch(); }, 400);
   ui();
   window.MMR = {
     begin: begin, move: move, end: end, gaps: gaps, removeAll: removeAll, deleteGap: deleteGap, group: group, items: all, sceneClip: sceneClip,
-    rowSel: function () { if (rsel && !rowEl()) { rsel = null; markRow(); } return rsel; }, deleteRow: deleteRow, emptyRows: emptyRows,
+    tapFix: function () { return lastTap; }, rowSel: function () { if (rsel && !rowEl()) { rsel = null; markRow(); } return rsel; }, deleteRow: deleteRow, emptyRows: emptyRows,
     link: function (v) { if (v != null) { link = !!v; ui(); } return link; },
     select: function (list) { if (list) { selOn = true; sel = list.map(norm); ui(); mark(); } return sel; },
     selOn: function () { return selOn; },
+    gapSel: function () { return gsel; },
     pickGap: function (t) { var g = gaps().filter(function (x) { return t >= x[0] && t <= x[1]; })[0]; gsel = g || null; gsig = ""; drawGaps(); ui(); return g || null; },
     prep: prep, t0: t0, t1: t1,
     // v85: trim handles on the clip track (tlpack.js) keep everything after the clip in step, like the clip box does
