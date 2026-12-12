@@ -26,7 +26,8 @@ document.head.append(el('style', { text: `
   #mdrop .mh { color: var(--mu); font-size: 11px; padding: 8px 10px 2px; text-transform: uppercase; letter-spacing: .05em; }
   #mdrop hr { border: 0; border-top: 1px solid var(--ln); margin: 4px 2px; }
   #shelf { flex: none; display: flex; flex-direction: column; background: #24272d; border-bottom: 1px solid var(--ln); }
-  #shelfTabs { display: flex; gap: 2px; padding: 2px 4px 0; overflow-x: auto; scrollbar-width: none; flex: none; }
+  #shelfTabs { display: flex; flex-wrap: nowrap; gap: 2px; padding: 2px 4px 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; flex: none; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; overscroll-behavior-x: contain; touch-action: pan-x; }
+  #shelfTabs .st { white-space: nowrap; scroll-snap-align: start; }
   #shelfTabs::-webkit-scrollbar, #shelfTools::-webkit-scrollbar { display: none; }
   #shelfTabs .st { flex: none; border: 0; background: transparent; color: var(--mu); font-size: 12px; padding: 0 10px; min-height: 24px; border-radius: 6px 6px 0 0; cursor: pointer; }
   #shelfTabs .st.on { background: var(--pn2); color: var(--tx); box-shadow: inset 0 -2px 0 var(--ac); }

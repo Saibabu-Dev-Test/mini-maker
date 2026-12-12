@@ -99,7 +99,7 @@ HSlayers.select('char',chars[2]); await sleep(500); await still('picked');
 ok('headsInStep', [...document.querySelectorAll('#tllayers .x-lrow[data-k]')].every(rw=>[...document.querySelectorAll('#tlicons .x-th')].some(d=>Math.abs(d.getBoundingClientRect().top-rw.getBoundingClientRect().top)<3 && Math.abs(d.getBoundingClientRect().left-tlR().left)<2)));
 // ---- 3 · version
 const swt=await (await fetch('sw.js',{cache:'no-store'})).text();
-ok('swV89', /const C='mm-v89'/.test(swt) && /v89/.test($('appver').textContent));
+ok('swV89', (+(swt.match(/const C='mm-v(\d+)'/)||[0,0])[1])>=89 && (+(($('appver').textContent.match(/v(\d+)/)||[0,0])[1]))>=89); // v90: accepts ≥ v89
 window.scrollTo(0,0);
 }catch(e){ o.exception=String(e)+' '+(e.stack||'').split('\n').slice(0,3).join(' / '); fails.push('exception'); }
 o.fails=fails; o.pass=fails.length===0; return o;})()
