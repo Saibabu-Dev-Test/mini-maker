@@ -337,7 +337,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v92</p>
+        <p class="x-note" id="appver">Mini Maker v93</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -348,6 +348,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
         <div class="x-stage" id="stage">
           <canvas id="preview" width="720" height="405" aria-label="Video preview"></canvas>
           <div class="x-empty" id="empty"><p class="x-pill">Empty stage · add a character, object or video</p></div>
+          <button class="x-btn x-btn--small" id="landx" type="button" hidden aria-label="Exit landscape">✕ Exit</button>
         </div>
         <div class="x-row">
           <button class="x-btn x-btn--icon" id="play" type="button" aria-label="Play or pause">▶</button>
@@ -1844,13 +1845,15 @@ fade out last 3 seconds
           document.body.classList.toggle("x-auto", autoOn);
           document.body.classList.toggle("x-rot", landOn && rotOn);
           var b = $("rotate");
-          b.textContent = landOn ? "Normal" : "Landscape";
+          b.textContent = landOn ? "✕ Exit landscape" : "Landscape";
+          var lx = $("landx"); if (lx) lx.hidden = !landOn;
           b.setAttribute("aria-pressed", landOn ? "true" : "false");
           fitPreview(); layoutTL();
         }
         function fsEl() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
         function enterFs() {
           var d = document.documentElement;
+          if (navigator.userActivation && !navigator.userActivation.isActive) return Promise.reject(new Error("no gesture")); // v93: full screen only from a real tap
           try {
             if (d.requestFullscreen) return Promise.resolve(d.requestFullscreen({ navigationUI: "hide" }));
             if (d.webkitRequestFullscreen) { d.webkitRequestFullscreen(); return Promise.resolve(); }
@@ -1865,16 +1868,26 @@ fade out last 3 seconds
           } catch (er) {}
           return Promise.resolve();
         }
+        /* v93: the side-by-side landscape editor is shown AT ONCE (it used to wait for fullscreen + the orientation lock, and on
+           phones / WebViews where lock() never answers the app just sat in full screen, upright, "in a rectangle").
+           While the screen is still upright the app is drawn turned 90° (CSS); as soon as the screen really is landscape
+           (lock worked, or the phone was turned) it is drawn straight. Every resize / turn checks again. */
+        function soon(p, ms) { return new Promise(function (ok, no) { var t = setTimeout(function () { no(new Error("timeout")); }, ms); Promise.resolve(p).then(function (v) { clearTimeout(t); ok(v); }, function (e) { clearTimeout(t); no(e); }); }); }
+        function recheck() { if (!landOn) return; var r = window.innerHeight > window.innerWidth; if (r !== rotOn) { rotOn = r; layout(); } else { fitPreview(); layoutTL(); } }
         function goLandscape() {
-          landOn = true; rotOn = false;
-          return enterFs().then(function () {
+          landOn = true; rotOn = window.innerHeight > window.innerWidth;
+          layout();
+          return soon(enterFs(), 1500).then(function () {
             fsOn = true;
             if (!screen.orientation || !screen.orientation.lock) throw new Error("no lock");
-            return screen.orientation.lock("landscape");
-          }).catch(function () {
-            rotOn = true; // fullscreen or lock failed: rotate the app with CSS instead
-          }).then(layout);
+            var lp = screen.orientation.lock("landscape");
+            Promise.resolve(lp).then(function () { if (!landOn) { try { screen.orientation.unlock(); } catch (er) {} exitFs(); } }, function () {}); // a late lock after Exit is undone
+            return soon(lp, 1500);
+          }).catch(function () { /* no fullscreen or no lock: stays CSS-turned while the screen is upright */ }).then(function () { if (!landOn) return; setTimeout(recheck, 120); setTimeout(recheck, 600); });
         }
+        window.addEventListener("resize", function () { if (landOn) setTimeout(recheck, 30); });
+        window.addEventListener("orientationchange", function () { if (landOn) setTimeout(recheck, 250); });
+        window.HSland = { on: function () { return landOn; }, rot: function () { return landOn && rotOn; }, enter: function () { return landOn ? Promise.resolve() : goLandscape(); }, exit: function () { return landOn ? goNormal() : Promise.resolve(); } };
         function goNormal() {
           try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (er) {}
           landOn = false; rotOn = false; fsOn = false;
@@ -1882,10 +1895,12 @@ fade out last 3 seconds
           return exitFs();
         }
         $("rotate").addEventListener("click", function () {
+          if (landOn) { busy = false; goNormal(); return; } // v93: Exit always works at once (even while full screen / the lock is still being asked for)
           if (busy) return;
           busy = true;
           (landOn ? goNormal() : goLandscape()).then(function () { busy = false; }, function () { busy = false; });
         });
+        $("landx").addEventListener("click", function (e) { e.stopPropagation(); if (!landOn) return; busy = false; goNormal(); });
         /* leaving fullscreen with the system back gesture returns to Normal */
         function onFsChange() { if (!fsEl() && fsOn && landOn) goNormal(); }
         document.addEventListener("fullscreenchange", onFsChange);
@@ -9887,5 +9902,21 @@ navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(function(
     html body .x-btn:not(.x-tl .x-btn), html body .x-tab, html body select { min-height: 28px !important; }
   }
 </style>
+
+  <style id="mm-v93">
+  /* v93: landscape editor = preview + play controls on the left (full height), on the right the top bar, project bar and
+     everything else exactly as in portrait (View, add buttons, timeline + toolbars, tabs, panels) in one scrolling column */
+  body.x-land:not(.mm-pro) .x-app { grid-template-columns: minmax(0, 46fr) minmax(0, 54fr); grid-template-rows: auto auto auto minmax(0, 1fr); column-gap: 10px; row-gap: 4px; }
+  body.x-land:not(.mm-pro) .x-left { display: contents; }
+  body.x-land:not(.mm-pro) .x-left > .x-sticky { grid-column: 1; grid-row: 1 / -1; display: flex; flex-direction: column; gap: 6px; min-height: 0; height: 100%; }
+  body.x-land:not(.mm-pro) .x-left > .x-bar { grid-column: 2; grid-row: 1; min-width: 0; }
+  body.x-land:not(.mm-pro) .x-left > .x-home { grid-column: 2; grid-row: 2; min-width: 0; }
+  body.x-land:not(.mm-pro) .x-left > .x-proj { grid-column: 2; grid-row: 3; min-width: 0; max-height: 45vh; overflow-y: auto; overscroll-behavior: contain; }
+  body.x-rot:not(.mm-pro) .x-left > .x-proj { max-height: 45vw; }
+  body.x-land:not(.mm-pro) .x-right { grid-column: 2; grid-row: 4; min-height: 0; }
+  body.x-land:not(.mm-pro) .x-sticky > .x-row { flex: none; }
+  body.x-land #landx { position: absolute; top: 6px; left: 6px; z-index: 5; opacity: .92; }
+  body.x-land #rotate[aria-pressed="true"] { background: #ffd60a; color: #000; }
+  </style>
 </body>
 </html>

@@ -21,6 +21,8 @@ try:
     pg.expose_function("__touch", lambda typ, pts: (cdp.send("Input.dispatchTouchEvent", {"type": typ, "touchPoints": pts}), True)[1])
     # v88: await window.__vh(h) changes the viewport height the way a phone's address bar showing / hiding does (resize event, same width)
     pg.expose_function("__vh", lambda hh: (cdp.send("Emulation.setDeviceMetricsOverride", {"width": w, "height": int(hh), "deviceScaleFactor": 2.625 if mob else 1, "mobile": bool(mob)}), True)[1])
+    # v93: await window.__vp(w, h) turns the phone (new width AND height, like a real rotation)
+    pg.expose_function("__vp", lambda ww, hh: (cdp.send("Emulation.setDeviceMetricsOverride", {"width": int(ww), "height": int(hh), "deviceScaleFactor": 2.625 if mob else 1, "mobile": bool(mob), "screenOrientation": {"type": "landscapePrimary" if int(ww) > int(hh) else "portraitPrimary", "angle": 90 if int(ww) > int(hh) else 0}}), True)[1])
     pg.goto("http://localhost:8766/"+path); pg.wait_for_timeout(1500)
     if "studio" in path: pg.wait_for_function("window.ST && ST.ready", timeout=60000)
     if js!='-':

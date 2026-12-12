@@ -415,7 +415,7 @@
     var sb = tr.querySelector("#tllayers .x-lbar.is-sel, #tlaudio .x-lbar.is-sel"), row = sb && sb.closest(".x-lrow");
     Array.prototype.forEach.call(tr.querySelectorAll(".x-lrow.mmr-lsel"), function (x) { if (x !== row) x.classList.remove("mmr-lsel"); });
     if (row && !row.classList.contains("mmr-lsel")) row.classList.add("mmr-lsel");
-    var top = row ? Math.round(row.getBoundingClientRect().top - tr.getBoundingClientRect().top) : null, rs = window.MMHeads ? window.MMHeads.rows() : [];
+    var top = row ? Math.round(H().lrect(row).top - H().lrect(tr).top) : null, rs = window.MMHeads ? window.MMHeads.rows() : [];
     Array.prototype.forEach.call(document.querySelectorAll("#tlicons .x-th[data-row]"), function (d) {
       var x = rs[+d.getAttribute("data-row")], on = !!(x && top != null && Math.abs(x.top - top) < 2 && x.k === row.getAttribute("data-k"));
       if (d.classList.contains("is-pick") !== on) d.classList.toggle("is-pick", on);

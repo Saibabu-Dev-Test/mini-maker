@@ -121,10 +121,11 @@
   function heads() {
     var tr = $("tltrack"), tl = $("tl"); if (!tr) return;
     if (box.parentNode !== tr) tr.insertBefore(box, tr.firstChild);
-    var R = tr.getBoundingClientRect(), list = [], cl = $("tlclips"), W = headW();
-    if (cl && cl.children.length) { var c0 = cl.children[0].getBoundingClientRect(); list.push({ k: "clip", top: Math.round(c0.top - R.top), h: Math.round(c0.height) || 26, its: [] }); }
+    var LR = function (el) { try { return H().lrect(el); } catch (e) { return el.getBoundingClientRect(); } }; // v93: app space (CSS-turned landscape too)
+    var R = LR(tr), list = [], cl = $("tlclips"), W = headW();
+    if (cl && cl.children.length) { var c0 = LR(cl.children[0]); list.push({ k: "clip", top: Math.round(c0.top - R.top), h: Math.round(c0.height) || 26, its: [] }); }
     Array.prototype.forEach.call(tr.querySelectorAll(".x-lrow[data-k]"), function (rw) {
-      var r = rw.getBoundingClientRect(); if (!r.height) return;
+      var r = LR(rw); if (!r.height) return;
       list.push({ k: rw.getAttribute("data-k"), top: Math.round(r.top - R.top), h: Math.round(r.height), its: rowItems(rw) });
     });
     var sig = W + "|" + list.map(function (x) { return x.k + x.top + "/" + x.h + ":" + x.its.map(function (i) { return i.name + (i.ref.hid ? "h" : "") + (i.ref.lk ? "l" : ""); }).join(","); }).join(";");
