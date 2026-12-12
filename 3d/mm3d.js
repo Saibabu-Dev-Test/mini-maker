@@ -843,10 +843,13 @@ function pose(it, c, t, W, H) {
   if (o.type === "oldman" || o.type === "oldwoman") turn(it, "spine_03", X, 0.16);
   if (cur.proc) proc(it, cur.proc, u, w, ex);
   if (prev && prev.proc) proc(it, prev.proc, sp.p.to - sp.p.from + u, 1 - w, ex);
-  var e = EMO[pp.emo]; var em = it.mats.body[0] && it.mats.body[0].userData.U.uEmo.value;
-  if (e) { turn(it, "Head", X, e[4]); if (em) em.set(e[0], e[1], e[2], e[3]); } else if (em) em.set(1, 1, 1, 0);
-  if (pp.emo === "Laughing") turn(it, "Head", X, -0.06 * Math.abs(Math.sin(t * 18)));
-  if (pp.emo === "Scared") turn(it, "Head", Y, 0.04 * Math.sin(t * 60));
+  // v100: expressions mix over a moment (pp.emoMix from the editor: the last 0.36 s), so faces and bodies change smoothly
+  var MX = emoMix(pp), e = [0, 0, 0, 0, 0], em = it.mats.body[0] && it.mats.body[0].userData.U.uEmo.value;
+  for (var ek in MX) { var ev = EMO[ek] || [1, 1, 1, 0, 0]; for (var ei = 0; ei < 5; ei++) e[ei] += ev[ei] * MX[ek]; }
+  turn(it, "Head", X, e[4]); if (em) em.set(e[0], e[1], e[2], e[3]);
+  if (MX.Laughing) turn(it, "Head", X, -0.06 * MX.Laughing * Math.abs(Math.sin(t * 18)));
+  if (MX.Scared) turn(it, "Head", Y, 0.04 * MX.Scared * Math.sin(t * 60));
+  emoBody(it, c, pp, MX, t, !!(cur.proc || (prev && prev.proc)) || !!(ex.jp || ex.fp));
   if (!ex.jp && !ex.fp && !(ex.pw && ex.pw.lift)) it.holder.position.y = (ex.lift || 0) * sc;
   bonePowers(it, c, ex, sc, size, u);
   bodyLayer(it, c, lt);
@@ -1045,6 +1048,31 @@ function drawFx(ctx, W, H, t) {
   });
   ctx.restore();
 }
+/* ---------- v100 body language + breathing + talking ----------
+   Owner (2026-12-12): faces and actions "not good, even for normal characters". The face alone is small on screen, so the
+   whole body now shows the feeling (weighted by the expression mix, so it blends in and out): Happy = chest up, Sad = slumped
+   + head down, Angry = leaning in, Surprised = leaning back, Scared = cowering + trembling, Crying = slumped + sobbing
+   shoulders, Laughing = bouncing chest, Shy = head down and to the side. Everyone breathes (slow chest rise) and a speaking
+   person moves the head a little with the words. Small values on top of the clip; while a gesture / jump / flight runs only
+   half of it (the gesture already poses the body). Pure functions of time t (preview = export). */
+var EBODY = { // spine_03 forward (+) / back (-), spine_01 forward, head down (+), head tilt (z), head turn (y)
+  Happy: [-0.07, 0, 0, 0, 0], Sad: [0.2, 0.06, 0.12, 0, 0], Angry: [0.06, 0.1, 0.05, 0, 0], Surprised: [-0.14, -0.04, -0.06, 0, 0],
+  Scared: [0.16, 0.08, 0.1, 0, 0.1], Crying: [0.22, 0.06, 0.15, 0, 0], Laughing: [-0.1, 0, -0.05, 0, 0], Shy: [0.05, 0, 0.12, 0.16, 0.12]
+};
+function emoMix(pp) { var m = pp.emoMix, o = {}, n = 0, k; if (m) for (k in m) if (m[k] > 0) { o[k] = m[k]; n += m[k]; } if (!n) { o[pp.emo || "Normal"] = 1; return o; } for (k in o) o[k] /= n; return o; }
+function emoBody(it, c, pp, MX, t, busy) {
+  var k = busy ? 0.5 : 1, b = [0, 0, 0, 0, 0], sn = Math.sin, seed = hsh(c.uid || c.name) * 7;
+  for (var e in MX) { var v = EBODY[e]; if (!v) continue; for (var i = 0; i < 5; i++) b[i] += v[i] * MX[e]; }
+  var sob = (MX.Crying || 0) * 0.05 * sn(t * 7.5), tremble = (MX.Scared || 0) * 0.035 * sn(t * 41), bounce = (MX.Laughing || 0) * 0.06 * Math.abs(sn(t * 9)), hop = (MX.Happy || 0) * 0.015 * sn(t * 4.2);
+  var breath = 0.018 * sn(t * Math.PI * 2 / 3.6 + seed); // one breath every 3.6 s
+  turn(it, "spine_01", X, k * b[1]);
+  turn(it, "spine_03", X, k * (b[0] + sob + hop - bounce) + breath);
+  turn(it, "spine_03", Y, k * tremble);
+  var lip = pp.lip && pp.lip.o != null ? Math.max(0, Math.min(1, pp.lip.o)) : -1, talk = lip >= 0 ? 0.045 * sn(t * 6.3 + seed) + 0.03 * lip : 0;
+  turn(it, "Head", X, k * b[2] + talk);
+  if (b[3]) turn(it, "Head", Z, k * b[3]);
+  if (b[4] || lip >= 0) turn(it, "Head", Y, k * b[4] + (lip >= 0 ? 0.05 * sn(t * 1.7 + seed) : 0));
+}
 /* ---------- v56 facial expressions ---------- */
 function hsh(s) { var h = 2166136261; s = String(s || ""); for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 1000) / 1000; }
 function nz(x) { var i = Math.floor(x), f = x - i, a = Math.sin(i * 12.9898) * 43758.5453, b = Math.sin((i + 1) * 12.9898) * 43758.5453; a -= Math.floor(a); b -= Math.floor(b); f = f * f * (3 - 2 * f); return (a + (b - a) * f) * 2 - 1; }
@@ -1056,16 +1084,19 @@ var FX = {
 };
 function faceAnim(it, c, pp, t) {
   var P = it.acc && it.acc.parts.face; if (!P || !P.visible) return;
-  var F = P.userData, E = FX[pp.emo] || FX.Normal, er = F.er, seed = hsh(c.uid || c.name) * 100, lip = pp.lip && pp.lip.o != null ? Math.max(0, Math.min(1, pp.lip.o)) : 0;
+  // v100: the face is the mix of the last moment's expressions (smooth change); every value is weighted by it
+  var MX = emoMix(pp), w = function (k) { return MX[k] || 0; }, E = [0, 0, 0, 0, 0, 0, 0, 0];
+  for (var mk in MX) { var fv = FX[mk] || FX.Normal; for (var mi = 0; mi < 8; mi++) E[mi] += fv[mi] * MX[mk]; }
+  var F = P.userData, er = F.er, seed = hsh(c.uid || c.name) * 100, lip = pp.lip && pp.lip.o != null ? Math.max(0, Math.min(1, pp.lip.o)) : 0;
   // blink: a short close every 2.6–4.6 s (per character), never while surprised/scared
   var per = 2.6 + (seed % 2), ph = ((t + seed) % per) / per, bl = ph > 0.955 ? Math.sin((ph - 0.955) / 0.045 * Math.PI) : 0;
-  if (pp.emo === "Surprised" || pp.emo === "Scared") bl *= 0.2;
+  bl *= 1 - 0.8 * (w("Surprised") + w("Scared"));
   // where the eyes look: slow wander + quick saccades; scared darts, shy and sad look down
-  var sp = pp.emo === "Scared" ? 3.2 : 0.7, lx = nz(t * sp + seed) * 0.5 + 0.35 * Math.sign(nz(Math.floor(t * 0.8 + seed) + 0.5)) * (pp.emo === "Shy" ? 1 : 0.4), ly = E[7] + nz(t * sp * 0.8 + seed + 9) * 0.18;
-  if (pp.emo === "Shy") lx = 0.55;
+  var sp = 0.7 + 2.5 * w("Scared"), lx = nz(t * sp + seed) * 0.5 + 0.35 * Math.sign(nz(Math.floor(t * 0.8 + seed) + 0.5)) * (0.4 + 0.6 * w("Shy")), ly = E[7] + nz(t * sp * 0.8 + seed + 9) * 0.18;
+  lx = lx + (0.55 - lx) * w("Shy");
   lx = Math.max(-0.6, Math.min(0.6, lx)); ly = Math.max(-0.55, Math.min(0.5, ly));
   var upC = Math.min(1, E[0] + bl * (1 - E[0])), loC = E[1] * (1 - bl * 0.3);
-  if (pp.emo === "Laughing") upC = Math.min(1, upC + 0.12 * Math.abs(Math.sin(t * 18)));
+  if (w("Laughing")) upC = Math.min(1, upC + 0.12 * w("Laughing") * Math.abs(Math.sin(t * 18)));
   F.eyes.forEach(function (e) {
     var PW = it.pw || {}, pop = Math.max(0, PW.eyePop || 0), s = E[2] * (1 + 0.5 * pop); e.g.scale.set(er * s, er * 1.08 * s, er * 0.5 * s * (1 + pop));
     e.g.position.z = e.z + pop * er * 4.5; if (pop) upC = 0;
@@ -1073,31 +1104,32 @@ function faceAnim(it, c, pp, t) {
     e.up.rotation.x = -Math.PI / 2 + upC * Math.PI * 0.98;
     e.lo.rotation.x = Math.PI / 2 - loC * Math.PI * 0.5;
     // brows: lift and tilt (inner end = toward the nose)
-    var inner = -e.sd; e.brow.position.y = e.by0 + E[3] * er + (pp.emo === "Surprised" ? 0.15 * er * Math.sin(t * 3) : 0); e.brow.rotation.z = -inner * E[4] * 0.55;
+    // v100: brows move further (they carry most of an expression at phone size)
+    var inner = -e.sd; e.brow.position.y = e.by0 + E[3] * er * 1.35 + w("Surprised") * 0.15 * er * Math.sin(t * 3); e.brow.rotation.z = -inner * E[4] * 0.75;
     // tears run down the cheek in a loop
     e.tears.forEach(function (m, k) {
-      if (pp.emo !== "Crying") { m.visible = false; return; }
+      if (w("Crying") < 0.2) { m.visible = false; return; }
       var q = ((t * 0.8 + k * 0.5 + (e.sd > 0 ? 0.25 : 0)) % 1); m.visible = true;
-      m.position.set(e.x + e.sd * er * 0.3, e.y - er * 1.1 - q * er * 5, e.z + er * 0.25 - q * er * 0.8); m.material.opacity = 0.9 * (1 - q * 0.7);
+      m.position.set(e.x + e.sd * er * 0.3, e.y - er * 1.1 - q * er * 5, e.z + er * 0.25 - q * er * 0.8); m.material.opacity = 0.9 * (1 - q * 0.7) * w("Crying");
     });
-    e.blush.material.opacity = pp.emo === "Shy" ? 0.55 : pp.emo === "Laughing" || pp.emo === "Happy" ? 0.22 : 0;
+    e.blush.material.opacity = 0.55 * w("Shy") + 0.22 * (w("Laughing") + w("Happy"));
     e.blush.visible = e.blush.material.opacity > 0;
   });
   // mouth: open = voice (lip-sync) + expression opening; curve = smile/frown line
-  var M = F.mouth, B = M.base, ex = E[6], wide = pp.emo === "Happy" || pp.emo === "Laughing" ? 1.25 : pp.emo === "Sad" || pp.emo === "Crying" ? 0.85 : pp.emo === "Surprised" ? 0.6 : 1;
-  if (pp.emo === "Laughing") ex *= 0.7 + 0.5 * Math.abs(Math.sin(t * 18));
-  if (pp.emo === "Crying") ex *= 0.6 + 0.4 * Math.abs(Math.sin(t * 7));
+  var M = F.mouth, B = M.base, ex = E[6], wide = 1 + 0.3 * (w("Happy") + w("Laughing")) - 0.15 * (w("Sad") + w("Crying")) - 0.4 * w("Surprised");
+  if (w("Laughing")) ex *= 1 - w("Laughing") * (0.3 - 0.5 * Math.abs(Math.sin(t * 18)));
+  if (w("Crying")) ex *= 1 - w("Crying") * (0.4 - 0.4 * Math.abs(Math.sin(t * 7)));
   var jaw = Math.max(0, (it.pw && it.pw.jaw) || 0), op = Math.max(lip, ex, jaw * 3.2), rnd = pp.lip && pp.lip.r ? 0.7 : 1;
   M.open.visible = op > 0.06;
-  M.open.scale.set(B.x * wide * rnd * (pp.emo === "Surprised" ? 1 : 1 - 0.15 * lip), B.y * (1 + op * 4), B.z);
+  M.open.scale.set(B.x * wide * rnd * (1 - 0.15 * lip * (1 - w("Surprised"))), B.y * (1 + op * 4), B.z);
   M.open.position.y = M.y - B.y * op * 2.2;
-  M.teeth.visible = op > 0.3 && (pp.emo === "Laughing" || pp.emo === "Happy" || pp.emo === "Angry");
+  M.teeth.visible = op > 0.3 && w("Laughing") + w("Happy") + w("Angry") >= 0.5;
   if (M.teeth.visible) { M.teeth.scale.set(B.x * wide * 1.3, B.y * 1.4, B.z * 0.6); M.teeth.position.set(M.open.position.x, M.open.position.y + B.y * (op * 4) * 0.55, M.z + B.z * 0.55); }
-  var cu = E[5]; M.arc.visible = op < 0.5;
+  var cu = E[5] * 1.25; M.arc.visible = op < 0.5; // v100: deeper smile / frown line
   M.arc.scale.set(M.w * wide * 0.95, M.w * Math.max(0.08, Math.abs(cu)) * 0.6, M.w * 0.3);
   M.arc.rotation.z = cu >= 0 ? Math.PI : 0; // bottom half = smile, top half = frown
   M.arc.position.y = M.y + (cu >= 0 ? M.w * Math.abs(cu) * 0.3 : -M.w * Math.abs(cu) * 0.3);
-  if (pp.emo === "Scared") M.arc.rotation.z += 0.08 * Math.sin(t * 40);
+  if (w("Scared")) M.arc.rotation.z += 0.08 * w("Scared") * Math.sin(t * 40);
 }
 // v84: what a cached 3D people frame was drawn from: the people list (the People preview draws its own copy of the edited
 // person at the same time), their settings and the camera. The old cache only checked time + size, so a frame drawn for
@@ -1164,7 +1196,11 @@ function inFrame(it) {
   _a.copy(hp).project(cam);
   var dy = 0, dx = 0, hh = it.h * it.holder.scale.y * 0.12; // keep the top of the head (≈ 12% above the head bone) in
   var ny = _a.y + hh / (dist * tan); if (ny > top) dy = (ny - top) * dist * tan;
-  var hx = _a.x; if (Math.abs(hx) > side) dx = (Math.abs(hx) - side) * dist * tan * cam.aspect * Math.sign(hx);
+  // v99: the sides check the whole body (head, hands, feet), not only the head: a flyer lying across the frame kept its head
+  // in and its feet out of the picture
+  var lo = _a.x, hi = _a.x;
+  ["ball_l", "ball_r", "hand_l", "hand_r", "foot_l", "foot_r"].forEach(function (n) { var b = it.bones[n]; if (!b) return; var x = b.getWorldPosition(_b).project(cam).x; lo = Math.min(lo, x); hi = Math.max(hi, x); });
+  if (hi - lo < side * 2) { if (hi > side) dx = (hi - side) * dist * tan * cam.aspect; else if (lo < -side) dx = (lo + side) * dist * tan * cam.aspect; }
   if (!dy && !dx) return;
   var up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), rt = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion);
   it.holder.position.addScaledVector(up, -dy).addScaledVector(rt, -dx);
@@ -1172,15 +1208,51 @@ function inFrame(it) {
   it.holder.updateMatrixWorld(true); it.kept = [dx, dy];
 }
 // screen points (0..1 of the frame) of a person's feet, middle, chest, head, eyes and hands, for effects that follow them
+// v99 (owner: hero powers drift off the hands / body, shrink while flying):
+//  - the power hand is a pure function of the pose (same frame = same hand, preview = export): the arm a power stretches,
+//    else (side view) the hand on the camera's side, else the right hand (it used to be "whichever is more to the screen
+//    side", which flipped between the hands from frame to frame when the hero faced the camera, so blasts jumped);
+//  - eyes = the real eye spots of the 3D face (bind-space points carried by the Head bone), head = middle of the head,
+//    top = top of the head (the Head bone sits at the base of the skull, so eye beams started at the chin);
+//  - u = the person's standing height on screen measured upright at the hips, so effects keep their size when the
+//    body is horizontal (flying) or crouched (the feet-to-head height collapsed to a few pixels while flying).
+var _c = new THREE.Vector3(), _m = new THREE.Matrix4();
 function anchors(it, t) {
-  var B = it.bones, f = function (n) { var b = B[n]; if (!b) return null; ndc(b, _a); return [(_a.x + 1) / 2, (1 - _a.y) / 2]; };
+  var B = it.bones, s0 = it.holder.scale.y || 1, P = function (v) { v.project(cam); return [(v.x + 1) / 2, (1 - v.y) / 2]; };
+  var f = function (n) { var b = B[n]; if (!b) return null; ndc(b, _a); return [(_a.x + 1) / 2, (1 - _a.y) / 2]; };
   var fl = f("ball_l") || f("foot_l"), fr = f("ball_r") || f("foot_r"), hd = f("Head"); if (!fl || !fr || !hd) return;
   var feet = [(fl[0] + fr[0]) / 2, Math.max(fl[1], fr[1])], pel = f("pelvis") || feet, ch = f("spine_03") || pel;
   // which way the person faces on screen: a point in front of the hips, projected
-  var pb = B.pelvis, d = 1;
-  if (pb) { pb.getWorldPosition(_a); _b.set(0, 0, 0.4).applyQuaternion(it.holder.quaternion).add(_a); var x0 = _a.project(cam).x, x1 = _b.project(cam).x; if (Math.abs(x1 - x0) > 0.01) d = x1 > x0 ? 1 : -1; else d = 0; }
-  var hl = f("hand_l") || ch, hr = f("hand_r") || ch, hand = d < 0 ? (hl[0] < hr[0] ? hl : hr) : (hl[0] > hr[0] ? hl : hr);
-  it.anc = { t: t, feet: feet, pel: pel, chest: ch, head: hd, hand: hand, d: d };
+  var pb = B.pelvis, d = 1, fw = new THREE.Vector3(0, 0, 1).applyQuaternion(it.holder.quaternion);
+  if (pb) { pb.getWorldPosition(_a); _b.copy(fw).multiplyScalar(0.4).add(_a); var x0 = _a.project(cam).x, x1 = _b.project(cam).x; if (Math.abs(x1 - x0) > 0.01) d = x1 > x0 ? 1 : -1; else d = 0; }
+  // the power hand
+  var hl = B.hand_l, hr = B.hand_r, hand = ch, side = "r";
+  if (hl && hr) {
+    var pw = it.pw || {}, ex = it.ex || {};
+    if (pw.arm && pw.side === "l") side = "l";
+    else if (!(pw.arm && (pw.side === "r" || pw.side === "both")) && !(ex.fp && ex.fp.arms === "punch") && d !== 0) {
+      // seen from the side: the hand on the camera's side (never hidden behind the body); facing the camera: the right hand
+      var dl = hl.getWorldPosition(_a).distanceTo(cam.position), dr = hr.getWorldPosition(_b).distanceTo(cam.position);
+      if (dl < dr - 0.12 * s0) side = "l";
+    }
+    hand = f("hand_" + side) || ch;
+  }
+  // head middle + top: points of the head in its rest (bind) space, carried by the Head bone like the face is
+  var hb = B.Head, inv = it.restInv && it.restInv.Head, hc = hd, top = hd, eyes = null;
+  if (hb && inv) {
+    _m.multiplyMatrices(hb.matrixWorld, inv);
+    var r0 = it.hRest || (it.hRest = new THREE.Vector3().setFromMatrixPosition(inv.clone().invert()));
+    hc = P(_a.copy(r0).add(new THREE.Vector3(0, 0.1, 0.02)).applyMatrix4(_m)); top = P(_a.copy(r0).add(new THREE.Vector3(0, 0.23, 0)).applyMatrix4(_m));
+    var F = it.acc && it.acc.parts && it.acc.parts.face;
+    if (F && F.userData.eyes && F.userData.eyes.length === 2) {
+      var E = F.userData.eyes, a1 = _a.set(E[0].x, E[0].y, E[0].z).applyMatrix4(_m).clone(), a2 = _b.set(E[1].x, E[1].y, E[1].z).applyMatrix4(_m);
+      eyes = P(a1.add(a2).multiplyScalar(0.5));
+    }
+  }
+  // standing height on screen at the hips: a vertical stick of the person's height, projected
+  var u = 0;
+  if (pb) { pb.getWorldPosition(_c); var hgt = (it.h || 1.78) * s0, p0 = P(_a.copy(_c).addScaledVector(new THREE.Vector3(0, 1, 0), -hgt / 2)), p1 = P(_b.copy(_c).addScaledVector(new THREE.Vector3(0, 1, 0), hgt / 2)); u = Math.abs(p1[1] - p0[1]); }
+  it.anc = { t: t, feet: feet, pel: pel, chest: ch, head: hd, hc: hc, top: top, eyes: eyes || hc, hand: hand, side: side, d: d, u: u };
 }
 function anchor(c, t) { var it = INST.get(c); return it && it.anc && it.holder.visible && Math.abs(it.anc.t - t) < 1e-6 ? it.anc : null; }
 // blank scenes: a sky gradient into the work canvas (graded like 2D), then the 2D sky layer (sun, clouds, weather)
@@ -1207,6 +1279,8 @@ function info() { return { approx: APPROX, clips: Object.keys(CLIPS.m || {}), mo
 function probe(c) {
   var it = INST.get(c); if (!it) return null; if (it.pr && !window.__mm3dProbeLive) return it.pr; it.holder.updateMatrixWorld(true);
   var f = function (n) { var b = it.bones[n]; return b ? b.getWorldPosition(new THREE.Vector3()).toArray().map(function (v) { return +v.toFixed(3); }) : null; };
-  return { ball_l: f("ball_l"), ball_r: f("ball_r"), head: f("Head"), hand_r: f("hand_r"), pelvis: f("pelvis"), yaw: +it.holder.rotation.y.toFixed(3), acts: Object.keys(it.on) };
+  var FP = it.acc && it.acc.parts && it.acc.parts.face, fc = null; // v100: face state for tests
+  if (FP && FP.userData.eyes) { var FE = FP.userData.eyes[0], FM = FP.userData.mouth; fc = { brow: +(FE.brow.position.y - FE.by0).toFixed(5), browRot: +FE.brow.rotation.z.toFixed(4), lid: +FE.up.rotation.x.toFixed(4), open: FM.open.visible ? +FM.open.scale.y.toFixed(5) : 0, arc: +(FM.arc.rotation.z === 0 ? -FM.arc.scale.y : FM.arc.scale.y).toFixed(5), teeth: FM.teeth.visible }; }
+  return { ball_l: f("ball_l"), ball_r: f("ball_r"), head: f("Head"), hand_r: f("hand_r"), hand_l: f("hand_l"), spine: f("spine_03"), pelvis: f("pelvis"), yaw: +it.holder.rotation.y.toFixed(3), acts: Object.keys(it.on), face: fc };
 }
 export { init, chars, prep, anchor, bg, set, invalidate, info, probe, pending, ACT, SHAPE_PRESETS, OUTFITS, addModel };

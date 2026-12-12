@@ -360,7 +360,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v97</p>
+        <p class="x-note" id="appver">Mini Maker v98</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -1435,10 +1435,10 @@ fade out last 3 seconds
         var pinch = null;
         function tdist(e) { var a = e.touches[0], b = e.touches[1]; return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1; }
         $("tlwin").addEventListener("touchstart", function (e) {
-          if (e.touches.length === 2) { pinch = { d: tdist(e), p: PPS }; rulerPtr = null; e.preventDefault(); }
+          if (e.touches.length === 2) { pinch = { d: tdist(e), p: PPS }; rulerPtr = null; if (e.cancelable) e.preventDefault(); } // v98: not cancelable once a scroll runs (console error)
         }, { passive: false });
         $("tlwin").addEventListener("touchmove", function (e) {
-          if (pinch && e.touches.length >= 2) { e.preventDefault(); setZoom(pinch.p * tdist(e) / pinch.d); }
+          if (pinch && e.touches.length >= 2) { if (e.cancelable) e.preventDefault(); setZoom(pinch.p * tdist(e) / pinch.d); }
         }, { passive: false });
         ["touchend", "touchcancel"].forEach(function (ev) { $("tlwin").addEventListener(ev, function (e) { if (e.touches.length < 2) pinch = null; }); });
         $("tlwin").addEventListener("wheel", function (e) {
@@ -4184,7 +4184,7 @@ fade out last 3 seconds
         var $ = function (id) { return document.getElementById(id); };
         function H() { return window.HS; }
         function say(m) { if (H()) H().toast(m); }
-        var ROW = 26, MIN = 0.5, cur = null, drag = null;
+        var ROW = 26, MIN = 0.5, cur = null, drag = null, tapSel = null;
         function arr(kind) { return kind === "char" ? window.chars : window.objs; }
         function valid() { if (cur && arr(cur.kind).indexOf(cur.ref) < 0) cur = null; return cur; }
         function items() {
@@ -4303,6 +4303,9 @@ fade out last 3 seconds
         function wire(b) {
           b.addEventListener("pointerdown", function (e) {
             var h = H(); if (!h || (e.button != null && e.button > 0)) return;
+            // v98: a finger on a bar that is NOT selected is part of the timeline: a swipe scrolls the timeline (it used to
+            // grab and move the bar, so a full timeline could hardly be moved), a tap selects it; select first, then drag
+            if (window.MMPan && window.MMPan.surface(e, !!cur && cur.ref === b._it.ref)) { tapSel = { b: b, id: e.pointerId, x: e.clientX, y: e.clientY }; return; }
             e.preventDefault(); e.stopPropagation();
             var it = b._it, p = h.lpt(e);
             drag = { b: b, it: it, id: e.pointerId, x: p.x, y: e.clientY, a0: it.ref.a, b0: it.ref.b, mode: e.target.tagName === "I" ? "dur" : e.target.tagName === "B" ? "in" : "move", moved: false, sp: e.target.tagName === "SPAN", d0: 0 };
@@ -4349,6 +4352,17 @@ fade out last 3 seconds
           }
           b.addEventListener("pointerup", end);
           b.addEventListener("pointercancel", end);
+          // v98: the tap on a not-selected bar (see pointerdown): select it like the old pointerdown did, then the tap rules
+          function tapUp(e) {
+            var g = tapSel; if (!g || g.b !== b || g.id !== e.pointerId) return; tapSel = null;
+            if (e.type === "pointercancel" || (window.MMPan && window.MMPan.moved(e, g))) return;
+            var it = b._it, h = H(); if (!it) return;
+            if (!cur || cur.ref !== it.ref) select(it.kind, it.ref);
+            if (e.target.tagName === "SPAN" && it.kind === "char" && window.HSopenChar) { window.HSopenChar(it.ref); return; }
+            if (h && h.S.kind && !h.S.playing && (h.S.time < it.ref.a || h.S.time > it.ref.b) && it.ref.a <= h.S.duration) h.seek(it.ref.a);
+          }
+          b.addEventListener("pointerup", tapUp);
+          b.addEventListener("pointercancel", tapUp);
           b.addEventListener("click", function (e) { e.stopPropagation(); });
           b.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(b._it.kind, b._it.ref); } });
         }
@@ -4918,6 +4932,15 @@ fade out last 3 seconds
           return { o: o * (0.8 + 0.2 * Math.sin((lt * rate - i) * PI)), r: r };
         }
         var C1 = charAt;
+        // v100: the expression rule above on its own (no pose), for mixing the last moment's expressions
+        function emoOnly(c, t, st, rEmo) {
+          var lt = t - c.a, s = null, i; if (lt < 0) lt = 0;
+          for (i = 0; i < st.length; i++) if (lt >= st[i].from && lt < st[i].to) { s = st[i]; break; }
+          if (!s && st.length && lt >= st[st.length - 1].to - 1e-6 && lt <= st[st.length - 1].to + 1 / 30) s = st[st.length - 1];
+          var em2 = null; if (c.emos) for (i = 0; i < c.emos.length; i++) if (lt >= c.emos[i].from && lt < c.emos[i].to) { em2 = c.emos[i].emo; break; }
+          var L = c.uid ? lineOf(c, Math.max(c.a, t)) : null;
+          return (L && L.emo) || em2 || (s && s.emo) || rEmo || c.emo || "Normal";
+        }
         charAt = function (c, t, W, H) {
           var r = C1(c, t, W, H), pp = r && r.pp; if (!pp) return r;
           if (!c.o) { if (!pp.emo) pp.emo = c.emo || "Normal"; return r; } // v84: never the People tab's own picked face
@@ -4929,7 +4952,10 @@ fade out last 3 seconds
           // v84: expressions added at the playhead live on their own short ranges (c.emos), so they never repaint a whole action step
           var em2 = null; if (c.emos) for (i = 0; i < c.emos.length; i++) if (lt >= c.emos[i].from && lt < c.emos[i].to) { em2 = c.emos[i].emo; break; }
           var L = c.uid ? lineOf(c, t) : null, e = (L && L.emo) || em2 || (s && s.emo) || pp.rEmo || c.emo || "Normal";
-          pp.emo = e; pp.et = t; if (pp.seed == null) { var hs = 0, us = String(c.uid || c.name || ""); for (var q = 0; q < us.length; q++) hs = (hs * 31 + us.charCodeAt(q)) % 997; pp.seed = hs / 97; }
+          pp.emo = e; pp.et = t;
+          // v100: the expression of the last 0.36 s, mixed (a face changes over a moment instead of snapping); 3D face + body read pp.emoMix
+          var mix = {}, nm = 0; for (var mk = 0; mk < 4; mk++) { var me = mk ? emoOnly(c, t - mk * 0.12, st, pp.rEmo) : e; mix[me] = (mix[me] || 0) + 1; nm++; }
+          for (var mq in mix) mix[mq] /= nm; pp.emoMix = mix; if (pp.seed == null) { var hs = 0, us = String(c.uid || c.name || ""); for (var q = 0; q < us.length; q++) hs = (hs * 31 + us.charCodeAt(q)) % 997; pp.seed = hs / 97; }
           if (L && !L.vo) pp.lip = (window.HSvoice && window.HSvoice.lip(L, t)) || lipAt(L, t); // v65: voice-over (V.O.) lines move no lips
           if (c.uid && !pp.fall) {
             o = partner(c, t); if (o && !(t >= o.a && t <= o.b)) o = null;
@@ -9148,7 +9174,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
         function redraw() { try { H().drawNow(); } catch (e) {} }
 
         /* ---------- the sheet ---------- */
-        var sheet = $("tlsheet"), ae = $("aebox"), asel = null;
+        var sheet = $("tlsheet"), ae = $("aebox"), asel = null, tapA = null;
         ["clipbar", "cebox", "oebox", "xseg"].forEach(function (id) { var e = $(id); if (e) sheet.insertBefore(e, ae); });
         function land() { return document.body.classList.contains("x-land") || document.body.classList.contains("x-rot"); }
         function scroller() { return land() ? document.querySelector(".x-right") : null; }
@@ -9308,6 +9334,8 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
             var h = H(); if (!h || (e.button != null && e.button > 0)) return;
             if (e.target.closest && e.target.closest(".x-vmute")) { e.preventDefault(); e.stopPropagation(); var vl = b._it && b._it.ref; if (vl) { if (vmuted(vl) && !vl.mute) { var vc = vch(vl); if (vc && vc.vmute) delete vc.vmute; else if (S().vox) S().vox.mute = false; } else if (vl.mute) delete vl.mute; else vl.mute = true; changed(); if (window.HSdList) window.HSdList(); if (window.HSvoxSync) window.HSvoxSync(); try { h.toast(vmuted(vl) ? "Voice muted" : "Voice on"); } catch (er) {} } return; }
             if (e.target.closest && e.target.closest(".x-mmute")) { e.preventDefault(); e.stopPropagation(); var mm = b._it && b._it.ref; if (mm) { mm.mute = !mm.mute; changed(); try { h.toast(mm.mute ? "Music muted" : "Music on"); } catch (er) {} } return; }
+            // v98: a finger on a bar that is NOT selected: a swipe scrolls the timeline, a tap selects it (then drag it)
+            if (window.MMPan && window.MMPan.surface(e, !!asel && asel.ref === b._it.ref)) { tapA = { b: b, id: e.pointerId, x: e.clientX, y: e.clientY }; return; }
             // v80: voice bars are dragged in time like music and sounds (they used to only select, so a voice could not be moved on a phone)
             e.preventDefault(); e.stopPropagation();
             var it = b._it, r = it.ref, p = h.lpt(e), mode = it.kind === "voc" ? "move" : e.target.tagName === "B" ? "in" : e.target.tagName === "I" ? "out" : "move";
@@ -9359,6 +9387,17 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
             if (tap2(it.ref)) openSheet("soft");
           }
           b.addEventListener("pointerup", end); b.addEventListener("pointercancel", end);
+          // v98: the tap on a not-selected bar: select it (as the old pointerdown did), then the same tap rules as end()
+          function tapUp(e) {
+            var g = tapA; if (!g || g.b !== b || g.id !== e.pointerId) return; tapA = null;
+            if (e.type === "pointercancel" || (window.MMPan && window.MMPan.moved(e, g))) return;
+            var it = b._it, h = H(); if (!it || !h) return;
+            if (!asel || asel.ref !== it.ref) setA(it);
+            var a = it.kind === "mus" ? it.ref.start : it.kind === "voc" ? +it.ref.a || 0 : +it.ref.t || 0, z = it.kind === "mus" ? h.mEnd(it.ref) : it.kind === "voc" ? +it.ref.b || a : a + 0.6;
+            if (!h.S.playing && (h.S.time < a || h.S.time > z) && h.S.kind && a <= h.S.duration) h.seek(a);
+            if (tap2(it.ref)) openSheet("soft");
+          }
+          b.addEventListener("pointerup", tapUp); b.addEventListener("pointercancel", tapUp);
           b.addEventListener("click", function (e) { e.stopPropagation(); });
           b.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setA(b._it); openSheet("soft"); } });
         }
@@ -9804,6 +9843,7 @@ if(document.readyState==="complete")setTimeout(go,0);else window.addEventListene
 <script src="tlsync.js"></script>
 <script src="tlpack.js"></script>
 <script src="tlsub.js"></script>
+<script src="tlpan.js"></script>
 <script src="storyfile.js"></script>
 <script src="director.js"></script>
 <script src="pose.js"></script>
@@ -10076,6 +10116,13 @@ if(document.readyState==="complete")setTimeout(go,0);else window.addEventListene
   body.x-land:not(.mm-pro) .x-right { grid-row: 5; }
   html body.x-land:not(.mm-pro) #rtools { grid-column: 2; grid-row: 4; position: relative; top: auto; min-width: 0; border-bottom: 1px solid #2c2c2e; padding: 2px 0 4px; }
   html.mm-blank body.x-land:not(.mm-pro) #rtools > #mmrbar { display: none !important; }
+  </style>
+  <style id="mm-v98">
+  /* v98: a bar that is not selected is part of the timeline surface for a finger: swipes scroll the timeline (natively when
+     the phone is really landscape, tlpan.js when the app is CSS-turned); tap = select, then drag / trim the selected bar */
+  #tlbox:not(.mmr-on) .x-lbar:not(.is-sel) { touch-action: pan-x pan-y; }
+  /* scrollers keep their content on the compositor while the finger / glide moves them */
+  #tl, #tlbox, .x-right, #rtools { will-change: scroll-position; }
   </style>
 <script>
 /* v96: landscape editor pieces – tools line in the right column, pop-up play bar on the video, full-screen video,
