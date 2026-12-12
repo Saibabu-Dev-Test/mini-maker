@@ -4,6 +4,20 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
     <title>Mini Maker</title>
+    <meta name="theme-color" content="#111111" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <style id="mm-v97-splash">
+      /* v97: dark from the very first paint (no white flash) and an app splash until the editor is ready */
+      html, body { background: #111; }
+      #mmsplash { position: fixed; inset: 0; z-index: 2147483000; background: #111; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; font: 700 20px/1.2 system-ui, -apple-system, Roboto, sans-serif; transition: opacity .22s ease; }
+      #mmsplash img { width: 84px; height: 84px; border-radius: 20px; }
+      #mmsplash i { display: block; width: 120px; height: 3px; border-radius: 2px; background: #2c2c2e; overflow: hidden; position: relative; }
+      #mmsplash i::after { content: ""; position: absolute; left: -40%; top: 0; width: 40%; height: 100%; background: #ffd60a; animation: mmspl 1s linear infinite; }
+      @keyframes mmspl { to { left: 100%; } }
+      #mmsplash.mm-off { opacity: 0; pointer-events: none; }
+    </style>
     <style>
       /* Self-contained: no external CSS, JS or fonts. */
       * { box-sizing: border-box; }
@@ -308,6 +322,13 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
   })();
   </script></head>
   <body>
+    <div id="mmsplash" role="status" aria-label="Mini Maker is opening"><img src="icon-192.png" alt="" width="84" height="84" /><span>Mini Maker</span><i></i></div>
+    <script>
+      /* v97 splash: shown from the first paint, hidden by the end-of-body script once the landscape editor is laid out
+         (window.MMsplash.off); a 8 s safety timer hides it even if a script failed */
+      window.MMsplash = { t0: Date.now(), off: function () { var e = document.getElementById("mmsplash"); if (!e || e.classList.contains("mm-off")) return; window.__mmSplashOff = Math.round(performance.now()); e.classList.add("mm-off"); setTimeout(function () { if (e.parentNode) e.parentNode.removeChild(e); }, 260); }, on: function () { var e = document.getElementById("mmsplash"); return !!e && !e.classList.contains("mm-off"); } };
+      setTimeout(function () { window.MMsplash.off(); }, 8000);
+    </script>
     <div class="x-app" id="top">
       <div class="x-left">
       <div class="x-bar">
@@ -339,7 +360,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v96</p>
+        <p class="x-note" id="appver">Mini Maker v97</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -1848,9 +1869,8 @@ fade out last 3 seconds
           document.body.classList.toggle("x-auto", autoOn);
           document.body.classList.toggle("x-rot", landOn && rotOn);
           var b = $("rotate");
-          b.textContent = landOn ? "✕ Exit landscape" : "Landscape";
-          var lx = $("landx"); if (lx) lx.hidden = !landOn;
-          b.setAttribute("aria-pressed", landOn ? "true" : "false");
+          b.hidden = true; b.setAttribute("aria-pressed", landOn ? "true" : "false"); // v97: no portrait editor any more, so no Landscape / Exit landscape toggle
+          var lx = $("landx"); if (lx) lx.hidden = true; // v97: the ✕ Exit chip on the preview is gone too
           fitPreview(); layoutTL();
         }
         function fsEl() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
@@ -1890,27 +1910,26 @@ fade out last 3 seconds
         }
         window.addEventListener("resize", function () { if (landOn) setTimeout(recheck, 30); });
         window.addEventListener("orientationchange", function () { if (landOn) setTimeout(recheck, 250); });
-        window.HSland = { on: function () { return landOn; }, rot: function () { return landOn && rotOn; }, enter: function () { return landOn ? Promise.resolve() : goLandscape(); }, exit: function () { return landOn ? goNormal() : Promise.resolve(); } };
+        // v97: the editor is ALWAYS the landscape editor. exit() is kept ONLY as a test hook (old tests check the pre-v96
+        // portrait state with it); no button, gesture, full-screen change, Pro or 3D Studio calls it any more.
+        window.HSland = { on: function () { return landOn; }, rot: function () { return landOn && rotOn; }, enter: function () { return landOn ? Promise.resolve() : goLandscape(); }, exit: function () { return landOn ? goNormal() : Promise.resolve(); }, again: function () { if (!landOn && !window.__mmStartNormal) goLandscape(); else if (landOn) recheck(); } };
         function goNormal() {
           try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (er) {}
           landOn = false; rotOn = false; fsOn = false;
           layout();
           return exitFs();
         }
-        $("rotate").addEventListener("click", function () {
-          if (landOn) { busy = false; fsAuto = false; goNormal(); return; } // v93: Exit always works at once (even while full screen / the lock is still being asked for)
-          if (busy) return;
-          busy = true;
-          (landOn ? goNormal() : goLandscape()).then(function () { busy = false; }, function () { busy = false; });
-        });
-        $("landx").addEventListener("click", function (e) { e.stopPropagation(); if (!landOn) return; busy = false; fsAuto = false; goNormal(); });
+        // v97: the Landscape / ✕ Exit landscape button and the ✕ Exit chip no longer switch to the portrait editor (both hidden;
+        // a stray click only re-checks the landscape layout)
+        $("rotate").addEventListener("click", function () { if (!landOn) goLandscape(); else recheck(); });
+        $("landx").addEventListener("click", function (e) { e.stopPropagation(); if (!landOn) goLandscape(); else recheck(); });
         /* leaving fullscreen with the system back gesture returns to Normal */
         var fsAuto = false;
         function onFsChange() {
           if (fsEl()) return;
           if (window.HSvfull && window.HSvfull.on()) window.HSvfull.exit(); // v96: back out of full screen also closes the full-screen video
           if (fsAuto) { fsAuto = false; fsOn = false; try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (er) {} if (landOn) setTimeout(recheck, 120); return; } // v96: the launch landscape stays (CSS-turned if upright)
-          if (fsOn && landOn) goNormal();
+          fsOn = false; if (landOn) setTimeout(recheck, 120); // v97: leaving full screen (back gesture, 3D Studio, video) keeps landscape: CSS-turned if upright
         }
         // v96: the app opens in landscape; the first real tap on a touch phone asks for full screen + the landscape lock (no
         // tap = no full screen allowed). If either is refused the app just stays CSS-turned while the phone is upright.
@@ -9676,17 +9695,18 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
     (function wait() { if (!window.HS) { setTimeout(wait, 100); return; } ui(); if (on()) load().catch(function () {}); })();
   })();
   </script>
-<script>/* v88: a new version reaches the phone quickly: check for a new sw.js at start and each time the app comes back;
-   the new worker takes over at once (skipWaiting + clients.claim in sw.js) and the page reloads into it: right away when
-   the project is empty, else a "New version ready · Reload" button (an open project is never reloaded away by itself). */
-if("serviceWorker" in navigator&&location.protocol==="https:"){(function(){var had=!!navigator.serviceWorker.controller,done=false,reg=null;
-function empty(){try{var h=window.HS;return !h||(!h.clips().length&&!(window.chars||[]).length&&!(window.objs||[]).length);}catch(e){return false;}}
-function busy(){try{var S=window.HS&&window.HS.S;return !!(S&&(S.recording||S.playing));}catch(e){return false;}}
-function reload(){if(done)return;done=true;location.reload();}
-function offer(){if(document.getElementById("mmupd"))return;var b=document.createElement("button");b.id="mmupd";b.type="button";b.textContent="New version ready · Reload";b.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:99999;background:#ffd60a;color:#000;border:0;border-radius:14px;padding:10px 16px;min-height:44px;font:700 14px system-ui";b.onclick=reload;document.body.appendChild(b);}
-navigator.serviceWorker.addEventListener("controllerchange",function(){if(!had){had=true;return;}if(empty()&&!busy())reload();else offer();});
+<script>/* v97: the app shell is served cache-first by sw.js, so the app opens at once, also offline. A new version is
+   fetched in the background (sw.js is checked at start and whenever the app comes back) and simply applies on the NEXT
+   launch; the page is never reloaded by itself (v88 reloaded an empty project at once, which looked like a website
+   reloading). While the app is open a small "New version · Reload" chip is offered instead. window.MMupd for tests. */
+if("serviceWorker" in navigator&&(location.protocol==="https:"||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))){(function(){var had=!!navigator.serviceWorker.controller,reg=null;
+function reload(){location.reload();}
+function offer(){if(document.getElementById("mmupd"))return;var b=document.createElement("button");b.id="mmupd";b.type="button";b.textContent="New version · Reload";b.style.cssText="position:fixed;right:8px;bottom:8px;z-index:99999;background:#ffd60a;color:#000;border:0;border-radius:12px;padding:3px 10px;min-height:26px;font:700 11px system-ui;opacity:.92";b.onclick=reload;document.body.appendChild(b);}
+navigator.serviceWorker.addEventListener("controllerchange",function(){if(!had){had=true;return;}window.MMupd.changed++;offer();});
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"&&reg){try{reg.update();}catch(e){}}});
-navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(function(r){reg=r;try{r.update();}catch(e){}}).catch(function(){});})();}var mmDP;window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();mmDP=e;var b=document.createElement("button");b.textContent="Install app";b.style.cssText="position:fixed;right:12px;bottom:12px;z-index:99999;background:#fff;color:#000;border:0;border-radius:12px;padding:10px 16px;font:600 15px system-ui";b.onclick=function(){mmDP.prompt();mmDP.userChoice.finally(function(){b.remove();});};document.body.appendChild(b);});</script><script>(function(){var b=document.getElementById("appshare");if(!b)return;var u="https://saibabu-dev-test.github.io/mini-maker/";b.addEventListener("click",function(){if(navigator.share){navigator.share({title:"Mini Maker",text:"Mini Maker animation app",url:u}).catch(function(){});}else if(navigator.clipboard){navigator.clipboard.writeText(u).then(function(){alert("Link copied");});}else{prompt("Copy link",u);}});})();</script><script>
+window.MMupd={changed:0,offer:offer};
+var go=function(){navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(function(r){reg=r;}).catch(function(){});};
+if(document.readyState==="complete")setTimeout(go,0);else window.addEventListener("load",function(){setTimeout(go,0);});})();}var mmDP;window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();mmDP=e;var b=document.createElement("button");b.textContent="Install app";b.style.cssText="position:fixed;right:12px;bottom:12px;z-index:99999;background:#fff;color:#000;border:0;border-radius:12px;padding:10px 16px;font:600 15px system-ui";b.onclick=function(){mmDP.prompt();mmDP.userChoice.finally(function(){b.remove();});};document.body.appendChild(b);});</script><script>(function(){var b=document.getElementById("appshare");if(!b)return;var u="https://saibabu-dev-test.github.io/mini-maker/";b.addEventListener("click",function(){if(navigator.share){navigator.share({title:"Mini Maker",text:"Mini Maker animation app",url:u}).catch(function(){});}else if(navigator.clipboard){navigator.clipboard.writeText(u).then(function(){alert("Link copied");});}else{prompt("Copy link",u);}});})();</script><script>
 /* v49 paid export + advanced-model check (pay.js). Runs before the Render button's own handler. */
 (function () {
   var P = window.MMPay; if (!P) return;
@@ -9825,8 +9845,9 @@ navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(function(
   addEventListener("resize", function () { setTimeout(layout, 60); });
   function close() {
     if (ov) ov.style.display = "none"; document.documentElement.style.overflow = "";
-    try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
-    try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {}); } catch (e) {}
+    // v97: the editor is always landscape, so leaving the 3D Studio keeps full screen and the landscape lock (it used to
+    // unlock + leave full screen, which dropped an upright phone back to the turned layout at best)
+    try { if (window.HSland) window.HSland.again(); } catch (e) {}
   }
   // a non-video file from the Studio: download from the top page; where downloads are blocked (WebView) share it instead
   function saveTop(file, nm) {
@@ -10049,6 +10070,12 @@ navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(function(
   html body.mm-vfull #stage canvas { position: absolute !important; inset: 0 !important; top: 0 !important; bottom: 0 !important; margin: auto !important; border-radius: 0 !important; max-height: 100% !important; }
   html body.mm-vfull #landx, html body.mm-vfull #stage .x-ov { display: none !important; }
   html body.mm-vfull #playrow.mm-pop { border-radius: 0; }
+  /* v97: the tools line has its own grid row in the right column, ABOVE the scrolling options (it used to be sticky inside
+     them and the View / 2D / 3D row slid under it); the blank project hides the sync bar there too */
+  body.x-land:not(.mm-pro) .x-app { grid-template-rows: auto auto auto auto minmax(0, 1fr); }
+  body.x-land:not(.mm-pro) .x-right { grid-row: 5; }
+  html body.x-land:not(.mm-pro) #rtools { grid-column: 2; grid-row: 4; position: relative; top: auto; min-width: 0; border-bottom: 1px solid #2c2c2e; padding: 2px 0 4px; }
+  html.mm-blank body.x-land:not(.mm-pro) #rtools > #mmrbar { display: none !important; }
   </style>
 <script>
 /* v96: landscape editor pieces – tools line in the right column, pop-up play bar on the video, full-screen video,
@@ -10061,10 +10088,10 @@ navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(function(
     var tb = $("tlbox"), bar = document.querySelector(".x-tlbar"), mm = $("mmrbar"), sh = $("tlsheet"), st = $("stage"), right = document.querySelector(".x-right"), win = $("tlwin");
     if (!tb || !bar || !right || !st || !pr) return;
     if (want) {
-      if (rt.parentNode !== right) right.insertBefore(rt, right.firstChild);
+      if (rt.parentNode !== right.parentNode || rt.nextSibling !== right) right.parentNode.insertBefore(rt, right); // v97: own grid row above the scrolling right column (was sticky inside it and the View row slid under it)
       if (bar.parentNode !== rt) rt.insertBefore(bar, rt.firstChild);
       if (mm && mm.parentNode !== rt) rt.appendChild(mm);
-      if (sh && sh.parentNode !== right) right.insertBefore(sh, rt.nextSibling);
+      if (sh && sh.parentNode !== right) right.insertBefore(sh, right.firstChild);
       if (pr.parentNode !== st) { st.appendChild(pr); pr.classList.add("mm-pop"); show(); }
       if (vf.hidden) vf.hidden = false;
     } else {
@@ -10156,6 +10183,8 @@ navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(function(
   }, true);
   if (!window.__mmStartNormal && window.HSland && !window.HSland.on()) window.HSland.enter();
   else if (window.HSplaceTL) { window.HSplaceTL(); refit(); }
+  // v97: the editor is laid out (landscape) – take the splash away after the next frame is drawn
+  requestAnimationFrame(function () { requestAnimationFrame(function () { if (window.MMsplash) window.MMsplash.off(); }); });
 })();
 </script>
 </body>

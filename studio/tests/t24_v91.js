@@ -1,4 +1,8 @@
-(async()=>{const sleep=ms=>new Promise(r=>setTimeout(r,ms));const o={}; window.confirm=()=>true;
+(async()=>{const sleep=ms=>new Promise(r=>setTimeout(r,ms));const o={};
+// v97 (missed at v96): the app OPENS in landscape (always, v97); this older test starts from the pre-v96 start state (portrait editor, or the auto
+//   landscape in a short landscape window), so leave the launch landscape first (HSland.exit() test hook)
+if(window.HSland&&HSland.on()){ await HSland.exit(); await sleep(700); }
+ window.confirm=()=>true;
 // v91 test · compact controls app-wide
 //   (1) every visible button / select / slider / summary / label-pill outside the timeline strips is 26-32 px tall with text ≤ 12.5 px
 //       (icon-only buttons may use 14 px), in the main app, in 3D view (Camera / Zoom / Height / Set) and with Pro on
@@ -21,7 +25,7 @@ function sizes(tag){
   ok(tag+'_pageNotWide', document.documentElement.scrollWidth<=innerWidth+1);
 }
 function bars(tag){
-  for(const s of ['.x-bar','.x-home','#v3row','#tlbox .x-tlbar','#mmrbar']){ const b=document.querySelector(s); if(!b){ ok(tag+s+'_there',false); continue; }
+  for(const s of ['.x-bar','.x-home','#v3row','.x-tlbar' /* v97: since v96 the timeline toolbar sits in #rtools (landscape) or #tlbox (portrait) */,'#mmrbar']){ const b=document.querySelector(s); if(!b){ ok(tag+s+'_there',false); continue; }
     const v=[...b.children].filter(c=>c.offsetParent!==null&&c.getBoundingClientRect().width>0&&!c.classList.contains('x-sp'));
     const mids=v.map(c=>{const r=c.getBoundingClientRect(); return r.top+r.height/2;}); const cs=getComputedStyle(b);
     ok(tag+s+'_oneLine', v.length>0 && Math.max(...mids)-Math.min(...mids)<3 && b.getBoundingClientRect().height<=38);
@@ -34,7 +38,7 @@ sizes('main'); bars('main');
 window.scrollTo(0,0); await sleep(400); const tb=document.querySelector('.x-bar'); tb.scrollLeft=0; await sleep(200); o.topScrollW=tb.scrollWidth; o.topClientW=tb.clientWidth;
 if(tb.scrollWidth>tb.clientWidth+2){ await swipe(tb,-25,8); o.topAfterSwipe=tb.scrollLeft; ok('top_swipeScrolls', tb.scrollLeft>10); ok('top_pageStill', scrollX===0); tb.scrollLeft=0; } else o.topAllFit=true;
 // the timeline toolbar keeps its place while buttons change state (no snap jump)
-ok('tlbar_atStart', document.querySelector('#tlbox .x-tlbar').scrollLeft===0);
+ok('tlbar_atStart', document.querySelector('.x-tlbar').scrollLeft===0);
 // 3D view: Camera / Zoom / Height / Set / Reset camera on the View row
 $('v3_3d').click(); await sleep(2500); ok('v3opts_shown', !$('v3opts').hidden); sizes('v3'); bars('v3');
 $('v3_2d').click(); await sleep(800);

@@ -37,7 +37,7 @@ function measure(tag){
   ok('playUnder_'+tag, /* v96 rule: the play row is a pop-up bar ON the video and the timeline starts right under the video */ pl.top>=pv.top-1 && pl.top+pl.height<=pv.top+pv.height+1 && tb.top>=st.top+st.height-1 && tb.top-(st.top+st.height)<14);
   ok('tlFillsRest_'+tag, tb.top+tb.height<=col.top+col.height+1.5 && tb.height>=(big?60:col.height*0.15) && vis($('tldel')) && vis($('zin')));
   ok('rightCol_'+tag, rgt.left>=col.left+col.width-1 && bar.left>=col.left+col.width-1 && vis(document.querySelector('.x-tabs')) && getComputedStyle(document.querySelector('.x-right')).overflowY==='auto');
-  ok('exitOnPreview_'+tag, vis($('landx')) && (()=>{const r=L($('landx'));return r.left>=st.left-1 && r.top>=st.top-1 && r.left+r.width<=st.left+st.width+1 && r.top+r.height<=st.top+st.height+1;})());
+  ok('exitOnPreview_'+tag, /* v97 rule: the editor is ALWAYS landscape, so NO ✕ Exit chip on the preview and no Landscape / Exit landscape button (was: ✕ Exit inside the preview) */ !vis($('landx')) && !vis($('rotate')) && HSland.on());
   // small controls in the right column
   const els=[...document.querySelectorAll('.x-left > .x-bar *, .x-left > .x-home *, .x-right *')].filter(e=>e.matches('.x-btn,.x-tab,select,.x-lab,summary,.x-pill,input[type=text]') && !e.closest('.x-tl,.x-th') && vis(e) && e.offsetHeight>0);
   const big1=els.filter(e=>{ const fs=parseFloat(getComputedStyle(e).fontSize), icon=e.matches('.x-btn--icon'); return e.offsetHeight>30.5 || fs>(icon?14:12.5); });

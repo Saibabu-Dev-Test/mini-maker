@@ -24,9 +24,9 @@ function cols(tag){
   // v95: the left column is ~63 % wide with the preview at the top (~72 % of its height) and the TIMELINE under the play row;
   // the right column keeps top bar, project bar, tabs and panels (was: left 46 % = preview only, timeline on the right)
   ok('leftHasPreview_'+tag, st.width>app.width*0.56 && st.width<app.width*0.68 && st.height>app.height*0.6 && pl.left<sr && L($('preview')).width>180);
-  ok('rightHasAll_'+tag, tb.left<sr && tb.top>pl.top && tabs.left>=sr-1 && rb.left>=sr-1 && hm.left>=sr-1 && vis($('tlbox')) && vis($('tldel')) && vis(document.querySelector('.x-tabs')) && vis($('zin')));
+  ok('rightHasAll_'+tag, tb.left<sr && tb.top>pl.top && tabs.left>=sr-1 && (!vis($('rotate')) /* v97: no Landscape button */ || rb.left>=sr-1) && hm.left>=sr-1 && vis($('tlbox')) && vis($('tldel')) && vis(document.querySelector('.x-tabs')) && vis($('zin')));
   ok('rightScrolls_'+tag, getComputedStyle(right).overflowY==='auto' && right.scrollHeight>right.clientHeight);
-  ok('exitShown_'+tag, vis($('landx')) && /Exit/.test($('rotate').textContent));
+  ok('exitShown_'+tag, !vis($('landx')) && !vis($('rotate'))); // v97 rule: ALWAYS landscape = no ✕ Exit chip and no Exit landscape button (was: both shown)
 }
 // 1 · press Landscape while upright (headless: fullscreen ok, orientation lock never answers)
 const t0=performance.now(); $('rotate').click(); await sleep(250);
@@ -55,12 +55,14 @@ if(portrait){
   await __vp(W0,H0); await sleep(900); ok('turnedAgainUpright', HSland.rot() && document.body.classList.contains('x-rot'));
 }
 // 3 · ✕ Exit goes back to the normal editor
-const lx=$('landx'); lx.click(); await sleep(900);
-ok('exitBack', !HSland.on() && !document.body.classList.contains('x-rot') && $('landx').hidden && $('rotate').textContent==='Landscape' && (portrait ? !document.body.classList.contains('x-land') && L($('stage')).top < L($('tlbox')).top : true));
+// v97 rule: a (stray) click on the hidden ✕ Exit / Landscape button keeps landscape; the portrait editor is reached only by the HSland.exit() test hook
+const lx=$('landx'); lx.click(); await sleep(500); ok('exitChipKeepsLand', HSland.on());
+await HSland.exit(); await sleep(900);
+ok('exitBack', !HSland.on() && !document.body.classList.contains('x-rot') && $('landx').hidden && $('rotate').hidden && (portrait ? !document.body.classList.contains('x-land') && L($('stage')).top < L($('tlbox')).top : true));
 if(portrait){ ok('portraitNormalAgain', getComputedStyle(document.querySelector('.x-app')).transform==='none' && Math.abs(L($('stage')).width-innerWidth)<40); }
 else ok('autoSideBySide', document.body.classList.contains('x-land') && document.body.classList.contains('x-auto') && L($('tlbox')).left<L($('stage')).left+L($('stage')).width && L($('tlbox')).top>L($('play')).top); // v95: timeline under the preview
 // and the top-bar button toggles it too
-$('rotate').click(); await sleep(400); ok('buttonEnters', HSland.on()); $('rotate').click(); await sleep(700); ok('buttonExits', !HSland.on());
+$('rotate').click(); await sleep(400); ok('buttonEnters', HSland.on()); $('rotate').click(); await sleep(700); ok('buttonKeepsLand', HSland.on()); // v97 rule (was buttonExits)
 const swt=await (await fetch('sw.js',{cache:'no-store'})).text();
 ok('swV93', (+(swt.match(/const C='mm-v(\d+)'/)||[0,0])[1])>=93 && (+(($('appver').textContent.match(/v(\d+)/)||[0,0])[1]))>=93);
 $('rotate').click(); await sleep(1500);

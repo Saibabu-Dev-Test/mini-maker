@@ -1,4 +1,8 @@
-(async()=>{const sleep=ms=>new Promise(r=>setTimeout(r,ms));const o={}; window.confirm=()=>true;
+(async()=>{const sleep=ms=>new Promise(r=>setTimeout(r,ms));const o={};
+// v97 (missed at v96): the app OPENS in landscape (always, v97); this older test starts from the pre-v96 start state (portrait editor, or the auto
+//   landscape in a short landscape window), so leave the launch landscape first (HSland.exit() test hook)
+if(window.HSland&&HSland.on()){ await HSland.exit(); await sleep(700); }
+ window.confirm=()=>true;
 // v90 test · tab bars + narrower timeline names column
 //   (1) every tab bar (.x-tabs editor tabs, .mm-pro-tabs Pro tools tabs) is ONE line, smaller (font ≤ 12 px, height ≤ 34 px),
 //       slides sideways: nowrap, overflow-x auto, scroll-snap, hidden scrollbar; a right-to-left touch swipe shows more tabs;

@@ -1,4 +1,8 @@
-(async()=>{const sleep=ms=>new Promise(r=>setTimeout(r,ms));const o={}; window.confirm=()=>true;
+(async()=>{const sleep=ms=>new Promise(r=>setTimeout(r,ms));const o={};
+// v97 (missed at v96): the app OPENS in landscape (always, v97); this older test starts from the pre-v96 start state (portrait editor, or the auto
+//   landscape in a short landscape window), so leave the launch landscape first (HSland.exit() test hook)
+if(window.HSland&&HSland.on()){ await HSland.exit(); await sleep(700); }
+ window.confirm=()=>true;
 // v88 test · real-finger taps on the timeline (gap, empty row, blank spot, clip) with 3–16 px jitter, one click per tap;
 //   the preview stays completely still while the timeline is swiped (and while the address bar height changes),
 //   the page never scrolls sideways in any tab, no page pinch-zoom, service worker v88.
@@ -82,7 +86,7 @@ ok('noPageZoom', /user-scalable=no/.test(document.querySelector('meta[name=viewp
 // 6 · new version: sw cache mm-v88, takes over at once, label v88
 const swt=await (await fetch('sw.js',{cache:'no-store'})).text();
 ok('swV88', +((swt.match(/const C='mm-v(\d+)'/)||[])[1])>=88 && /skipWaiting\(\)/.test(swt) && /clients\.claim\(\)/.test(swt) && +(($('appver').textContent.match(/v(\d+)/)||[])[1])>=88);
-ok('swReloadWired', [...document.scripts].some(s=>/controllerchange/.test(s.textContent) && /New version ready/.test(s.textContent)));
+ok('swReloadWired', [...document.scripts].some(s=>/controllerchange/.test(s.textContent) && /New version( ready)? · Reload/.test(s.textContent))); // v97 rule: a new version only offers a small "New version · Reload" chip (never reloads by itself)
 window.scrollTo(0,0);
 }catch(e){ o.exception=String(e)+' '+(e.stack||'').split('\n').slice(0,3).join(' / '); fails.push('exception'); }
 o.fails=fails; o.pass=fails.length===0; return o;})()

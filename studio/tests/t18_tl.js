@@ -1,4 +1,8 @@
-(async()=>{const sleep=ms=>new Promise(r=>setTimeout(r,ms));const o={}; window.confirm=()=>true;
+(async()=>{const sleep=ms=>new Promise(r=>setTimeout(r,ms));const o={};
+// v97 (missed at v96): the app OPENS in landscape (always, v97); this older test starts from the pre-v96 start state (portrait editor, or the auto
+//   landscape in a short landscape window), so leave the launch landscape first (HSland.exit() test hook)
+if(window.HSland&&HSland.on()){ await HSland.exit(); await sleep(700); }
+ window.confirm=()=>true;
 // v85 test · timeline lanes (auto-pack per kind), track icons, trim from both ends (video clip, music, character), snapping, undo/redo
 //   python3 studio/tests/run.py index.html studio/tests/t18_tl.js shot.png 412 915     (and 915 412)
 const fails=[]; const ok=(k,v)=>{ o[k]=v; if(v!==true) fails.push(k); };
