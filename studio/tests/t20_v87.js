@@ -54,12 +54,13 @@ $('tlundo').click(); await sleep(900);
 ok('undoRow', !!document.querySelector('#tlaudio .x-lrow[data-k=mus]') && !(H.S.tlh&&H.S.tlh.mus) && chars.length===n0 && !overlap());
 $('tlredo').click(); await sleep(900);
 ok('redoRow', !document.querySelector('#tlaudio .x-lrow') && !overlap());
-// 5 · a tap on a blank spot lets go of a selected character, so Delete can't remove it by surprise
-HSlayers.select('char',chars[0]); await sleep(300);
+// 5 · v89: a tap on a blank spot of a character row picks that character (was: lets go, v87)
+HSlayers.deselect(true); await sleep(300);
 if(!chars[0]) throw new Error('no character left'); chars[0].b=3; HSlayers.draw(); await sleep(400);
 document.querySelector('#tllayers .x-lrow[data-k=char]').scrollIntoView({block:'center',behavior:'instant'}); await sleep(200); const crow=document.querySelector('#tllayers .x-lrow[data-k=char]').getBoundingClientRect();
 await tap(tlR().right-30, crow.top+crow.height/2);
-ok('blankTapLetsGo', !HSlayers.sel() && chars.length===1);
+// v89: a blank spot on a row that has a bar picks that row's layer (lit row + header) instead of letting go
+ok('blankRowTapPicks', !!HSlayers.sel() && HSlayers.sel().ref===chars[0] && chars.length===1 && document.querySelector('#tllayers .x-lrow[data-k=char]').classList.contains('mmr-lsel'));
 // 6 · deleting the last clip (🔓 Unlinked) while a character stays: a plain stage keeps it on screen and playable
 await newP('Delta'); await sleep(300);
 $('blank').click(); await sleep(500); $('addchar').click(); await sleep(400); $('padd').click(); await sleep(800); $('tab-edit').click(); await sleep(300);

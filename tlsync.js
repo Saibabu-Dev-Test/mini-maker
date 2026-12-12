@@ -310,7 +310,11 @@
     ".x-clip.is-sel{touch-action:pan-y}",
     ".mmr-gap{position:absolute;top:0;bottom:0;z-index:0;pointer-events:none;background:repeating-linear-gradient(135deg,rgba(255,69,58,.16) 0 6px,transparent 6px 12px);border-left:1px dashed rgba(255,69,58,.7);border-right:1px dashed rgba(255,69,58,.7)}",
     ".mmr-gap.is-on{background:rgba(255,214,10,.28);border-color:#ffd60a}",
-    ".x-lrow.mmr-rsel{box-shadow:inset 0 0 0 2px #ffd60a;background:rgba(255,214,10,.14)}"
+    ".x-lrow.mmr-rsel{box-shadow:inset 0 0 0 2px #ffd60a;background:rgba(255,214,10,.14)}",
+    // v89: the row of the picked layer (and its header) is lit, so a pick far along in time is still seen
+    ".x-lrow.mmr-lsel{box-shadow:inset 0 0 0 2px rgba(255,214,10,.8);background:rgba(255,214,10,.10)}",
+    "#tlicons .x-th.is-pick{background:#3a3300;border-right-color:#ffd60a}",
+    "#tlicons .x-th.is-pick .x-thn{color:#ffd60a}"
   ].join("\n");
   document.head.appendChild(css);
   var bar = document.createElement("div"); bar.id = "mmrbar"; bar.setAttribute("role", "toolbar"); bar.setAttribute("aria-label", "Timeline sync");
@@ -389,9 +393,38 @@
     say(k === "mus" ? "Empty music row deleted · add music in the Music tab" : "Empty row deleted");
     return true;
   }
+  /* v89: a tap on the blank part of a row that has bars (or on its header name, which lets the finger through) picks the layer
+     on that row: the one nearest in time to the tap when auto-packing put several on it. Same pick as tapping the bar. */
+  function pickRow(rw, e) {
+    var bs = rw.querySelectorAll(".x-lbar"), best = null, bd = 1e18, x = e.clientX;
+    Array.prototype.forEach.call(bs, function (b) { if (!b._it || !b._it.ref) return; var r = b.getBoundingClientRect(), d = x < r.left ? r.left - x : x > r.right ? x - r.right : 0; if (d < bd) { bd = d; best = b; } });
+    if (!best) return false;
+    var it = best._it, aud = !!best.closest("#tlaudio");
+    rsel = null; gsel = null; gsig = ""; drawGaps(); markRow();
+    try {
+      if (aud) { if (window.HSlayers && window.HSlayers.sel()) window.HSlayers.deselect(true); if (window.HSalane && window.HSalane.pick) window.HSalane.pick(it); }
+      else if (window.HSlayers) window.HSlayers.select(it.kind, it.ref);
+    } catch (er) {}
+    ui(); markPick();
+    var nm = ((best.querySelector("span") || best).textContent || "").trim();
+    say((nm || "Layer") + " selected" + (it.ref.lk ? " · 🔒 locked" : ""));
+    return true;
+  }
+  function markPick() {
+    var tr = $("tltrack"); if (!tr) return;
+    var sb = tr.querySelector("#tllayers .x-lbar.is-sel, #tlaudio .x-lbar.is-sel"), row = sb && sb.closest(".x-lrow");
+    Array.prototype.forEach.call(tr.querySelectorAll(".x-lrow.mmr-lsel"), function (x) { if (x !== row) x.classList.remove("mmr-lsel"); });
+    if (row && !row.classList.contains("mmr-lsel")) row.classList.add("mmr-lsel");
+    var top = row ? Math.round(row.getBoundingClientRect().top - tr.getBoundingClientRect().top) : null, rs = window.MMHeads ? window.MMHeads.rows() : [];
+    Array.prototype.forEach.call(document.querySelectorAll("#tlicons .x-th[data-row]"), function (d) {
+      var x = rs[+d.getAttribute("data-row")], on = !!(x && top != null && Math.abs(x.top - top) < 2 && x.k === row.getAttribute("data-k"));
+      if (d.classList.contains("is-pick") !== on) d.classList.toggle("is-pick", on);
+    });
+  }
   $("tltrack").addEventListener("click", function (e) {
     if (selOn) return;
     var t = e.target; if (t !== this && t !== $("tlclips") && t !== $("tllayers") && t !== $("tlaudio") && !(t.classList && t.classList.contains("x-lrow"))) return;
+    if (t.classList && t.classList.contains("x-lrow") && t.querySelector(".x-lbar") && pickRow(t, e)) return;
     letGo();
     if (t.classList && t.classList.contains("x-lrow") && !t.querySelector(".x-lbar")) {
       rsel = { k: t.getAttribute("data-k"), box: t.parentNode && t.parentNode.id }; gsel = null; gsig = ""; drawGaps(); markRow(); ui();
@@ -492,11 +525,11 @@
     }, 30);
   }, { capture: true, passive: true });
   var lastTap = null;
-  setInterval(function () { if (!H()) return; if (selOn) { prune(); ui(); } mark(); drawGaps(); rowWatch(); }, 400);
+  setInterval(function () { if (!H()) return; if (selOn) { prune(); ui(); } mark(); drawGaps(); rowWatch(); markPick(); }, 400);
   ui();
   window.MMR = {
     begin: begin, move: move, end: end, gaps: gaps, removeAll: removeAll, deleteGap: deleteGap, group: group, items: all, sceneClip: sceneClip,
-    tapFix: function () { return lastTap; }, rowSel: function () { if (rsel && !rowEl()) { rsel = null; markRow(); } return rsel; }, deleteRow: deleteRow, emptyRows: emptyRows,
+    tapFix: function () { return lastTap; }, markPick: markPick, rowSel: function () { if (rsel && !rowEl()) { rsel = null; markRow(); } return rsel; }, deleteRow: deleteRow, emptyRows: emptyRows,
     link: function (v) { if (v != null) { link = !!v; ui(); } return link; },
     select: function (list) { if (list) { selOn = true; sel = list.map(norm); ui(); mark(); } return sel; },
     selOn: function () { return selOn; },

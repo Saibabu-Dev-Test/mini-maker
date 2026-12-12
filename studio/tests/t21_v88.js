@@ -33,13 +33,14 @@ for(const j of [0,3,5,8,12,16]){
   o.taps['j'+j]=[gOk,c1,rOk,c2].join(',');
   ok('tapGap_j'+j, gOk && c1===1); ok('tapEmptyRow_j'+j, rOk && c2===1);
 }
-// 2 · a blank spot in the character row lets go of the character (16 px wobble)
-HSlayers.select('char',chars[0]); await sleep(300);
+// 2 · a blank spot in the character row picks the character (v89; 16 px wobble)
+HSlayers.deselect(true); await sleep(300);
 const crow=document.querySelector('#tllayers .x-lrow[data-k=char]'); crow.scrollIntoView({block:'nearest',inline:'nearest'}); const cbar=crow.querySelector('.x-lbar').getBoundingClientRect(), cr=crow.getBoundingClientRect();
 $('tl').scrollLeft=Math.max(0, cbar.right - tlR().left + $('tl').scrollLeft - 100); await sleep(200);
 const cb2=crow.querySelector('.x-lbar').getBoundingClientRect();
 await jtap(Math.min(tlR().right-30, cb2.right+50), cr.top+cr.height/2, 16);
-ok('blankTapLetsGo_j16', !HSlayers.sel() && chars.length===1 && clicks===1);
+// v89: a blank spot on a row that has a bar now picks that row's layer (owner request); a blank spot elsewhere still lets go (gap taps above)
+ok('blankRowTapPicks_j16', !!HSlayers.sel() && HSlayers.sel().ref===chars[0] && chars.length===1 && clicks===1);
 // 3 · a clip tap with a wobble picks the clip
 $('tl').scrollLeft=0; $('tlclips').scrollIntoView({block:'nearest',inline:'nearest'}); $('tl').scrollLeft=0; await sleep(200); const c0=$('tlclips').children[0].getBoundingClientRect();
 H.setSel(1); H.drawTimeline&&H.drawTimeline(); await sleep(100); o.selBefore=H.sel(); const evs=[]; const lg=e=>evs.push(e.type+':'+String(e.target.className||e.target.tagName).slice(0,10)); ['pointerdown','pointercancel','pointerup','click','touchend'].forEach(t=>window.addEventListener(t,lg,true)); await jtap(Math.max(c0.left+70, tlR().left+H.LP+70), c0.top+c0.height/2, 14);
@@ -79,7 +80,7 @@ ok('noSidewaysPage', o.wideTabs.length===0);
 ok('noPageZoom', /user-scalable=no/.test(document.querySelector('meta[name=viewport]').content) && /pan-x pan-y/.test(getComputedStyle(document.documentElement).touchAction) && getComputedStyle(document.documentElement).overflowX==='hidden');
 // 6 · new version: sw cache mm-v88, takes over at once, label v88
 const swt=await (await fetch('sw.js',{cache:'no-store'})).text();
-ok('swV88', /const C='mm-v88'/.test(swt) && /skipWaiting\(\)/.test(swt) && /clients\.claim\(\)/.test(swt) && /v88/.test($('appver').textContent));
+ok('swV88', +((swt.match(/const C='mm-v(\d+)'/)||[])[1])>=88 && /skipWaiting\(\)/.test(swt) && /clients\.claim\(\)/.test(swt) && +(($('appver').textContent.match(/v(\d+)/)||[])[1])>=88);
 ok('swReloadWired', [...document.scripts].some(s=>/controllerchange/.test(s.textContent) && /New version ready/.test(s.textContent)));
 window.scrollTo(0,0);
 }catch(e){ o.exception=String(e)+' '+(e.stack||'').split('\n').slice(0,3).join(' / '); fails.push('exception'); }

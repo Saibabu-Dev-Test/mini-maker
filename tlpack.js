@@ -85,10 +85,13 @@
   var ICON = { clip: "🎬", mus: "🎵", voc: "🎤", sfx: "🔊", char: "👤", obj: "🧸", fx: "✨", text: "🔤" };
   var NAME = { clip: "Video", mus: "Music", voc: "Voices", sfx: "Sounds", char: "Characters", obj: "Objects", fx: "Effects", text: "Text" };
   var LAYER = { char: 1, obj: 1, fx: 1 };
-  var box = document.createElement("div"); box.id = "tlicons"; $("tltrack").appendChild(box);
+  var box = document.createElement("div"); box.id = "tlicons"; $("tltrack").insertBefore(box, $("tltrack").firstChild);
   var hcss = document.createElement("style");
   hcss.textContent = [
-    "#tlicons{position:absolute;left:0;top:0;width:0;height:0;z-index:7;pointer-events:none}",
+    // v89: the header column is pinned by the browser itself (position:sticky inside the scrolling #tl), so it never moves while the
+    // timeline is swiped. It used to be absolute + a translateX(scrollLeft) set from a scroll handler: the compositor scrolls first and
+    // the JS caught up a frame later, so on a phone the names / 👁 / 🔒 jumped left and back on every swipe frame.
+    "#tlicons{position:-webkit-sticky;position:sticky;left:0;top:auto;display:block;float:none;width:0;height:0;margin:0;padding:0;z-index:7;pointer-events:none;transform:none!important}",
     "#tlicons .x-th{position:absolute;left:0;height:22px;display:flex;align-items:center;gap:2px;box-sizing:border-box;padding:0 2px 0 0;background:#1c1c1e;border-right:1px solid #48484a;border-radius:0 6px 6px 0;pointer-events:none;box-shadow:4px 0 6px rgba(0,0,0,0.35)}",
     "#tlicons .x-th s{position:static;flex:none;width:18px;height:100%;display:flex;align-items:center;justify-content:center;text-decoration:none;font-size:11px;line-height:1;background:none;border-radius:0}",
     "#tlicons .x-th.is-clip s{font-size:13px}",
@@ -117,7 +120,7 @@
   var rowsNow = [], isig = "";
   function heads() {
     var tr = $("tltrack"), tl = $("tl"); if (!tr) return;
-    if (box.parentNode !== tr) tr.appendChild(box);
+    if (box.parentNode !== tr) tr.insertBefore(box, tr.firstChild);
     var R = tr.getBoundingClientRect(), list = [], cl = $("tlclips"), W = headW();
     if (cl && cl.children.length) { var c0 = cl.children[0].getBoundingClientRect(); list.push({ k: "clip", top: Math.round(c0.top - R.top), h: Math.round(c0.height) || 26, its: [] }); }
     Array.prototype.forEach.call(tr.querySelectorAll(".x-lrow[data-k]"), function (rw) {
@@ -150,7 +153,6 @@
         box.appendChild(d);
       });
     }
-    box.style.transform = "translateX(" + (tl ? tl.scrollLeft : 0) + "px)";
     // the "+ Add music" shortcut on an empty music row starts after the header; it rests while the Music tab (with its own + Add Music) is open
     var mp = $("panel-music"), mOn = !!(mp && mp.classList.contains("is-on"));
     Array.prototype.forEach.call(tr.querySelectorAll(".x-addmus"), function (b) { var L = (H().LP || 0) + 4 + "px"; if (b.style.left !== L) b.style.left = L; if (b.hidden !== mOn) b.hidden = mOn; });
@@ -177,7 +179,7 @@
     isig = ""; heads();
   });
   setInterval(heads, 300);
-  if ($("tl")) $("tl").addEventListener("scroll", function () { box.style.transform = "translateX(" + $("tl").scrollLeft + "px)"; }, { passive: true });
+  // v89: no scroll handler here any more (the header column is CSS sticky)
   window.addEventListener("resize", function () { try { H().layoutTL(); } catch (e) {} isig = ""; });
   window.MMHeads = { refresh: function () { isig = ""; heads(); }, rows: function () { return rowsNow; } };
 
