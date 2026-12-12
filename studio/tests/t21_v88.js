@@ -40,7 +40,8 @@ $('tl').scrollLeft=Math.max(0, cbar.right - tlR().left + $('tl').scrollLeft - 10
 const cb2=crow.querySelector('.x-lbar').getBoundingClientRect();
 await jtap(Math.min(tlR().right-30, cb2.right+50), cr.top+cr.height/2, 16);
 // v89: a blank spot on a row that has a bar now picks that row's layer (owner request); a blank spot elsewhere still lets go (gap taps above)
-ok('blankRowTapPicks_j16', !!HSlayers.sel() && HSlayers.sel().ref===chars[0] && chars.length===1 && clicks===1);
+// v92: a blank spot on a row with a bar selects only that row's gap (no layer, nothing deleted)
+ok('blankRowTapGap_j16', !HSlayers.sel() && !!MMR.rowGap() && MMR.rowGap().k==='char' && chars.length===1 && clicks===1); MMR.clearRowGap();
 // 3 · a clip tap with a wobble picks the clip
 $('tl').scrollLeft=0; $('tlclips').scrollIntoView({block:'nearest',inline:'nearest'}); $('tl').scrollLeft=0; await sleep(200); const c0=$('tlclips').children[0].getBoundingClientRect();
 H.setSel(1); H.drawTimeline&&H.drawTimeline(); await sleep(100); o.selBefore=H.sel(); const evs=[]; const lg=e=>evs.push(e.type+':'+String(e.target.className||e.target.tagName).slice(0,10)); ['pointerdown','pointercancel','pointerup','click','touchend'].forEach(t=>window.addEventListener(t,lg,true)); await jtap(Math.max(c0.left+70, tlR().left+H.LP+70), c0.top+c0.height/2, 14);

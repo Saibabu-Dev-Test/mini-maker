@@ -60,7 +60,8 @@ if(!chars[0]) throw new Error('no character left'); chars[0].b=3; HSlayers.draw(
 document.querySelector('#tllayers .x-lrow[data-k=char]').scrollIntoView({block:'center',behavior:'instant'}); await sleep(200); const crow=document.querySelector('#tllayers .x-lrow[data-k=char]').getBoundingClientRect();
 await tap(tlR().right-30, crow.top+crow.height/2);
 // v89: a blank spot on a row that has a bar picks that row's layer (lit row + header) instead of letting go
-ok('blankRowTapPicks', !!HSlayers.sel() && HSlayers.sel().ref===chars[0] && chars.length===1 && document.querySelector('#tllayers .x-lrow[data-k=char]').classList.contains('mmr-lsel'));
+// v92: a blank spot on a row with a bar selects only that row's gap (yellow block) instead
+ok('blankRowTapGap', !HSlayers.sel() && !!MMR.rowGap() && MMR.rowGap().k==='char' && chars.length===1 && !!document.querySelector('#tllayers .x-lrow[data-k=char] .mmr-rgap')); MMR.clearRowGap();
 // 6 · deleting the last clip (🔓 Unlinked) while a character stays: a plain stage keeps it on screen and playable
 await newP('Delta'); await sleep(300);
 $('blank').click(); await sleep(500); $('addchar').click(); await sleep(400); $('padd').click(); await sleep(800); $('tab-edit').click(); await sleep(300);

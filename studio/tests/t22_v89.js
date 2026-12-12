@@ -1,6 +1,6 @@
 (async()=>{const sleep=ms=>new Promise(r=>setTimeout(r,ms));const o={}; window.confirm=()=>true;
 // v89 test · big project (1:25, ≥14 layer rows like the owner's Auto Director project)
-//   (1) a tap on the blank part of a layer row (bars further along in time) picks that row's layer, nearest in time when the row
+//   (1) v92: a tap on the blank part of a layer row selects only that row's gap (was: picks the layer, v89); the header name picks the layer, nearest in time when the row
 //       holds several, with a lit row + header, also with a wobbling finger (v88 stand-in click) and on the header name;
 //   (2) the sticky track headers (names, 👁 🔒) and the preview stay perfectly still while the timeline is swiped sideways:
 //       header x sampled every animation frame AND inside the scroll event (before any page scroll handler) never changes,
@@ -45,8 +45,9 @@ for(const [ref,j] of picks){
   const r=rw.getBoundingClientRect(), x=Math.min(tlR().right-30, tlR().left+H.LP+60), y=r.top+r.height/2;
   const hit=document.elementFromPoint(x,y);
   await jtap(x,y,j);
-  const s=HSlayers.sel(), good=!!s && s.ref===ref && clicks===1 && lit(rw);
-  o.taps[(ref.name||ref.type)+'_j'+j]=[!!s && (s.ref.name||s.ref.type), clicks, rw.className, hit&&(hit.id||hit.tagName)+'.'+hit.className, Math.round(x)+','+Math.round(y)].join('|');
+  // v92: the blank part of a row now selects ONLY that empty gap on that row (no layer); the header name still picks the layer
+  const s=HSlayers.sel(), g=MMR.rowGap(), hl=[...document.querySelectorAll('.mmr-rgap')], good=!s && !!g && g.k===rw.getAttribute('data-k') && hl.length===1 && hl[0].parentNode===rw && clicks===1;
+  o.taps[(ref.name||ref.type)+'_j'+j]=[g&&(g.a+'-'+g.b), clicks, rw.className, hit&&(hit.id||hit.tagName)+'.'+hit.className, Math.round(x)+','+Math.round(y)].join('|');
   ok('rowTap_'+(ref.name||ref.type)+'_j'+j, good);
 }
 // a tap on the header name of a row (the header lets the finger through) picks that row's layer too
@@ -58,11 +59,12 @@ for(const [ref,j] of picks){
 { const rw=rowOf(objs[6]); const shared=rw && rw===rowOf(objs[0]); o.sharedRow=!!shared;
   rw.scrollIntoView({block:'center',inline:'nearest'});
   const at=async(t)=>{ $('tl').scrollLeft=Math.max(0,H.LP+t*H.pps()-tlR().width/2); await sleep(150); const r=rw.getBoundingClientRect(); const x=tlR().left+H.LP+t*H.pps()-$('tl').scrollLeft; const el=document.elementFromPoint(x,r.top+r.height/2); await jtap(x, r.top+r.height/2, 10); return [HSlayers.sel()&&HSlayers.sel().ref, el&&el.className]; };
-  const [a,ea]=await at(32), [b,eb]=await at(38); o.nearest=[ea,eb, a&&a.type, b&&b.type];
-  ok('nearestInTime', shared && a===objs[6] && b===objs[0]); }
+  const [a,ea]=await at(32); const g1=MMR.rowGap(); const [b,eb]=await at(10); const g2=MMR.rowGap(); o.nearest=[ea,eb, g1&&(g1.a+'-'+g1.b), g2&&(g2.a+'-'+g2.b)];
+  ok('sharedRowGaps', shared && !a && !b && !!g1 && g1.a===30 && g1.b===40 && !!g2 && g2.a===0 && g2.b===20); MMR.clearRowGap(); } // v92: gaps on a shared row
 // the toolbar Delete then acts on the picked layer (one undo step)
 { const n0=chars.length; const rw=rowOf(chars[8]); rw.scrollIntoView({block:'center',inline:'nearest'}); $('tl').scrollLeft=0; await sleep(150); const r=rw.getBoundingClientRect();
-  await jtap(tlR().left+H.LP+50, r.top+r.height/2, 5); const ok1=HSlayers.sel()&&HSlayers.sel().ref===chars[8] && !$('tldel').disabled;
+  const th=[...document.querySelectorAll('#tlicons .x-th.is-lay')].find(d=>Math.abs(d.getBoundingClientRect().top-r.top)<3), n=th.querySelector('.x-thn').getBoundingClientRect(); // v92: pick by the header name
+  await jtap(n.left+n.width/2, n.top+n.height/2, 5); const ok1=HSlayers.sel()&&HSlayers.sel().ref===chars[8] && !$('tldel').disabled;
   $('tldel').click(); await sleep(500); const ok2=chars.length===n0-1 && !chars.some(c=>c.name==='Veera');
   $('tlundo').click(); await sleep(800); ok('deletePicked', !!(ok1 && ok2 && chars.length===n0)); }
 // ---- 2 · swipe the timeline sideways: header column + preview never move

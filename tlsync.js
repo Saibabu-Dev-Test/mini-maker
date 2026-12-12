@@ -396,8 +396,8 @@
   /* v89: a tap on the blank part of a row that has bars (or on its header name, which lets the finger through) picks the layer
      on that row: the one nearest in time to the tap when auto-packing put several on it. Same pick as tapping the bar. */
   function pickRow(rw, e) {
-    var bs = rw.querySelectorAll(".x-lbar"), best = null, bd = 1e18, x = e.clientX;
-    Array.prototype.forEach.call(bs, function (b) { if (!b._it || !b._it.ref) return; var r = b.getBoundingClientRect(), d = x < r.left ? r.left - x : x > r.right ? x - r.right : 0; if (d < bd) { bd = d; best = b; } });
+    var bs = rw.querySelectorAll(".x-lbar"), best = null, bd = 1e18, x = H().lpt(e).x; // v92: app space (CSS-rotated landscape too)
+    Array.prototype.forEach.call(bs, function (b) { if (!b._it || !b._it.ref) return; var r = H().lrect(b), rr = r.left + r.width, d = x < r.left ? r.left - x : x > rr ? x - rr : 0; if (d < bd) { bd = d; best = b; } });
     if (!best) return false;
     var it = best._it, aud = !!best.closest("#tlaudio");
     rsel = null; gsel = null; gsig = ""; drawGaps(); markRow();
@@ -421,10 +421,103 @@
       if (d.classList.contains("is-pick") !== on) d.classList.toggle("is-pick", on);
     });
   }
+  /* v92 (owner request 2026-12-12): a tap on the EMPTY part of a layer row (between, before or after its bars) selects only
+     that empty span on that row: a yellow block + a small "✕ Delete gap" popup. Delete gap removes only that empty time:
+     the bars after it on the same row move left by its length (🔗 Linked: a character's own voice lines and the objects that
+     follow it go along; 🔓 Unlinked: only the bars on the row). No clip, layer or row is deleted. One undo step. Tapping the
+     same gap again, or anywhere else, lets it go. The row's header name still picks the layer (v89 pickRow). */
+  var rg = null, rgPrev = null, EPSG = 0.02;
+  var gpop = document.createElement("div"); gpop.id = "mmrgpop"; gpop.className = "mmr-gpop"; gpop.hidden = true; gpop.setAttribute("role", "dialog"); gpop.setAttribute("aria-label", "Empty gap");
+  gpop.innerHTML = '<span class="mmr-gpl"></span><button type="button" class="x-btn x-btn--small" id="mmrgdel">✕ Delete gap</button>';
+  var gcss = document.createElement("style");
+  gcss.textContent = [
+    ".mmr-rgap{position:absolute;top:0;bottom:0;z-index:0;pointer-events:none;border-radius:4px;background:rgba(255,214,10,.34);box-shadow:inset 0 0 0 2px #ffd60a}",
+    ".mmr-gpop{position:absolute;z-index:30;display:flex;align-items:center;gap:6px;padding:3px 4px 3px 8px;border-radius:14px;background:#1c1c1e;box-shadow:0 0 0 1px #ffd60a,0 4px 14px rgba(0,0,0,.55);white-space:nowrap}",
+    ".mmr-gpop .mmr-gpl{color:#ffd60a;font:600 11px system-ui,sans-serif}",
+    ".mmr-gpop .x-btn{min-height:24px !important;height:24px;padding:0 9px !important;font-size:11.5px !important;background:#ffd60a;color:#000}",
+    ".mmr-gpop .x-btn[disabled]{background:#3a3a3c;color:#8e8e93}"
+  ].join("\n");
+  document.head.appendChild(gcss);
+  function itsOf(rw) { var out = []; Array.prototype.forEach.call(rw.querySelectorAll(".x-lbar"), function (b) { var it = b._it && b._it.ref && norm(b._it); if (it) out.push(it); }); return out; }
+  function sfxW() { var h = H(); return Math.max(0.6, 14 / Math.max(1, h.pps())); }
+  function iv(it) { var a = t0(it), b = t1(it); if (it.k === "sfx") b = a + sfxW(); if (it.k === "line") b = Math.max(b, a + 0.3); return [a, b]; }
+  function gapIn(its, tm) {
+    var a = 0, b = null;
+    for (var i = 0; i < its.length; i++) { var v = iv(its[i]); if (tm > v[0] + EPSG && tm < v[1] - EPSG) return null; if (v[1] <= tm + EPSG) a = Math.max(a, v[1]); else if (v[0] >= tm - EPSG) b = b == null ? v[0] : Math.min(b, v[0]); }
+    var tail = b == null; if (tail) b = Math.max(S().duration || 0, a);
+    if (b - a < 0.05) return null;
+    return { a: r3(a), b: r3(b), tail: tail };
+  }
+  function rgRow() {
+    if (!rg) return null;
+    var L = $("tltrack").querySelectorAll(".x-lrow[data-k]");
+    for (var i = 0; i < L.length; i++) { var rw = L[i]; if (rw.getAttribute("data-k") !== rg.k || !rw.parentNode || rw.parentNode.id !== rg.box) continue; var its = itsOf(rw); for (var j = 0; j < its.length; j++) for (var q = 0; q < rg.refs.length; q++) if (its[j].r === rg.refs[q]) return rw; }
+    return null;
+  }
+  function rgClear() { rg = null; drawRg(); }
+  function drawRg() {
+    var tr = $("tltrack"), rw = rgRow();
+    if (rg && rw) { var g = gapIn(itsOf(rw), rg.tm); if (!g) rg = null; else { rg.a = g.a; rg.b = g.b; rg.tail = g.tail; } }
+    if (rg && !rw) rg = null;
+    Array.prototype.forEach.call(tr.querySelectorAll(".mmr-rgap"), function (x) { if (!rg || x.parentNode !== rw) x.remove(); });
+    if (!rg) { gpop.hidden = true; return; }
+    var h = H(), pps = h.pps(), el = rw.querySelector(".mmr-rgap");
+    if (!el) { el = document.createElement("i"); el.className = "mmr-rgap"; rw.insertBefore(el, rw.firstChild); }
+    var L = (h.LP + rg.a * pps) + "px", W = Math.max(3, (rg.b - rg.a) * pps) + "px";
+    if (el.style.left !== L) el.style.left = L; if (el.style.width !== W) el.style.width = W;
+    if (gpop.parentNode !== tr) tr.appendChild(gpop);
+    gpop.querySelector(".mmr-gpl").textContent = "Gap " + (rg.b - rg.a).toFixed(1) + "s";
+    var db = gpop.querySelector("#mmrgdel"); db.disabled = !!rg.tail; db.title = rg.tail ? "Nothing after this gap on this row" : "Remove this empty space";
+    gpop.hidden = false;
+    var rr = h.lrect(rw), tR = h.lrect(tr), tl = $("tl"), top = rr.top - tR.top + rr.height + 3, pw = gpop.offsetWidth || 150;
+    if (top + 30 > tr.offsetHeight) top = rr.top - tR.top - 31;
+    var x = h.LP + rg.tm * pps - pw / 2, lo = tl.scrollLeft + h.headW() + 4, hi = tl.scrollLeft + tl.clientWidth - pw - 4;
+    x = Math.max(lo, Math.min(Math.max(lo, hi), x));
+    gpop.style.top = Math.max(0, top) + "px"; gpop.style.left = x + "px";
+  }
+  function pickGapRow(rw, e) {
+    var h = H(), tr = $("tltrack"), tm = (h.lpt(e).x - h.lrect(tr).left - h.LP) / h.pps();
+    var its = itsOf(rw); if (!its.length) return false;
+    var g = gapIn(its, tm); if (!g) return false;
+    var same = rgPrev && rgPrev.k === rw.getAttribute("data-k") && rgPrev.box === (rw.parentNode && rw.parentNode.id) && Math.abs(rgPrev.a - g.a) < 0.03 && Math.abs(rgPrev.b - g.b) < 0.03 && rgPrev.refs.some(function (r) { return its.some(function (x) { return x.r === r; }); });
+    letGo(); rsel = null; gsel = null; gsig = ""; drawGaps(); markRow();
+    if (same) { rg = null; drawRg(); ui(); say("Gap let go"); return true; }
+    rg = { k: rw.getAttribute("data-k"), box: rw.parentNode && rw.parentNode.id, refs: its.map(function (x) { return x.r; }), a: g.a, b: g.b, tail: g.tail, tm: Math.max(g.a, Math.min(g.b, tm)) };
+    drawRg(); ui(); markPick();
+    say("Empty gap " + (g.b - g.a).toFixed(1) + "s on this row" + (g.tail ? " · nothing after it" : " · tap ✕ Delete gap"));
+    return true;
+  }
+  function deleteRowGap() {
+    var rw = rgRow(); if (!rg || !rw) { rgClear(); return false; }
+    var its = itsOf(rw), g = gapIn(its, rg.tm); if (!g) { rgClear(); return false; }
+    var d = r3(g.b - g.a), after = its.filter(function (it) { return iv(it)[0] >= g.b - EPSG; });
+    if (g.tail || !after.length) { say("Nothing after this gap on this row"); return false; }
+    if (after.some(function (it) { return it.r && it.r.lk; })) { say("🔒 A locked layer is after this gap · unlock it first"); return false; }
+    var set = after.slice();
+    if (link) after.forEach(function (it) { var oc = ownerChar(it); if (it.k === "char" && oc) charGroup(oc, set); });
+    set = set.filter(function (x) { return !(x.r && x.r.lk) || has(after, x); });
+    try { H().editStart(); } catch (e) {}
+    set.forEach(function (it) { setItem(snapItem(it), -d); });
+    rg = null; drawRg(); refresh(true);
+    try { if (window.HSundo && window.HSundo.later) window.HSundo.later(); } catch (e) {}
+    ui();
+    say("Gap deleted · " + d.toFixed(1) + "s · " + after.length + " item" + (after.length > 1 ? "s" : "") + " moved left" + (link && set.length > after.length ? " (with " + (set.length - after.length) + " linked)" : ""));
+    return true;
+  }
+  gpop.addEventListener("click", function (e) { e.stopPropagation(); var b = e.target.closest("#mmrgdel"); if (b && !b.disabled) deleteRowGap(); else if (b) say("Nothing after this gap on this row"); });
+  ["pointerdown", "pointerup", "touchstart", "touchend"].forEach(function (ev) { gpop.addEventListener(ev, function (e) { e.stopPropagation(); }, { passive: true }); });
+  // any other tap lets the gap go (a second tap on the same gap toggles it off: rgPrev)
+  document.addEventListener("click", function (e) { if (gpop.contains(e.target)) return; rgPrev = rg; if (rg) rgClear(); setTimeout(function () { rgPrev = null; }, 0); }, true);
+  $("tl").addEventListener("scroll", function () { if (rg) drawRg(); }, { passive: true });
   $("tltrack").addEventListener("click", function (e) {
     if (selOn) return;
     var t = e.target; if (t !== this && t !== $("tlclips") && t !== $("tllayers") && t !== $("tlaudio") && !(t.classList && t.classList.contains("x-lrow"))) return;
-    if (t.classList && t.classList.contains("x-lrow") && t.querySelector(".x-lbar") && pickRow(t, e)) return;
+    if (t.classList && t.classList.contains("x-lrow") && t.querySelector(".x-lbar")) {
+      var hx = H().lpt(e).x - H().lrect($("tl")).left;
+      if (hx < H().headW() && pickRow(t, e)) return; // the header name: pick the layer (v89)
+      if (pickGapRow(t, e)) return; // v92: the empty part of the row: only that gap
+      if (pickRow(t, e)) return;
+    }
     letGo();
     if (t.classList && t.classList.contains("x-lrow") && !t.querySelector(".x-lbar")) {
       rsel = { k: t.getAttribute("data-k"), box: t.parentNode && t.parentNode.id }; gsel = null; gsig = ""; drawGaps(); markRow(); ui();
@@ -525,7 +618,7 @@
     }, 30);
   }, { capture: true, passive: true });
   var lastTap = null;
-  setInterval(function () { if (!H()) return; if (selOn) { prune(); ui(); } mark(); drawGaps(); rowWatch(); markPick(); }, 400);
+  setInterval(function () { if (!H()) return; if (selOn) { prune(); ui(); } mark(); drawGaps(); rowWatch(); markPick(); if (rg) { if ((window.HSlayers && window.HSlayers.sel()) || (window.HSalane && window.HSalane.sel()) || selOn) rgClear(); else drawRg(); } }, 400);
   ui();
   window.MMR = {
     begin: begin, move: move, end: end, gaps: gaps, removeAll: removeAll, deleteGap: deleteGap, group: group, items: all, sceneClip: sceneClip,
@@ -534,6 +627,7 @@
     select: function (list) { if (list) { selOn = true; sel = list.map(norm); ui(); mark(); } return sel; },
     selOn: function () { return selOn; },
     gapSel: function () { return gsel; },
+    rowGap: function () { if (rg && !rgRow()) rgClear(); return rg ? { k: rg.k, a: rg.a, b: rg.b, tail: rg.tail } : null; }, deleteRowGap: deleteRowGap, clearRowGap: rgClear, // v92
     pickGap: function (t) { var g = gaps().filter(function (x) { return t >= x[0] && t <= x[1]; })[0]; gsel = g || null; gsig = ""; drawGaps(); ui(); return g || null; },
     prep: prep, t0: t0, t1: t1,
     // v85: trim handles on the clip track (tlpack.js) keep everything after the clip in step, like the clip box does
