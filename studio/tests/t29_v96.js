@@ -45,7 +45,7 @@ function layoutChecks(tag){
   const tools=['zout','zin','zoomv','tlundo','tlredo','tldel','tldup','tlsplit'].map($).concat([...$('mmrbar').querySelectorAll('.x-btn')]);
   const grp=[...document.querySelectorAll('.x-tlbar .x-btn')].find(b=>/Group on stage/.test(b.textContent)); if(grp) tools.push(grp);
   o['nTools_'+tag]=tools.length;
-  ok('toolsRight_'+tag, !!rt && rc.contains(rt) && tools.every(e=>e && rt.contains(e)) && L(rt).left>=col.left+col.width-1 && Math.abs(L(rt).top-rr.top)<3);
+  ok('toolsRight_'+tag, !!rt && rt.nextElementSibling===rc && tools.every(e=>e && rt.contains(e)) && L(rt).left>=col.left+col.width-1 && L(rt).top+L(rt).height<=rr.top+1 && rr.top-(L(rt).top+L(rt).height)<12); // v97: own row right ABOVE the scrolling right column (was sticky inside it)
   ok('toolsOneLine_'+tag, L(rt).height<=34 && tools.every(e=>!vis(e) || e.offsetHeight<=30.5) && getComputedStyle(rt).overflowX==='auto');
   ok('noDupToolbar_'+tag, document.querySelectorAll('.x-tlbar').length===1 && document.querySelectorAll('#mmrbar').length===1 && document.querySelectorAll('#play').length===1);
   ok('sheetRight_'+tag, rc.contains($('tlsheet')));
