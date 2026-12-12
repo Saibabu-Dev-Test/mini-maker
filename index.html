@@ -171,6 +171,18 @@ body.mm-rdy-open { overflow: hidden; }
       .x-rot .x-app { position: fixed; inset: auto; top: 0; left: 0; width: 100vh; width: 100dvh; height: 100vw; transform-origin: top left; transform: rotate(90deg) translateY(-100%); overflow: hidden; }
       .x-rot .x-pad { max-height: 60vw; }
       .x-rot input[type="range"] { touch-action: none; }
+      /* v98: full-screen sheets that live outside .x-app (appended to <body>) showed upright (portrait) over the turned
+         editor. Give them the same turned box as .x-app (Drafts, video ready, New project, Script sheets/paste dialogs, pay
+         sheet; !important beats #mmpay's inline inset). Small fixed bits (toast, script progress, Reload chip) sit on the
+         landscape bottom edge = the phone's left edge, turned the same way. */
+      body.x-rot :is(.x-drfs, .x-rdy, .x-npd, .x-scsheet, .x-scdlg, #mmpay) { position: fixed !important; inset: auto !important; top: 0 !important; left: 0 !important; width: 100vh !important; width: 100dvh !important; height: 100vw !important; transform-origin: top left; transform: rotate(90deg) translateY(-100%); }
+      body.x-rot :is(.x-drfs, .x-rdy, .x-npd, .x-scsheet, .x-scdlg, #mmpay) input[type="range"] { touch-action: none; }
+      body.x-rot .x-scdlg__box, body.x-rot #mmpay > div { max-height: 92vw !important; }
+      body.x-rot .x-rdy__vid { max-height: 50vw; }
+      body.x-rot .x-toast { left: 18px; top: 50%; bottom: auto; transform-origin: top left; transform: rotate(90deg) translate(-50%, -100%) translateY(20px); }
+      body.x-rot .x-toast.is-on { transform: rotate(90deg) translate(-50%, -100%); }
+      body.x-rot .x-scprog { left: 8px; right: auto; bottom: auto; margin: 0; width: min(544px, calc(100dvh - 16px)); max-width: none; top: calc((100dvh - min(544px, calc(100dvh - 16px))) / 2); transform-origin: top left; transform: rotate(90deg) translateY(-100%); }
+      body.x-rot #mmupd { left: 8px !important; right: auto !important; bottom: 8px !important; transform-origin: bottom left; transform: rotate(90deg) translateX(-100%); }
       /* home strip and projects panel */
       .x-home { display: flex; gap: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 2px 0 4px; scrollbar-width: none; }
       .x-home::-webkit-scrollbar { display: none; }
@@ -360,7 +372,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v97</p>
+        <p class="x-note" id="appver">Mini Maker v98</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -2439,7 +2451,10 @@ fade out last 3 seconds
           var tb = $("tlbox"), sk = document.querySelector(".x-sticky"); if (!tb || !sk) return false;
           if (!placeTL.home) { placeTL.home = tb.parentNode; placeTL.next = tb.nextElementSibling; }
           var want = document.body.classList.contains("x-land") && !document.body.classList.contains("mm-pro");
-          if (window.HSv96place) window.HSv96place(want);
+          // v98: the v96 pop-up play bar / ⛶ belong to the editor's video only; while the Pro studio has the stage parked in
+          // its own view (studio.js park), the play row stays in the editor (Pro has its own play row)
+          var st0 = $("stage");
+          if (window.HSv96place) window.HSv96place(want && !!st0 && st0.parentNode === sk);
           if (want && tb.parentNode !== sk) { sk.appendChild(tb); return true; }
           if (!want && tb.parentNode !== placeTL.home) { var nx = placeTL.next; placeTL.home.insertBefore(tb, nx && nx.parentNode === placeTL.home ? nx : null); return true; }
           return false;
@@ -2448,7 +2463,7 @@ fade out last 3 seconds
         function fitPreview() {
           placeTL();
           var st = $("stage"), r = FR(), aw = st.clientWidth;
-          if ((landOn || autoOn) && !document.body.classList.contains("mm-pro")) {
+          if ((landOn || autoOn) && !document.body.classList.contains("mm-pro") && st.parentNode === document.querySelector(".x-sticky")) { // v98: not while the Pro studio has the stage (it sizes it itself; 70 % of its small view shrank it to 60 px)
             // v96: the video area is the top 70 % of the left column (owner request 2026-12-12), the timeline rows the other 30 %;
             // the picture keeps its shape inside it (top-aligned, centred); full-screen video (HSvfull) uses the whole screen
             var colH = st.parentNode ? st.parentNode.clientHeight : 0;
@@ -10092,13 +10107,15 @@ if(document.readyState==="complete")setTimeout(go,0);else window.addEventListene
       if (bar.parentNode !== rt) rt.insertBefore(bar, rt.firstChild);
       if (mm && mm.parentNode !== rt) rt.appendChild(mm);
       if (sh && sh.parentNode !== right) right.insertBefore(sh, right.firstChild);
-      if (pr.parentNode !== st) { st.appendChild(pr); pr.classList.add("mm-pop"); show(); }
+      if (pr.parentNode !== st) { if (!place.home) { place.home = pr.parentNode; place.next = pr.nextElementSibling; } st.appendChild(pr); pr.classList.add("mm-pop"); show(); }
       if (vf.hidden) vf.hidden = false;
     } else {
       if (bar.parentNode !== tb) tb.insertBefore(bar, win);
       if (mm && mm.parentNode !== tb) tb.insertBefore(mm, win);
       if (sh && sh.parentNode !== tb) tb.appendChild(sh);
-      if (pr.parentNode === st) { st.parentNode.insertBefore(pr, st.nextSibling); pr.classList.remove("mm-pop", "mm-pophide"); pr.style.cssText = ""; }
+      // v98: back to the play row's own place under the video (not "after the stage": the Pro studio parks the stage in its
+      // own view, and the editor's play row landed there too = two play rows in Pro)
+      if (pr.parentNode === st) { var hm = place.home && place.home.isConnected ? place.home : null, nx = place.next; if (hm) hm.insertBefore(pr, nx && nx.parentNode === hm ? nx : null); else st.parentNode.insertBefore(pr, st.nextSibling); pr.classList.remove("mm-pop", "mm-pophide"); pr.style.cssText = ""; }
       if (rt.parentNode) rt.parentNode.removeChild(rt);
       if (!vf.hidden) { if (on()) exit(); vf.hidden = true; }
     }

@@ -52,7 +52,13 @@
     ".mm-st .mm-pro-tabs{position:sticky;top:0;z-index:2;background:#1c1c1e;padding-bottom:4px}",
     ".mm-st-help{margin:0;font-size:13px;line-height:1.35;color:#fff;background:#2c2c2e;border-left:3px solid #ffd60a;border-radius:8px;padding:6px 8px}",
     // phone held sideways: preview left, tools right
-    "@media (orientation:landscape) and (max-height:600px){.mm-st{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-rows:auto auto 1fr}.mm-st[hidden]{display:none}.mm-st-top{grid-column:1 / span 2}.mm-st-view{grid-column:1;grid-row:2}.mm-st-view #stage{height:calc(100dvh - 120px)}.mm-st-play{grid-column:1;grid-row:3;align-self:start}.mm-st-tools{grid-column:2;grid-row:2 / span 2;padding-top:4px}}"
+    "@media (orientation:landscape) and (max-height:600px){.mm-st{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-rows:auto auto 1fr}.mm-st[hidden]{display:none}.mm-st-top{grid-column:1 / span 2}.mm-st-view{grid-column:1;grid-row:2}.mm-st-view #stage{height:calc(100dvh - 120px)}.mm-st-play{grid-column:1;grid-row:3;align-self:start}.mm-st-tools{grid-column:2;grid-row:2 / span 2;padding-top:4px}}",
+    // v98: the app is always landscape (v97); while the phone is upright the editor is drawn turned (body.x-rot, index.html
+    // .x-rot .x-app). The Pro studio sits outside .x-app, so it showed upright (portrait) over the turned editor. Turn it the
+    // same way (same box + transform, so HS.lpt / lrect touch maths on the stage stay right) with the side-by-side layout.
+    "body.x-rot .mm-st:not([hidden]){inset:auto;top:0;left:0;width:100vh;width:100dvh;height:100vw;transform-origin:top left;transform:rotate(90deg) translateY(-100%);display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-rows:auto auto 1fr}",
+    "body.x-rot .mm-st-top{grid-column:1 / span 2}body.x-rot .mm-st-view{grid-column:1;grid-row:2}body.x-rot .mm-st-view #stage{height:calc(100vw - 120px)}body.x-rot .mm-st-play{grid-column:1;grid-row:3;align-self:start}body.x-rot .mm-st-tools{grid-column:2;grid-row:2 / span 2;padding-top:4px}",
+    "body.x-rot .mm-st input[type=range]{touch-action:none}"
   ].join("\n");
   document.head.appendChild(css);
 

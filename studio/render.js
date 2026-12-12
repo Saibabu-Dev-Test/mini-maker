@@ -155,7 +155,7 @@ ST.glbBlob = async function (onlySel) {
   const target = onlySel && ST.sel ? ST.sel : ST.root, hidden = [];
   ST.setHelpersVisible(false);
   if (!onlySel) ST.objects().forEach(o => { const ty = o.userData.st.type; if ((ty === 'light' || ty === 'camera' || ty === 'vfx' || ty === 'path') && o.visible) { o.visible = false; hidden.push(o); } });
-  try { const res = await new Promise((ok, no) => new GLTFExporter().parse(target, ok, no, { binary: true, onlyVisible: true, maxTextureSize: 2048 })); return new Blob([res], { type: 'model/gltf-binary' }); }
+  try { const res = await ST.gltfParse(GLTFExporter, target, { binary: true, onlyVisible: true, maxTextureSize: 2048 }); return new Blob([res], { type: 'model/gltf-binary' }); }
   finally { hidden.forEach(o => { o.visible = true; }); ST.setHelpersVisible(true); }
 };
 ST.sendToScene = async function (onlySel) {

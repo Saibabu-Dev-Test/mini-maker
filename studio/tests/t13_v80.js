@@ -5,6 +5,10 @@
 //   python3 studio/tests/run.py index.html studio/tests/t13_v80.js shot.png 915 412
 const fails=[]; const ok=(k,v)=>{ o[k]=v; if(v!==true) fails.push(k); };
 o.viewport=innerWidth+'x'+innerHeight;
+// v98 (missed at v96/v97): the editor OPENS in landscape (always, v97); this older test checks the pre-v96 start state
+//   (portrait editor, or the auto landscape in a short landscape window), so leave the launch landscape first (HSland.exit() test hook),
+//   as t14/t18/t21/t23/t24 already do. On the Studio page HSland does not exist and nothing changes.
+if(window.HSland&&HSland.on()){ await HSland.exit(); await sleep(700); }
 async function studioUI(fw, touch){
   const SD=fw.ST, fd=fw.document, R=id=>fd.getElementById(id).getBoundingClientRect();
   const chip=[...fd.querySelectorAll('#elay .b')].find(b=>/Cube/.test(b.textContent));
@@ -24,7 +28,9 @@ async function studioUI(fw, touch){
 if(window.ST&&!window.MMScript){ for(let i=0;i<60&&!ST.edrow;i++) await sleep(200); await sleep(500); try{ await studioUI(window,true); }catch(e){ fails.push('exception: '+e); } o.fails=fails; o.pass=fails.length===0; return o; }
 try{
 const closeSheets=()=>document.querySelectorAll('.x-scsheet button').forEach(b=>{ if(/^Close$/.test(b.textContent.trim())) b.click(); });
-const tap=async(el,dx)=>{ await sleep(400); el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}); await sleep(300); const r=el.getBoundingClientRect(); let x=r.left+(dx!=null?dx:r.width/2); const y=r.top+r.height/2; const cb=(el.closest('.x-tl')||document.documentElement).getBoundingClientRect(), vl=Math.max(r.left,cb.left,0), vr=Math.min(r.right,cb.right,innerWidth); x=Math.max(vl+Math.min(24,(vr-vl)/2),Math.min(x,vr-Math.min(10,(vr-vl)/2))); const hit=document.elementFromPoint(x,y); (o.hits=o.hits||[]).push((el.contains(hit)?'ok:':'MISS:')+(hit&&(hit.tagName+'#'+hit.id+'.'+hit.className))+' @'+Math.round(x)+','+Math.round(y)+' r='+[r.left,r.top,r.right,r.bottom].map(Math.round)); await __touch('touchStart',[{x,y}]); await sleep(50); await __touch('touchEnd',[]); await sleep(250); };
+const tap=async(el,dx)=>{ await sleep(400); el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}); await sleep(300); const r=el.getBoundingClientRect(); let x=r.left+(dx!=null?dx:r.width/2); const y=r.top+r.height/2; const cb=(el.closest('.x-tl')||document.documentElement).getBoundingClientRect(), hw=(el.closest('.x-tl')&&window.HS&&HS.headW)?HS.headW():0, vl=Math.max(r.left,cb.left+hw,0), vr=Math.min(r.right,cb.right,innerWidth); x=Math.max(vl+Math.min(24,(vr-vl)/2),Math.min(x,vr-Math.min(10,(vr-vl)/2))); const hit=document.elementFromPoint(x,y); (o.hits=o.hits||[]).push((el.contains(hit)?'ok:':'MISS:')+(hit&&(hit.tagName+'#'+hit.id+'.'+hit.className))+' @'+Math.round(x)+','+Math.round(y)+' r='+[r.left,r.top,r.right,r.bottom].map(Math.round)); await __touch('touchStart',[{x,y}]); await sleep(50); await __touch('touchEnd',[]); await sleep(250); };
+// v98: since v86/v89 the sticky track-header column (names, +N badge, 👁/🔒; HS.headW() px) covers the left of the timeline,
+//   so a tap on a bar that starts under it must land right of the column (it tapped the v94 "+N" badge = sub-timeline sheet)
 const drag=async(el,px,dx0)=>{ await sleep(600); el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}); await sleep(300); const r=el.getBoundingClientRect(); const x=r.left+(dx0!=null?dx0:r.width*0.6), y=r.top+r.height/2; const hit=document.elementFromPoint(x,y); (o.hits=o.hits||[]).push('drag '+(el.contains(hit)?'ok:':'MISS:')+(hit&&hit.className)); await __touch('touchStart',[{x,y}]); for(let k=1;k<=10;k++){ await __touch('touchMove',[{x:x+k*px/10,y}]); await sleep(16);} await __touch('touchEnd',[]); await sleep(300); };
 
 const M=MMScript, S=M.state(); S.voice=false;

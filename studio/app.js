@@ -23,6 +23,16 @@ const el = ST.el;
 ST.on = (n, f) => { (ST._ev[n] = ST._ev[n] || []).push(f); };
 ST.emit = (n, ...a) => { let r; (ST._ev[n] || []).forEach(f => { const x = f(...a); if (x !== undefined) r = x; }); return r; };
 let toastT = 0;
+// v98: GLB export without the console warning three's GLTFExporter prints for every compressed (meshopt, 8-bit) normal
+// attribute ("Creating normalized normal attribute…"). The exporter fixes those normals itself; only that one line is kept off.
+ST.gltfParse = (Exporter, target, opts) => new Promise((ok, no) => {
+  // (and the matching console.log three prints when that fix copies an interleaved attribute)
+  const w = console.warn, l = console.log;
+  console.warn = function (m) { if (typeof m === 'string' && m.indexOf('GLTFExporter: Creating normalized normal attribute') >= 0) return; return w.apply(console, arguments); };
+  console.log = function (m) { if (typeof m === 'string' && m.indexOf('Cloning an interleaved buffer attribute will de-interleave') >= 0) return; return l.apply(console, arguments); };
+  const end = () => { console.warn = w; console.log = l; };
+  try { new Exporter().parse(target, r => { end(); ok(r); }, e => { end(); no(e); }, opts); } catch (e) { end(); no(e); }
+});
 ST.toast = (m, ms) => { const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms || 2200); };
 ST.uid = () => Math.random().toString(36).slice(2, 10);
 ST.busy = (on, text, frac, cancel) => {

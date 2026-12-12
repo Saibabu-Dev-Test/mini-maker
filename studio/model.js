@@ -483,7 +483,7 @@ ST.exportGLB = async function (onlySel) {
     ST.setHelpersVisible(false);
     const target = onlySel && ST.sel ? ST.sel : ST.root;
     const clips = ST.emit('exportClips', target) || [];
-    const res = await new Promise((ok, no) => new GLTFExporter().parse(target, ok, no, { binary: true, onlyVisible: true, animations: clips, maxTextureSize: 4096 }));
+    const res = await ST.gltfParse(GLTFExporter, target, { binary: true, onlyVisible: true, animations: clips, maxTextureSize: 4096 });
     ST.download(new Blob([res], { type: 'model/gltf-binary' }), (onlySel && ST.sel ? ST.sel.userData.st.name : ST.$('pname').value || 'studio').replace(/[^\w\- ]+/g, '') + '.glb');
     ST.toast('GLB exported' + (clips.length ? ' with ' + clips.length + ' animation(s)' : ''));
   } catch (e) { console.warn(e); ST.toast('Export failed: ' + e.message, 4000); }
