@@ -101,6 +101,9 @@
     "#tlicons .x-thb[aria-pressed=true]{background:#ffd60a;color:#000}",
     "#tlicons .x-thv[aria-pressed=true]{background:#636366}",
     "#tlicons .x-th.is-off .x-thn{color:#8e8e93;text-decoration:line-through}",
+    // v94: the "+N layers" badge sits where the icon was (keeps the 96 px column and room for the name)
+    "#tlicons .x-th.is-multi > s{display:none}",
+    "#tlicons .x-thm{width:24px;margin-left:1px;background:#ffd60a;color:#000;font:700 10px/20px system-ui,sans-serif;border-radius:10px}",
     ".x-lbar.is-hid{opacity:0.35;background-image:repeating-linear-gradient(45deg,transparent 0 6px,rgba(0,0,0,0.18) 6px 12px)}",
     ".x-lbar.is-lk{outline:1px dashed rgba(255,214,10,0.9);outline-offset:-1px}",
     ".x-lbar.is-lk b.x-lh,.x-lbar.is-lk i{display:none}"
@@ -138,6 +141,14 @@
         var s = document.createElement("s"); s.className = "is-" + x.k; s.textContent = ICON[x.k] || "•"; s.title = (NAME[x.k] || "") + " track"; s.setAttribute("data-k", x.k); s.setAttribute("aria-hidden", "true");
         d.appendChild(s);
         var lay = LAYER[x.k] && x.its.length, nm = rowName(x.k, x.its);
+        // v94: several layers on one auto-packed row: a "+N" badge in the icon's place opens the sub-timeline (tlsub.js)
+        // listing each of them on its own row; the name then shows only the first layer (the badge carries the "+N").
+        if (lay && x.its.length > 1) {
+          var mb = document.createElement("button"); mb.type = "button"; mb.className = "x-thb x-thm"; mb.setAttribute("data-th", "sub");
+          mb.textContent = "+" + (x.its.length - 1); mb.setAttribute("aria-label", "+" + (x.its.length - 1) + " layers · open the " + x.its.length + " layers on this row");
+          mb.title = x.its.length + " layers on this row · tap to open them";
+          d.appendChild(mb); d.classList.add("is-multi"); nm = x.its[0].name || nm;
+        }
         // the header lets a finger through to the bars under it (a bar that starts under the header can still be dragged);
         // only 👁 and 🔒 take taps. Tap a bar to select its layer.
         var n1 = document.createElement("span"); n1.className = "x-thn"; n1.textContent = nm; d.title = nm;
@@ -164,6 +175,7 @@
     var b = e.target.closest("[data-th]"), d = e.target.closest(".x-th"); e.stopPropagation();
     if (!b || !d) return; e.preventDefault();
     var x = rowsNow[+d.getAttribute("data-row")]; if (!x || !x.its.length) return;
+    if (b.getAttribute("data-th") === "sub") { if (window.MMSub) window.MMSub.open(x); return; } // v94
     var h = H(), act = b.getAttribute("data-th"), nm = rowName(x.k, x.its);
     try { h.editStart(); } catch (er) {}
     if (act === "vis") {

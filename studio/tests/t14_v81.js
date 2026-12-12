@@ -16,7 +16,9 @@ const st=()=>H.starts(), cl=()=>H.clips();
 // sync: every scene's characters sit exactly on their clip, its voices inside it
 const syncErr=()=>{ const c=cl(), s=st(); let e=0; const out=[]; c.forEach((k,i)=>{ if(!k.ssc) return; const a=s[i], b=a+H.cdur(k); window.chars.filter(x=>x.ssc===k.ssc).forEach(x=>{ const d=Math.max(Math.abs(x.a-a),Math.abs(x.b-b)); if(d>0.06){ e++; out.push(x.name+'@'+i+':'+(+x.a).toFixed(2)+'/'+a.toFixed(2)); } (window.lines||[]).filter(l=>l.cid===x.uid).forEach(l=>{ if(l.a<a-0.06||l.b>b+0.06){ e++; out.push('line@'+i); } }); }); (window.objs||[]).filter(x=>x.ssc===k.ssc&&String(x.type).indexOf('pro_hx_')===0).forEach(x=>{ if(x.a<a-0.06||x.a>b+0.06){ e++; out.push('fx@'+i); } }); }); return {e,out:out.slice(0,4).join(' ')}; };
 const sig=()=>JSON.stringify({c:cl().map(c=>[c.id,+(c.gap||0).toFixed(2),H.cdur(c).toFixed(2)]),h:window.chars.map(c=>[c.uid,(+c.a).toFixed(2)]),l:(window.lines||[]).map(l=>(+l.a).toFixed(2)),x:((H.S.sfx||{}).items||[]).map(x=>(+x.t).toFixed(2)),m:H.S.music.map(m=>(+m.start).toFixed(2)),k:Object.values((H.S.v3||{}).ck||{}).map(L=>L.map(q=>(+q[0]).toFixed(2)))});
-const tlBtn=id=>document.getElementById(id);
+// v94: since v91 the timeline toolbar is one line that slides sideways; at 412 px Delete / Duplicate / Split sit past the right edge,
+// so slide the toolbar to the button first (as a finger would) before tapping it
+const tlBtn=id=>{ const b=document.getElementById(id), p=b&&b.parentNode; if(p&&p.scrollWidth>p.clientWidth+1){ const br=b.getBoundingClientRect(), pr=p.getBoundingClientRect(); if(br.left<pr.left||br.right>pr.right) p.scrollLeft+=br.left-pr.left-(pr.width-br.width)/2; } return b; };
 
 /* ---- 5: build the Team Shakti sample episode in Auto Director (3D) and check it ---- */
 document.getElementById('tab-director').click(); await sleep(300);
