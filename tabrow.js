@@ -12,7 +12,7 @@
   var ROWS = [".x-tabs", ".x-bar", "#home", ".x-tlbar", "#mmrbar", ".x-addrow"];
   var css = [
     ".mm-srow{display:flex!important;flex-wrap:nowrap!important;align-items:center;gap:4px!important;overflow-x:auto!important;overflow-y:hidden!important;",
-    "-webkit-overflow-scrolling:touch;touch-action:pan-x;overscroll-behavior-x:contain;scrollbar-width:none;max-width:100%;min-width:0;scroll-padding:0 12px}",
+    "-webkit-overflow-scrolling:touch;touch-action:pan-x;overscroll-behavior-x:contain;scrollbar-width:none;max-width:100%;min-width:0;flex-shrink:0!important;scroll-padding:0 12px}",
     ".mm-srow::-webkit-scrollbar{display:none}",
     ".mm-srow>*{flex:none!important}",
     ".mm-srow .x-btn,.mm-srow .x-tab,.mm-srow label.x-btn{font-size:12px!important;line-height:1.15!important;min-height:34px!important;height:34px;padding:0 10px!important;white-space:nowrap!important;border-radius:10px!important;min-width:0!important;width:auto}",
