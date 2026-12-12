@@ -1,4 +1,8 @@
-(async()=>{const sleep=ms=>new Promise(r=>setTimeout(r,ms));const o={}; window.confirm=()=>true;
+(async()=>{const sleep=ms=>new Promise(r=>setTimeout(r,ms));const o={};
+// v96: the app now OPENS in landscape; this older test starts from the pre-v96 start state (portrait editor, or the auto
+//   landscape in a short landscape window), so leave the launch landscape first (Exit landscape)
+if(window.HSland&&HSland.on()){ await HSland.exit(); await sleep(700); }
+ window.confirm=()=>true;
 // v89 test · big project (1:25, ≥14 layer rows like the owner's Auto Director project)
 //   (1) v92: a tap on the blank part of a layer row selects only that row's gap (was: picks the layer, v89); the header name picks the layer, nearest in time when the row
 //       holds several, with a lit row + header, also with a wobbling finger (v88 stand-in click) and on the header name;

@@ -266,7 +266,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
     .x-npd__del { background: #ff453a; color: #fff; }
     #pjnew1 { font-weight: 700; }
     #pjchip { max-width: 46vw; overflow: hidden; text-overflow: ellipsis; background: #2c2c2e; color: #fff; }
-    html.mm-blank #mmprobtn, html.mm-blank #home [data-go="timeline"], html.mm-blank .x-sticky > .x-row,
+    html.mm-blank #mmprobtn, html.mm-blank #home [data-go="timeline"], html.mm-blank .x-sticky > .x-row, html.mm-blank #playrow, html.mm-blank #vfull,
     html.mm-blank #zout, html.mm-blank #zoomv, html.mm-blank #zin, html.mm-blank #tldel, html.mm-blank #tldup, html.mm-blank #tlsplit, html.mm-blank #tlrev, html.mm-blank #xsmany,
     html.mm-blank #mmrbar, html.mm-blank #ruler,
     html.mm-blank #tab-edit, html.mm-blank #tab-colour, html.mm-blank #tab-prompt, html.mm-blank #tab-draw, html.mm-blank #tab-music, html.mm-blank #tab-export,
@@ -292,7 +292,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
   </style><script>
   /* v90: tab bars slide sideways; fade the edge that has more tabs, keep the picked tab in view */
   (function () {
-    function bars() { return document.querySelectorAll(".x-tabs,.mm-pro-tabs,.x-bar,.x-home,#v3row,.x-tlbar,#mmrbar"); } // v91: top bar, project bar, View row, timeline toolbars slide too
+    function bars() { return document.querySelectorAll(".x-tabs,.mm-pro-tabs,.x-bar,.x-home,#v3row,.x-tlbar,#mmrbar,#rtools"); } // v91: top bar, project bar, View row, timeline toolbars slide too
     function edge(b) { var m = b.scrollWidth - b.clientWidth; b.classList.toggle("mm-more", b.scrollLeft < m - 2); b.classList.toggle("mm-less", b.scrollLeft > 2); }
     function show(b, t) { if (!t || !b.contains(t)) return; var L = t.offsetLeft - b.offsetLeft, R = L + t.offsetWidth, x = b.scrollLeft;
       if (L < x + 4) b.scrollLeft = Math.max(0, L - 24); else if (R > x + b.clientWidth - 4) b.scrollLeft = R - b.clientWidth + 28; }
@@ -339,7 +339,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v95</p>
+        <p class="x-note" id="appver">Mini Maker v96</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -351,8 +351,9 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <canvas id="preview" width="720" height="405" aria-label="Video preview"></canvas>
           <div class="x-empty" id="empty"><p class="x-pill">Empty stage · add a character, object or video</p></div>
           <button class="x-btn x-btn--small" id="landx" type="button" hidden aria-label="Exit landscape">✕ Exit</button>
+          <button class="x-btn x-btn--icon" id="vfull" type="button" hidden aria-label="Full screen video" title="Full screen video">⛶</button>
         </div>
-        <div class="x-row">
+        <div class="x-row" id="playrow">
           <button class="x-btn x-btn--icon" id="play" type="button" aria-label="Play or pause">▶</button>
           <input id="scrub" type="range" min="0" max="0" step="0.01" value="0" aria-label="Scrubber" />
           <span class="x-time" id="clock">0:00 / 0:00</span>
@@ -1897,14 +1898,35 @@ fade out last 3 seconds
           return exitFs();
         }
         $("rotate").addEventListener("click", function () {
-          if (landOn) { busy = false; goNormal(); return; } // v93: Exit always works at once (even while full screen / the lock is still being asked for)
+          if (landOn) { busy = false; fsAuto = false; goNormal(); return; } // v93: Exit always works at once (even while full screen / the lock is still being asked for)
           if (busy) return;
           busy = true;
           (landOn ? goNormal() : goLandscape()).then(function () { busy = false; }, function () { busy = false; });
         });
-        $("landx").addEventListener("click", function (e) { e.stopPropagation(); if (!landOn) return; busy = false; goNormal(); });
+        $("landx").addEventListener("click", function (e) { e.stopPropagation(); if (!landOn) return; busy = false; fsAuto = false; goNormal(); });
         /* leaving fullscreen with the system back gesture returns to Normal */
-        function onFsChange() { if (!fsEl() && fsOn && landOn) goNormal(); }
+        var fsAuto = false;
+        function onFsChange() {
+          if (fsEl()) return;
+          if (window.HSvfull && window.HSvfull.on()) window.HSvfull.exit(); // v96: back out of full screen also closes the full-screen video
+          if (fsAuto) { fsAuto = false; fsOn = false; try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (er) {} if (landOn) setTimeout(recheck, 120); return; } // v96: the launch landscape stays (CSS-turned if upright)
+          if (fsOn && landOn) goNormal();
+        }
+        // v96: the app opens in landscape; the first real tap on a touch phone asks for full screen + the landscape lock (no
+        // tap = no full screen allowed). If either is refused the app just stays CSS-turned while the phone is upright.
+        function autoFs() {
+          if (!landOn || fsEl() || autoFs.done) return;
+          if (!(window.matchMedia && matchMedia("(pointer: coarse)").matches)) return;
+          autoFs.done = true;
+          soon(enterFs(), 1500).then(function () {
+            fsOn = true; fsAuto = true;
+            if (!screen.orientation || !screen.orientation.lock) return;
+            var lp = screen.orientation.lock("landscape");
+            Promise.resolve(lp).then(function () { if (!landOn) { try { screen.orientation.unlock(); } catch (er) {} exitFs(); } }, function () {});
+            return soon(lp, 1500);
+          }).catch(function () {}).then(function () { if (landOn) { setTimeout(recheck, 120); setTimeout(recheck, 600); } });
+        }
+        window.HSland.firstTap = autoFs;
         document.addEventListener("fullscreenchange", onFsChange);
         document.addEventListener("webkitfullscreenchange", onFsChange);
         layout();
@@ -2398,6 +2420,7 @@ fade out last 3 seconds
           var tb = $("tlbox"), sk = document.querySelector(".x-sticky"); if (!tb || !sk) return false;
           if (!placeTL.home) { placeTL.home = tb.parentNode; placeTL.next = tb.nextElementSibling; }
           var want = document.body.classList.contains("x-land") && !document.body.classList.contains("mm-pro");
+          if (window.HSv96place) window.HSv96place(want);
           if (want && tb.parentNode !== sk) { sk.appendChild(tb); return true; }
           if (!want && tb.parentNode !== placeTL.home) { var nx = placeTL.next; placeTL.home.insertBefore(tb, nx && nx.parentNode === placeTL.home ? nx : null); return true; }
           return false;
@@ -2407,14 +2430,16 @@ fade out last 3 seconds
           placeTL();
           var st = $("stage"), r = FR(), aw = st.clientWidth;
           if ((landOn || autoOn) && !document.body.classList.contains("mm-pro")) {
-            // v95: preview at the top of the left column, 72 % of its height (or less when the column is too narrow), no empty space
+            // v96: the video area is the top 70 % of the left column (owner request 2026-12-12), the timeline rows the other 30 %;
+            // the picture keeps its shape inside it (top-aligned, centred); full-screen video (HSvfull) uses the whole screen
             var colH = st.parentNode ? st.parentNode.clientHeight : 0;
-            if (colH && aw) { var sh = Math.max(60, Math.floor(Math.min(colH * 0.72, aw / r))); if (st.style.height !== sh + "px") st.style.height = sh + "px"; }
+            if (colH && aw && !document.body.classList.contains("mm-vfull")) { var sh = Math.max(60, Math.floor(colH * 0.70)); if (st.style.height !== sh + "px") st.style.height = sh + "px"; }
           } else if (st.style.height) st.style.height = "";
-          var ah = landOn || autoOn ? st.clientHeight : steadyH() * 0.45 - 66;
+          var ah = landOn || autoOn || document.body.classList.contains("mm-vfull") ? st.clientHeight : steadyH() * 0.45 - 66;
           if (!aw || !ah) return;
           var w = Math.max(1, Math.floor(Math.min(aw, ah * r)));
           preview.style.width = w + "px"; preview.style.height = Math.round(w / r) + "px";
+          if (window.HSv96fit) window.HSv96fit();
         }
         function setFrame(k) {
           frame = FRAMES[k] ? k : "16:9";
@@ -4177,9 +4202,11 @@ fade out last 3 seconds
           var pps = h.pps(), LP = h.LP, box = $("tllayers"), n = box.children.length;
           var lh = n ? n * ROW + 6 : 0, A = window.HSalane, ah = A ? A.h() : 0;
           // music sits right under the video strip, characters and objects under the music
-          box.style.top = (104 + ah) + "px";
-          $("tltrack").style.height = (100 + lh + ah) + "px";
-          if (A) A.layout(104);
+          // v96: the video strip is shorter (34 px) in the landscape editor so its 30 % timeline shows more rows
+          var ch = window.HSclipH ? window.HSclipH() : 74;
+          box.style.top = (30 + ch + ah) + "px";
+          $("tltrack").style.height = (26 + ch + lh + ah) + "px";
+          if (A) A.layout(30 + ch);
           Array.prototype.forEach.call(box.querySelectorAll(".x-lbar"), function (b) {
             var r = b._it.ref;
             b.style.left = (LP + r.a * pps) + "px";
@@ -9109,6 +9136,9 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
         // bring the timeline box up under the pinned preview so the strip and its tools are both on screen
         function reveal(hard) {
           var tb = $("tlbox"); if (!tb || sheet.hidden) return;
+          // v96: in the landscape editor the edit tools sit in the right column (under the tools line): scroll it to them
+          var rc = document.querySelector(".x-right");
+          if (land() && rc && sheet.parentNode === rc) { var LR = (window.HS && window.HS.lrect) || function (e) { return e.getBoundingClientRect(); }; var dd = LR(sheet).top - LR(rc).top - 36; if (Math.abs(dd) > 4) rc.scrollTop += dd; return; }
           var sc = scroller(), top = sc ? sc.getBoundingClientRect().top : document.querySelector(".x-sticky").getBoundingClientRect().bottom;
           var sr = sheet.getBoundingClientRect(), vh = sc ? sc.getBoundingClientRect().bottom : window.innerHeight;
           if (!hard && sr.top < vh - 150 && tb.getBoundingClientRect().top >= top - 2) return;
@@ -9983,6 +10013,150 @@ navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(function(
   html body.x-land:not(.mm-pro) .x-right .x-row { gap: 4px !important; }
   html body.x-land:not(.mm-pro) .x-right { gap: 6px !important; font-size: 12px; }
   html body.x-land:not(.mm-pro) .x-right .x-note { font-size: 11px !important; }
+  <style id="mm-v96">
+  /* v96 (owner request 2026-12-12, Realme RMX5116): landscape editor = LEFT column: the video in the top 70 %, ONLY the
+     timeline rows in the bottom 30 %; the play row is a pop-up bar over the bottom of the video (tap the video); a ⛶ button
+     shows the video full screen. RIGHT column: every option, the timeline tools as ONE sliding line (#rtools) at its top. */
+  body.x-land:not(.mm-pro) .x-sticky > .x-tlbox { padding-top: 4px !important; }
+  html body.x-land:not(.mm-pro) .x-tlclips { height: 34px !important; }
+  html body.x-land:not(.mm-pro) .x-tlclips .x-clip { padding: 2px 4px !important; gap: 0 !important; flex-direction: row !important; align-items: center; }
+  html body.x-land:not(.mm-pro) .x-tlclips .x-clip canvas { width: 40px !important; height: 26px !important; flex: none; margin-right: 4px; }
+  html body.x-land:not(.mm-pro) .x-tlclips .x-clip span { font-size: 10px !important; padding: 1px 4px !important; }
+  html body.x-land:not(.mm-pro) .x-tlclips .x-clip em { display: none !important; }
+  html body.x-land:not(.mm-pro) .x-tlclips .x-clip .x-cmute { top: 5px; height: 22px; }
+  html body.x-land:not(.mm-pro) .x-tlempty { top: 30px !important; }
+  html body.x-land:not(.mm-pro) #rtools { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; overflow-x: auto; overflow-y: hidden; position: -webkit-sticky; position: sticky; top: 0; z-index: 8; background: #111; min-height: 30px; flex-shrink: 0; padding: 2px 0; scrollbar-width: none; -webkit-overflow-scrolling: touch; touch-action: pan-x; overscroll-behavior-x: contain; }
+  html body.x-land:not(.mm-pro) #rtools::-webkit-scrollbar { display: none; width: 0; height: 0; }
+  html body.x-land:not(.mm-pro) #rtools > .x-tlbar, html body.x-land:not(.mm-pro) #rtools > #mmrbar { display: contents !important; }
+  html body.x-land:not(.mm-pro) #rtools .x-sp { display: none !important; }
+  html body.x-land:not(.mm-pro) #rtools > * > * { flex: 0 0 auto !important; white-space: nowrap !important; }
+  html body.x-land:not(.mm-pro) #rtools .x-btn { min-height: 26px !important; height: 26px; font-size: 11px !important; padding: 3px 8px !important; }
+  html body.x-land:not(.mm-pro) #rtools .x-btn--icon { min-width: 26px !important; width: 26px; padding: 0 !important; font-size: 14px !important; }
+  html body.x-land:not(.mm-pro) #rtools .x-time, html body.x-land:not(.mm-pro) #rtools .mmr-n { font-size: 11px !important; min-height: 24px !important; height: 24px; line-height: 24px; padding: 0 6px !important; }
+  /* the pop-up play bar over the video */
+  html body #playrow.mm-pop { position: absolute; z-index: 6; display: flex !important; flex-wrap: nowrap; align-items: center; gap: 6px !important; height: 36px; box-sizing: border-box; padding: 3px 8px !important; margin: 0 !important;
+    background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.62) 45%); border-radius: 0 0 12px 12px; transition: opacity .25s; opacity: 1; }
+  html body #playrow.mm-pop.mm-pophide { opacity: 0; pointer-events: none; }
+  html.mm-blank body #playrow.mm-pop, html.mm-blank body #vfull { display: none !important; } /* v87 blank project: nothing to play yet */
+  html body #playrow.mm-pop #play { width: 30px !important; height: 30px !important; min-width: 30px !important; min-height: 30px !important; padding: 0 !important; font-size: 13px !important; background: rgba(255,255,255,.88) !important; color: #000 !important; flex: none; }
+  html body #playrow.mm-pop #scrub { flex: 1 1 auto; min-width: 40px; height: 30px !important; margin: 0; touch-action: none; pointer-events: none; }
+  html body #playrow.mm-pop { touch-action: none; }
+  html body #playrow.mm-pop #clock { flex: none; font-size: 11px !important; height: 22px !important; min-height: 22px !important; line-height: 22px; padding: 0 7px !important; background: rgba(0,0,0,.45) !important; color: #fff !important; }
+  html body #vfull { position: absolute; z-index: 7; top: 6px; right: 6px; width: 30px !important; height: 30px !important; min-width: 30px !important; min-height: 30px !important; padding: 0 !important; font-size: 15px !important; line-height: 1; background: rgba(0,0,0,.5) !important; color: #fff !important; border: 1px solid rgba(255,255,255,.5) !important; }
+  html body #vfull[hidden] { display: none !important; }
+  /* full-screen video: preview only (fixed to the app box, so it also fills the CSS-turned landscape) */
+  html body.mm-vfull #stage { position: fixed !important; inset: 0 !important; width: auto !important; height: auto !important; z-index: 9000; background: #000; margin: 0 !important; }
+  html body.mm-vfull #stage canvas { position: absolute !important; inset: 0 !important; top: 0 !important; bottom: 0 !important; margin: auto !important; border-radius: 0 !important; max-height: 100% !important; }
+  html body.mm-vfull #landx, html body.mm-vfull #stage .x-ov { display: none !important; }
+  html body.mm-vfull #playrow.mm-pop { border-radius: 0; }
   </style>
+<script>
+/* v96: landscape editor pieces – tools line in the right column, pop-up play bar on the video, full-screen video,
+   app opens in landscape. Placement runs from placeTL (HSv96place) and the bar is sized from fitPreview (HSv96fit). */
+(function () {
+  var $ = function (id) { return document.getElementById(id); }, B = document.body;
+  var rt = document.createElement("div"); rt.id = "rtools"; rt.setAttribute("role", "toolbar"); rt.setAttribute("aria-label", "Timeline tools");
+  var pr = $("playrow"), vf = $("vfull"), BAR = 36;
+  function place(want) {
+    var tb = $("tlbox"), bar = document.querySelector(".x-tlbar"), mm = $("mmrbar"), sh = $("tlsheet"), st = $("stage"), right = document.querySelector(".x-right"), win = $("tlwin");
+    if (!tb || !bar || !right || !st || !pr) return;
+    if (want) {
+      if (rt.parentNode !== right) right.insertBefore(rt, right.firstChild);
+      if (bar.parentNode !== rt) rt.insertBefore(bar, rt.firstChild);
+      if (mm && mm.parentNode !== rt) rt.appendChild(mm);
+      if (sh && sh.parentNode !== right) right.insertBefore(sh, rt.nextSibling);
+      if (pr.parentNode !== st) { st.appendChild(pr); pr.classList.add("mm-pop"); show(); }
+      if (vf.hidden) vf.hidden = false;
+    } else {
+      if (bar.parentNode !== tb) tb.insertBefore(bar, win);
+      if (mm && mm.parentNode !== tb) tb.insertBefore(mm, win);
+      if (sh && sh.parentNode !== tb) tb.appendChild(sh);
+      if (pr.parentNode === st) { st.parentNode.insertBefore(pr, st.nextSibling); pr.classList.remove("mm-pop", "mm-pophide"); pr.style.cssText = ""; }
+      if (rt.parentNode) rt.parentNode.removeChild(rt);
+      if (!vf.hidden) { if (on()) exit(); vf.hidden = true; }
+    }
+  }
+  function fit() {
+    if (!pr.classList.contains("mm-pop")) return;
+    var cv = $("preview"), st = $("stage"); if (!cv || !st) return;
+    var l = cv.offsetLeft, t = cv.offsetTop, w = cv.offsetWidth, h = cv.offsetHeight;
+    var css = "left:" + l + "px;top:" + (t + h - BAR) + "px;width:" + w + "px";
+    if (pr.style.cssText.replace(/\s/g, "") !== css.replace(/\s/g, "") + ";") pr.style.cssText = css;
+    var r = Math.max(6, st.clientWidth - (l + w) + 6), tp = Math.max(6, t + 6);
+    vf.style.right = r + "px"; vf.style.top = tp + "px";
+  }
+  window.HSv96place = place; window.HSv96fit = fit;
+  window.HSclipH = function () { return B.classList.contains("x-land") && !B.classList.contains("mm-pro") ? 34 : 74; };
+  // ---- pop-up play bar: shows on a short tap on the video (the tap still does its normal pick), stays while paused or
+  //      while a finger is on the bar, hides 3 s after the last touch while playing
+  var last = Date.now(), holding = false, down = null;
+  function playing() { return /❚/.test($("play").textContent); }
+  function show() { last = Date.now(); pr.classList.remove("mm-pophide"); }
+  function hide() { pr.classList.add("mm-pophide"); }
+  setInterval(function () {
+    if (!pr.classList.contains("mm-pop")) return;
+    if (!playing()) { if (pr.classList.contains("mm-pophide")) pr.classList.remove("mm-pophide"); return; }
+    if (!holding && Date.now() - last > 3000) hide();
+  }, 200);
+  pr.addEventListener("pointerdown", function () { holding = true; show(); });
+  // the scrubber is dragged in the app's own space (HS.lpt / HS.lrect), so it also follows the finger when the app is
+  // CSS-turned (a native range inside a turned box reads the finger on the wrong axis)
+  var sd = null;
+  function scrubTo(e, fin) {
+    var sc = $("scrub"), H = window.HS; if (!H || !H.lrect) return;
+    var r = H.lrect(sc), p = H.lpt(e), mx = +sc.max || 0; if (!r.width || !mx) return;
+    var v = Math.max(0, Math.min(1, (p.x - r.left - 8) / Math.max(1, r.width - 16))) * mx;
+    sc.value = v; sc.dispatchEvent(new Event("input", { bubbles: true }));
+    if (fin) sc.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  pr.addEventListener("pointerdown", function (e) {
+    if (!pr.classList.contains("mm-pop") || e.target.closest("#play")) return;
+    var H = window.HS, sc = $("scrub"); if (!H || !H.lrect) return;
+    var r = H.lrect(sc), p = H.lpt(e); if (p.x < r.left - 10 || p.x > r.left + r.width + 10) return;
+    e.preventDefault(); sd = e.pointerId; try { pr.setPointerCapture(e.pointerId); } catch (er) {}
+    scrubTo(e);
+  });
+  pr.addEventListener("pointermove", function (e) { if (sd === e.pointerId) { e.preventDefault(); show(); scrubTo(e); } });
+  ["pointerup", "pointercancel"].forEach(function (ev) { pr.addEventListener(ev, function (e) { if (sd !== e.pointerId) return; sd = null; scrubTo(e, true); }); });
+  ["pointerup", "pointercancel"].forEach(function (ev) { window.addEventListener(ev, function (e) {
+    if (holding) { holding = false; last = Date.now(); }
+    if (down && e.pointerId === down.id) {
+      var d = Math.hypot(e.clientX - down.x, e.clientY - down.y), dt = Date.now() - down.t; down = null;
+      if (ev === "pointerup" && d < 12 && dt < 600 && pr.classList.contains("mm-pop")) show();
+    }
+  }, true); });
+  document.addEventListener("pointerdown", function (e) {
+    var st = $("stage"); if (!st || !st.contains(e.target) || pr.contains(e.target) || e.target === vf) return;
+    down = { id: e.pointerId, x: e.clientX, y: e.clientY, t: Date.now() };
+    if (on()) { e.stopPropagation(); if (e.cancelable) e.preventDefault(); } // full-screen video = preview only, no picking / moving
+  }, true);
+  window.HSpop = { show: show, hide: hide, shown: function () { return pr.classList.contains("mm-pop") && !pr.classList.contains("mm-pophide"); } };
+  // ---- full-screen video
+  function on() { return B.classList.contains("mm-vfull"); }
+  function refit() { window.dispatchEvent(new Event("resize")); }
+  function enter() {
+    if (on()) return; B.classList.add("mm-vfull"); vf.textContent = "✕"; vf.setAttribute("aria-label", "Close full screen video");
+    try { history.pushState({ mmvfull: 1 }, ""); } catch (er) {}
+    refit(); setTimeout(refit, 60); show();
+  }
+  function exit(pop) {
+    if (!on()) return; B.classList.remove("mm-vfull"); vf.textContent = "⛶"; vf.setAttribute("aria-label", "Full screen video");
+    if (!pop && history.state && history.state.mmvfull) { try { history.back(); } catch (er) {} }
+    refit(); setTimeout(refit, 60);
+  }
+  vf.addEventListener("pointerdown", function (e) { e.stopPropagation(); }, true);
+  vf.addEventListener("click", function (e) { e.stopPropagation(); if (on()) exit(); else enter(); });
+  window.addEventListener("popstate", function () { if (on()) exit(true); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && on()) exit(); });
+  window.HSvfull = { on: on, enter: enter, exit: function () { exit(); } };
+  // ---- the app opens in landscape (every launch); the first real tap asks for full screen + the landscape lock
+  document.addEventListener("click", function (e) {
+    if (e.target && e.target.closest && e.target.closest("#rotate,#landx")) return;
+    if (window.HSland && window.HSland.firstTap) window.HSland.firstTap();
+  }, true);
+  if (!window.__mmStartNormal && window.HSland && !window.HSland.on()) window.HSland.enter();
+  else if (window.HSplaceTL) { window.HSplaceTL(); refit(); }
+})();
+</script>
 </body>
 </html>

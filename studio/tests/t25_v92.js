@@ -1,4 +1,8 @@
-(async()=>{const sleep=ms=>new Promise(r=>setTimeout(r,ms));const o={}; window.confirm=()=>true;
+(async()=>{const sleep=ms=>new Promise(r=>setTimeout(r,ms));const o={};
+// v96: the app now OPENS in landscape; this older test starts from the pre-v96 start state (portrait editor, or the auto
+//   landscape in a short landscape window), so leave the launch landscape first (Exit landscape)
+if(window.HSland&&HSland.on()){ await HSland.exit(); await sleep(700); }
+ window.confirm=()=>true;
 // v92 test · a tap on the empty part of a layer row selects ONLY that gap (yellow block on that row + "✕ Delete gap" popup);
 //   Delete gap removes just that empty time (bars after it on the same row move left, Linked takes a character's voice along,
 //   Unlinked does not), nothing is deleted, one undo step; tap the same gap again / elsewhere = let go; header name still picks the layer.

@@ -31,10 +31,10 @@ function measure(tag){
   ok('tlInLeft_'+tag, $('tlbox').parentNode===sk && tb.left<pv.left+pv.width && tb.left+tb.width<=col.left+col.width+1);
   ok('previewTop_'+tag, pv.top-col.top<6 && st.top-col.top<2);
   const fr=pv.height/col.height; o['pvFrac_'+tag]=+fr.toFixed(3);
-  if(!big) ok('previewHeight_'+tag, fr>=0.70 && fr<=0.755 && pv.width>col.width*0.7);
+  if(!big) ok('previewHeight_'+tag, fr>=0.68 && fr<=0.755 /* v96: 70 % (was 72 %) */ && pv.width>col.width*0.7);
   else ok('previewBig_'+tag, pv.width>=col.width-2 || fr>=0.70);
   ok('leftWide_'+tag, col.width>app.width*0.58 && col.width<app.width*0.68);
-  ok('playUnder_'+tag, pl.top>=pv.top+pv.height-1 && pl.top-(pv.top+pv.height)<14 && tb.top>=pl.top+pl.height-1);
+  ok('playUnder_'+tag, /* v96 rule: the play row is a pop-up bar ON the video and the timeline starts right under the video */ pl.top>=pv.top-1 && pl.top+pl.height<=pv.top+pv.height+1 && tb.top>=st.top+st.height-1 && tb.top-(st.top+st.height)<14);
   ok('tlFillsRest_'+tag, tb.top+tb.height<=col.top+col.height+1.5 && tb.height>=(big?60:col.height*0.15) && vis($('tldel')) && vis($('zin')));
   ok('rightCol_'+tag, rgt.left>=col.left+col.width-1 && bar.left>=col.left+col.width-1 && vis(document.querySelector('.x-tabs')) && getComputedStyle(document.querySelector('.x-right')).overflowY==='auto');
   ok('exitOnPreview_'+tag, vis($('landx')) && (()=>{const r=L($('landx'));return r.left>=st.left-1 && r.top>=st.top-1 && r.left+r.width<=st.left+st.width+1 && r.top+r.height<=st.top+st.height+1;})());
@@ -90,6 +90,6 @@ const nD1=drafts().length; HSdrafts.close(); await sleep(300); $('pjnew1').click
   ok('reopenOld', $('pjname').value==='Old95' && H.clips().length===1 && chars.length===1 && objs.length===2); }
 if(document.body.classList.contains('x-land')){ await sleep(500); H.layoutTL(); }
 const swt=await (await fetch('sw.js',{cache:'no-store'})).text();
-ok('swV95', /const C='mm-v95'/.test(swt) && /v95/.test($('appver').textContent));
+ok('swV95', /const C='mm-v(\d+)'/.test(swt) && +RegExp.$1>=95 && /v9[5-9]/.test($('appver').textContent)); // v96: ≥ v95
 }catch(e){ o.exception=String(e)+' '+(e.stack||'').split('\n').slice(0,3).join(' / '); fails.push('exception'); }
 o.fails=fails; o.pass=fails.length===0; return o;})()

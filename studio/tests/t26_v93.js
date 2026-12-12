@@ -1,4 +1,8 @@
-(async()=>{const sleep=ms=>new Promise(r=>setTimeout(r,ms));const o={}; window.confirm=()=>true;
+(async()=>{const sleep=ms=>new Promise(r=>setTimeout(r,ms));const o={};
+// v96: the app now OPENS in landscape; this older test starts from the pre-v96 start state (portrait editor, or the auto
+//   landscape in a short landscape window), so leave the launch landscape first (Exit landscape)
+if(window.HSland&&HSland.on()){ await HSland.exit(); await sleep(700); }
+ window.confirm=()=>true;
 // v93 test · the Landscape button opens a real side-by-side editor at once (no waiting on fullscreen / orientation lock):
 //   preview + play controls on the left, top bar + project bar + everything else (View, add buttons, timeline + toolbars,
 //   tabs, panels) on the right in one scrolling column; CSS-turned while the screen is upright, straight once it is landscape;

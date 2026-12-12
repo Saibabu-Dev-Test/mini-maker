@@ -1,4 +1,8 @@
-(async()=>{const sleep=ms=>new Promise(r=>setTimeout(r,ms));const o={}; window.confirm=()=>true;
+(async()=>{const sleep=ms=>new Promise(r=>setTimeout(r,ms));const o={};
+// v96: the app now OPENS in landscape; this older test starts from the pre-v96 start state (portrait editor, or the auto
+//   landscape in a short landscape window), so leave the launch landscape first (Exit landscape)
+if(window.HSland&&HSland.on()){ await HSland.exit(); await sleep(700); }
+ window.confirm=()=>true;
 // v94 test · a timeline row shared by several layers (auto-packed) shows a "+N" badge on its header; tapping it opens the
 //   sub-timeline sheet: one sub-row per layer (icon, name, 👁, 🔒, 🗑, its bar on the same time scale); tap selects, drag moves,
 //   both handles trim, lock stops the drag, hide is per layer, 🗑 deletes (undoable), ✕ / tap outside / Esc close.

@@ -1,4 +1,8 @@
-(async()=>{const sleep=ms=>new Promise(r=>setTimeout(r,ms));const o={}; window.confirm=()=>true;
+(async()=>{const sleep=ms=>new Promise(r=>setTimeout(r,ms));const o={};
+// v96: the app now OPENS in landscape; this older test starts from the pre-v96 start state (portrait editor, or the auto
+//   landscape in a short landscape window), so leave the launch landscape first (Exit landscape)
+if(window.HSland&&HSland.on()){ await HSland.exit(); await sleep(700); }
+ window.confirm=()=>true;
 // v87 test · empty timeline rows (pick + Delete, undo/redo, no overlap), last clip deleted keeps a plain stage,
 //   New project dialog (name; Save to Drafts / Delete / Cancel), name chip rename, blank project = fewer options
 //   python3 studio/tests/run.py index.html studio/tests/t20_v87.js shot.png 412 915     (and 915 412)

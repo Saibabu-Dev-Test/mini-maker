@@ -1,4 +1,8 @@
 (async()=>{const sleep=ms=>new Promise(r=>setTimeout(r,ms));const o={};
+// v96: the app now OPENS in landscape; this older test starts from the pre-v96 start state (portrait editor, or the auto
+//   landscape in a short landscape window), so leave the launch landscape first (Exit landscape)
+if(window.HSland&&HSland.on()){ await HSland.exit(); await sleep(700); }
+
 for(const t of ['edit','colour','prompt','script','draw','music','people','objects','export']){document.getElementById('tab-'+t).click(); await sleep(150);}
 document.getElementById('tab-studio3d').click(); await sleep(500);
 const f=document.querySelector('#studio3dov iframe'); o.iframe=!!f;
