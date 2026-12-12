@@ -17,8 +17,10 @@ function cols(tag){
   const st=L($('stage')), pl=L($('play')), tb=L($('tlbox')), tabs=L(document.querySelector('.x-tabs')), rb=L($('rotate')), hm=L($('home')), app=L(document.querySelector('.x-app'));
   const sr=st.left+st.width;
   o['cols_'+tag]={app:[app.width,app.height].map(Math.round), stage:[st.left,st.width,st.height].map(Math.round), tl:Math.round(tb.left), tabs:Math.round(tabs.left), rot:Math.round(rb.left), home:Math.round(hm.left), play:Math.round(pl.left)};
-  ok('leftHasPreview_'+tag, st.width>app.width*0.36 && st.width<app.width*0.56 && st.height>app.height*0.6 && pl.left<sr && L($('preview')).width>180);
-  ok('rightHasAll_'+tag, tb.left>=sr-1 && tabs.left>=sr-1 && rb.left>=sr-1 && hm.left>=sr-1 && vis($('tlbox')) && vis($('tldel')) && vis(document.querySelector('.x-tabs')) && vis($('zin')));
+  // v95: the left column is ~63 % wide with the preview at the top (~72 % of its height) and the TIMELINE under the play row;
+  // the right column keeps top bar, project bar, tabs and panels (was: left 46 % = preview only, timeline on the right)
+  ok('leftHasPreview_'+tag, st.width>app.width*0.56 && st.width<app.width*0.68 && st.height>app.height*0.6 && pl.left<sr && L($('preview')).width>180);
+  ok('rightHasAll_'+tag, tb.left<sr && tb.top>pl.top && tabs.left>=sr-1 && rb.left>=sr-1 && hm.left>=sr-1 && vis($('tlbox')) && vis($('tldel')) && vis(document.querySelector('.x-tabs')) && vis($('zin')));
   ok('rightScrolls_'+tag, getComputedStyle(right).overflowY==='auto' && right.scrollHeight>right.clientHeight);
   ok('exitShown_'+tag, vis($('landx')) && /Exit/.test($('rotate').textContent));
 }
@@ -52,7 +54,7 @@ if(portrait){
 const lx=$('landx'); lx.click(); await sleep(900);
 ok('exitBack', !HSland.on() && !document.body.classList.contains('x-rot') && $('landx').hidden && $('rotate').textContent==='Landscape' && (portrait ? !document.body.classList.contains('x-land') && L($('stage')).top < L($('tlbox')).top : true));
 if(portrait){ ok('portraitNormalAgain', getComputedStyle(document.querySelector('.x-app')).transform==='none' && Math.abs(L($('stage')).width-innerWidth)<40); }
-else ok('autoSideBySide', document.body.classList.contains('x-land') && document.body.classList.contains('x-auto') && L($('tlbox')).left>L($('stage')).left+L($('stage')).width-1);
+else ok('autoSideBySide', document.body.classList.contains('x-land') && document.body.classList.contains('x-auto') && L($('tlbox')).left<L($('stage')).left+L($('stage')).width && L($('tlbox')).top>L($('play')).top); // v95: timeline under the preview
 // and the top-bar button toggles it too
 $('rotate').click(); await sleep(400); ok('buttonEnters', HSland.on()); $('rotate').click(); await sleep(700); ok('buttonExits', !HSland.on());
 const swt=await (await fetch('sw.js',{cache:'no-store'})).text();

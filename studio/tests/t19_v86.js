@@ -37,7 +37,7 @@ const cb=document.querySelector('#tllayers .x-lbar--char').getBoundingClientRect
 tl.scrollLeft=150; await sleep(400); ok('headsStayLeft', Math.abs(hd('char').getBoundingClientRect().left-tl.getBoundingClientRect().left)<3); tl.scrollLeft=0; await sleep(300);
 // name tap selects the layer
 // the header lets a finger through to the bar under it; only 👁 / 🔒 take taps
-{ tl.scrollLeft=H.LP+20; await sleep(300); const hr=hd('char').getBoundingClientRect(), px=hr.left+30, py=hr.top+hr.height/2, el=document.elementFromPoint(px,py), vb=document.elementFromPoint(hd('char').querySelector('[data-th=vis]').getBoundingClientRect().left+5,py); ok('headPassThrough', !!(el&&el.closest('.x-lbar'))&&!!(vb&&vb.closest('[data-th=vis]'))); tl.scrollLeft=0; await sleep(300); }
+{ hd('char').scrollIntoView({block:'center',inline:'nearest'}); /* v95: in landscape the timeline is a small scrolling box under the preview */ tl.scrollLeft=H.LP+20; await sleep(300); const hr=hd('char').getBoundingClientRect(), px=hr.left+30, py=hr.top+hr.height/2, el=document.elementFromPoint(px,py), vb=document.elementFromPoint(hd('char').querySelector('[data-th=vis]').getBoundingClientRect().left+5,py); ok('headPassThrough', !!(el&&el.closest('.x-lbar'))&&!!(vb&&vb.closest('[data-th=vis]'))); tl.scrollLeft=0; await sleep(300); }
 // 👁 hide: left out of the preview (and export: same render), bar dimmed, header struck; undo puts it back
 H.seek(1); await sleep(300); H.drawNow(); const p0=pix();
 hd('char').querySelector('[data-th=vis]').click(); await sleep(400); H.drawNow(); const p1=pix();

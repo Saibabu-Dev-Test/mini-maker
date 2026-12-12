@@ -84,6 +84,6 @@ async function phase(tag){
 await phase(portrait?'portrait':'land');
 if(portrait){ $('rotate').click(); await sleep(1800); ok('turned', HSland.rot()); await phase('turned'); $('landx').click(); await sleep(900); }
 const swt=await (await fetch('sw.js',{cache:'no-store'})).text();
-ok('swV94', swt.indexOf("mm-v94")>=0 && swt.indexOf('./tlsub.js')>=0 && /v94/.test($('appver').textContent));
+ok('swV94', (+(swt.match(/const C='mm-v(\d+)'/)||[0,0])[1])>=94 && swt.indexOf('./tlsub.js')>=0 && (+(($('appver').textContent.match(/v(\d+)/)||[0,0])[1]))>=94); // v95: accepts ≥ v94
 }catch(e){ o.exception=String(e)+' '+(e.stack||'').split('\n').slice(0,3).join(' / '); fails.push('exception'); }
 o.fails=fails; o.pass=fails.length===0; return o;})()

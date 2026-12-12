@@ -264,6 +264,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
     .x-npd__r { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
     .x-npd__r .x-btn { flex: 1 1 auto; }
     .x-npd__del { background: #ff453a; color: #fff; }
+    #pjnew1 { font-weight: 700; }
     #pjchip { max-width: 46vw; overflow: hidden; text-overflow: ellipsis; background: #2c2c2e; color: #fff; }
     html.mm-blank #mmprobtn, html.mm-blank #home [data-go="timeline"], html.mm-blank .x-sticky > .x-row,
     html.mm-blank #zout, html.mm-blank #zoomv, html.mm-blank #zin, html.mm-blank #tldel, html.mm-blank #tldup, html.mm-blank #tlsplit, html.mm-blank #tlrev, html.mm-blank #xsmany,
@@ -314,6 +315,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
         <button class="x-btn" id="rotate" type="button" aria-pressed="false">Landscape</button>
       </div>
       <nav class="x-home" id="home" aria-label="Home">
+        <button class="x-btn x-btn--small x-btn--go" id="pjnew1" type="button" aria-label="New project (the open one stays in Drafts)">＋ New project</button>
         <button class="x-btn x-btn--small" type="button" data-go="projects" aria-expanded="false" aria-controls="proj">My Projects</button>
         <button class="x-btn x-btn--small" type="button" data-go="drafts" id="godrafts">Drafts</button>
         <button class="x-btn x-btn--small" type="button" data-go="tab-script">🎬 Script</button>
@@ -337,7 +339,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v94</p>
+        <p class="x-note" id="appver">Mini Maker v95</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -2390,8 +2392,25 @@ fade out last 3 seconds
         var stW = 0, stH = 0;
         function steadyH() { var w = window.innerWidth, h = window.innerHeight; if (w !== stW || !stH) { stW = w; stH = h; } else if (h > stH) stH = h; return stH; }
         window.HSsteadyH = steadyH;
+        // v95: in the landscape editor the timeline lives in the LEFT column under the preview + play row (owner request
+        // 2026-12-12): #tlbox is moved into .x-sticky while body is x-land (not Pro) and put back in its portrait place after
+        function placeTL() {
+          var tb = $("tlbox"), sk = document.querySelector(".x-sticky"); if (!tb || !sk) return false;
+          if (!placeTL.home) { placeTL.home = tb.parentNode; placeTL.next = tb.nextElementSibling; }
+          var want = document.body.classList.contains("x-land") && !document.body.classList.contains("mm-pro");
+          if (want && tb.parentNode !== sk) { sk.appendChild(tb); return true; }
+          if (!want && tb.parentNode !== placeTL.home) { var nx = placeTL.next; placeTL.home.insertBefore(tb, nx && nx.parentNode === placeTL.home ? nx : null); return true; }
+          return false;
+        }
+        window.HSplaceTL = placeTL;
         function fitPreview() {
+          placeTL();
           var st = $("stage"), r = FR(), aw = st.clientWidth;
+          if ((landOn || autoOn) && !document.body.classList.contains("mm-pro")) {
+            // v95: preview at the top of the left column, 72 % of its height (or less when the column is too narrow), no empty space
+            var colH = st.parentNode ? st.parentNode.clientHeight : 0;
+            if (colH && aw) { var sh = Math.max(60, Math.floor(Math.min(colH * 0.72, aw / r))); if (st.style.height !== sh + "px") st.style.height = sh + "px"; }
+          } else if (st.style.height) st.style.height = "";
           var ah = landOn || autoOn ? st.clientHeight : steadyH() * 0.45 - 66;
           if (!aw || !ah) return;
           var w = Math.max(1, Math.floor(Math.min(aw, ah * r)));
@@ -2411,6 +2430,9 @@ fade out last 3 seconds
         window.addEventListener("resize", function () { if (autoLand() !== autoOn) layout(); fitPreview(); layoutTL(); });
         window.addEventListener("orientationchange", function () { setTimeout(function () { if (autoLand() !== autoOn) layout(); fitPreview(); layoutTL(); }, 300); });
         if (window.ResizeObserver) new ResizeObserver(function () { fitPreview(); }).observe($("stage"));
+        // v95: Pro on/off (pro.js) changes body classes without layout(): put the timeline back where it belongs then
+        new MutationObserver(function () { if (placeTL()) { fitPreview(); layoutTL(); } }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+        if (window.ResizeObserver) new ResizeObserver(function () { if (document.body.classList.contains("x-land")) fitPreview(); }).observe(document.querySelector(".x-sticky"));
         setFrame("16:9");
 
         /* ---------- export ---------- */
@@ -7329,6 +7351,15 @@ fade out last 3 seconds
           wipe(function () { say("“" + old + "” deleted · new project “" + nm + "”"); }, nm, true);
         });
         nb.addEventListener("click", function () { npOpen("new"); });
+        /* v95 (owner request 2026-12-12): "＋ New project" in the project bar (portrait, landscape, blank mode). One tap, no
+           dialog: the open project is saved to Drafts (an empty one is not saved), then a fully blank "Movie N" opens. */
+        var n1 = $("pjnew1"), n1busy = 0;
+        if (n1) n1.addEventListener("click", function () {
+          if (n1busy) return; npClose();
+          var old = ($("pjname").value || "").trim() || "Untitled", had = hasWork();
+          n1busy = setTimeout(function () { n1busy = 0; }, 6000);
+          wipe(function () { clearTimeout(n1busy); n1busy = 0; var nm = ($("pjname").value || "").trim(); say(had ? "“" + old + "” saved in Drafts · new project “" + nm + "”" : "New project “" + nm + "”"); });
+        });
         window.HSnewProject = { open: npOpen, close: npClose, hasWork: hasWork };
       })();
     </script>
@@ -9918,6 +9949,40 @@ navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(function(
   body.x-land:not(.mm-pro) .x-sticky > .x-row { flex: none; }
   body.x-land #landx { position: absolute; top: 6px; left: 6px; z-index: 5; opacity: .92; }
   body.x-land #rotate[aria-pressed="true"] { background: #ffd60a; color: #000; }
+    </style>
+  <style id="mm-v95">
+  /* v95 (owner request 2026-12-12): landscape editor = LEFT column (63 %) with the preview at the top (72 % of the column,
+     sized by fitPreview), the play row right under it and the editing timeline (toolbar, headers, rows) in the rest,
+     scrolling inside itself; RIGHT column (37 %) = top bar, project bar, View, add buttons, tabs and panels in SMALL size */
+  body.x-land:not(.mm-pro) .x-app { grid-template-columns: minmax(0, 63fr) minmax(0, 37fr); column-gap: 8px; }
+  body.x-land:not(.mm-pro) .x-left > .x-sticky { gap: 4px; overflow: hidden; justify-content: flex-start; }
+  body.x-land:not(.mm-pro) .x-sticky > .x-stage { flex: none !important; min-height: 0; }
+  body.x-land:not(.mm-pro) .x-sticky > .x-stage canvas { top: 0 !important; bottom: auto !important; margin: 0 auto !important; }
+  body.x-land:not(.mm-pro) .x-sticky > .x-row { flex: none; gap: 6px !important; }
+  body.x-land:not(.mm-pro) .x-sticky > .x-tlbox { flex: 1 1 0; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    padding: 0 6px 4px; gap: 4px; border-radius: 12px; }
+  body.x-land:not(.mm-pro) .x-sticky > .x-tlbox > .x-tlbar { position: sticky; top: 0; z-index: 8; background: #1c1c1e; padding-top: 3px !important; }
+  html body.x-land:not(.mm-pro) .x-sticky > .x-tlbox .x-tlbar .x-btn { min-height: 26px !important; font-size: 11px !important; padding: 3px 8px !important; }
+  html body.x-land:not(.mm-pro) .x-sticky > .x-tlbox .x-tlbar .x-btn--icon { height: 26px !important; min-height: 26px !important; min-width: 26px !important; }
+  html body.x-land:not(.mm-pro) .x-sticky > .x-tlbox .x-tlbar, html body.x-land:not(.mm-pro) .x-sticky > .x-tlbox #mmrbar { min-height: 30px; }
+  /* right column: small controls */
+  html body.x-land:not(.mm-pro) :is(.x-left > .x-bar, .x-left > .x-home, .x-left > .x-proj, .x-right) :is(.x-btn, .x-btn--small, .x-btn--go, .x-bigall, .x-scchip, .x-scplus, .x-sclook):not(.x-tl .x-btn):not(.x-th .x-btn) {
+    min-height: 26px !important; padding: 3px 8px !important; font-size: 11px !important; border-radius: 13px !important; }
+  html body.x-land:not(.mm-pro) :is(.x-left > .x-bar, .x-left > .x-home, .x-left > .x-proj, .x-right) .x-btn--icon { height: 26px !important; min-height: 26px !important; min-width: 26px !important; font-size: 13px !important; }
+  html body.x-land:not(.mm-pro) :is(.x-left > .x-bar, .x-left > .x-home, .x-left > .x-proj, .x-right) .x-pill { padding: 3px 8px !important; font-size: 11px !important; }
+  html body.x-land:not(.mm-pro) .x-left > .x-bar h1.x-pill { font-size: 12px !important; height: 26px; }
+  html body.x-land:not(.mm-pro) .x-right .x-tab { min-height: 26px !important; height: 26px !important; line-height: 26px !important; padding: 0 8px !important; font-size: 11px !important; border-radius: 13px !important; }
+  html body.x-land:not(.mm-pro) .x-right .x-tabs { padding: 2px 3px !important; gap: 3px !important; min-height: 30px; }
+  html body.x-land:not(.mm-pro) :is(.x-left > .x-proj, .x-right) select { min-height: 26px !important; height: 26px !important; font-size: 11px !important; }
+  html body.x-land:not(.mm-pro) :is(.x-left > .x-proj, .x-right) .x-lab { min-height: 26px !important; font-size: 11px !important; padding: 1px 3px 1px 8px !important; }
+  html body.x-land:not(.mm-pro) :is(.x-left > .x-proj, .x-right) .x-lab > input[type="text"], html body.x-land:not(.mm-pro) :is(.x-left > .x-proj, .x-right) .x-lab > input[type="number"] { min-height: 24px !important; height: 24px !important; font-size: 12px !important; }
+  html body.x-land:not(.mm-pro) :is(.x-left > .x-proj, .x-right) input[type="range"] { height: 26px !important; }
+  html body.x-land:not(.mm-pro) .x-right .x-acc > summary { min-height: 26px !important; font-size: 11px !important; }
+  html body.x-land:not(.mm-pro) .x-right .x-acc { min-height: 26px !important; font-size: 11px !important; padding-left: 8px !important; padding-right: 8px !important; border-radius: 13px !important; }
+  html body.x-land:not(.mm-pro) :is(.x-left > .x-bar, .x-left > .x-home) { min-height: 30px; }
+  html body.x-land:not(.mm-pro) .x-right .x-row { gap: 4px !important; }
+  html body.x-land:not(.mm-pro) .x-right { gap: 6px !important; font-size: 12px; }
+  html body.x-land:not(.mm-pro) .x-right .x-note { font-size: 11px !important; }
   </style>
 </body>
 </html>
