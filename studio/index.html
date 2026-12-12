@@ -95,6 +95,26 @@
   #busy.on { display: flex; }
   #busy .bar { width: 70%; max-width: 360px; height: 8px; border-radius: 4px; background: #333; overflow: hidden; }
   #busy .bar i { display: block; height: 100%; width: 0; background: var(--ac); }
+  /* v91: compact controls (about 28-30 px tall, 12 px text, small padding, round 14 px), top bar one line that slides sideways */
+  html, body { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  html body .b { min-height: 30px !important; min-width: 30px !important; padding: 0 10px !important; font-size: 12px !important; border-radius: 14px !important; line-height: 1.2; }
+  html body .b.sm, html body #tabs .b, html body #views .b.sm { min-height: 28px !important; min-width: 28px !important; padding: 0 9px !important; font-size: 12px !important; border-radius: 14px !important; }
+  html body #rail .b { width: 32px !important; height: 32px !important; min-width: 32px !important; min-height: 32px !important; padding: 0 !important; font-size: 15px !important; border-radius: 10px !important; }
+  html body #top { flex-wrap: nowrap !important; gap: 4px !important; padding-top: max(4px, env(safe-area-inset-top)) !important; padding-bottom: 4px !important; }
+  html body #top > * { flex-shrink: 0; }
+  html body #top .b { min-height: 30px !important; }
+  html body #lbar { width: 38px !important; padding: 3px !important; }
+  html body #lbar .b { width: 32px !important; height: 32px !important; min-width: 32px !important; min-height: 32px !important; padding: 0 !important; font-size: 15px !important; border-radius: 10px !important; }
+  html body #shelfTabs .st { min-height: 28px !important; font-size: 12px !important; padding: 0 10px !important; }
+  html body #shelfTools .tl { width: auto !important; height: 30px !important; min-height: 30px !important; flex-direction: row !important; gap: 4px !important; padding: 0 9px !important; border-radius: 14px !important; }
+  html body #shelfTools .tl i { font-size: 13px !important; }
+  html body #shelfTools .tl span { font-size: 11px !important; max-width: none !important; color: #e3e7ee; }
+  html body .grid .b { min-height: 32px !important; padding: 4px 8px !important; font-size: 12px !important; }
+  html body input[type=text], html body select { height: 28px !important; font-size: 12px !important; border-radius: 14px !important; }
+  html body input[type=color] { width: 36px !important; height: 28px !important; }
+  html body .row { gap: 4px !important; min-height: 30px !important; margin: 3px 0 !important; }
+  html body .ol li { min-height: 32px !important; font-size: 12.5px; }
+  html body .sec > h4 { padding: 6px 10px !important; font-size: 12px !important; }
 </style>
 <script type="importmap">
 { "imports": { "three": "../3d/three.module.min.js" } }

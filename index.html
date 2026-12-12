@@ -291,7 +291,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
   </style><script>
   /* v90: tab bars slide sideways; fade the edge that has more tabs, keep the picked tab in view */
   (function () {
-    function bars() { return document.querySelectorAll(".x-tabs,.mm-pro-tabs"); }
+    function bars() { return document.querySelectorAll(".x-tabs,.mm-pro-tabs,.x-bar,.x-home,#v3row,.x-tlbar,#mmrbar"); } // v91: top bar, project bar, View row, timeline toolbars slide too
     function edge(b) { var m = b.scrollWidth - b.clientWidth; b.classList.toggle("mm-more", b.scrollLeft < m - 2); b.classList.toggle("mm-less", b.scrollLeft > 2); }
     function show(b, t) { if (!t || !b.contains(t)) return; var L = t.offsetLeft - b.offsetLeft, R = L + t.offsetWidth, x = b.scrollLeft;
       if (L < x + 4) b.scrollLeft = Math.max(0, L - 24); else if (R > x + b.clientWidth - 4) b.scrollLeft = R - b.clientWidth + 28; }
@@ -337,7 +337,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v90</p>
+        <p class="x-note" id="appver">Mini Maker v91</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -9833,5 +9833,59 @@ navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(function(
     }
   });
 })();
-</script></body>
+</script><style id="mm-v91">
+  /* v91: compact controls app-wide (main app, Pro, 3D Studio panel) – about 28-30 px tall, 12 px text, small padding, round 14 px;
+     placed last in the page with !important so no earlier or later-added rule (min-height 36/38/44/48 px) makes them big again */
+  html, body { -webkit-text-size-adjust: 100% !important; text-size-adjust: 100% !important; }
+  html body .x-btn:not(.x-tl .x-btn):not(.x-th .x-btn), html body .x-btn--small, html body .x-btn--go, html body .x-bigall,
+  html body .x-scchip, html body .x-scplus, html body .x-sclook, html body .mm-pro-panel button:not(.x-tab), html body .mm-st button {
+    min-height: 28px !important; height: auto !important; min-width: 0 !important; padding: 4px 10px !important; font-size: 12px !important; line-height: 1.2 !important;
+    border-radius: 14px !important; gap: 4px !important; }
+  html body .mm-st-top label { white-space: nowrap !important; font-size: 12px !important; gap: 4px !important; }
+  html body .mm-st-top select { min-width: 0 !important; }
+  html body .mm-pro-grid { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)) !important; gap: 4px !important; }
+  html body .mm-pro-grid button { white-space: nowrap !important; overflow: hidden; text-overflow: ellipsis; padding: 2px 6px !important; min-width: 0 !important; }
+  html body .x-btn[aria-pressed="true"], html body .x-btn--go { box-shadow: 0 0 0 1.5px #1c1c1e, 0 0 0 3px #fff !important; }
+  html body .x-btn--icon { min-width: 30px !important; width: auto; height: 30px !important; min-height: 30px !important; padding: 0 8px !important; font-size: 14px !important; }
+  html body #play { width: 34px !important; min-width: 34px !important; height: 30px !important; }
+  html body .x-tab, html body .mm-pro-tabs > * { min-height: 28px !important; height: 28px !important; padding: 0 10px !important; font-size: 12px !important; border-radius: 14px !important; line-height: 28px !important; }
+  html body .x-tab[aria-selected="true"] { box-shadow: 0 0 0 1.5px #111, 0 0 0 3px #fff !important; }
+  html body .x-tabs { padding: 3px 4px !important; gap: 4px !important; }
+  html body .x-pill { padding: 4px 10px !important; font-size: 12px !important; border-radius: 14px !important; line-height: 1.2 !important; }
+  html body h1.x-pill { font-size: 13px !important; padding: 0 10px !important; height: 28px; flex: 0 0 auto !important; white-space: nowrap; }
+  html body .x-time { padding: 4px 8px !important; font-size: 11.5px !important; border-radius: 13px !important; }
+  html body #clock, html body #zoomv { padding: 0 8px !important; height: 26px; display: inline-flex; align-items: center; flex: none; }
+  html body .x-lab { min-height: 28px !important; font-size: 12px !important; gap: 4px !important; padding: 2px 4px 2px 10px !important; border-radius: 14px !important; }
+  html body select { min-height: 28px !important; height: 28px !important; font-size: 12px !important; padding: 0 22px 0 8px !important; border-radius: 14px !important; line-height: 1.2 !important; }
+  html body .x-lab > input[type="text"], html body .x-lab > input[type="number"], html body #npname { min-height: 28px !important; height: 28px !important; font-size: 13px !important; padding: 0 8px !important; border-radius: 14px !important; }
+  html body input[type="range"] { height: 28px !important; min-height: 0 !important; margin: 0 !important; }
+  html body .x-acc > summary { min-height: 30px !important; font-size: 12px !important; gap: 6px !important; }
+  html body .x-acc > summary::after { font-size: 14px !important; }
+  html body .x-acc { border-radius: 14px !important; min-height: 30px !important; padding-top: 0 !important; padding-bottom: 0 !important; padding-left: 10px !important; padding-right: 10px !important; font-size: 12px !important; gap: 6px !important; }
+  html body details.x-acc[open] { padding-bottom: 8px !important; }
+  html body .x-lab { flex-wrap: nowrap !important; white-space: nowrap; align-items: center; }
+  /* v91: bars never squash to a sliver in a short landscape column (overflow:auto lets a flex item shrink to 0) */
+  html body .x-tabs, html body .mm-pro-tabs, html body .x-bar, html body .x-home, html body #v3row, html body .x-tlbar, html body #mmrbar { flex-shrink: 0 !important; min-height: 32px; }
+  html body .x-row { gap: 6px !important; }
+  html body .x-tlbar, html body #mmrbar { gap: 4px !important; }
+  html body .x-app { gap: 8px !important; }
+  /* top bar, project bar, View row, timeline toolbars: ONE line each, swipe right-to-left for the rest (like the v90 tab bars) */
+  html body .x-bar, html body .x-home, html body #v3row, html body .x-tlbar, html body #mmrbar {
+    display: flex !important; flex-wrap: nowrap !important; justify-content: flex-start !important; align-items: center !important; gap: 4px !important;
+    overflow-x: auto !important; overflow-y: hidden !important; -webkit-overflow-scrolling: touch; scroll-snap-type: none !important; /* no snap: a snap row jumps sideways by itself when a button changes size */
+    overscroll-behavior-x: contain; scrollbar-width: none; -ms-overflow-style: none; padding: 2px 0 !important; max-width: 100%; box-sizing: border-box; }
+  html body .x-bar::-webkit-scrollbar, html body .x-home::-webkit-scrollbar, html body #v3row::-webkit-scrollbar, html body .x-tlbar::-webkit-scrollbar, html body #mmrbar::-webkit-scrollbar { display: none; width: 0; height: 0; }
+  html body .x-bar > *, html body .x-home > *, html body #v3row > *, html body .x-tlbar > *:not(.x-sp), html body #mmrbar > *, html body #v3opts > * { flex: 0 0 auto !important; white-space: nowrap !important; margin-top: 0 !important; margin-bottom: 0 !important; }
+  html body .x-bar > .x-pill, html body .x-home > .x-pill, html body #v3row > .x-pill, html body .x-tlbar > .x-pill { align-self: center !important; }
+  html body .x-tlbar > .x-sp { flex: 1 0 0 !important; min-width: 0 !important; }
+  html body #v3opts:not([hidden]) { display: inline-flex !important; flex-wrap: nowrap !important; width: auto !important; gap: 4px !important; align-items: center; flex: 0 0 auto !important; }
+  html body #v3opts input[type="range"] { width: 72px !important; }
+  html body .x-bar.mm-more, html body .x-home.mm-more, html body #v3row.mm-more, html body .x-tlbar.mm-more, html body #mmrbar.mm-more { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); }
+  html body .x-bar.mm-more.mm-less, html body .x-home.mm-more.mm-less, html body #v3row.mm-more.mm-less, html body .x-tlbar.mm-more.mm-less, html body #mmrbar.mm-more.mm-less { -webkit-mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 24px), transparent); }
+  html body .x-bar.mm-less:not(.mm-more), html body .x-home.mm-less:not(.mm-more), html body #v3row.mm-less:not(.mm-more), html body .x-tlbar.mm-less:not(.mm-more), html body #mmrbar.mm-less:not(.mm-more) { -webkit-mask-image: linear-gradient(90deg, transparent, #000 18px); mask-image: linear-gradient(90deg, transparent, #000 18px); }
+  @media (orientation: landscape) and (max-height: 560px) {
+    html body .x-btn:not(.x-tl .x-btn), html body .x-tab, html body select { min-height: 28px !important; }
+  }
+</style>
+</body>
 </html>
