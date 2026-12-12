@@ -597,6 +597,7 @@
   win.addEventListener("touchmove", function (e) {
     if (!tt) return; if (e.touches.length !== 1) { tt = null; return; }
     var p = tpt(e); if (p) tt.m = Math.max(tt.m, Math.abs(p.x - tt.x), Math.abs(p.y - tt.y));
+    if (tt.m > 2 && window.MMPan && window.MMPan.on()) tt.cancel = true; // v99: while turned, tlpan.js holds the browser's scroll off (no pointercancel, maybe no click)
   }, { capture: true, passive: true });
   win.addEventListener("pointercancel", function (e) { if (tt && e.pointerType === "touch") tt.cancel = true; }, true);
   win.addEventListener("click", function () { if (tt) tt.clicked = true; }, true);

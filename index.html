@@ -183,6 +183,7 @@ body.mm-rdy-open { overflow: hidden; }
       body.x-rot .x-toast.is-on { transform: rotate(90deg) translate(-50%, -100%); }
       body.x-rot .x-scprog { left: 8px; right: auto; bottom: auto; margin: 0; width: min(544px, calc(100dvh - 16px)); max-width: none; top: calc((100dvh - min(544px, calc(100dvh - 16px))) / 2); transform-origin: top left; transform: rotate(90deg) translateY(-100%); }
       body.x-rot #mmupd { left: 8px !important; right: auto !important; bottom: 8px !important; transform-origin: bottom left; transform: rotate(90deg) translateX(-100%); }
+      body.x-rot #mminst { left: 40px !important; right: auto !important; bottom: 8px !important; transform-origin: bottom left; transform: rotate(90deg) translateX(-100%); } /* v99 */
       /* home strip and projects panel */
       .x-home { display: flex; gap: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 2px 0 4px; scrollbar-width: none; }
       .x-home::-webkit-scrollbar { display: none; }
@@ -372,7 +373,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v98</p>
+        <p class="x-note" id="appver">Mini Maker v99</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -1447,10 +1448,10 @@ fade out last 3 seconds
         var pinch = null;
         function tdist(e) { var a = e.touches[0], b = e.touches[1]; return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1; }
         $("tlwin").addEventListener("touchstart", function (e) {
-          if (e.touches.length === 2) { pinch = { d: tdist(e), p: PPS }; rulerPtr = null; e.preventDefault(); }
+          if (e.touches.length === 2) { pinch = { d: tdist(e), p: PPS }; rulerPtr = null; if (e.cancelable) e.preventDefault(); } // v99: not cancelable once a scroll runs (console error)
         }, { passive: false });
         $("tlwin").addEventListener("touchmove", function (e) {
-          if (pinch && e.touches.length >= 2) { e.preventDefault(); setZoom(pinch.p * tdist(e) / pinch.d); }
+          if (pinch && e.touches.length >= 2) { if (e.cancelable) e.preventDefault(); setZoom(pinch.p * tdist(e) / pinch.d); }
         }, { passive: false });
         ["touchend", "touchcancel"].forEach(function (ev) { $("tlwin").addEventListener(ev, function (e) { if (e.touches.length < 2) pinch = null; }); });
         $("tlwin").addEventListener("wheel", function (e) {
@@ -4199,7 +4200,7 @@ fade out last 3 seconds
         var $ = function (id) { return document.getElementById(id); };
         function H() { return window.HS; }
         function say(m) { if (H()) H().toast(m); }
-        var ROW = 26, MIN = 0.5, cur = null, drag = null;
+        var ROW = 26, MIN = 0.5, cur = null, drag = null, tapSel = null;
         function arr(kind) { return kind === "char" ? window.chars : window.objs; }
         function valid() { if (cur && arr(cur.kind).indexOf(cur.ref) < 0) cur = null; return cur; }
         function items() {
@@ -4318,6 +4319,9 @@ fade out last 3 seconds
         function wire(b) {
           b.addEventListener("pointerdown", function (e) {
             var h = H(); if (!h || (e.button != null && e.button > 0)) return;
+            // v99: a finger on a bar that is NOT selected is part of the timeline: a swipe scrolls the timeline (it used to
+            // grab and move the bar, so a full timeline could hardly be moved), a tap selects it; select first, then drag
+            if (window.MMPan && window.MMPan.surface(e, !!cur && cur.ref === b._it.ref)) { tapSel = { b: b, id: e.pointerId, x: e.clientX, y: e.clientY }; return; }
             e.preventDefault(); e.stopPropagation();
             var it = b._it, p = h.lpt(e);
             drag = { b: b, it: it, id: e.pointerId, x: p.x, y: e.clientY, a0: it.ref.a, b0: it.ref.b, mode: e.target.tagName === "I" ? "dur" : e.target.tagName === "B" ? "in" : "move", moved: false, sp: e.target.tagName === "SPAN", d0: 0 };
@@ -4364,6 +4368,17 @@ fade out last 3 seconds
           }
           b.addEventListener("pointerup", end);
           b.addEventListener("pointercancel", end);
+          // v99: the tap on a not-selected bar (see pointerdown): select it like the old pointerdown did, then the tap rules
+          function tapUp(e) {
+            var g = tapSel; if (!g || g.b !== b || g.id !== e.pointerId) return; tapSel = null;
+            if (e.type === "pointercancel" || (window.MMPan && window.MMPan.moved(e, g))) return;
+            var it = b._it, h = H(); if (!it) return;
+            if (!cur || cur.ref !== it.ref) select(it.kind, it.ref);
+            if (e.target.tagName === "SPAN" && it.kind === "char" && window.HSopenChar) { window.HSopenChar(it.ref); return; }
+            if (h && h.S.kind && !h.S.playing && (h.S.time < it.ref.a || h.S.time > it.ref.b) && it.ref.a <= h.S.duration) h.seek(it.ref.a);
+          }
+          b.addEventListener("pointerup", tapUp);
+          b.addEventListener("pointercancel", tapUp);
           b.addEventListener("click", function (e) { e.stopPropagation(); });
           b.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(b._it.kind, b._it.ref); } });
         }
@@ -9163,7 +9178,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
         function redraw() { try { H().drawNow(); } catch (e) {} }
 
         /* ---------- the sheet ---------- */
-        var sheet = $("tlsheet"), ae = $("aebox"), asel = null;
+        var sheet = $("tlsheet"), ae = $("aebox"), asel = null, tapA = null;
         ["clipbar", "cebox", "oebox", "xseg"].forEach(function (id) { var e = $(id); if (e) sheet.insertBefore(e, ae); });
         function land() { return document.body.classList.contains("x-land") || document.body.classList.contains("x-rot"); }
         function scroller() { return land() ? document.querySelector(".x-right") : null; }
@@ -9323,6 +9338,8 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
             var h = H(); if (!h || (e.button != null && e.button > 0)) return;
             if (e.target.closest && e.target.closest(".x-vmute")) { e.preventDefault(); e.stopPropagation(); var vl = b._it && b._it.ref; if (vl) { if (vmuted(vl) && !vl.mute) { var vc = vch(vl); if (vc && vc.vmute) delete vc.vmute; else if (S().vox) S().vox.mute = false; } else if (vl.mute) delete vl.mute; else vl.mute = true; changed(); if (window.HSdList) window.HSdList(); if (window.HSvoxSync) window.HSvoxSync(); try { h.toast(vmuted(vl) ? "Voice muted" : "Voice on"); } catch (er) {} } return; }
             if (e.target.closest && e.target.closest(".x-mmute")) { e.preventDefault(); e.stopPropagation(); var mm = b._it && b._it.ref; if (mm) { mm.mute = !mm.mute; changed(); try { h.toast(mm.mute ? "Music muted" : "Music on"); } catch (er) {} } return; }
+            // v99: a finger on a bar that is NOT selected: a swipe scrolls the timeline, a tap selects it (then drag it)
+            if (window.MMPan && window.MMPan.surface(e, !!asel && asel.ref === b._it.ref)) { tapA = { b: b, id: e.pointerId, x: e.clientX, y: e.clientY }; return; }
             // v80: voice bars are dragged in time like music and sounds (they used to only select, so a voice could not be moved on a phone)
             e.preventDefault(); e.stopPropagation();
             var it = b._it, r = it.ref, p = h.lpt(e), mode = it.kind === "voc" ? "move" : e.target.tagName === "B" ? "in" : e.target.tagName === "I" ? "out" : "move";
@@ -9374,6 +9391,17 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
             if (tap2(it.ref)) openSheet("soft");
           }
           b.addEventListener("pointerup", end); b.addEventListener("pointercancel", end);
+          // v99: the tap on a not-selected bar: select it (as the old pointerdown did), then the same tap rules as end()
+          function tapUp(e) {
+            var g = tapA; if (!g || g.b !== b || g.id !== e.pointerId) return; tapA = null;
+            if (e.type === "pointercancel" || (window.MMPan && window.MMPan.moved(e, g))) return;
+            var it = b._it, h = H(); if (!it || !h) return;
+            if (!asel || asel.ref !== it.ref) setA(it);
+            var a = it.kind === "mus" ? it.ref.start : it.kind === "voc" ? +it.ref.a || 0 : +it.ref.t || 0, z = it.kind === "mus" ? h.mEnd(it.ref) : it.kind === "voc" ? +it.ref.b || a : a + 0.6;
+            if (!h.S.playing && (h.S.time < a || h.S.time > z) && h.S.kind && a <= h.S.duration) h.seek(a);
+            if (tap2(it.ref)) openSheet("soft");
+          }
+          b.addEventListener("pointerup", tapUp); b.addEventListener("pointercancel", tapUp);
           b.addEventListener("click", function (e) { e.stopPropagation(); });
           b.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setA(b._it); openSheet("soft"); } });
         }
@@ -9721,7 +9749,7 @@ navigator.serviceWorker.addEventListener("controllerchange",function(){if(!had){
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"&&reg){try{reg.update();}catch(e){}}});
 window.MMupd={changed:0,offer:offer};
 var go=function(){navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(function(r){reg=r;}).catch(function(){});};
-if(document.readyState==="complete")setTimeout(go,0);else window.addEventListener("load",function(){setTimeout(go,0);});})();}var mmDP;window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();mmDP=e;var b=document.createElement("button");b.textContent="Install app";b.style.cssText="position:fixed;right:12px;bottom:12px;z-index:99999;background:#fff;color:#000;border:0;border-radius:12px;padding:10px 16px;font:600 15px system-ui";b.onclick=function(){mmDP.prompt();mmDP.userChoice.finally(function(){b.remove();});};document.body.appendChild(b);});</script><script>(function(){var b=document.getElementById("appshare");if(!b)return;var u="https://saibabu-dev-test.github.io/mini-maker/";b.addEventListener("click",function(){if(navigator.share){navigator.share({title:"Mini Maker",text:"Mini Maker animation app",url:u}).catch(function(){});}else if(navigator.clipboard){navigator.clipboard.writeText(u).then(function(){alert("Link copied");});}else{prompt("Copy link",u);}});})();</script><script>
+if(document.readyState==="complete")setTimeout(go,0);else window.addEventListener("load",function(){setTimeout(go,0);});})();}var mmDP;/* v99: the Install chip is small (26 px, like the Reload chip), turned with the app while the phone is upright (it was a big upright 38 px button over the turned editor), stays under the 3D Studio / Pro overlays, one chip only, gone once installed */window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();mmDP=e;if(document.getElementById("mminst"))return;var b=document.createElement("button");b.id="mminst";b.type="button";b.textContent="⬇ Install app";b.setAttribute("aria-label","Install Mini Maker as an app");b.style.cssText="position:fixed;right:8px;bottom:40px;z-index:9000;background:#fff;color:#000;border:0;border-radius:12px;padding:3px 10px;min-height:26px;font:700 11px system-ui;opacity:.92";b.onclick=function(){var d=mmDP;if(!d){b.remove();return;}mmDP=null;try{d.prompt();}catch(er){}Promise.resolve(d.userChoice).finally(function(){b.remove();});};document.body.appendChild(b);});window.addEventListener("appinstalled",function(){mmDP=null;var b=document.getElementById("mminst");if(b)b.remove();});</script><script>(function(){var b=document.getElementById("appshare");if(!b)return;var u="https://saibabu-dev-test.github.io/mini-maker/";b.addEventListener("click",function(){if(navigator.share){navigator.share({title:"Mini Maker",text:"Mini Maker animation app",url:u}).catch(function(){});}else if(navigator.clipboard){navigator.clipboard.writeText(u).then(function(){alert("Link copied");});}else{prompt("Copy link",u);}});})();</script><script>
 /* v49 paid export + advanced-model check (pay.js). Runs before the Render button's own handler. */
 (function () {
   var P = window.MMPay; if (!P) return;
@@ -9819,6 +9847,7 @@ if(document.readyState==="complete")setTimeout(go,0);else window.addEventListene
 <script src="tlsync.js"></script>
 <script src="tlpack.js"></script>
 <script src="tlsub.js"></script>
+<script src="tlpan.js"></script>
 <script src="storyfile.js"></script>
 <script src="director.js"></script>
 <script src="pose.js"></script>
@@ -10091,6 +10120,13 @@ if(document.readyState==="complete")setTimeout(go,0);else window.addEventListene
   body.x-land:not(.mm-pro) .x-right { grid-row: 5; }
   html body.x-land:not(.mm-pro) #rtools { grid-column: 2; grid-row: 4; position: relative; top: auto; min-width: 0; border-bottom: 1px solid #2c2c2e; padding: 2px 0 4px; }
   html.mm-blank body.x-land:not(.mm-pro) #rtools > #mmrbar { display: none !important; }
+  </style>
+  <style id="mm-v99">
+  /* v99: a bar that is not selected is part of the timeline surface for a finger: swipes scroll the timeline (natively when
+     the phone is really landscape, tlpan.js when the app is CSS-turned); tap = select, then drag / trim the selected bar */
+  #tlbox:not(.mmr-on) .x-lbar:not(.is-sel) { touch-action: pan-x pan-y; }
+  /* scrollers keep their content on the compositor while the finger / glide moves them */
+  #tl, #tlbox, .x-right, #rtools { will-change: scroll-position; }
   </style>
 <script>
 /* v96: landscape editor pieces – tools line in the right column, pop-up play bar on the video, full-screen video,

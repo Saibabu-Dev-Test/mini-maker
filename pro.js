@@ -635,7 +635,7 @@
   }
   function drawGraph() {
     var cv = $("mmgraph"); if (!cv || tab !== "graph") return;
-    var T = target(), g = cv.getContext("2d"), r = cv.getBoundingClientRect();
+    var T = target(), g = cv.getContext("2d"), r = gRect(cv);
     if (r.width && Math.abs(cv.width - Math.round(r.width)) > 2) { cv.width = Math.round(r.width); cv.height = 150; }
     var W = cv.width, Hh = cv.height; g.clearRect(0, 0, W, Hh);
     if (!T) { g.fillStyle = "#8e8e93"; g.font = "13px system-ui"; g.fillText("Select a layer or Camera", 14, 24); $("mmginfo").textContent = ""; return; }
@@ -652,7 +652,9 @@
     var sk = gsel != null && L[gsel];
     $("mmginfo").textContent = sk ? "Key " + (T.cam ? sk[0] : T.ref.a + sk[0]).toFixed(2) + "s = " + fmt(c, sk[1], T) + " · " + EASES[sk[2] || "lin"] : L.length + " key" + (L.length === 1 ? "" : "s");
   }
-  function gPt(e) { var cv = $("mmgraph"), r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * cv.width / r.width, y: (e.clientY - r.top) * cv.height / r.height }; }
+  // v99: in the app's own space (HS.lpt / HS.lrect), so the graph follows the finger in the CSS-turned landscape too
+  function gRect(cv) { var H = window.HS; return H && H.lrect ? H.lrect(cv) : cv.getBoundingClientRect(); }
+  function gPt(e) { var cv = $("mmgraph"), r = gRect(cv), H = window.HS, p = H && H.lpt ? H.lpt(e) : { x: e.clientX, y: e.clientY }; return { x: (p.x - r.left) * cv.width / r.width, y: (p.y - r.top) * cv.height / r.height }; }
   $("mmgraph").addEventListener("pointerdown", function (e) {
     var T = target(); if (!T) return; e.preventDefault();
     var c = gch || gChs(T), M = gMap(T, c, this), L = T.kf[c] || (T.kf[c] = []), p = gPt(e), hit = -1;

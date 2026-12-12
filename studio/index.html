@@ -162,6 +162,10 @@
   </div>
 </div>
 <div id="busy"><div id="busyt">Working…</div><div class="bar"><i id="busyb"></i></div><button class="b sm" id="busyx" style="display:none">Cancel</button></div>
+<script>/* v99: this page is shown in a frame the editor turns 90° while the phone is upright (index.html HS3DSTUDIO.layout);
+   tlpan.js then scrolls the bars / panels and moves the sliders along the turned axes (the browser read them on the screen's) */
+window.MMPanCfg = { rot: function () { try { return parent !== window && !!parent.HS3DSTUDIO && parent.HS3DSTUDIO.rotated(); } catch (e) { return false; } } };</script>
+<script src="../tlpan.js"></script>
 <script type="module" src="./main.js"></script>
 </body>
 </html>
