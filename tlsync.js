@@ -8,6 +8,8 @@
    - ☑ Select: tap clips and bars on any track to pick several, "Select all" picks everything; drag one of them and all
      move by the same time (relative timing never changes). Items only move into free space, never over another clip.
    - Gaps (time where no track has anything) show as hatched areas: tap one, then "Delete gap", or "Remove all gaps".
+   - v87: a tap on a blank spot of the timeline lets go of the selected clip / bar (so Delete can't remove something else);
+     a tap on an EMPTY ROW (a track row with nothing in it) selects that row, and the toolbar's Delete removes it.
    Everything goes through the editor's own undo (snapshots), so Undo / Redo restore every move. */
 (function () {
   "use strict";
@@ -307,7 +309,8 @@
     ".mmr-on .x-mmute,.mmr-on .x-cmute{pointer-events:none;opacity:.45}",
     ".x-clip.is-sel{touch-action:pan-y}",
     ".mmr-gap{position:absolute;top:0;bottom:0;z-index:0;pointer-events:none;background:repeating-linear-gradient(135deg,rgba(255,69,58,.16) 0 6px,transparent 6px 12px);border-left:1px dashed rgba(255,69,58,.7);border-right:1px dashed rgba(255,69,58,.7)}",
-    ".mmr-gap.is-on{background:rgba(255,214,10,.28);border-color:#ffd60a}"
+    ".mmr-gap.is-on{background:rgba(255,214,10,.28);border-color:#ffd60a}",
+    ".x-lrow.mmr-rsel{box-shadow:inset 0 0 0 2px #ffd60a;background:rgba(255,214,10,.14)}"
   ].join("\n");
   document.head.appendChild(css);
   var bar = document.createElement("div"); bar.id = "mmrbar"; bar.setAttribute("role", "toolbar"); bar.setAttribute("aria-label", "Timeline sync");
@@ -355,14 +358,60 @@
     });
     bGaps.disabled = !gs.length;
   }
+  /* v87: empty rows. A row with no bar in it (the "+ Add music" row of a project without sound, or a row left over) can be
+     picked with a tap and removed with the toolbar's Delete. Removing the music row is kept with the project (S.tlh.mus,
+     saved, undoable); adding music brings the music rows back. Nothing moves in time, so everything stays in sync. */
+  var rsel = null;
+  function emptyRows() { return Array.prototype.filter.call($("tltrack").querySelectorAll(".x-lrow[data-k]"), function (rw) { return !rw.querySelector(".x-lbar"); }); }
+  function rowEl() { if (!rsel) return null; var L = emptyRows(); for (var i = 0; i < L.length; i++) if (L[i].getAttribute("data-k") === rsel.k && L[i].parentNode && L[i].parentNode.id === rsel.box) return L[i]; return null; }
+  function markRow() {
+    var el = rowEl(); if (rsel && !el) rsel = null;
+    Array.prototype.forEach.call(document.querySelectorAll(".x-lrow.mmr-rsel"), function (x) { if (x !== el) x.classList.remove("mmr-rsel"); });
+    if (el) el.classList.add("mmr-rsel");
+  }
+  function letGo() { // a selected character / object / sound bar is let go after a tap on a blank spot
+    var h = H();
+    try { if (window.HSlayers && window.HSlayers.sel()) window.HSlayers.deselect(true); } catch (e) {}
+    try { if (window.HSalane && window.HSalane.desel) window.HSalane.desel(); } catch (e) {}
+    try { h.showClip(); } catch (e) {} // (the clip under the playhead stays the Edit tab's clip, shown in yellow)
+    try { var sh = $("tlsheet"); if (sh && !sh.hidden && $("tlshclose")) $("tlshclose").click(); } catch (e) {}
+  }
+  function deleteRow() {
+    var el = rowEl(); if (!el) { rsel = null; markRow(); return false; }
+    var k = rsel.k, s = S(); rsel = null;
+    try { H().editStart(); } catch (e) {}
+    if (k === "mus" && !musL().length && !sfxL().length && !(window.lines || []).some(function (l) { return l && l.text; })) { s.tlh = Object.assign({}, s.tlh || {}, { mus: 1 }); }
+    refresh(true);
+    try { if (window.HSalane) window.HSalane.layout(); H().layoutTL(); } catch (e) {}
+    try { if (window.MMHeads) window.MMHeads.refresh(); } catch (e) {}
+    try { if (window.HSundo && window.HSundo.later) window.HSundo.later(); } catch (e) {}
+    markRow(); ui();
+    say(k === "mus" ? "Empty music row deleted · add music in the Music tab" : "Empty row deleted");
+    return true;
+  }
   $("tltrack").addEventListener("click", function (e) {
     if (selOn) return;
     var t = e.target; if (t !== this && t !== $("tlclips") && t !== $("tllayers") && t !== $("tlaudio") && !(t.classList && t.classList.contains("x-lrow"))) return;
+    letGo();
+    if (t.classList && t.classList.contains("x-lrow") && !t.querySelector(".x-lbar")) {
+      rsel = { k: t.getAttribute("data-k"), box: t.parentNode && t.parentNode.id }; gsel = null; gsig = ""; drawGaps(); markRow(); ui();
+      say("Empty row selected · tap Delete to remove it");
+      return;
+    }
+    rsel = null; markRow();
     var h = H(), r = h.lrect(this), p = h.lpt(e), tm = (p.x - r.left - h.LP) / h.pps();
     var g = gaps().filter(function (x) { return tm >= x[0] - 0.02 && tm <= x[1] + 0.02; })[0];
     gsel = g || null; gsig = ""; drawGaps(); ui();
     if (g) say("Empty gap " + (g[1] - g[0]).toFixed(1) + "s · tap ✕ Delete gap");
   });
+  $("tlclips").addEventListener("click", function () { if (rsel) { rsel = null; markRow(); } }, true); // a clip picked: Delete is for the clip again
+  function rowWatch() { // another pick (clip, bar, sound) ends the row pick
+    if (!rsel) return;
+    var h = H(), other = false;
+    try { other = !!((window.HSlayers && window.HSlayers.sel()) || (window.HSalane && window.HSalane.sel()) || selOn); } catch (e) {}
+    if (other) rsel = null;
+    markRow();
+  }
 
   /* ---------- touch: select mode taps / drags, dragging a selected clip ---------- */
   var pd = null, noClick = 0;
@@ -408,10 +457,11 @@
     if ((selOn && itemAt(e.target)) || Date.now() - noClick < 400) { e.stopPropagation(); e.preventDefault(); }
   }, true);
 
-  setInterval(function () { if (!H()) return; if (selOn) { prune(); ui(); } mark(); drawGaps(); }, 400);
+  setInterval(function () { if (!H()) return; if (selOn) { prune(); ui(); } mark(); drawGaps(); rowWatch(); }, 400);
   ui();
   window.MMR = {
     begin: begin, move: move, end: end, gaps: gaps, removeAll: removeAll, deleteGap: deleteGap, group: group, items: all, sceneClip: sceneClip,
+    rowSel: function () { if (rsel && !rowEl()) { rsel = null; markRow(); } return rsel; }, deleteRow: deleteRow, emptyRows: emptyRows,
     link: function (v) { if (v != null) { link = !!v; ui(); } return link; },
     select: function (list) { if (list) { selOn = true; sel = list.map(norm); ui(); mark(); } return sel; },
     selOn: function () { return selOn; },

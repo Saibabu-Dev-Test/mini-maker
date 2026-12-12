@@ -57,7 +57,9 @@ hd('char').querySelector('[data-th=lock]').click(); await sleep(300); ok('unlock
 hd('obj').querySelector('[data-th=lock]').click(); await sleep(300); const snap=HSproj.snapshot(); ok('savedInProject', snap.objs[0].lk===true);
 // 3 · New project: confirm (there is work), then a fully blank project: empty stage and timeline
 let asked=0; window.confirm=()=>{asked++; return true;};
-$('pjnew').click(); await sleep(3500);
+// v87: New project opens a dialog (name; with work: Save to Drafts / Delete / Cancel) instead of window.confirm
+async function newP(){ $('pjnew').click(); await sleep(500); if(!$('npsave').hidden){ asked++; $('npsave').click(); } else $('npgo').click(); }
+await newP(); await sleep(3500);
 const S=H.S; o.afterNew={clips:H.clips().length, chars:chars.length, objs:objs.length, music:S.music.length, fx:S.fx.length, anims:S.anims.length, lines:(window.lines||[]).length, bars:document.querySelectorAll('#tltrack .x-lbar').length, clipBtns:$('tlclips').children.length, clock:$('clock').textContent, dir:JSON.stringify(MMDIR.state().plan), story:MMDIR.state().story||''};
 ok('askedOnce', asked===1);
 ok('newBlank', H.clips().length===0&&chars.length===0&&objs.length===0&&S.music.length===0&&S.fx.length===0&&S.anims.length===0&&(window.lines||[]).length===0&&o.afterNew.bars===0&&o.afterNew.clipBtns===0);
@@ -66,7 +68,7 @@ ok('newClock', $('clock').textContent==='0:00 / 0:00' && !HSlayers.sel() && $('t
 await sleep(300); const cv=$('preview'); oc.width=cv.width; oc.height=cv.height; og.drawImage(cv,0,0); const d=og.getImageData(0,0,oc.width,oc.height).data; let plain=true; for(let i=0;i<d.length;i+=4*97) if(Math.abs(d[i]-242)>3||Math.abs(d[i+1]-242)>3||Math.abs(d[i+2]-247)>3){plain=false;break;}
 ok('emptyStage', plain && !$('empty').hidden);
 // an empty project needs no question
-asked=0; $('pjnew').click(); await sleep(3000); ok('emptyNoAsk', asked===0 && H.clips().length===0);
+asked=0; await newP(); await sleep(3000); ok('emptyNoAsk', asked===0 && H.clips().length===0);
 // 4 · first character into the blank project: a plain stage appears so it shows and plays
 $('addchar').click(); await sleep(400); $('padd').click(); await sleep(800);
 ok('stageForChar', H.clips().length===1 && H.clips()[0].bg==='plain' && chars.length===1 && !!H.S.kind);

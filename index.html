@@ -238,6 +238,26 @@ body.mm-rdy-open { overflow: hidden; }
     </style>
   <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#111111"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>html,body{overscroll-behavior:none;overscroll-behavior-y:none}</style>
   <style>
+    /* v87: New project dialog (name; Save to Drafts / Delete / Cancel), project name chip, and a blank project shows only
+       what is needed to start (add a video, blank scene, character or object · Script · Director · People · Objects ·
+       name · drafts). Everything else comes back as soon as the project has something in it (html.mm-blank goes). */
+    .x-npd { position: fixed; inset: 0; z-index: 10050; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .x-npd[hidden] { display: none; }
+    .x-npd__box { background: #1c1c1e; color: #fff; border-radius: 18px; padding: 16px; width: min(420px, 100%); display: flex; flex-direction: column; gap: 10px; box-shadow: 0 10px 40px rgba(0,0,0,0.6); }
+    .x-npd__t { margin: 0; font-size: 18px; }
+    .x-npd__l { font-size: 13px; font-weight: 600; color: #c7c7cc; }
+    #npname { min-height: 44px; border-radius: 12px; border: 0; padding: 0 12px; font-size: 16px; background: #fff; color: #000; }
+    .x-npd__m { margin: 0; font-size: 14px; color: #e5e5ea; }
+    .x-npd__r { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+    .x-npd__r .x-btn { flex: 1 1 auto; }
+    .x-npd__del { background: #ff453a; color: #fff; }
+    #pjchip { max-width: 46vw; overflow: hidden; text-overflow: ellipsis; background: #2c2c2e; color: #fff; }
+    html.mm-blank #mmprobtn, html.mm-blank #home [data-go="timeline"], html.mm-blank .x-sticky > .x-row,
+    html.mm-blank #zout, html.mm-blank #zoomv, html.mm-blank #zin, html.mm-blank #tldel, html.mm-blank #tldup, html.mm-blank #tlsplit, html.mm-blank #tlrev, html.mm-blank #xsmany,
+    html.mm-blank #mmrbar, html.mm-blank #ruler,
+    html.mm-blank #tab-edit, html.mm-blank #tab-colour, html.mm-blank #tab-prompt, html.mm-blank #tab-draw, html.mm-blank #tab-music, html.mm-blank #tab-export,
+    html.mm-blank #panel-edit, html.mm-blank #panel-colour, html.mm-blank #panel-prompt, html.mm-blank #panel-draw, html.mm-blank #panel-music, html.mm-blank #panel-export { display: none !important; }
+    html:not(.mm-blank) #addobj { display: none; }
     /* v86: every option once per screen. The copies stay in the page (code and other buttons still click them) but are
        not shown: the tab row is the one place for Script / Director / Draw / Music / People / Export, the top bar for
        3D Studio, the timeline toolbar for Delete / Duplicate / Split / Reverse, and the timeline track headers for the
@@ -277,7 +297,7 @@ body.mm-rdy-open { overflow: hidden; }
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v86</p>
+        <p class="x-note" id="appver">Mini Maker v87</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -315,6 +335,7 @@ body.mm-rdy-open { overflow: hidden; }
         <label class="x-btn x-file" for="file">+ Add Video<input id="file" type="file" accept="video/*,image/*" multiple aria-label="Add videos" /></label>
         <button class="x-btn" id="blank" type="button">+ Blank Scene</button>
         <button class="x-btn" id="addchar" type="button">+ Character</button>
+        <button class="x-btn" id="addobj" type="button">+ Object</button>
       </div>
 
       <div class="x-tlbox" id="tlbox" aria-label="Timeline">
@@ -1752,6 +1773,17 @@ fade out last 3 seconds
           sel = Math.min(sel, clips.length - 1); cur = 0;
           recompute(); seek(Math.min(S.time, S.duration));
           toast("Clip deleted");
+          // v87: the last clip went but characters / objects / voices / music are still there (🔓 Unlinked delete): they get a
+          // plain stage, like a blank project's first character does. Before, the video row stayed as an empty row with
+          // "Timeline empty" on it, nothing could play, and the layer rows were drawn on top of the music row.
+          setTimeout(function () {
+            if (clips.length) return;
+            var left = (window.chars || []).length || (window.objs || []).length || S.music.length || S.fx.length || S.anims.length || (window.lines || []).some(function (l) { return l && l.text; }) || (S.sfx && S.sfx.items && S.sfx.items.length);
+            if (!left || !window.HSstage) return;
+            var e = 0; try { e = window.HSlayers ? window.HSlayers.maxEnd() : 0; } catch (er) {}
+            (window.lines || []).forEach(function (l) { if (l && l.text) e = Math.max(e, +l.b || 0); });
+            if (window.HSstage(e)) { if (window.HSlayers) window.HSlayers.draw(); toast("Clip deleted · what was on it stays on a plain stage"); }
+          }, 0);
         });
         function moveClip(d) {
           var j = sel + d; if (sel < 0 || j < 0 || j >= clips.length) return;
@@ -3849,6 +3881,7 @@ fade out last 3 seconds
             music: S.music.map(plain),
             sky: S.sky ? JSON.parse(JSON.stringify(S.sky)) : null,
             slo: S.slo ? JSON.parse(JSON.stringify(S.slo)) : null,
+            tlh: S.tlh ? JSON.parse(JSON.stringify(S.tlh)) : null,
             sfx: S.sfx ? JSON.parse(JSON.stringify(S.sfx)) : null,
             vox: S.vox ? JSON.parse(JSON.stringify(S.vox)) : null,
             v3: S.v3 ? JSON.parse(JSON.stringify(S.v3)) : null,
@@ -3920,6 +3953,7 @@ fade out last 3 seconds
           if (typeof d.trimB === "number") S.trimB = d.trimB;
           S.sky = d.sky && typeof d.sky === "object" ? JSON.parse(JSON.stringify(d.sky)) : window.HSskyDef ? window.HSskyDef() : S.sky;
           S.slo = d.slo && typeof d.slo === "object" ? JSON.parse(JSON.stringify(d.slo)) : null;
+          S.tlh = d.tlh && typeof d.tlh === "object" ? JSON.parse(JSON.stringify(d.tlh)) : null;
           S.sfx = d.sfx && typeof d.sfx === "object" ? JSON.parse(JSON.stringify(d.sfx)) : null;
           S.v3 = d.v3 && typeof d.v3 === "object" ? JSON.parse(JSON.stringify(d.v3)) : null;
           if (window.HSlang) window.HSlang.set(d.lang || "en", true); else S.lang = d.lang || "en";
@@ -4317,13 +4351,15 @@ fade out last 3 seconds
           place(c, n); say("Split into two at " + t.toFixed(1) + "s");
         }
         function aud() { return window.HSalane && window.HSalane.sel(); }
-        $("tldel").addEventListener("click", function () { if (!aud() && valid() && cur.ref.lk) { if (H()) H().toast("🔒 Locked · unlock it on its track first"); return; } if (aud()) { window.HSalane.act("del"); upd(); return; } if (valid()) removeSel(); else if (clipSel() >= 0) $("cdel").click(); upd(); });
+        function rowSel() { return window.MMR && window.MMR.rowSel ? window.MMR.rowSel() : null; } // v87: an empty row picked on the timeline
+        $("tldel").addEventListener("click", function () { if (rowSel()) { window.MMR.deleteRow(); upd(); return; } if (!aud() && valid() && cur.ref.lk) { if (H()) H().toast("🔒 Locked · unlock it on its track first"); return; } if (aud()) { window.HSalane.act("del"); upd(); return; } if (valid()) removeSel(); else if (clipSel() >= 0) $("cdel").click(); upd(); });
         $("tldup").addEventListener("click", function () { if (aud()) { window.HSalane.act("dup"); upd(); return; } if (valid()) dupLayer(); else if (clipSel() >= 0) $("cdup").click(); upd(); });
         $("tlsplit").addEventListener("click", function () { if (aud()) { window.HSalane.act("split"); upd(); return; } if (valid()) splitLayer(); else if (clipSel() >= 0) $("csplit").click(); upd(); });
         function setDis(id, off) { var b = $(id); if (b.disabled !== off) b.disabled = off; }
         function upd() {
           var h = H(); if (!h) return;
           var c = valid(), t = h.S.time, del = false, dup = false, sp = false;
+          if (rowSel()) { setDis("tldel", false); setDis("tldup", true); setDis("tlsplit", true); return; }
           if (aud()) { setDis("tldel", false); setDis("tldup", false); setDis("tlsplit", !window.HSalane.can()); return; }
           if (c) { del = dup = true; sp = t >= c.ref.a + MIN - 1e-6 && t <= c.ref.b - MIN + 1e-6; }
           else {
@@ -4368,11 +4404,12 @@ fade out last 3 seconds
             mt: (h.S.music || []).map(function (m) { return [m.id, m.start, m.end, m.off, m.lane]; }),
             ft: (h.S.fx || []).map(function (f) { return [f.id, f.a, f.b]; }),
             at: (h.S.anims || []).map(function (a) { return [a.id, a.a, a.b]; }),
+            tl: h.S.tlh ? JSON.parse(JSON.stringify(h.S.tlh)) : null, // v87: deleted empty rows
             sel: h.sel()
           };
         }
         var floor = -1;
-        function ser(s) { return JSON.stringify({ c: s.clips, h: s.chars, o: s.objs, l: s.lines, s: s.sky, q: s.slo, x: s.sfx, mm: s.mmu, ck: s.ck, mt: s.mt, ft: s.ft, at: s.at }, plain); }
+        function ser(s) { return JSON.stringify({ c: s.clips, h: s.chars, o: s.objs, l: s.lines, s: s.sky, q: s.slo, x: s.sfx, mm: s.mmu, ck: s.ck, mt: s.mt, ft: s.ft, at: s.at, tl: s.tl }, plain); }
         function sync() { bU.disabled = !undo.length; bR.disabled = !redo.length; try { if (window.HSundo && window.HSundo.onSync) window.HSundo.onSync(undo.length, redo.length); } catch (e) {} }
         function take() { lastSnap = snapshot(); last = ser(lastSnap); }
         function check() {
@@ -4408,6 +4445,7 @@ fade out last 3 seconds
           window.lines = window.lines || []; window.lines.length = 0; JSON.parse(JSON.stringify(s.lines || [])).forEach(function (l) { window.lines.push(l); });
           if (s.sky) h.S.sky = JSON.parse(JSON.stringify(s.sky));
           h.S.slo = s.slo ? JSON.parse(JSON.stringify(s.slo)) : null;
+          h.S.tlh = s.tl ? JSON.parse(JSON.stringify(s.tl)) : null;
           h.S.sfx = s.sfx ? JSON.parse(JSON.stringify(s.sfx)) : null;
           if (h.S.v3 || s.ck) { if (!h.S.v3) h.S.v3 = { on: false, env: "park", cam: { angle: "front", zoom: 1, height: 0 } }; h.S.v3.ck = s.ck ? JSON.parse(JSON.stringify(s.ck)) : {}; }
           if (s.mmu) { var mmap = {}; s.mmu.forEach(function (x) { mmap[x[0]] = x[1]; }); (h.S.music || []).forEach(function (m) { if (m.id in mmap) m.mute = mmap[m.id]; }); try { h.listMusic(); h.musicSync(); } catch (e) {} try { if (window.HSalane) window.HSalane.layout(); } catch (e) {} }
@@ -6949,9 +6987,12 @@ fade out last 3 seconds
 
         /* New project: the current one stays in Drafts, then start empty */
         var armed = 0, nb = $("pjnew");
-        function wipe(cb) {
+        // v87: wipe(cb, name, drop): name = the new project's name; drop = delete the open project instead of keeping it in Drafts
+        function wipe(cb, nm, drop) {
           if (timer) clearTimeout(timer);
-          var p0 = ready && !restoring ? (lastKey = null, save()) : null;
+          var p0;
+          if (drop) { off = true; var did = curId; p0 = did ? idbDo(function (st) { st.delete("d:" + did); st.delete("i:" + did); }).then(gc) : null; }
+          else p0 = ready && !restoring ? (lastKey = null, save()) : null;
           Promise.resolve(p0).catch(function () {}).then(function () {
             off = true; ready = false;
             try { localStorage.removeItem(P().KEY); } catch (e) {}
@@ -6965,11 +7006,11 @@ fade out last 3 seconds
                 var d0 = JSON.parse(JSON.stringify(DEF || { app: "hark-studio", name: "my-movie", clips: [], fx: [], anims: [], chars: [], objs: [], lines: [], music: [] }));
                 // v86: a new project is fully blank: no clips, characters, objects, effects, drawings, music, voices, script or story
                 ["clips", "fx", "anims", "chars", "objs", "lines", "music"].forEach(function (k) { d0[k] = []; });
-                d0.script = null; d0.slo = null; d0.dir = { story: "", title: "", mode: (d0.dir && d0.dir.mode) || "3d", plan: null };
+                d0.script = null; d0.slo = null; d0.tlh = null; d0.dir = { story: "", title: "", mode: (d0.dir && d0.dir.mode) || "3d", plan: null };
                 if (d0.sfx && typeof d0.sfx === "object") d0.sfx.items = [];
                 if (d0.v3 && typeof d0.v3 === "object") { delete d0.v3.ck; delete d0.v3.models; }
-                d0.pid = nid("p"); d0.name = "Movie " + (n + 1);
-                continueFrom(d0, {}, "New project · empty stage, add a character, object or video");
+                d0.pid = nid("p"); d0.name = (nm && String(nm).trim().slice(0, 60)) || "Movie " + (n + 1);
+                continueFrom(d0, {}, "New project “" + d0.name + "” · add a video, character or object");
                 blankUp();
                 setTimeout(drList, 600);
                 if (cb) setTimeout(cb, 250);
@@ -7182,20 +7223,53 @@ fade out last 3 seconds
           if (go === "drafts") drOpen();
         });
         setTimeout(gc, 8000);
-        nb.addEventListener("click", function () {
-          if (armed) { clearTimeout(armed); armed = 0; wipe(); return; }
-          var t0 = Date.now(), ok = false;
-          // v86: an empty project needs no question; one with work asks first (it stays in Drafts either way)
-          var h0 = H(), work = false;
-          try { work = !!(h0.clips().length || window.chars.length || window.objs.length || h0.S.music.length || h0.S.fx.length || h0.S.anims.length || (window.lines || []).length); } catch (e) { work = true; }
-          if (!work) { wipe(); return; }
-          try { ok = window.confirm("Start a new project? The current one stays in Drafts."); } catch (e) { ok = false; }
-          if (ok) { wipe(); return; }
-          if (Date.now() - t0 < 60) { // dialogs blocked (sandboxed frame): tap twice instead
-            nb.textContent = "Tap again to clear";
-            armed = setTimeout(function () { armed = 0; nb.textContent = "New project"; }, 4000);
-          }
+        /* v87: New project asks for the new project's name. If the open project has work, it also asks what to do with it:
+           Save to Drafts (kept, open it again from Drafts) or Delete (gone for good, asks once more), or Cancel. Our own dialog,
+           not window.confirm, so it works the same in the app (WebView) and in the browser. */
+        function hasWork() {
+          var h0 = H(); try { return !!(h0.clips().length || window.chars.length || window.objs.length || h0.S.music.length || h0.S.fx.length || h0.S.anims.length || (window.lines || []).some(function (l) { return l && l.text; })); } catch (e) { return true; }
+        }
+        document.body.insertAdjacentHTML("beforeend", '<div class="x-npd" id="npdlg" role="dialog" aria-modal="true" aria-labelledby="npttl" hidden><div class="x-npd__box">' +
+          '<h2 class="x-npd__t" id="npttl">New project</h2>' +
+          '<label class="x-npd__l" for="npname">Project name</label><input type="text" id="npname" maxlength="60" autocomplete="off" />' +
+          '<p class="x-npd__m" id="npmsg" hidden></p>' +
+          '<div class="x-npd__r"><button class="x-btn x-btn--go" id="npsave" type="button">Save to Drafts</button><button class="x-btn x-npd__del" id="npdel" type="button">Delete</button>' +
+          '<button class="x-btn x-btn--go" id="npgo" type="button">Create</button><button class="x-btn" id="npno" type="button">Cancel</button></div></div></div>');
+        var npd = $("npdlg"), npn = $("npname"), npm = $("npmsg"), npMode = "new", npArm = 0;
+        function npOpen(mode) {
+          npMode = mode || "new"; var work = npMode === "new" && hasWork(), cur = ($("pjname").value || "").trim() || "this project";
+          clearTimeout(npArm); npArm = 0; $("npdel").textContent = "Delete";
+          $("npttl").textContent = npMode === "rename" ? "Project name" : "New project";
+          npm.hidden = !work; npm.textContent = work ? "“" + cur + "” has work in it. Save it to Drafts or delete it?" : "";
+          $("npsave").hidden = !work; $("npdel").hidden = !work; $("npgo").hidden = work;
+          $("npgo").textContent = npMode === "rename" ? "Save" : "Create";
+          npd.hidden = false;
+          if (npMode === "rename") { npn.value = cur === "this project" ? "" : cur; setTimeout(function () { try { npn.focus(); npn.select(); } catch (e) {} }, 30); return; }
+          npn.value = "";
+          drCount().then(function (n) { if (!npd.hidden && !npn.value) { npn.value = "Movie " + (n + 1); try { npn.focus(); npn.select(); } catch (e) {} } }, function () { if (!npn.value) npn.value = "Movie"; });
+        }
+        function npClose() { npd.hidden = true; clearTimeout(npArm); npArm = 0; }
+        function npName() { return (npn.value || "").trim().slice(0, 60) || "Untitled"; }
+        $("npno").addEventListener("click", npClose);
+        npd.addEventListener("click", function (e) { if (e.target === npd) npClose(); });
+        npn.addEventListener("keydown", function (e) {
+          if (e.key === "Escape") { e.preventDefault(); npClose(); }
+          else if (e.key === "Enter") { e.preventDefault(); ($("npgo").hidden ? $("npsave") : $("npgo")).click(); }
         });
+        $("npgo").addEventListener("click", function () {
+          var nm = npName(); npClose();
+          if (npMode === "rename") { $("pjname").value = nm; lastKey = null; Promise.resolve(save()).then(drList); say("Renamed to " + nm); try { $("pjname").dispatchEvent(new Event("change", { bubbles: true })); } catch (e) {} return; }
+          wipe(null, nm);
+        });
+        $("npsave").addEventListener("click", function () { var nm = npName(), old = ($("pjname").value || "").trim(); npClose(); wipe(function () { say("“" + old + "” saved in Drafts · new project “" + nm + "”"); }, nm); });
+        $("npdel").addEventListener("click", function () {
+          var b = this;
+          if (!npArm) { b.textContent = "Tap again to delete"; npArm = setTimeout(function () { npArm = 0; b.textContent = "Delete"; }, 4000); return; }
+          var nm = npName(), old = ($("pjname").value || "").trim(); npClose();
+          wipe(function () { say("“" + old + "” deleted · new project “" + nm + "”"); }, nm, true);
+        });
+        nb.addEventListener("click", function () { npOpen("new"); });
+        window.HSnewProject = { open: npOpen, close: npClose, hasWork: hasWork };
       })();
     </script>
     <script>
@@ -9019,10 +9093,14 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
           return PK;
         }
         function rows() { var k = packA(); return k.mus + k.sfx + k.voc; }
+        // v87: the empty "+ Add music" row shows only in a project that plays (a stage or video) and only until it is deleted
+        // (S.tlh.mus, saved with the project and undoable). It used to be drawn even when the layout gave it no height, so the
+        // character / object rows were laid on top of it (an empty row that could not be removed).
+        function phRow() { var h = H(); return !S().music.length && !sfx().length && !vls().length && !!(h && h.S.kind) && !(S().tlh && S().tlh.mus); }
         function mrows() { return packA().mus; }
         function mlen(m) { return Math.max(0.1, H().mEnd(m) - m.start); }
         function sigOf() { var V = window.HSvoice; return JSON.stringify([S().music.map(function (m) { return [m.id, m.name, m.start, m.end, m.off, m.rate, m.mute, m.loop, m.lane]; }), sfx().map(function (x) { return [x.t, x.type]; }), S().duration,
-          vls().map(function (l) { var c = vch(l); return [l.a, l.b, l.text.slice(0, 20), vmuted(l), c && c.name, !!(V && V.has(l))]; })]); }
+          vls().map(function (l) { var c = vch(l); return [l.a, l.b, l.text.slice(0, 20), vmuted(l), c && c.name, !!(V && V.has(l))]; }), phRow()]); }
         function draw() {
           var box = $("tlaudio"); box.innerHTML = "";
           // v85: packed rows (packA): music rows, then sound rows, then voice rows, each with its track icon
@@ -9055,7 +9133,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
               b._it = { kind: "voc", ref: l }; wire(b); vr.appendChild(b);
             });
           }
-          if (!S().music.length && !sfx().length && !vls().length) {
+          if (phRow()) {
             var er = document.createElement("div"); er.className = "x-lrow x-lrow--aud"; er.setAttribute("data-k", "mus"); er.style.top = "0px";
             er.innerHTML = '<button type="button" class="x-addmus">♪ + Add music</button>';
             er.firstChild.addEventListener("click", function (e) { e.stopPropagation(); var g = document.querySelector('[data-go="tab-music"]'); if (g) g.click(); else $("tab-music").click(); });
@@ -9180,7 +9258,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
           changed(); mark();
         }
         function can() { var A = asel, h = H(); return !!(A && A.kind === "mus" && h && inside(A.ref, h.S.time)); }
-        window.HSalane = { h: function () { var n = rows(); return n ? n * ROW + 6 : (H() && H().S.kind ? ROW + 6 : 0); }, layout: layout, sel: function () { if (asel && asel.kind === "mus" && S().music.indexOf(asel.ref) < 0) asel = null; if (asel && asel.kind === "sfx" && sfx().indexOf(asel.ref) < 0) asel = null; if (asel && asel.kind === "voc" && (window.lines || []).indexOf(asel.ref) < 0) asel = null; return asel; }, act: act, can: can, select: function (m) { setA({ kind: "mus", ref: m }); openSheet("hard"); } };
+        window.HSalane = { h: function () { var n = rows(); return n ? n * ROW + 6 : (phRow() ? ROW + 6 : 0); }, desel: function () { if (asel) setA(null); }, layout: layout, sel: function () { if (asel && asel.kind === "mus" && S().music.indexOf(asel.ref) < 0) asel = null; if (asel && asel.kind === "sfx" && sfx().indexOf(asel.ref) < 0) asel = null; if (asel && asel.kind === "voc" && (window.lines || []).indexOf(asel.ref) < 0) asel = null; return asel; }, act: act, can: can, select: function (m) { setA({ kind: "mus", ref: m }); openSheet("hard"); } };
         // keep the lane in step with music added or changed anywhere (Music tab, prompt, sound library, undo, drafts)
         setInterval(function () { var h = H(); if (!h || drag) return; if (sigOf() !== sig) { try { h.layoutTL(); } catch (e) {} if (asel) box(); } }, 500);
 
@@ -9542,6 +9620,26 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
       var ins = O.insert; O.insert = function (ob) { var r = ins.apply(this, arguments); stage(ob); return r; }; O.insert._v86 = 1;
     }
     wrap();
+  })();
+</script>
+<script>
+  /* v87: a blank project shows fewer options (html.mm-blank), the project's name sits in a chip at the top */
+  (function () {
+    var $ = function (id) { return document.getElementById(id); };
+    var home = $("home"), chip = document.createElement("button");
+    chip.type = "button"; chip.className = "x-btn x-btn--small"; chip.id = "pjchip"; chip.setAttribute("aria-label", "Project name, tap to rename");
+    if (home) home.insertBefore(chip, home.firstChild);
+    chip.addEventListener("click", function () { if (window.HSnewProject) window.HSnewProject.open("rename"); });
+    $("addobj").addEventListener("click", function () { $("tab-objects").click(); try { $("panel-objects").scrollIntoView({ block: "start", behavior: "smooth" }); } catch (e) {} });
+    var was = null;
+    function tick() {
+      var nm = (($("pjname") || {}).value || "").trim() || "Untitled", t = "📁 " + nm;
+      if (chip.textContent !== t) chip.textContent = t;
+      var N = window.HSnewProject, blank = !!(N && window.HS && !N.hasWork());
+      if (blank !== was) { was = blank; document.documentElement.classList.toggle("mm-blank", blank); }
+    }
+    setInterval(tick, 300); tick();
+    window.MMBlank = { tick: tick, on: function () { return document.documentElement.classList.contains("mm-blank"); } };
   })();
 </script>
 <script src="lang.js"></script>
