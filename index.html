@@ -373,7 +373,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v102</p>
+        <p class="x-note" id="appver">Mini Maker v103</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -814,6 +814,7 @@ fade out last 3 seconds
     <div id="pool" aria-hidden="true"></div>
 
     <script src="powers.js"></script>
+    <script src="floorsit.js"></script>
     <script src="pay.js"></script>
     <script>
       (function () {
@@ -3087,6 +3088,7 @@ fade out last 3 seconds
         var S = Math.sin, w = Math.PI * 2, p = { aL: 0, aR: 0, lL: 0, lR: 0, by: 0, lean: 0, travel: false }, s, e;
         t = Math.max(0, t || 0);
         if (act === "Stand up") act = "Stand";
+        if (window.MMFLOOR && window.MMFLOOR.is(act)) return window.MMFLOOR.pose2d(act, t); // v103 floor sitting
         var np = MMP.pose(act, t); if (np) return np;
         switch (act) {
           case "Sit": p.by = 0.27; p.aL = 0.15; p.aR = -0.15; p.eL = -0.45; p.eR = -0.45; p.sit = 1; break;
@@ -3166,7 +3168,7 @@ fade out last 3 seconds
         function circ(a, b, r, col) { ctx.beginPath(); ctx.arc(a, b, r, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill(); }
         function ell(a, b, rx, ry, rot, col) { ctx.beginPath(); ctx.ellipse(a, b, rx, ry, rot, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill(); }
         ctx.save(); ctx.lineCap = "round"; ctx.lineJoin = "round";
-        var sit = P.sit || 0, feet = side ? [x - hw * 0.12, x + hw * 0.12] : [x - hw * 0.5, x + hw * 0.5];
+        var FS = P.fsit && window.MMFLOOR ? P.fsit : null, sit = FS ? Math.max(0.001, P.fse == null ? 1 : +P.fse) : P.sit || 0, feet = side ? [x - hw * 0.12, x + hw * 0.12] : [x - hw * 0.5, x + hw * 0.5];
         var LA = [P.lL || 0, P.lR || 0], KN = [P.kL || 0, P.kR || 0], L1 = knee - hip, L2 = ankle - knee, J = [];
         // two-segment legs: thigh from the hip, shin from the knee; front views foreshorten the bend
         for (i = 0; i < 2; i++) {
@@ -3193,7 +3195,7 @@ fade out last 3 seconds
         if (HR && o.cape && !back) HR.cape2d(ctx, o, { x: x, sy: sy, sw: sw, hip: hip, ankle: ankle, h: h, view: side ? "side" : tq ? "tq" : "front" }, P);
         var sth = sit * Math.PI / 2, sL1 = knee - hip, sAnk = y + ((P.flo || 0) - (P.by || 0)) * h - h * 0.03;
         // chair-seated legs: thigh swings forward to horizontal, shin hangs straight down to a flat foot on the floor
-        function sitJ(k) { var sp = side ? 0 : (k ? 1 : -1) * legW * 0.35 * sit, kx = feet[k] + sp + (side ? Math.sin(sth) * sL1 : 0), ky = hip + Math.cos(sth) * sL1 + (side ? 0 : sit * sL1 * 0.12); return [kx, ky, kx + (side ? sL1 * 0.06 * sit : 0), Math.max(ky + h * 0.02, sAnk)]; }
+        function sitJ(k) { if (FS) return window.MMFLOOR.legs2d(FS, k, { side: side, x: x, hip: hip, knee: knee, ankle: ankle, feet: feet, hw: hw, legW: legW, h: h, e: sit }); var sp = side ? 0 : (k ? 1 : -1) * legW * 0.35 * sit, kx = feet[k] + sp + (side ? Math.sin(sth) * sL1 : 0), ky = hip + Math.cos(sth) * sL1 + (side ? 0 : sit * sL1 * 0.12); return [kx, ky, kx + (side ? sL1 * 0.06 * sit : 0), Math.max(ky + h * 0.02, sAnk)]; }
         function sitLeg(k, dx, w, col, toKnee, lift) { var J2 = sitJ(k); ctx.beginPath(); ctx.moveTo(feet[k] + dx, hip); ctx.lineTo(J2[0] + dx, J2[1]); if (!toKnee) ctx.lineTo(J2[2] + dx, J2[3] - (lift || 0)); ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke(); }
         function leg(k, dx, w, col, toKnee, lift) {
           var j = J[k]; ctx.beginPath(); ctx.moveTo(feet[k] + dx, hip); ctx.lineTo(j.kx + dx, j.ky);
@@ -3542,6 +3544,7 @@ fade out last 3 seconds
         function fName(f) { return (FACES.filter(function (x) { return x[0] === f; })[0] || ["", ""])[1]; }
         var steps = [], sel = -1, ps = "wide", SHOTS = [["wide", "Wide"], ["full", "Full"], ["mid", "Mid shot"], ["close", "Close-up"], ["xclose", "Extreme close-up"], ["zin", "Zoom In"], ["zout", "Zoom Out"]];
         $("popts").insertAdjacentHTML("beforebegin", '<div class="x-clipbar" id="pact">' + grp("Action", ACTS.map(function (a) { return btn('data-pa="' + a + '"', a === "Stand" ? "Stand up" : a); }).join("") + btn('data-pat="1" aria-pressed="false"', "Auto talk: Off") + btn('data-pwa="1" aria-pressed="true"', "Walk around: On") + btn('data-pac="1" aria-pressed="false"', "Auto communication: Off")) + grp("Reactions", REACTS.map(function (a) { return btn('data-pa="' + a + '"', a); }).join("")) + grp("Fight moves", FIGHTS.map(function (a) { return btn('data-pa="' + a + '"', a === "Hit" ? "Hit reaction" : a); }).join("")) +
+          grp("Sit on floor", (window.MMFLOOR ? window.MMFLOOR.NAMES : []).map(function (a) { return btn('data-pa="' + a + '"', window.MMFLOOR.LABEL[window.MMFLOOR.STY[a]]); }).join("")) +
           (window.MMPOW ? window.MMPOW.GROUPS.map(function (g) { return grp(g[0], g[1].filter(function (a) { return g[0] !== "Jumps" || a !== "Jump"; }).map(function (a) { return btn('data-pa="' + a + '"', a); }).join("")); }).join("") : "") + grp("Direction", DIRS.map(function (d) { return btn('data-pd="' + d[0] + '"', d[1]); }).join("")) +
           grp("Face", FACES.map(function (f) { return btn('data-pf="' + f[0] + '"', f[1]); }).join("")) +
           grp("Head", '<label class="x-lab">Head turn <input type="range" data-ph="turn" min="-90" max="90" step="1" value="0" /> <span id="phturn">0°</span></label><label class="x-lab">Head tilt <input type="range" data-ph="tilt" min="-30" max="30" step="1" value="0" /> <span id="phtilt">0°</span></label>') +
@@ -7525,7 +7528,7 @@ fade out last 3 seconds
         }
         var MOT = ["aL", "aR", "lL", "lR", "by", "lean", "travel", "sit", "flo", "fall", "nod"];
         function sitAt(c, r, t, W, Hh) {
-          var s = claim(c, t, W, Hh); if (!s) return;
+          var s = claim(c, t, W, Hh); if (!s) { r.pp.fauto = 1; return; } // v103: no free seat = sit on the floor (floorsit.js)
           var pp = r.pp, lt = Math.max(0, t - c.a), x0 = startX(c, W), dx = s.x - x0, fy0 = r.pz.fy, q;
           MOT.forEach(function (k) { delete pp[k]; });
           if (lt < WALK && Math.abs(dx) > 1) {
@@ -7574,12 +7577,15 @@ fade out last 3 seconds
           if (c.autoSit) { delete c.autoSit; say("Auto sit off"); return true; }
           c.autoSit = true;
           var tt = Math.min(c.b - 0.001, Math.max(c.a, now())), s = claim(c, tt, 100, 100);
-          if (!s) { delete c.autoSit; say("Add a Chair or Bench"); return false; }
+          if (!s) { say("Auto sit on · no chair or bench here, sits on the floor (" + floorName(c) + ")"); return true; }
           say("Auto sit on · walks to the " + ((window.HSobjects && window.HSobjects.names[s.ob.type]) || s.ob.type).toLowerCase() + " and sits");
           return true;
         }
+        function floorName(c) { var M = window.MMFLOOR; return M ? M.LABEL[M.BY[c.fs] ? c.fs : "cross"].toLowerCase() : "cross-legged"; }
         function chip(attr, label) { return '<button class="x-btn x-btn--small" type="button" ' + attr + ' aria-pressed="false">' + label + "</button>"; }
-        var two = chip("data-aroad", "Auto road") + chip("data-asit", "Auto sit");
+        var two = chip("data-aroad", "Auto road") + chip("data-asit", "Auto sit") + '<button class="x-btn x-btn--small" type="button" data-afs hidden>Floor: Cross-legged</button>';
+        // v103: the floor style an Auto sit uses when there is no chair / bench / sofa (cycles Cross-legged → Hug knees → Kneel → Side sit)
+        function cycleFloor(c) { var o = ["cross", "hug", "kneel", "side"], i = o.indexOf(c.fs || "cross"); c.fs = o[(i + 1) % 4]; if (c.fs === "cross") delete c.fs; say("Floor sit: " + floorName(c)); }
 
         function layer() { return (window.HSlayers && window.HSlayers.sel()) || null; }
         function edChar() { var p = window.HSpeople && window.HSpeople.st(); return p && p[2] >= 0 ? window.chars[p[2]] || null : null; }
@@ -7591,7 +7597,8 @@ fade out last 3 seconds
         if (cd) cd.insertAdjacentHTML("beforebegin", '<span id="ceauto">' + two + "</span>");
         if ($("ceauto")) $("ceauto").addEventListener("click", function (e) {
           var b = e.target.closest("button"), L = layer(); if (!b || !L || L.kind !== "char") return;
-          if (b.hasAttribute("data-aroad")) toggleRoad(L.ref, "char"); else if (b.hasAttribute("data-asit")) toggleSit(L.ref);
+          if (b.hasAttribute("data-afs")) { if (window.HS && window.HS.editStart) window.HS.editStart(); cycleFloor(L.ref); }
+          else if (b.hasAttribute("data-aroad")) toggleRoad(L.ref, "char"); else if (b.hasAttribute("data-asit")) toggleSit(L.ref);
           doneChar(L.ref);
         });
 
@@ -7601,6 +7608,7 @@ fade out last 3 seconds
         if ($("pauto")) $("pauto").addEventListener("click", function (e) {
           var b = e.target.closest("button"); if (!b) return;
           var road = b.hasAttribute("data-aroad"), c = edChar();
+          if (b.hasAttribute("data-afs")) { if (c) { cycleFloor(c); doneChar(c); } return; }
           if (c) { if (road) toggleRoad(c, "char"); else toggleSit(c); doneChar(c); return; }
           if (road) {
             if (pend.road) { pend.road = false; say("Auto road off"); }
@@ -7609,7 +7617,7 @@ fade out last 3 seconds
           } else {
             if (pend.sit) { pend.sit = false; say("Auto sit off"); }
             else if (seats(now(), 100, 100).length || (window.objs || []).some(function (o) { return window.HSseats && window.HSseats.SEATS[o.type]; })) { pend.sit = true; say("The next character you add walks to a seat and sits"); }
-            else say("Add a Chair or Bench");
+            else { pend.sit = true; say("The next character you add sits on the floor"); }
           }
         });
         if ($("padd")) $("padd").addEventListener("click", function () {
@@ -7632,10 +7640,11 @@ fade out last 3 seconds
         });
 
         function set(b, on) { var v = on ? "true" : "false"; if (b && b.getAttribute("aria-pressed") !== v) b.setAttribute("aria-pressed", v); }
+        function afs(q, c) { var b = q.querySelector("[data-afs]"); if (!b) return; var on = !!(c && c.autoSit); if (b.hidden !== !on) b.hidden = !on; if (on) { var tx = "Floor: " + (window.MMFLOOR ? window.MMFLOOR.LABEL[window.MMFLOOR.BY[c.fs] ? c.fs : "cross"] : "Cross-legged"); if (b.textContent !== tx) b.textContent = tx; } }
         function loop() {
           var L = layer(), lc = L && L.kind === "char" ? L.ref : null, e = edChar(), o = selObj(), q;
-          if ((q = $("ceauto"))) { set(q.querySelector("[data-aroad]"), !!(lc && lc.autoRoad)); set(q.querySelector("[data-asit]"), !!(lc && lc.autoSit)); }
-          if ((q = $("pauto"))) { set(q.querySelector("[data-aroad]"), e ? !!e.autoRoad : pend.road); set(q.querySelector("[data-asit]"), e ? !!e.autoSit : pend.sit); }
+          if ((q = $("ceauto"))) { set(q.querySelector("[data-aroad]"), !!(lc && lc.autoRoad)); set(q.querySelector("[data-asit]"), !!(lc && lc.autoSit)); afs(q, lc); }
+          if ((q = $("pauto"))) { set(q.querySelector("[data-aroad]"), e ? !!e.autoRoad : pend.road); set(q.querySelector("[data-asit]"), e ? !!e.autoSit : pend.sit); afs(q, e); }
           if ((q = $("oeroad"))) { if (q.hidden !== !o) q.hidden = !o; if (o) set(q.querySelector("[data-aroad]"), !!o.autoRoad); }
           requestAnimationFrame(loop);
         }
@@ -9566,11 +9575,11 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
         if (window.MutationObserver) new MutationObserver(musRows).observe($("musiclist"), { childList: true });
 
         /* ---------- characters: actions, reactions, fight moves and expressions at the playhead ---------- */
-        var LEN = { Punch: 2, Kick: 1.4, Block: 1.2, Dodge: 1, Hit: 1.1, Knockback: 1.6, "Fall down": 1.6, "Get up": 1.9, Fight: 3.2, "Pick up": 2.6, Surprised: 1.3, Nod: 1.3, "Shake head": 1.3, Jump: 1.45, "Sit down": 1.2, Stand: 1.2, Wave: 2.6, Clap: 2.4, Celebrate: 2.85, Laugh: 2.1, Cry: 2.8, "Angry stomp": 2.2 };
-        var QG = [["Moves", ["Idle", "Walk", "Run", "Jump", "Dance", "Sit", "Sit down", "Stand"]], ["Actions", ["Wave", "Clap", "Point", "Nod", "Shake head", "Pick up", "Phone call", "Think"]], ["Reactions", ["Laugh", "Cry", "Angry stomp", "Surprised", "Shy", "Scared", "Celebrate"]], ["Fight", ["Punch", "Kick", "Block", "Dodge", "Hit", "Knockback", "Fall down", "Get up", "Fight"]]].concat(window.MMPOW ? window.MMPOW.GROUPS : []);
+        var LEN = { Punch: 2, Kick: 1.4, Block: 1.2, Dodge: 1, Hit: 1.1, Knockback: 1.6, "Fall down": 1.6, "Get up": 1.9, Fight: 3.2, "Pick up": 2.6, Surprised: 1.3, Nod: 1.3, "Shake head": 1.3, Jump: 1.45, "Sit down": 1.2, Stand: 1.2, "Sit on floor": 4, "Hug knees": 4, Kneel: 4, "Side sit": 4, Wave: 2.6, Clap: 2.4, Celebrate: 2.85, Laugh: 2.1, Cry: 2.8, "Angry stomp": 2.2 };
+        var QG = [["Moves", ["Idle", "Walk", "Run", "Jump", "Dance", "Sit", "Sit down", "Stand"]], ["Sit on floor", ["Sit on floor", "Hug knees", "Kneel", "Side sit"]], ["Actions", ["Wave", "Clap", "Point", "Nod", "Shake head", "Pick up", "Phone call", "Think"]], ["Reactions", ["Laugh", "Cry", "Angry stomp", "Surprised", "Shy", "Scared", "Celebrate"]], ["Fight", ["Punch", "Kick", "Block", "Dodge", "Hit", "Knockback", "Fall down", "Get up", "Fight"]]].concat(window.MMPOW ? window.MMPOW.GROUPS : []);
         var EMO = ["Normal", "Happy", "Sad", "Angry", "Surprised", "Crying", "Laughing", "Scared", "Shy"];
         var qa = document.createElement("div"); qa.className = "x-qa"; qa.id = "ceqa";
-        var lbl = { Stand: "Stand up", Hit: "Hit reaction" };
+        var lbl = { Stand: "Stand up", Hit: "Hit reaction", "Sit on floor": "Cross-legged" };
         qa.innerHTML = '<p class="x-pill">Add at playhead</p>' + QG.map(function (g) { return '<p class="x-note">' + g[0] + '</p><div class="x-chips">' + g[1].map(function (a) { return '<button class="x-btn x-btn--small" type="button" data-qa="' + a + '">' + (lbl[a] || a) + "</button>"; }).join("") + "</div>"; }).join("") +
           '<div class="x-row"><label class="x-lab">Length (s) <input type="number" id="qalen" min="0.5" max="60" step="0.5" placeholder="auto" /></label><button class="x-btn x-btn--small" type="button" id="qadir" data-dir="lr">Direction: Left→Right</button></div>' +
           '<p class="x-note">Expression at playhead</p><div class="x-chips">' + EMO.map(function (e) { return '<button class="x-btn x-btn--small" type="button" data-qe="' + e + '">' + e + "</button>"; }).join("") + "</div>" +

@@ -28,7 +28,7 @@
   var CAMN = { static: "Static", push_in: "Push in", pull_out: "Pull out", orbit_left: "Orbit left", orbit_right: "Orbit right", crane_up: "Crane up", crane_down: "Crane down", low_angle: "Low angle (hero)", high_angle: "High angle",
     dolly_in: "🎬 Dolly in", orbit: "🎬 Orbit around", crane: "🎬 Crane shot", over_shoulder: "🎬 Over the shoulder", close_up: "🎬 Close-up", wide: "🎬 Wide shot", dutch_tilt: "🎬 Dutch tilt", tracking: "🎬 Tracking" };
   var MOODS = ["none", "happy", "comedy", "epic", "angry", "suspense", "sad", "love", "food"];
-  var BASE_ACTS = ["Hi", "Wave", "Point", "Think", "Nod", "Shake head", "Laugh", "Cry", "Angry stomp", "Surprised", "Scared", "Shy", "Clap", "Celebrate", "Phone call", "Walk", "Dance", "Sit",
+  var BASE_ACTS = ["Hi", "Wave", "Point", "Think", "Nod", "Shake head", "Laugh", "Cry", "Angry stomp", "Surprised", "Scared", "Shy", "Clap", "Celebrate", "Phone call", "Walk", "Dance", "Sit", "Sit on floor", "Hug knees", "Kneel", "Side sit",
     // v80: fight / move actions that the 3D people play with real clips (mm3d.js ACT) and the 2D rig draws
     "Run", "Punch", "Punch R", "Kick", "Fight", "Block", "Dodge", "Hit", "Fall down"];
   function ACTS() { var a = BASE_ACTS.slice(); if (window.MMPOW) window.MMPOW.ALL.forEach(function (x) { if (a.indexOf(x) < 0) a.push(x); }); return a; }
@@ -245,12 +245,12 @@
     ["Dance", /danc/i], ["Celebrate", /celebrat|cheer/i], ["Laugh", /laugh|navv/i], ["Cry", /\bcr(y|ies|ied|ying)\b|sob|weep|edch|edust/i], ["Angry stomp", /stomp|furious/i],
     ["Scared", /scared|afraid|terrified|trembl|bhay/i], ["Surprised", /surpris|shock|gasp/i], ["Shy", /\bshy|blush/i], ["Clap", /clap/i], ["Wave", /\bwav(e|es|ed|ing)\b|tata/i],
     ["Hi", /greets?|namaste|namaskar/i], ["Point", /\bpoints?\b|pointing/i], ["Think", /thinks?|ponder|wonder/i], ["Nod", /\bnods?\b/i], ["Shake head", /shakes? (his |her )?head/i],
-    ["Phone call", /phone|calls?\b|calling/i], ["Sit", /\bsits?\b|\bsat\b/i], ["Walk", /\bwalk|enters?|arrives?|comes? in|nadus/i]];
+    ["Phone call", /phone|calls?\b|calling/i]].concat(window.MMFLOOR ? window.MMFLOOR.KW.map(function (k) { return [k[0], new RegExp(k[1].source + (k[2] ? "|" + k[2].source : ""), "i")]; }) : []).concat([["Sit", /\bsits?\b|\bsat\b|\bk(oo|u)rchun|కూర్చు/i], ["Walk", /\bwalk|enters?|arrives?|comes? in|nadus/i]]);
   // v84: camera words in the story pick a movie shot ("close-up on Ravi", "the camera circles around them", "dutch angle"…)
   var CAM_KW = [["over_shoulder", /over (the|his|her|their) shoulders?/i], ["close_up", /close[- ]?up|extreme close/i], ["wide", /wide (shot|angle|view)|from far away|long shot|establishing/i], ["dutch_tilt", /dutch|tilted (camera|angle|frame)|camera tilts/i],
     ["dolly_in", /dolly|camera (moves|pushes|creeps) (in|closer)|slowly closer/i], ["orbit", /orbit|circles? (a)?round|360|spins? around (him|her|them)/i], ["crane", /crane|from above|rises above|bird'?s[- ]eye/i], ["tracking", /tracking|camera follows|follows (him|her|them)|chases?|runs? after/i]];
   function camWord(t) { for (var i = 0; i < CAM_KW.length; i++) if (CAM_KW[i][1].test(t || "")) return CAM_KW[i][0]; return ""; }
-  function guessAct(t) { for (var i = 0; i < ACT_KW.length; i++) if (ACT_KW[i][1].test(t)) return ACT_KW[i][0]; return ""; }
+  function guessAct(t) { for (var i = 0; i < ACT_KW.length; i++) if (ACT_KW[i][1].test(t)) return window.MMFLOOR ? window.MMFLOOR.refine(ACT_KW[i][0], t) : ACT_KW[i][0]; return ""; }
   var VFX_KW = [["blast", /energy|blast|beam|power ?ball/i], ["laser", /laser|eye ?beam/i], ["fireball", /fire ?ball|fire\b|flame|burn/i], ["lightning", /lightning|thunder|electric|zap/i],
     ["ice", /\bice\b|freez|frost/i], ["shield", /shield|force ?field|protect/i], ["portal", /portal|wormhole|dimension/i], ["poof", /teleport|vanish|disappear|appear/i],
     ["aura", /aura|powers? up|glow(s|ing)?|transform/i], ["trail", /speed|fast|dash|zoom(s|ed)? (off|away)|runs? fast/i], ["shock", /shock ?wave|ground ?pound|slam/i],

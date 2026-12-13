@@ -30,6 +30,8 @@
     ["crow", /crow|kaaki|కాకి/i], ["peacock", /peacock|nemali|నెమలి/i], ["duck", /duck|బాతు/i], ["bed", /\bbed\b|mancham|మంచం/i], ["table", /table|బల్ల/i], ["chair", /chair|kurchi|కుర్చీ/i]];
   var ACTS = [["", "Talk"], ["Hi", "Hi"], ["Wave", "Wave"], ["Point", "Point"], ["Think", "Think"], ["Nod", "Nod (yes)"], ["Shake head", "Shake head (no)"], ["Laugh", "Laugh"], ["Cry", "Cry"], ["Angry stomp", "Angry"],
     ["Surprised", "Surprised"], ["Scared", "Scared"], ["Shy", "Shy"], ["Clap", "Clap"], ["Celebrate", "Celebrate"], ["Phone call", "Phone call"], ["Walk", "Walk"], ["Dance", "Dance"], ["Sit", "Sit"],
+    // v103: sitting on the floor / ground / any surface without a chair (floorsit.js)
+    ["Sit on floor", "Sit on floor (cross-legged)"], ["Hug knees", "Sit hugging knees"], ["Kneel", "Kneel"], ["Side sit", "Side sit (legs to one side)"],
     // v80: fight / move actions (real 3D clips in mm3d.js, 2D rig poses in index.html)
     ["Run", "🏃 Run"], ["Punch", "👊 Punch"], ["Punch R", "👊 Blast punch"], ["Kick", "🦵 Kick"], ["Fight", "🥊 Fight"], ["Block", "🛡 Block"], ["Dodge", "Dodge"], ["Hit", "Hit (gets hit)"], ["Fall down", "Fall down"]];
   if (window.MMPOW) window.MMPOW.GROUPS.forEach(function (g) { var ic = g[0] === "Jumps" ? "🦘 " : g[0] === "Sky powers" ? "🦸 " : "⚡ "; g[1].forEach(function (a) { ACTS.push([a, ic + a]); }); });
@@ -63,9 +65,11 @@
     ["Nod", /\bnod(s|ded|ding)?\b|\btala ?oop/i, TE("తల ఊప")],
     ["Think", /\bthink(s|ing)?\b|\bthought(fully)?\b|\bponder|\balochi(s|st|nch)/i, TE("ఆలోచి")],
     ["Point", /\bpoint(s|ed|ing)?\b|\bvelu ?chup/i, TE("వేలు చూప")],
+    // v103: floor sitting words first (cross-legged, on the floor / ground / grass, nela meeda, kneels…)
+  ].concat(window.MMFLOOR ? window.MMFLOOR.KW : []).concat([
     ["Sit", /\bsit(s|ting)?( down)?\b|\bsat( down)?\b|\bk(oo|u)rchun/i, TE("కూర్చు")],
     ["Walk", /\bwalk(s|ed|ing)?\b|\bnadu(stu|stadu|stundi|stunnadu)\b|\bnadich/i, TE("(నడుస్త|నడిచ)")]
-  ];
+  ]);
   function kwHit(k, t) { return k[1].test(t) || (k[2] ? k[2].test(t) : false); }
   // pull the written stage directions out of a dialogue line: "(jumps)", "[jumps]", "*jumps*"; the rest is what is said
   function splitDir(text) {
@@ -121,7 +125,7 @@
     return "Normal";
   }
   // only ever called with stage-direction text (never with dialogue)
-  function guessAct(text) { text = String(text || ""); if (!text.trim()) return ""; var pw = window.MMPOW && window.MMPOW.guess(text); if (pw) return pw; for (var i = 0; i < ACT_KW.length; i++) if (kwHit(ACT_KW[i], text)) return ACT_KW[i][0]; return ""; }
+  function guessAct(text) { text = String(text || ""); if (!text.trim()) return ""; var pw = window.MMPOW && window.MMPOW.guess(text); if (pw) return pw; for (var i = 0; i < ACT_KW.length; i++) if (kwHit(ACT_KW[i], text)) return window.MMFLOOR ? window.MMFLOOR.refine(ACT_KW[i][0], text) : ACT_KW[i][0]; return ""; }
   function guessShot(text, i, n) {
     if (/cry|angry|kopam|scared|bhayam|ఏడు|కోపం|భయం|love|prema|ప్రేమ|shock/i.test(text)) return "close";
     if (i === 0) return "full";
@@ -1121,7 +1125,7 @@
   var BODYL = {
     hands: [["", "—"], ["wave", "Wave"], ["point", "Point"], ["fold", "Fold arms"], ["hips", "Hands on hips"], ["clap", "Clap"], ["raise", "Raise hands"]],
     head: [["", "—"], ["nod", "Nod"], ["shake", "Shake"], ["tilt", "Tilt"], ["left", "Look left"], ["right", "Look right"], ["up", "Look up"], ["down", "Look down"]],
-    legs: [["", "—"], ["Walk", "Walk"], ["Run", "Run"], ["Sit", "Sit"], ["Stand", "Stand up"], ["Kick", "Kick"]].concat(window.MMPOW ? window.MMPOW.GROUPS[1][1].map(function (a) { return [a, a]; }) : [["Jump", "Jump"]]),
+    legs: [["", "—"], ["Walk", "Walk"], ["Run", "Run"], ["Sit", "Sit"], ["Sit on floor", "Sit on floor"], ["Kneel", "Kneel"], ["Stand", "Stand up"], ["Kick", "Kick"]].concat(window.MMPOW ? window.MMPOW.GROUPS[1][1].map(function (a) { return [a, a]; }) : [["Jump", "Jump"]]),
     body: [["", "—"], ["lean", "Lean"], ["turn", "Turn"], ["bow", "Bow"], ["dance", "Dance"]]
   };
   var BODYN = { hands: "Hands", head: "Head", legs: "Legs", body: "Body" };

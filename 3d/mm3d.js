@@ -554,6 +554,8 @@ var ACT = {
   Fight: Q([["Punch_Jab", 0.87], ["Punch_Cross", 1.0], ["Melee_Hook", 0.47], ["Idle_Shield_Loop", 0.6]], { loop: true })
 };
 ACT["Stand up"] = ACT.Stand; ACT["Hit reaction"] = ACT.Hit;
+// v103 floor sitting (floorsit.js): the upper body keeps the idle clip (breathing, emotions, talking); legs and hips are bent by floorLayer()
+["Sit on floor", "Hug knees", "Kneel", "Side sit"].forEach(function (a) { ACT[a] = Q([["Idle_Loop"]], { floor: 1 }); });
 // v57 powers, jumps and sky powers (names and plans shared with 2D and the Script tab in powers.js)
 (window.MMPOW ? window.MMPOW.ALL : []).forEach(function (a) {
   var k = window.MMPOW.kind(a);
@@ -852,9 +854,12 @@ function pose(it, c, t, W, H) {
   emoBody(it, c, pp, MX, t, !!(cur.proc || (prev && prev.proc)) || !!(ex.jp || ex.fp));
   if (!ex.jp && !ex.fp && !(ex.pw && ex.pw.lift)) it.holder.position.y = (ex.lift || 0) * sc;
   bonePowers(it, c, ex, sc, size, u);
+  var FL = pp.fsit && pp.fse > 0 ? pp : null; it.fl = null;
+  if (FL && !cur.proc) floorArms(it, FL.fsit, FL.fse);
   bodyLayer(it, c, lt);
   mocapLayer(it, c, lt); // v83: moves copied from a video (pose.js)
   faceAnim(it, c, pp, t);
+  if (FL) floorLayer(it, FL.fsit, FL.fse, FL.surf, P, size);
   // seat under the hips while sitting
   if (ex.seat) {
     it.holder.updateMatrixWorld(true);
@@ -869,6 +874,53 @@ function pose(it, c, t, W, H) {
   }
   placeAcc(it);
   return P;
+}
+/* ---------- v103: sitting on the floor / on the top of what is under the person (floorsit.js gives pp.fsit, pp.fse, pp.surf) ---------- */
+// leg directions in the character's own space (+x = its left, +y up, +z forward), [thigh→knee, knee→ankle, ankle→ball] per side (left, right = x mirrored)
+var FLEG = {
+  cross: [[0.78, -0.1, 0.62], [-0.86, -0.05, 0.3], [-0.55, 0.05, 0.6]],
+  hug: [[0.14, 0.55, 0.82], [0.04, -0.97, 0.16], [0.02, -0.2, 0.98]],
+  kneel: [[0.1, -0.12, 1], [0.04, -0.14, -1], [0, 0.05, -1]],
+  side: null // both legs to the person's right, see below
+};
+var FSIDE = { l: [[-0.32, -0.1, 0.94], [-0.82, -0.05, -0.55], [-0.6, 0, -0.8]], r: [[-0.55, -0.1, 0.83], [-0.62, -0.06, -0.78], [-0.4, 0, -0.9]] };
+var FOFF = { cross: 0.11, hug: 0.11, kneel: 0.33, side: 0.12 }; // pelvis bone above the surface for a 1.78 m person (= MMFLOOR.OFF3D)
+var _fr = new THREE.Raycaster(), _fo = new THREE.Vector3(), _fd = new THREE.Vector3(0, -1, 0);
+// height of the set piece right under (x, z): sofa seat, coffee table, park bench, a Studio model…; 0 = the ground
+function floorAt(x, z, top) {
+  var objs = []; env.children.forEach(function (o) { objs.push(o); }); umg.children.forEach(function (o) { objs.push(o); });
+  if (!objs.length) return 0;
+  env.updateMatrixWorld(true); umg.updateMatrixWorld(true);
+  _fr.set(_fo.set(x, top, z), _fd); _fr.near = 0; _fr.far = top;
+  var hit = _fr.intersectObjects(objs, true).filter(function (h) { return h.object.visible !== false && h.point.y > 0.03; })[0];
+  return hit ? hit.point.y : 0;
+}
+function floorArms(it, st, e) {
+  if (st === "cross") { arm(it, "l", [0.3, -0.82, 0.48], [0.3, -0.62, 0.72], e); arm(it, "r", [0.3, -0.82, 0.48], [0.3, -0.62, 0.72], e); }
+  else if (st === "hug") { turn(it, "spine_01", X, 0.32 * e); arm(it, "l", [0.3, -0.25, 0.92], [-0.75, -0.25, 0.6], e); arm(it, "r", [0.3, -0.25, 0.92], [-0.75, -0.25, 0.6], e); }
+  else if (st === "kneel") { arm(it, "l", [0.12, -0.9, 0.4], [0.06, -0.5, 0.86], e); arm(it, "r", [0.12, -0.9, 0.4], [0.06, -0.5, 0.86], e); }
+  else if (st === "side") { turn(it, "spine_01", Z, 0.1 * e); arm(it, "l", [0.42, -0.9, 0.05], [0.28, -0.96, 0.02], e); arm(it, "r", [-0.08, -0.85, 0.5], [-0.45, -0.4, 0.8], e); }
+}
+function floorLayer(it, st, e, surf, P, size) {
+  var k = size; // 1 = a 1.78 m person
+  ["l", "r"].forEach(function (sd) {
+    var L = st === "side" ? FSIDE[sd] : FLEG[st] || FLEG.cross, s = sd === "l" ? 1 : -1, d = function (v) { return V(v[0] * (st === "side" ? 1 : s), v[1], v[2]); };
+    aim(it, "thigh_" + sd, "calf_" + sd, d(L[0]), e);
+    aim(it, "calf_" + sd, "foot_" + sd, d(L[1]), e);
+    aim(it, "foot_" + sd, "ball_" + sd, d(L[2]), e * 0.9);
+  });
+  it.holder.updateMatrixWorld(true);
+  // the surface: the editor's 2D object top (pp.surf, in standing heights), else a set piece under the hips, else the ground
+  var hgt = 1.78 * k, sy = surf > 0 ? surf * hgt : floorAt(P.x, P.z, 0.9 * k);
+  var pv = it.bones.pelvis.getWorldPosition(new THREE.Vector3()), y0 = it.holder.position.y;
+  var tgt = sy + FOFF[st] * k, want = pv.y + (tgt - pv.y) * e;
+  // feet, ankles and knees stay on or above the surface (joint centres a limb's half-thickness above it)
+  var low = Infinity, b = new THREE.Vector3();
+  ["calf_l", "calf_r", "foot_l", "foot_r", "ball_l", "ball_r"].forEach(function (n) { var x = it.bones[n]; if (x) low = Math.min(low, x.getWorldPosition(b).y); });
+  var dy = want - pv.y, minLow = sy * e + 0.035 * k * e;
+  if (low + dy < minLow) dy = minLow - low;
+  it.holder.position.y = y0 + dy; it.holder.updateMatrixWorld(true);
+  it.fl = { st: st, e: e, surf: +sy.toFixed(4), off: FOFF[st] * k, k: k };
 }
 /* ---------- v58: per-line body controls (Hands / Head / Body layered over the step) ---------- */
 function bodyLayer(it, c, lt) {
@@ -1282,6 +1334,6 @@ function probe(c) {
   var f = function (n) { var b = it.bones[n]; return b ? b.getWorldPosition(new THREE.Vector3()).toArray().map(function (v) { return +v.toFixed(3); }) : null; };
   var FP = it.acc && it.acc.parts && it.acc.parts.face, fc = null; // v100: face state for tests
   if (FP && FP.userData.eyes) { var FE = FP.userData.eyes[0], FM = FP.userData.mouth; fc = { brow: +(FE.brow.position.y - FE.by0).toFixed(5), browRot: +FE.brow.rotation.z.toFixed(4), lid: +FE.up.rotation.x.toFixed(4), open: FM.open.visible ? +FM.open.scale.y.toFixed(5) : 0, arc: +(FM.arc.rotation.z === 0 ? -FM.arc.scale.y : FM.arc.scale.y).toFixed(5), teeth: FM.teeth.visible }; }
-  return { ball_l: f("ball_l"), ball_r: f("ball_r"), head: f("Head"), hand_r: f("hand_r"), hand_l: f("hand_l"), spine: f("spine_03"), pelvis: f("pelvis"), yaw: +it.holder.rotation.y.toFixed(3), acts: Object.keys(it.on), face: fc };
+  return { ball_l: f("ball_l"), ball_r: f("ball_r"), head: f("Head"), hand_r: f("hand_r"), hand_l: f("hand_l"), spine: f("spine_03"), pelvis: f("pelvis"), thigh_l: f("thigh_l"), thigh_r: f("thigh_r"), calf_l: f("calf_l"), calf_r: f("calf_r"), foot_l: f("foot_l"), foot_r: f("foot_r"), fl: it.fl || null, seat: !!it.seat.visible, yaw: +it.holder.rotation.y.toFixed(3), acts: Object.keys(it.on), face: fc };
 }
-export { init, chars, prep, anchor, bg, set, invalidate, info, probe, pending, ACT, SHAPE_PRESETS, OUTFITS, addModel };
+export { init, chars, prep, anchor, bg, set, invalidate, info, probe, pending, ACT, SHAPE_PRESETS, OUTFITS, addModel, floorAt };
