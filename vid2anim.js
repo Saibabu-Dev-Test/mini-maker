@@ -94,7 +94,10 @@
     var det = opt.detector ? Promise.resolve({ fn: opt.detector }) : landmarker(cpu).then(mkFn, function (e) { throw new Error("Couldn't load the pose reader: " + ((e && e.message) || e)); });
     return Promise.all([det, fdet]);
   }
-  function mkFn(L) { return { fn: function (el, ms) { var r = L.detectForVideo(el, ms), out = []; if (r && r.landmarks) for (var i = 0; i < r.landmarks.length; i++) if (r.worldLandmarks && r.worldLandmarks[i]) out.push({ img: r.landmarks[i], world: r.worldLandmarks[i] }); return out; } }; }
+  // v108: VIDEO mode needs rising timestamps for the WHOLE life of a reader: a 2nd video read within 15 s (same reader)
+  // started again at 0 ms → "Packet timestamp mismatch", nobody found. Each read now continues after the last stamp.
+  function stamp(L) { var base = L.__last != null ? L.__last + 1000 : 0; return function (ms) { var t = Math.max((L.__last != null ? L.__last : -1) + 1, Math.round(base + ms)); L.__last = t; return t; }; }
+  function mkFn(L) { var ts = stamp(L); return { fn: function (el, ms) { var r = L.detectForVideo(el, ts(ms)), out = []; if (r && r.landmarks) for (var i = 0; i < r.landmarks.length; i++) if (r.worldLandmarks && r.worldLandmarks[i]) out.push({ img: r.landmarks[i], world: r.worldLandmarks[i] }); return out; } }; }
   function eta(t0, done, all) { var el = (performance.now() - t0) / 1000; return done > 0.02 ? Math.max(0, el / done * (all - done)) : null; }
   function detectPlay(file, opt, cpu) {
     var fps = Math.min(30, opt.fps || ANA_FPS), maxSec = opt.maxSec || 30, onp = opt.onProgress || function () {}, sig = opt.signal || {};
@@ -124,6 +127,7 @@
             ps = ps.slice(0, MAXP);
             var dp = performance.now() - a0; st.pdet = (st.pdet || 0) + dp; pAvg = k ? pAvg * 0.7 + dp * 0.3 : dp;
             if (FD && ps.length && k % 2 === 0) { var fs = null; try { var fm = Math.max(lastF + 1, ms); lastF = fm; fs = FD.detect(v, fm, ps); } catch (e) { fs = null; } if (fs) ps.forEach(function (p, j) { var b = fs[j]; if (b && b.nose) b = nearFace(p, fs); if (b) p.face = b; }); }
+            if (window.MM108 && ps.length) { try { window.MM108.grab(st, v, t, ps); } catch (e) {} } // v108: a few person / face crops for the look
             var dt = performance.now() - a0; avg = k ? avg * 0.8 + dt * 0.2 : dt; st.det += dt; st.n++;
             smp.push({ t: t, ps: ps }); k++; nextT = t + 1 / fps;
             // speed: one analysed frame per 1/fps of video, with 20 % room; 0.25× … 4×
@@ -135,7 +139,10 @@
             // GPU first; a GPU reader slower than SLOW_GPU ms a frame after 3 frames (software GL, weak phone GPU) → the CPU reader
             if (k === 3 && !switched && lmDg === "GPU" && !opt.detector && pAvg > (window.__v2aSlowGpu || 120)) {
               switched = true; stall = -80; st.switch = "GPU " + Math.round(pAvg) + " ms/frame → CPU"; last = -1;
-              landmarker(true).then(function (L) { D = mkFn(L); st.dg = lmDg; }, function () {}).then(function () { if (done) return; var p3 = v.play(); if (p3 && p3.catch) p3.catch(function () {}); });
+              // v108: the frames the GPU reader read are dropped and the CPU reader starts again from 0 s, so the two readers'
+              // slightly different poses never meet in one take (v107 jumped there)
+              smp.length = 0; k = 0; nextT = 0; lastF = -1; st.look = null; st.restart = 1;
+              landmarker(true).then(function (L) { D = mkFn(L); st.dg = lmDg; }, function () {}).then(function () { if (done) return; try { v.currentTime = 0; } catch (e) {} var p3 = v.play(); if (p3 && p3.catch) p3.catch(function () {}); });
               return;
             }
             var pl2 = v.play(); if (pl2 && pl2.catch) pl2.catch(function () {});
@@ -168,10 +175,10 @@
     var wantF = opt.faces !== false && (opt.faceDetector || (!opt.detector && window.MMFACE)), FD = null;
     var fdet = !wantF ? Promise.resolve(null) : opt.faceDetector ? Promise.resolve({ detect: opt.faceDetector, done: function () {} }) : window.MMFACE.videoFaces().catch(function () { return null; }); // no face reader → moves only
     var det = opt.detector ? Promise.resolve({ fn: opt.detector }) : landmarker(cpu).then(function (L) {
-      return { fn: function (el, ms) { var r = L.detectForVideo(el, ms), out = []; if (r && r.landmarks) for (var i = 0; i < r.landmarks.length; i++) if (r.worldLandmarks && r.worldLandmarks[i]) out.push({ img: r.landmarks[i], world: r.worldLandmarks[i] }); return out; } };
+      var ts = stamp(L); return { fn: function (el, ms) { var r = L.detectForVideo(el, ts(ms)), out = []; if (r && r.landmarks) for (var i = 0; i < r.landmarks.length; i++) if (r.worldLandmarks && r.worldLandmarks[i]) out.push({ img: r.landmarks[i], world: r.worldLandmarks[i] }); return out; } };
     }, function (e) { throw new Error("Couldn't load the pose reader: " + ((e && e.message) || e)); });
     return Promise.all([det, wait(v, "loadedmetadata"), fdet]).then(function (x) {
-      FD = x[2]; var fstep = fps > 15 ? 2 : 1, lastF = -1;
+      FD = x[2]; var fstep = fps > 15 ? 2 : 1, lastF = -1, lk = {};
       var D = x[0], dur = Math.min(maxSec, isFinite(v.duration) && v.duration > 0 ? v.duration : maxSec), n = Math.max(1, Math.floor(dur * fps)), frames = [], i = 0, last = -1;
       var aspect = v.videoWidth > 0 && v.videoHeight > 0 ? v.videoWidth / v.videoHeight : 16 / 9;
       onp(0, n);
@@ -184,6 +191,7 @@
           var ms = Math.max(last + 1, Math.round(t * 1000)); last = ms; // VIDEO mode needs rising timestamps
           var ps = []; try { ps = D.fn(opt.legacy || opt.detector ? v : small(v, scv), ms) || []; } catch (e) { ps = []; }
           ps = ps.slice(0, MAXP);
+          if (window.MM108 && ps.length) { try { window.MM108.grab(lk, v, t, ps); } catch (e) {} } // v108: look samples
           if (FD && ps.length && i % fstep === 0) { var fs = null; try { var fm = Math.max(lastF + 1, ms); lastF = fm; fs = FD.detect(v, fm, ps); } catch (e) { fs = null; } if (fs) ps.forEach(function (p, j) { var b = fs[j]; if (b && b.nose) b = nearFace(p, fs); if (b) p.face = b; }); }
           frames.push(ps); i++; onp(i, n, eta(T0, i / n, 1));
           return next();
@@ -208,47 +216,73 @@
 
   /* ---------- tracking: which detection is which person ---------- */
   function hipC(p) { var a = p.img[23], b = p.img[24]; return [(a.x + b.x) / 2, (a.y + b.y) / 2]; }
+  // v108: the cost also uses where the person is going (hip speed) and how big the person is, so two people crossing or
+  // standing close do not swap (v107: nearest hip centre only)
+  function sizeOf(p) { var I = p.img, ft = Math.max(I[27].y, I[28].y), sh = Math.hypot(I[11].x - I[12].x, I[11].y - I[12].y); return Math.max(0.02, ft - I[0].y) + sh * 0.5; }
   function track(frames, fps) {
     var T = [], miss = Math.round(0.5 * fps);
-    frames.forEach(function (ps, f) {
+    frames.forEach(function (ps0, f) {
+      // v108: the reader sometimes returns one person twice (two poses on one body): the 2nd copy is dropped
+      var ps = []; (ps0 || []).forEach(function (p) { if (!p || !p.img || p.img.length < 33) return; var c = hipC(p), z = sizeOf(p); if (ps.some(function (q) { var d = hipC(q); return Math.hypot(c[0] - d[0], c[1] - d[1]) < 0.06 && Math.abs(sizeOf(q) - z) / Math.max(z, sizeOf(q)) < 0.3; })) return; ps.push(p); });
       var open = T.filter(function (tr) { return f - tr.last <= miss; }), used = {}, pairs = [];
-      (ps || []).forEach(function (p, j) { if (!p || !p.img || !p.world || p.img.length < 33) return; var c = hipC(p); open.forEach(function (tr, k) { pairs.push([Math.hypot(c[0] - tr.c[0], (c[1] - tr.c[1]) * 0.6), j, k]); }); });
+      (ps || []).forEach(function (p, j) { if (!p || !p.img || !p.world || p.img.length < 33) return; var c = hipC(p), sz = sizeOf(p);
+        open.forEach(function (tr, k) { var g = f - tr.last, px = tr.c[0] + tr.v[0] * g, py = tr.c[1] + tr.v[1] * g, ds = Math.abs(sz - tr.sz) / Math.max(tr.sz, sz);
+          pairs.push([Math.hypot(c[0] - px, (c[1] - py) * 0.6) + 0.15 * ds, j, k, Math.hypot(c[0] - tr.c[0], (c[1] - tr.c[1]) * 0.6)]); }); });
       pairs.sort(function (a, b) { return a[0] - b[0]; });
       var taken = {};
-      pairs.forEach(function (q) { if (q[0] > 0.25 || used[q[1]] || taken[q[2]]) return; used[q[1]] = 1; taken[q[2]] = 1; var tr = open[q[2]], p = ps[q[1]]; tr.f[f] = p; tr.c = hipC(p); tr.last = f; });
-      (ps || []).forEach(function (p, j) { if (used[j] || !p || !p.img || !p.world || p.img.length < 33) return; if (T.length >= 8) return; var tr = { f: {}, c: hipC(p), first: f, last: f }; tr.f[f] = p; T.push(tr); });
+      pairs.forEach(function (q) { if (q[3] > 0.25 + 0.02 * (f - open[q[2]].last) || used[q[1]] || taken[q[2]]) return; used[q[1]] = 1; taken[q[2]] = 1; var tr = open[q[2]], p = ps[q[1]], c = hipC(p), g = Math.max(1, f - tr.last);
+        tr.v = [tr.v[0] * 0.6 + (c[0] - tr.c[0]) / g * 0.4, tr.v[1] * 0.6 + (c[1] - tr.c[1]) / g * 0.4]; tr.f[f] = p; tr.c = c; tr.sz = tr.sz * 0.8 + sizeOf(p) * 0.2; tr.last = f; });
+      (ps || []).forEach(function (p, j) { if (used[j] || !p || !p.img || !p.world || p.img.length < 33) return; if (T.length >= 8) return; var tr = { f: {}, c: hipC(p), v: [0, 0], sz: sizeOf(p), first: f, last: f }; tr.f[f] = p; T.push(tr); });
     });
+    // v108: pieces of one person (lost for up to 1 s, found again near where it was going) are joined into one track
+    T.sort(function (a, b) { return a.first - b.first; });
+    for (var a = 0; a < T.length; a++) for (var b = a + 1; b < T.length; b++) {
+      var A = T[a], B = T[b]; if (!A || !B || B.first <= A.last || B.first - A.last > fps) continue;
+      var bc = hipC(B.f[B.first]), g = B.first - A.last, px = A.c[0] + A.v[0] * g, py = A.c[1] + A.v[1] * g;
+      if (Math.hypot(bc[0] - px, (bc[1] - py) * 0.6) > 0.3 || T.some(function (C, ci) { return ci !== a && ci !== b && C && C.first <= B.first && C.last >= A.last && Math.hypot(hipC(C.f[C.last])[0] - bc[0], 0) < 0.1; })) continue;
+      for (var kf in B.f) A.f[kf] = B.f[kf]; A.last = B.last; A.c = B.c; A.v = B.v; T[b] = null;
+    }
+    T = T.filter(Boolean);
     return T.filter(function (tr) { return (tr.last - tr.first + 1) / fps >= 1; })
       .sort(function (a, b) { return b.last - b.first - (a.last - a.first); }).slice(0, MAXP)
       .sort(function (a, b) { return a.c[0] - b.c[0]; }); // left to right on screen = Person 1, 2, …
   }
 
   /* ---------- analysis of one person ---------- */
-  function analyse(tr, fps, aspect) {
+  function analyse(tr, fps, aspect, opt2) {
+    opt2 = opt2 || {};
     var f0 = tr.first, f1 = tr.last, n = f1 - f0 + 1, i, k;
     // fill frames where the person was missed with the nearest seen frame
     var P = [];
     for (i = 0; i < n; i++) { var p = tr.f[f0 + i]; if (!p) { for (var d = 1; d < n; d++) { if (tr.f[f0 + i - d]) { p = tr.f[f0 + i - d]; break; } if (tr.f[f0 + i + d]) { p = tr.f[f0 + i + d]; break; } } } P.push(p); }
     // world landmarks (metres, hips at 0, y down), One Euro per coordinate
-    var W = KEYS.map(function (key) { return [0, 1, 2].map(function (q) { var nm = "xyz"[q]; return oneEuro(P.map(function (p) { return +p.world[key][nm] || 0; }), fps, 1.5, 4, 1.0); }); });
+    // v108 (default): MM108.clean = flips fixed, unsure joints filled, spikes removed, zero-lag One Euro per joint, bone lengths kept
+    var CL = null, Pm = null;
+    if (window.MM108 && !opt2.v107) { Pm = []; for (i = 0; i < n; i++) Pm.push(tr.f[f0 + i] || null); CL = window.MM108.clean(Pm, fps, { strong: opt2.strong !== false }); }
+    var W = CL ? CL.W : KEYS.map(function (key) { return [0, 1, 2].map(function (q) { var nm = "xyz"[q]; return oneEuro(P.map(function (p) { return +p.world[key][nm] || 0; }), fps, 1.5, 4, 1.0); }); });
     var dd = [];
     for (i = 0; i < n; i++) for (k = 0; k < KEYS.length; k++) for (var q = 0; q < 3; q++) dd.push(r3(W[k][q][i]));
     var wp = function (kk, j) { var ix = KEYS.indexOf(kk); return [W[ix][0][j], W[ix][1][j], W[ix][2][j]]; };
     // image: hip centre x, lowest foot y, body height (nose → ankles) in frame heights
     var hx = [], fy = [], bh = [];
-    P.forEach(function (p) { var I = p.img, c = hipC(p); hx.push(c[0]); var ft = Math.max(I[27].y, I[28].y, I[31].y, I[32].y); fy.push(ft); bh.push(Math.max(0.05, (ft - I[0].y) / 0.9)); });
+    if (CL) { var IX = function (kk, q, j) { return CL.I[KEYS.indexOf(kk)][q][j]; };
+      for (i = 0; i < n; i++) { hx.push((IX(23, 0, i) + IX(24, 0, i)) / 2); var ft2 = Math.max(IX(27, 1, i), IX(28, 1, i), IX(31, 1, i), IX(32, 1, i)); fy.push(ft2); bh.push(Math.max(0.05, (ft2 - IX(0, 1, i)) / 0.9)); } }
+    else P.forEach(function (p) { var I = p.img, c = hipC(p); hx.push(c[0]); var ft = Math.max(I[27].y, I[28].y, I[31].y, I[32].y); fy.push(ft); bh.push(Math.max(0.05, (ft - I[0].y) / 0.9)); });
     hx = oneEuro(hx, fps, 1.2, 20, 1); fy = oneEuro(fy, fps, 1.2, 20, 1); bh = oneEuro(bh, fps, 0.4, 0.05, 1);
     var bh0 = bh.slice().sort(function (a, b) { return a - b; })[Math.floor(n / 2)];
     // metres per frame height at the person: PERSON_H / body height; camera distance from a ~50° tall lens
     var mpf = function (j) { return PERSON_H / bh[j]; }, tanH = Math.tan(25 * Math.PI / 180), D0 = (PERSON_H / bh[0]) / (2 * tanH);
     // the floor under the feet: the lowest foot over a 1.5 s window (a jump lifts the feet above it)
-    var win = Math.round(0.75 * fps), ground = [];
+    var win = Math.round((CL ? 0.45 : 0.75) * fps), ground = []; // v108: shorter floor window (a panning / tilting camera moved the floor line → walks read as jumps)
     for (i = 0; i < n; i++) { var g = 0; for (var j = Math.max(0, i - win); j <= Math.min(n - 1, i + win); j++) g = Math.max(g, fy[j]); ground.push(g); }
-    var rx = [], rz = [], ry = [];
+    var rx = [], rz = [], ry = [], hy = [], hg = [];
+    // v108: a jump lifts the hips too: the lift is the smaller of the feet's and the hips' rise over their own floor line
+    if (CL) { for (i = 0; i < n; i++) hy.push((CL.I[KEYS.indexOf(23)][1][i] + CL.I[KEYS.indexOf(24)][1][i]) / 2); for (i = 0; i < n; i++) { var g2 = 0; for (j = Math.max(0, i - win); j <= Math.min(n - 1, i + win); j++) g2 = Math.max(g2, hy[j]); hg.push(g2); } }
     for (i = 0; i < n; i++) {
       rx.push(r3(clamp((hx[i] - hx[0]) * aspect * mpf(i), -8, 8)));
       rz.push(r3(clamp((D0 - D0 * bh[0] / bh[i]) * 0.6, -4, 4)));
-      var lift = (ground[i] - fy[i]) * mpf(i); ry.push(r3(lift > 0.04 ? Math.min(3, lift) : 0));
+      var lift = (ground[i] - fy[i]) * mpf(i); if (CL) lift = Math.min(lift, (hg[i] - hy[i]) * mpf(i) + 0.02, 0.9);
+      ry.push(r3(lift > (CL ? 0.06 : 0.04) ? Math.min(3, lift - (CL ? 0.03 : 0)) : 0));
     }
     var root = { fps: fps, n: n, x: rx, z: rz, y: ry };
     // yaw (hip line), for spins
@@ -267,7 +301,9 @@
         fcap[q[0]] = sm.map(function (v) { return Math.round(clamp(v || 0, 0, 1) * 100); });
       });
     }
-    return { t0: f0 / fps, t1: (f1 + 1) / fps, n: n, mocap: { v: 1, fps: fps, n: n, d: dd, a: 0, w: 1, name: "video" }, root: root, acts2: acts, fcap: fcap, x0: r3(clamp(hx[0], 0.05, 0.95)), y0: r3(clamp(fy[0], 0.55, 0.98)), h0: bh0, yaw: yaw };
+    // v108: the look samples (person / face crops) of this person
+    var ls = []; for (i = 0; i < n; i++) { var pq = tr.f[f0 + i]; if (pq && pq._ls && ls.indexOf(pq._ls) < 0) ls.push(pq._ls); }
+    return { t0: f0 / fps, t1: (f1 + 1) / fps, n: n, mocap: { v: 1, fps: fps, n: n, d: dd, a: 0, w: 1, name: "video" }, root: root, acts2: acts, fcap: fcap, x0: r3(clamp(hx[0], 0.05, 0.95)), y0: r3(clamp(fy[0], 0.55, 0.98)), h0: bh0, yaw: yaw, lookSamples: ls, clean: CL ? CL.stat : null };
   }
   function dist(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); }
   function ang(a, b, c) { var u = [a[0] - b[0], a[1] - b[1], a[2] - b[2]], v = [c[0] - b[0], c[1] - b[1], c[2] - b[2]]; var d = (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / (Math.hypot(u[0], u[1], u[2]) * Math.hypot(v[0], v[1], v[2]) || 1); return Math.acos(clamp(d, -1, 1)) * 180 / Math.PI; }
@@ -320,9 +356,10 @@
     var aspect = opt.aspect || frames.aspect || 16 / 9;
     var T = track(frames, fps);
     if (!T.length) throw new Error("No person found in the video · film the whole body, good light, up to 4 people");
-    var tracks = T.map(function (tr) { return analyse(tr, fps, aspect); });
+    var tracks = T.map(function (tr) { return analyse(tr, fps, aspect, opt); });
     var an = { v: 1, fps: fps, n: frames.length, dur: +(frames.length / fps).toFixed(2), aspect: aspect, tracks: tracks, name: frames.name || opt.name || "video" };
-    return window.MM107 && opt.raw !== true ? window.MM107.onAnalysis(an) : an; // v107: smooth 30 fps poses + Savitzky-Golay
+    // v107: smooth 30 fps poses + Savitzky-Golay; v108 (unless opt.v107): Strong smoothing, foot lock, actions per part
+    return window.MM107 && opt.raw !== true ? window.MM107.onAnalysis(an, opt) : an;
   }
 
   /* ---------- characters from the analysis ---------- */
@@ -359,7 +396,8 @@
       var c = { type: "person", name: "Person " + num, uid: uid(), o: o, act: "Idle", dir: "lr", shot: "wide", face: "front", facePk: false, head: { turn: 0, tilt: 0 }, acts: [{ act: "Idle", dir: "lr", from: 0, to: +(b - a).toFixed(2) }], a: a, b: b, x: tr.x0, y: tr.y0, sz: 100, op: 1, flip: false, v2a: 1 };
       c.mocap = JSON.parse(JSON.stringify(tr.mocap)); c.root = JSON.parse(JSON.stringify(tr.root)); c.acts2 = JSON.parse(JSON.stringify(tr.acts2));
       if (tr.fcap) { c.fcap = JSON.parse(JSON.stringify(tr.fcap)); if (window.MMFACE) { var em = window.MMFACE.emosOf(c.fcap); if (em.length) c.emos = em; } } // v106: face expressions
-      if (looks && looks[i]) { c.o = JSON.parse(JSON.stringify(looks[i].o)); if (looks[i].name) c.name = looks[i].name; }
+      if (looks && looks[i] && looks[i].o) { c.o = JSON.parse(JSON.stringify(looks[i].o)); if (looks[i].name) c.name = looks[i].name; }
+      else if (looks && looks[i] && looks[i].type && window.MM108) { c.o = window.MM108.toO(looks[i], o); c.v2look = looks[i]; if (looks[i].age === "teen") c.sz = 92; } // v108: detected look
       window.chars.push(c); made.push(c);
     });
     try { h.recompute(); h.durSync && h.durSync(); h.drawTimeline(); } catch (e) {}
@@ -369,7 +407,8 @@
     try { h.drawNow(); } catch (e) {}
     try { document.dispatchEvent(new Event("change")); } catch (e) {}
     try { window.HSundo && window.HSundo.later && window.HSundo.later(); } catch (e) {}
-    if (window.MM107) window.MM107.onMade(made); // v107: moves in editable parts
+    if (window.MM108) window.MM108.onMade(made, an, looks); // v108: library action per part + legs blend
+    if (window.MM107) window.MM107.onMade(made, an); // v107: moves in editable parts
     marks();
     return made;
   }
@@ -461,14 +500,19 @@
     var pass = "";
     return detect(file, { fps: window.__v2aFps || 0, maxSec: window.__v2aMax || 30, signal: sig, detector: window.__v2aDet, faceDetector: window.__v2aFaceDet, onRetry: function () { pass = " · 2nd try (CPU)"; }, onProgress: function (i, n, et) { if (!sheet || sig.cancel) return; var pc = Math.round(i / n * 100); $("v2ast").textContent = "Reading the video on your phone · nothing is uploaded · frame " + i + " / " + n + " · " + pc + " %" + (et != null && pc < 100 ? " · ~" + Math.ceil(et) + " s left" : "") + pass; $("v2abar").style.width = pc + "%"; } })
       .then(function (fr) { if (sig.cancel) throw new Error("cancelled"); return fromFrames(fr, fr.fps, { aspect: fr.aspect, name: fr.name }); })
-      .then(function (an) { if (sig.cancel || !sheet) return null; job = null; var made = apply(an, at); result(made, an); return made; })
+      .then(function (an) { // v108: who / age / dress per person (free on-device models, offline → colours only)
+        if (sig.cancel || !sheet || !window.MM108 || window.__v108NoLook) return [an, null];
+        return window.MM108.looks(an, function (t) { if (sheet && $("v2ast")) $("v2ast").textContent = t; }).then(function (L) { return [an, L]; }, function () { return [an, null]; });
+      })
+      .then(function (x) { var an = x && x[0]; if (!an || sig.cancel || !sheet) return null; job = null; var made = apply(an, at, x[1]); result(made, an); return made; })
       .catch(function (er) { if (!sheet || /cancelled/.test(er && er.message)) return null; var m = (er && er.message) || "Couldn't read the video"; $("v2ast").textContent = "⚠ " + m + (/No person/.test(m) ? " / video lo person kanipinchaledu · full body, manchi light tho film cheyyandi" : " / video chadavaledu"); $("v2ast").className = "x-mmf__err"; $("v2abar").style.width = "0"; $("v2ax").textContent = "Close"; job = null; return null; });
   }
   function result(made, an) {
     var acts = []; made.forEach(function (c) { (c.acts2 || []).forEach(function (m) { acts.push(c.name + " · " + (KN[m.kind] || m.kind) + " " + (+c.a + m.t).toFixed(1) + " s"); }); });
     $("v2ast").textContent = "Done · " + made.length + " " + (made.length === 1 ? "person" : "people") + " · " + an.dur + " s of moves (3D)";
+    if (window.MM108) window.MM108.css();
     $("v2abar").style.width = "100%";
-    $("v2ares").innerHTML = (acts.length ? "<p>✦ Actions found (marked on the timeline):</p><ul>" + acts.slice(0, 12).map(function (x) { return "<li>" + x.replace(/[<>&]/g, "") + "</li>"; }).join("") + (acts.length > 12 ? "<li>… " + (acts.length - 12) + " more</li>" : "") + "</ul>" : "<p>No fast actions (punch, kick, jump, spin, run, fall) found · you can still add effects in Pro.</p>") +
+    $("v2ares").innerHTML = (window.MM108 ? window.MM108.card(made) : "") + (acts.length ? "<p>✦ Actions found (marked on the timeline):</p><ul>" + acts.slice(0, 12).map(function (x) { return "<li>" + x.replace(/[<>&]/g, "") + "</li>"; }).join("") + (acts.length > 12 ? "<li>… " + (acts.length - 12) + " more</li>" : "") + "</ul>" : "<p>No fast actions (punch, kick, jump, spin, run, fall) found · you can still add effects in Pro.</p>") +
       '<p class="x-pill" style="margin-top:4px">' + "Character for each person / prathi person ki character" + '</p>' + made.map(function (c, i) {
         return '<label class="x-lab" style="display:flex;gap:6px;align-items:center">' + esc(c.name) + (c.fcap ? " 🙂" : "") + ' <select data-v2ach="' + i + '" aria-label="Character for ' + esc(c.name) + '">' + charOpts() + "</select></label>";
       }).join("") +
@@ -478,6 +522,7 @@
     Array.prototype.forEach.call(document.querySelectorAll("#mmv2a [data-v2ach]"), function (sl) {
       sl.addEventListener("change", function () { var c = made[+sl.dataset.v2ach]; if (c) pickChar(c, sl.value, sl); });
     });
+    if (window.MM108) window.MM108.wireCard(made, $("v2ares"));
     var b = $("v2afx"); if (b) b.addEventListener("click", function () { var n = addVfx(made); this.disabled = true; this.textContent = "✨ " + n + " effect" + (n === 1 ? "" : "s") + " added"; say("✨ " + n + " effects added at the actions · change them in Pro"); });
   }
 
@@ -517,7 +562,8 @@
       if (tr.fcap) { c.fcap = JSON.parse(JSON.stringify(tr.fcap)); var em = window.MMFACE ? window.MMFACE.emosOf(c.fcap) : []; if (em.length) c.emos = em; }
       c.b = +((+c.a || 0) + (tr.t1 - tr.t0)).toFixed(2); c.acts = [];
       if (!h.S.v3) h.S.v3 = { on: true, env: "park", cam: { angle: "front", zoom: 1, height: 0 } }; h.S.v3.on = true;
-      if (window.MM107) window.MM107.onMade([c]);
+      var an1 = { tracks: [tr] }; if (window.MM108) window.MM108.onMade([c], an1, null); // v108: library action per part (the look stays the user's)
+      if (window.MM107) window.MM107.onMade([c], an1);
       if (window.MMFACE) window.MMFACE.refresh(); marks(true);
       return c;
     });
@@ -539,13 +585,16 @@
     var leg = function (h, k, an) { var a = dirA(h, k), b = dirA(k, an); return [a, Math.abs(b - a)]; };
     var hL = P(9), hR = P(10), lsL = hL[0] < hR[0];
     var G1 = lsL ? leg(P(9), P(11), P(13)) : leg(P(10), P(12), P(14)), G2 = lsL ? leg(P(10), P(12), P(14)) : leg(P(9), P(11), P(13));
-    var mix = function (k, v) { pp[k] = (pp[k] || 0) * (1 - w) + v * w; };
+    var mix = function (k, v, w2) { var ww = w2 == null ? w : w2; pp[k] = (pp[k] || 0) * (1 - ww) + v * ww; };
+    var wl = w * (window.MM108 ? window.MM108.legsAt(m, f / m.fps) : 1); // v108: walk / run / jump legs partly the clean library cycle
     mix("aL", A1[0]); mix("eL", A1[1]); mix("aR", A2[0]); mix("eR", -A2[1]); // the right arm's elbow is mirrored in drawPerson
-    mix("lL", G1[0]); mix("kL", G1[1]); mix("lR", G2[0]); mix("kR", G2[1]);
+    mix("lL", G1[0], wl); mix("kL", G1[1], wl); mix("lR", G2[0], wl); mix("kR", G2[1], wl);
     var sm = [(sL[0] + sR[0]) / 2, (sL[1] + sR[1]) / 2], hm = [(hL[0] + hR[0]) / 2, (hL[1] + hR[1]) / 2];
     mix("lean", Math.max(-0.8, Math.min(0.8, Math.atan2(sm[0] - hm[0], hm[1] - sm[1]) * 0.6)));
     pp.gait = false; pp.sag = false; pp.travel = false; if (pp.face === "left" || pp.face === "right") pp.face = "front";
-    var R = c.root; if (R && R.n) { var i = Math.max(0, Math.min(R.n - 1, Math.round(f))); pz.cx += (+R.x[i] || 0) * pz.U / PERSON_H * w; if (+R.y[i] > 0) pp.by = (pp.by || 0) - (+R.y[i] / PERSON_H) * w; }
+    var R = c.root; if (R && R.n) { var i = Math.max(0, Math.min(R.n - 1, Math.round(f))); pz.cx += (+R.x[i] || 0) * pz.U / PERSON_H * w;
+      if (c.acts && c.acts.some(function (s) { return s.v2a === "jump"; })) pp.by = (pp.by || 0) * (1 - w); // v108: the video's own jump height only (no library jump on top)
+      if (+R.y[i] > 0) pp.by = (pp.by || 0) - (+R.y[i] / PERSON_H) * w; }
     return Object.assign({}, cs, { pz: pz, pp: pp });
   }
 

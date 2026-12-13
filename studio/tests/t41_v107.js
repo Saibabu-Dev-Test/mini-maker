@@ -7,7 +7,7 @@ o.viewport=innerWidth+'x'+innerHeight;
 try{
 MMScript.state().voice=false; const H=HS, $=id=>document.getElementById(id); window.__shots={};
 const sw=await (await fetch('sw.js')).text();
-ok('version', /v107/.test($('appver').textContent) && /mm-v107/.test(sw) && /v107\.js/.test(sw) && !!window.MM107);
+ok('version', /v1(0[7-9]|[1-9]\d)/.test($('appver').textContent) && /mm-v1(0[7-9]|[1-9]\d)/.test(sw) && /v107\.js/.test(sw) && !!window.MM107);
 await HSdrafts.fresh(); await sleep(400);
 // ---------- mock video analysis at 15 fps with jitter: person walks, jumps, punches ----------
 const fps=15, N=60, P=(x,y,z)=>({x,y,z:z||0}); let seed=7; const rnd=()=>{ seed=(seed*16807)%2147483647; return seed/2147483647-0.5; };
