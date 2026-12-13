@@ -44,8 +44,21 @@
     return p;
   }
   // keys: [[t, value, ease], ...] sorted by t
+  // v105: a key whose time or value is not a real number (NaN from a bad edit, null after a save: JSON writes NaN as null,
+  // a string from an old file) is skipped instead of turning the whole layer NaN (a Light layer then blanked all of 3D)
+  function num(v) { return typeof v === "number" ? v === v && v !== Infinity && v !== -Infinity : v != null && v !== "" && isFinite(+v); }
+  function cleanKeys(keys) {
+    for (var i = 0; i < keys.length; i++) { var k = keys[i]; if (!k || typeof k[0] !== "number" || typeof k[1] !== "number" || !num(k[0]) || !num(k[1]) || (i && keys[i - 1] && k[0] < keys[i - 1][0])) break; }
+    if (i === keys.length) return keys;
+    return keys.filter(function (k) { return k && num(k[0]) && num(k[1]); }).map(function (k) { return [+k[0], +k[1], k[2]]; }).sort(function (p, q) { return p[0] - q[0]; });
+  }
   function sample(keys, t, d) {
+    var v = sample0(keys, t, d); return num(v) ? +v : d;
+  }
+  function sample0(keys, t, d) {
     if (!keys || !keys.length) return d;
+    keys = cleanKeys(keys); if (!keys.length) return d;
+    if (!num(t)) t = 0;
     if (t <= keys[0][0]) return keys[0][1];
     var n = keys.length; if (t >= keys[n - 1][0]) return keys[n - 1][1];
     for (var i = 0; i < n - 1; i++) {
@@ -63,6 +76,7 @@
   }
   function setKey(kf, ch, t, v, e) {
     var L = kf[ch] || (kf[ch] = []), i;
+    if (!num(t) || !num(v)) return null; // v105: never store a NaN key
     t = +(+t).toFixed(3); v = +(+v).toFixed(4);
     for (i = 0; i < L.length; i++) if (Math.abs(L[i][0] - t) < EPS) { L[i][1] = v; if (e) L[i][2] = e; return L[i]; }
     var k = [t, v, e || "io"]; L.push(k); L.sort(function (p, q) { return p[0] - q[0]; });
@@ -133,7 +147,7 @@
     return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + clamp(a, 0, 1).toFixed(3) + ")";
   }
   var CONF = ["#ff4d6d", "#ffd23f", "#3ec1d3", "#7bd389", "#a06cd5", "#ff8c42"];
-  function edge(t, a, b) { return clamp(Math.min((t - a) / 0.3, (b - t) / 0.3), 0, 1); }
+  function edge(t, a, b) { var e = clamp(Math.min((t - a) / 0.3, (b - t) / 0.3), 0, 1); return e === e ? e : 0; }
   // keyframes on a Pro layer: x/y move it, s scales its size, o fades it, r rotates point emitters
   function look(ob, t) { var k = kfAt(ob, t); return k || { x: 0, y: 0, s: 1, r: 0, o: 1 }; }
 
@@ -383,7 +397,8 @@
     (window.objs || []).forEach(function (ob) {
       if (ob.type !== "pro_light" || t < ob.a || t >= ob.b) return;
       var p = pa(ob), k = look(ob, t);
-      out.push({ kind: p.kind === "dir" ? "dir" : "point", col: p.col, int: clamp(p.int, 0, 3) * clamp(k.o, 0, 1) * edge(t, ob.a, ob.b) * k.s, x: clamp(((+ob.x || 50) + k.x) / 100, 0, 1), y: clamp(((+ob.y || 50) + k.y) / 100, 0, 1), h: +p.h || 2.2 });
+      var f = function (v, d) { return num(v) ? +v : d; }; // v105: only real numbers reach the 3D lights
+      out.push({ kind: p.kind === "dir" ? "dir" : "point", col: p.col, int: f(clamp(f(p.int, 1), 0, 3) * clamp(f(k.o, 1), 0, 1) * edge(t, ob.a, ob.b) * clamp(f(k.s, 1), 0, 10), 0), x: clamp(((+ob.x || 50) + f(k.x, 0)) / 100, 0, 1), y: clamp(((+ob.y || 50) + f(k.y, 0)) / 100, 0, 1), h: f(p.h, 2.2) || 2.2 });
     });
     return out;
   };
@@ -672,7 +687,8 @@
     var nt = M.ft(p.x), sn = [T.lt].concat(allTimes(T.kf).filter(function (x) { return !(T.kf[gdrag.c] || []).some(function (k) { return Math.abs(k[0] - x) < 1e-4; }); })), bx = 8, st2 = null;
     sn.forEach(function (x) { var dx = Math.abs(M.tx(x) - p.x); if (dx < bx) { bx = dx; st2 = x; } });
     gdrag.snap = st2 != null; nt = st2 != null ? st2 : Math.round(nt / 0.05) * 0.05;
-    gdrag.k[0] = +clamp(nt, 0, T.span).toFixed(3); gdrag.k[1] = +clamp(M.fv(p.y), d.min, d.max).toFixed(4);
+    var nv = M.fv(p.y); if (!num(nt) || !num(nv)) return; // v105: a hidden / zero-size graph gives NaN points
+    gdrag.k[0] = +clamp(nt, 0, T.span).toFixed(3); gdrag.k[1] = +clamp(nv, d.min, d.max).toFixed(4);
     var L = T.kf[gdrag.c]; L.sort(function (a, b) { return a[0] - b[0]; }); gsel = L.indexOf(gdrag.k);
     try { H().drawNow(); } catch (er) {} drawGraph();
   });

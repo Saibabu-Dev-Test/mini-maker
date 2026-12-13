@@ -33,6 +33,12 @@
     lmP.catch(function () { lmP = null; });
     return lmP;
   }
+  // v105: the GPU pose reader holds its own WebGL context + buffers; kept forever it took GPU memory the 3D preview
+  // needs (Android then takes a context away). It is closed 15 s after the last video was read and made again when needed.
+  var lmBusy = 0, lmRelT = 0;
+  function lmUse() { lmBusy++; clearTimeout(lmRelT); }
+  function lmDone() { lmBusy = Math.max(0, lmBusy - 1); clearTimeout(lmRelT); if (!lmBusy) lmRelT = setTimeout(function () { if (!lmBusy) release(); }, window.__mmLmIdle != null ? +window.__mmLmIdle : 15000); }
+  function release() { var p = lmP; lmP = null; if (p) p.then(function (L) { try { L.close(); } catch (e) {} }, function () {}); return !!p; }
   function wait(el, ev, ms) { return new Promise(function (ok, no) { var t = setTimeout(function () { cl(); no(new Error("The video did not answer (" + ev + ")")); }, ms || 15000); function h() { cl(); ok(); } function e2() { cl(); no(new Error("This video can't be opened here · try an MP4")); } function cl() { clearTimeout(t); el.removeEventListener(ev, h); el.removeEventListener("error", e2); } el.addEventListener(ev, h); el.addEventListener("error", e2); }); }
   function r3(v) { return Math.round(v * 1000) / 1000; }
 
@@ -57,6 +63,7 @@
     var fps = opt.fps || 15, maxSec = opt.maxSec || 30, onp = opt.onProgress || function () {};
     var v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto"; v.crossOrigin = "anonymous";
     var url = typeof file === "string" ? file : URL.createObjectURL(file); v.src = url;
+    var own = !opt.detector; if (own) lmUse();
     var det = opt.detector ? Promise.resolve({ fn: opt.detector }) : landmarker().then(function (L) { return { fn: function (el, ms) { var r = L.detectForVideo(el, ms); return r && r.worldLandmarks && r.worldLandmarks[0] ? r.worldLandmarks[0] : null; }, L: L }; }, function (e) { throw new Error("Couldn't load the pose reader: " + ((e && e.message) || e)); });
     return Promise.all([det, wait(v, "loadedmetadata")]).then(function (x) {
       var D = x[0], dur = Math.min(maxSec, isFinite(v.duration) && v.duration > 0 ? v.duration : maxSec), n = Math.max(1, Math.floor(dur * fps)), frames = [], i = 0, last = -1;
@@ -73,7 +80,7 @@
         });
       }
       return next().then(function () { var m = fromFrames(frames, fps); m.dur = +(n / fps).toFixed(2); m.name = (file && file.name) || "video"; return m; });
-    }).finally(function () { if (typeof file !== "string") URL.revokeObjectURL(url); v.removeAttribute("src"); try { v.load(); } catch (e) {} });
+    }).finally(function () { if (own) lmDone(); if (typeof file !== "string") URL.revokeObjectURL(url); v.removeAttribute("src"); try { v.load(); } catch (e) {} });
   }
 
   function apply(c, m, at) {
@@ -116,5 +123,5 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount); else mount();
 
-  window.MMPose = { detect: detect, fromFrames: fromFrames, apply: apply, KEYS: KEYS, landmarker: landmarker };
+  window.MMPose = { detect: detect, fromFrames: fromFrames, apply: apply, KEYS: KEYS, landmarker: landmarker, release: release, hush: hush };
 })();

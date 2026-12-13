@@ -21,13 +21,53 @@ var P_SZ = { baby: 0.45, boy: 0.72, girl: 0.72, man: 1, woman: 0.94, oldman: 0.9
 var FEM = { girl: 1, woman: 1, oldwoman: 1 };
 
 /* ---------- renderer ---------- */
-var cv = document.createElement("canvas");
-var R = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: !MOBILE, preserveDrawingBuffer: true, powerPreference: "default" });
-R.setPixelRatio(1);
-R.outputColorSpace = THREE.SRGBColorSpace;
-R.shadowMap.enabled = true;
-R.shadowMap.type = THREE.PCFShadowMap;
-R.setClearColor(0x000000, 0);
+// v105 (owner: "while editing / editing VFX the preview glitches and the video / characters disappear"): the whole 3D
+// picture (set + people) comes from this one WebGL canvas. A phone can take its GPU context away (low GPU memory, too
+// many GPU contexts open, the app sent to the background); three.js then only waits for a "restored" event that does not
+// always come, so the preview stayed on the 2D sky for good. Now: a lost context is noticed, the caches are dropped, the
+// editor draws the people in 2D for that moment (HS3D.ready() is false while lost), and if the browser does not give the
+// context back within GL_WAIT ms a NEW canvas + renderer is made and the scene is drawn again.
+var cv = null, R = null, GL_LOST = 0, glGen = 0, glTry = 0, glTimer = 0;
+function GL_WAIT() { return window.__mmGLWait != null ? +window.__mmGLWait : 1200; }
+function makeR() {
+  var c = document.createElement("canvas");
+  var r = new THREE.WebGLRenderer({ canvas: c, alpha: true, antialias: !MOBILE, preserveDrawingBuffer: true, powerPreference: "default" });
+  r.setPixelRatio(1);
+  r.outputColorSpace = THREE.SRGBColorSpace;
+  r.shadowMap.enabled = true;
+  r.shadowMap.type = THREE.PCFShadowMap;
+  r.setClearColor(0x000000, 0);
+  c.addEventListener("webglcontextlost", function (e) { if (c !== cv) return; e.preventDefault(); onLost(); }, false);
+  c.addEventListener("webglcontextrestored", function () { if (c !== cv) return; onBack("restored"); }, false);
+  cv = c; R = r;
+}
+function glLost() { if (GL_LOST) return true; try { var g = R && R.getContext(); return !g || g.isContextLost(); } catch (e) { return true; } }
+function redrawSoon() { try { if (typeof invalidate === "function") invalidate(); window.HS && window.HS.drawNow && window.HS.drawNow(); } catch (e) {} }
+function onLost() {
+  if (GL_LOST) return; GL_LOST = 1; glTry = 0;
+  if (window.console) console.info("Mini Maker 3D: the phone took the 3D drawing surface away · getting it back");
+  redrawSoon(); // the editor now draws the people in 2D until 3D is back
+  clearTimeout(glTimer); glTimer = setTimeout(rebuild, GL_WAIT());
+}
+function onBack(how) {
+  GL_LOST = 0; glGen++; clearTimeout(glTimer);
+  window.__mm3dGL = { gen: glGen, how: how };
+  envKey = "";
+  redrawSoon();
+}
+// the browser did not give the context back: drop the old renderer and make a new one (the scene objects are uploaded again)
+function rebuild() {
+  if (!GL_LOST) return;
+  var old = R;
+  try { old.dispose(); } catch (e) {}
+  try { makeR(); } catch (e) {
+    // no context available right now (GPU still busy): try again a few times, the 2D people stay on screen meanwhile
+    if (++glTry < 20) glTimer = setTimeout(rebuild, Math.min(8000, 1000 * glTry));
+    return;
+  }
+  onBack("rebuilt");
+}
+makeR();
 
 var cam = new THREE.PerspectiveCamera(REF.fov, 16 / 9, 0.1, 200);
 var refCam = new THREE.PerspectiveCamera(REF.fov, 16 / 9, 0.1, 200);
@@ -675,6 +715,8 @@ function proLights(scene) {
   }
   pool.forEach(function (it, i) {
     var l = L[i]; if (!l) { it.p.intensity = 0; it.d.intensity = 0; return; }
+    // v105: one NaN here (a bad key on a Light layer) made every lit pixel of the set and the people NaN = the whole 3D picture gone
+    l = { kind: l.kind, col: l.col || "#ffffff", int: fin(l.int, 0), x: fin(l.x, 0.5), y: fin(l.y, 0.5), h: fin(l.h, 2.2) };
     // screen X → left/right, screen Y → depth (top = behind the people, bottom = in front, toward the camera)
     var P = { x: (l.x - 0.5) * 6, z: (l.y - 0.5) * 5 };
     if (l.kind === "dir") { it.p.intensity = 0; it.d.color.set(l.col); it.d.intensity = 2.2 * l.int; it.d.position.set((l.x - 0.5) * 14, Math.max(0.5, l.h) * 2, 6 - l.y * 4); it.d.target.position.set(0, 0, 0); it.d.target.updateMatrixWorld(); }
@@ -682,7 +724,9 @@ function proLights(scene) {
   });
   return JSON.stringify(L);
 }
+function fin(v, d) { v = +v; return v === v && v !== Infinity && v !== -Infinity ? v : d; }
 function setCam(aspect) {
+  if (!(aspect > 0) || !isFinite(aspect)) aspect = 16 / 9; // v105
   var c = camNow(), a = CAMS[c.angle] || CAMS.front, z = Math.max(0.3, +c.zoom || 1), h = +c.height || 0;
   var yaw = (a[0] + (+c.orbit || 0)) * Math.PI / 180, pit = a[1] * Math.PI / 180, d = REF.d / z, ty = REF.y * (1 - Math.min(0.6, pit / 1.6));
   cam.aspect = aspect; cam.fov = REF.fov;
@@ -789,6 +833,7 @@ function envDraw(W, H, kind, bg, z) {
     R.setSize(w, h, false); setCam(W / H); R.shadowMap.enabled = false;
     R.render(envScene, cam); envCx.drawImage(cv, 0, 0, w, h); R.shadowMap.enabled = true;
     lastT = -1; // the shared WebGL canvas now holds the set, not the people
+    if (glLost()) envKey = ""; // v105: a set drawn while the context is lost is empty: draw it again next time
   }
   return envCv;
 }
@@ -829,8 +874,9 @@ function pose(it, c, t, W, H) {
   var yaw = FACE[pp.face] != null ? FACE[pp.face] : 0; if (c.flip) yaw = -yaw;
   if (r.kr) yaw += r.kr * Math.PI / 180; // Pro keyframe rotation turns the 3D person around its vertical axis
   var ex = cur.ex;
-  it.holder.position.set(P.x, 0, P.z); it.holder.rotation.set(0, yaw, 0); it.holder.scale.setScalar(sc);
-  var RT = rootAt(c, lt, hgt); if (RT) { it.holder.position.x += RT[0]; it.holder.position.z += RT[1]; } // v104: walk / run / step from the video (vid2anim.js)
+  if (!isFinite(sc) || sc <= 0) sc = 1.78 * (P_SZ[o.type] || 1) / it.h; if (!isFinite(yaw)) yaw = 0; // v105: a NaN key never hides a person
+  it.holder.position.set(fin(P.x, 0), 0, fin(P.z, 0)); it.holder.rotation.set(0, yaw, 0); it.holder.scale.setScalar(sc);
+  var RT = rootAt(c, lt, hgt); if (RT) { it.holder.position.x += fin(RT[0], 0); it.holder.position.z += fin(RT[1], 0); } // v104: walk / run / step from the video (vid2anim.js)
   it.root.position.y = ex.fly ? 1.1 : 0; // the swim clip is already face-down: lifted, it reads as flying
   // kids and babies: bigger heads; old: a little stoop
   var sh = it.shape || shapeOf(o);
@@ -1235,6 +1281,7 @@ function frame(ctx, W, H, t) {
   if (window.__mm3dProbe) { window.__mm3dProbeLive = 1; cs.forEach(function (c) { var it = INST.get(c); if (it) { it.pr = null; it.pr = probe(c); } }); window.__mm3dProbeLive = 0; }
   INST.forEach(function (it) { if (it.sv) it.bl.forEach(function (b, i) { b.quaternion.fromArray(it.sv, i * 7); b.position.fromArray(it.sv, i * 7 + 4); }); });
   lastT = t; lastAt = now; lastAsp = asp; lastSig = sig;
+  if (glLost()) { lastT = -1; lastSig = ""; } // v105: never reuse a frame drawn without a context
 }
 function chars(ctx, W, H, t) {
   frame(ctx, W, H, t);
@@ -1338,7 +1385,7 @@ function set(ctx, W, H, t, clip) {
 function invalidate() { lastT = -1; lastSig = ""; envKey = ""; }
 // v79: Studio models still loading (the HQ export waits for them before frame 1)
 function pending() { var n = 0; UM.forEach(function (r) { if (r.state === "loading") n++; }); return n; }
-function info() { return { approx: APPROX, clips: Object.keys(CLIPS.m || {}), mobile: MOBILE, cap: CAP_H, still: STILL_CAP, capNow: function (H) { return capFor(H, 1); }, gl: !!R.getContext() }; }
+function info() { return { approx: APPROX, clips: Object.keys(CLIPS.m || {}), mobile: MOBILE, cap: CAP_H, still: STILL_CAP, capNow: function (H) { return capFor(H, 1); }, gl: !!R.getContext(), lost: glLost(), gen: glGen }; }
 // debug: world-space feet/head of a character (for tests)
 function probe(c) {
   var it = INST.get(c); if (!it) return null; if (it.pr && !window.__mm3dProbeLive) return it.pr; it.holder.updateMatrixWorld(true);
@@ -1347,4 +1394,6 @@ function probe(c) {
   if (FP && FP.userData.eyes) { var FE = FP.userData.eyes[0], FM = FP.userData.mouth; fc = { brow: +(FE.brow.position.y - FE.by0).toFixed(5), browRot: +FE.brow.rotation.z.toFixed(4), lid: +FE.up.rotation.x.toFixed(4), open: FM.open.visible ? +FM.open.scale.y.toFixed(5) : 0, arc: +(FM.arc.rotation.z === 0 ? -FM.arc.scale.y : FM.arc.scale.y).toFixed(5), teeth: FM.teeth.visible }; }
   return { ball_l: f("ball_l"), ball_r: f("ball_r"), head: f("Head"), hand_r: f("hand_r"), hand_l: f("hand_l"), spine: f("spine_03"), pelvis: f("pelvis"), thigh_l: f("thigh_l"), thigh_r: f("thigh_r"), calf_l: f("calf_l"), calf_r: f("calf_r"), foot_l: f("foot_l"), foot_r: f("foot_r"), fl: it.fl || null, seat: !!it.seat.visible, yaw: +it.holder.rotation.y.toFixed(3), acts: Object.keys(it.on), face: fc };
 }
-export { rootAt, init, chars, prep, anchor, bg, set, invalidate, info, probe, pending, ACT, SHAPE_PRESETS, OUTFITS, addModel, floorAt };
+// v105: tests reach the live context (WEBGL_lose_context) through this
+function glCtx() { return R.getContext(); }
+export { glLost, glCtx, rootAt, init, chars, prep, anchor, bg, set, invalidate, info, probe, pending, ACT, SHAPE_PRESETS, OUTFITS, addModel, floorAt };

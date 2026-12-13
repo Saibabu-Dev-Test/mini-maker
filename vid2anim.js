@@ -29,7 +29,7 @@
   function landmarker() {
     if (lmP) return lmP;
     var B = base() + "lib/mediapipe/";
-    try { if (window.MMPose && window.MMPose.landmarker) window.MMPose.landmarker().catch(function () {}); } catch (e) {} // quiets the runtime log lines
+    try { if (window.MMPose && window.MMPose.hush) window.MMPose.hush(); } catch (e) {} // quiets the runtime log lines (v105: without loading a 2nd GPU pose reader)
     lmP = import(B + "vision_bundle.mjs").then(function (V) {
       return V.FilesetResolver.forVisionTasks(B + "wasm").then(function (fs) {
         var mk = function (dg) { return V.PoseLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: B + "pose_landmarker_lite.task", delegate: dg }, runningMode: "VIDEO", numPoses: MAXP, minPoseDetectionConfidence: 0.4, minPosePresenceConfidence: 0.4, minTrackingConfidence: 0.4 }); };
@@ -39,6 +39,12 @@
     lmP.catch(function () { lmP = null; });
     return lmP;
   }
+  // v105: the GPU pose reader holds its own WebGL context + buffers; kept forever it took GPU memory the 3D preview
+  // needs (Android then takes a context away). It is closed 15 s after the last video was read and made again when needed.
+  var lmBusy = 0, lmRelT = 0;
+  function lmUse() { lmBusy++; clearTimeout(lmRelT); }
+  function lmDone() { lmBusy = Math.max(0, lmBusy - 1); clearTimeout(lmRelT); if (!lmBusy) lmRelT = setTimeout(function () { if (!lmBusy) release(); }, window.__mmLmIdle != null ? +window.__mmLmIdle : 15000); }
+  function release() { var p = lmP; lmP = null; if (p) p.then(function (L) { try { L.close(); } catch (e) {} }, function () {}); return !!p; }
   function wait(el, ev, ms) { return new Promise(function (ok, no) { var t = setTimeout(function () { cl(); no(new Error("The video did not answer (" + ev + ")")); }, ms || 15000); function h() { cl(); ok(); } function e2() { cl(); no(new Error("This video can't be opened here · try an MP4")); } function cl() { clearTimeout(t); el.removeEventListener(ev, h); el.removeEventListener("error", e2); } el.addEventListener(ev, h); el.addEventListener("error", e2); }); }
 
   function detect(file, opt) {
@@ -46,6 +52,7 @@
     var fps = Math.min(30, opt.fps || 30), maxSec = opt.maxSec || 30, onp = opt.onProgress || function () {}, sig = opt.signal || {};
     var v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto"; v.crossOrigin = "anonymous";
     var url = typeof file === "string" ? file : URL.createObjectURL(file); v.src = url;
+    var own = !opt.detector; if (own) lmUse();
     var det = opt.detector ? Promise.resolve({ fn: opt.detector }) : landmarker().then(function (L) {
       return { fn: function (el, ms) { var r = L.detectForVideo(el, ms), out = []; if (r && r.landmarks) for (var i = 0; i < r.landmarks.length; i++) if (r.worldLandmarks && r.worldLandmarks[i]) out.push({ img: r.landmarks[i], world: r.worldLandmarks[i] }); return out; } };
     }, function (e) { throw new Error("Couldn't load the pose reader: " + ((e && e.message) || e)); });
@@ -66,7 +73,7 @@
         });
       }
       return next().then(function () { frames.fps = fps; frames.aspect = aspect; frames.dur = +(n / fps).toFixed(2); frames.name = (file && file.name) || "video"; return frames; });
-    }).finally(function () { if (typeof file !== "string") URL.revokeObjectURL(url); v.removeAttribute("src"); try { v.load(); } catch (e) {} });
+    }).finally(function () { if (own) lmDone(); if (typeof file !== "string") URL.revokeObjectURL(url); v.removeAttribute("src"); try { v.load(); } catch (e) {} });
   }
 
   /* ---------- One Euro filter (Casiez et al. 2012): little lag on fast moves, little jitter when still ---------- */
@@ -347,5 +354,5 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount); else mount();
   setInterval(mount, 1000);
 
-  window.MMV2A = { detect: detect, fromFrames: fromFrames, apply: apply, addVfx: addVfx, open: open, close: close, marks: marks, landmarker: landmarker, oneEuro: oneEuro, KEYS: KEYS, isOpen: function () { return !!sheet; } };
+  window.MMV2A = { detect: detect, fromFrames: fromFrames, apply: apply, addVfx: addVfx, open: open, close: close, marks: marks, landmarker: landmarker, release: release, oneEuro: oneEuro, KEYS: KEYS, isOpen: function () { return !!sheet; } };
 })();

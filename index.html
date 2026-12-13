@@ -373,7 +373,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v104</p>
+        <p class="x-note" id="appver">Mini Maker v105</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -9865,7 +9865,8 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
     $("v3env").addEventListener("change", function () { st().env = this.value; redraw(); });
     $("v3reset").addEventListener("click", function () { st().cam = { angle: "front", zoom: 1, height: 0 }; ui(); redraw(); });
     window.HS3D = {
-      on: on, ready: function () { return !!mod && on(); }, load: load, want: function () { return on() && !failed; },
+      // v105: while the phone has taken the 3D context away (mm3d rebuilds it), 3D is not ready and the people are drawn in 2D
+      on: on, ready: function () { return !!mod && on() && !(mod.glLost && mod.glLost()); }, load: load, want: function () { return on() && !failed && !(mod && mod.glLost && mod.glLost()); },
       chars: function (ctx, W, H, t) { mod.chars(ctx, W, H, t); },
       prep: function (ctx, W, H, t) { mod.prep(ctx, W, H, t); },
       anchor: function (c, t) { return mod && on() ? mod.anchor(c, t) : null; },
