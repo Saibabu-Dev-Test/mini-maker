@@ -1,6 +1,6 @@
 # 📱 Download Mini Maker Android app
 
-**[⬇ Download MiniMaker.apk](https://github.com/Saibabu-Dev-Test/mini-maker/releases/download/apk-v102/MiniMaker.apk)**
+**[⬇ Download MiniMaker.apk](https://github.com/Saibabu-Dev-Test/mini-maker/releases/download/apk-v103/MiniMaker.apk)**
 
 Tap the link, open the downloaded file, tap Install (allow "Install unknown apps" if asked).
 
