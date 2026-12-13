@@ -57,7 +57,7 @@
   function heroFx(s) { var t = s.text || ""; return /laser|eye/i.test(t) ? "laser" : /fire/i.test(t) ? "fireball" : /ice|freez/i.test(t) ? "ice" : /lightning|thunder/i.test(t) ? "lightning" : /shield/i.test(t) ? "shield" : FIGHT.test(t) ? "blast" : "aura"; }
   function options(s) {
     var three = is3D(), cams, fx;
-    if (s.kind === "line") cams = ["close_up", (window.chars || []).filter(function (c) { return c !== s.c && c.a < s.b && c.b > s.a && !c.hid; }).length ? "over_shoulder" : "orbit"];
+    if (s.kind === "line") cams = ["dolly_in", (window.chars || []).filter(function (c) { return c !== s.c && c.a < s.b && c.b > s.a && !c.hid; }).length ? "over_shoulder" : "orbit"];
     else if (MOVE.test(s.act || "")) cams = ["tracking", "wide"];
     else if (FIGHT.test(s.act || "") || heroOf(s.c)) cams = ["low_angle", "crane"];
     else cams = ["dolly_in", "wide"];
@@ -174,7 +174,9 @@
   function msg(t) { var m = $("mmtkmsg"); if (m) m.textContent = t || ""; }
   function open() {
     css();
-    try { var h = H(); if (h.S.playing && h.pause) h.pause(); } catch (e) {}
+    try { if (H().S.playing && $("play")) $("play").click(); } catch (e) {}
+    // the Script tab's "What next" sheet (it offers this button after a build) makes room
+    Array.prototype.forEach.call(document.querySelectorAll(".x-scsheet:not(#mmtakes)"), function (x) { x.remove(); });
     if (!root) {
       root = document.createElement("div"); root.id = "mmtakes"; root.className = "x-scsheet mm-tk"; root.setAttribute("role", "dialog"); root.setAttribute("aria-modal", "true"); root.setAttribute("aria-label", "Takes");
       root.addEventListener("click", onClick);

@@ -707,6 +707,7 @@
     psh = document.createElement("div"); psh.className = "x-scsheet"; psh.setAttribute("role", "dialog"); psh.setAttribute("aria-label", "What next");
     psh.innerHTML = '<div class="x-scsheet__box"><p class="x-scth">' + esc(note || (justBuilt && sp ? "Scene " + (k + 1) + " is built · " + mmss(sp[0]) + "–" + mmss(sp[1]) : "Scene " + (k + 1))) + "</p>" +
       '<button class="x-btn x-btn--go" type="button" data-pk="next">＋ Next scene</button>' +
+      (justBuilt ? '<button class="x-btn" type="button" data-mmtk="1">🎬 Takes · pick a take per shot &amp; render</button>' : "") +
       '<button class="x-btn" type="button" data-pk="cont">✎ Continue this scene</button>' +
       '<button class="x-btn" type="button" data-pk="new">🆕 New project</button>' +
       '<div class="x-row" style="justify-content:space-between">' + (sp ? '<button class="x-btn x-btn--small" type="button" data-pk="play">▶ Play scene ' + (k + 1) + "</button>" : "<span></span>") + '<button class="x-btn x-btn--small" type="button" data-pk="close">Close</button></div></div>';
