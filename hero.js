@@ -182,7 +182,11 @@
       cx = A3.feet[0] * W; fy = A3.feet[1] * H; U = Math.max(4, A3.u ? A3.u * H : (A3.feet[1] - A3.head[1]) * H / 0.93); d = A3.d || 1;
       if (p.dir === "l") d = -1; else if (p.dir === "r") d = 1;
       var R3 = U * 0.07, hc = A3.hc || A3.head, ey3 = A3.eyes || hc, hx = hc[0] * W, hy = hc[1] * H;
-      return { cx: cx + kx, fy: fy + ky, U: U, d: d, R: R3, hx: hx + kx, hy: hy + ky, ex: ey3[0] * W + kx, ey: ey3[1] * H + ky, chx: A3.chest[0] * W + kx, chy: A3.chest[1] * H + ky, bx: A3.pel[0] * W + kx, by: A3.pel[1] * H + ky, hdx: A3.hand[0] * W + kx, hdy: A3.hand[1] * H + ky, a3: 1, c: c };
+      var F3 = { cx: cx + kx, fy: fy + ky, U: U, d: d, R: R3, hx: hx + kx, hy: hy + ky, ex: ey3[0] * W + kx, ey: ey3[1] * H + ky, chx: A3.chest[0] * W + kx, chy: A3.chest[1] * H + ky, bx: A3.pel[0] * W + kx, by: A3.pel[1] * H + ky, hdx: A3.hand[0] * W + kx, hdy: A3.hand[1] * H + ky, a3: 1, c: c };
+      // v104: an effect pinned to one hand / foot (Video → Animation punch / kick hits): hand, chest and body points go there
+      var BP = p.bone && A3[p.bone];
+      if (BP) { var bx2 = BP[0] * W + kx, by2 = BP[1] * H + ky; F3.hdx = F3.chx = F3.bx = bx2; F3.hdy = F3.chy = F3.by = by2; F3.pin = p.bone; }
+      return F3;
     }
     if (cs && cs.pz) {
       U = cs.pz.U; cx = cs.pz.cx; fy = cs.pz.fy + ((cs.pp && cs.pp.by) || 0) * U;

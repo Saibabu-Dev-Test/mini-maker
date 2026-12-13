@@ -830,6 +830,7 @@ function pose(it, c, t, W, H) {
   if (r.kr) yaw += r.kr * Math.PI / 180; // Pro keyframe rotation turns the 3D person around its vertical axis
   var ex = cur.ex;
   it.holder.position.set(P.x, 0, P.z); it.holder.rotation.set(0, yaw, 0); it.holder.scale.setScalar(sc);
+  var RT = rootAt(c, lt, hgt); if (RT) { it.holder.position.x += RT[0]; it.holder.position.z += RT[1]; } // v104: walk / run / step from the video (vid2anim.js)
   it.root.position.y = ex.fly ? 1.1 : 0; // the swim clip is already face-down: lifted, it reads as flying
   // kids and babies: bigger heads; old: a little stoop
   var sh = it.shape || shapeOf(o);
@@ -853,6 +854,7 @@ function pose(it, c, t, W, H) {
   if (MX.Scared) turn(it, "Head", Y, 0.04 * MX.Scared * Math.sin(t * 60));
   emoBody(it, c, pp, MX, t, !!(cur.proc || (prev && prev.proc)) || !!(ex.jp || ex.fp));
   if (!ex.jp && !ex.fp && !(ex.pw && ex.pw.lift)) it.holder.position.y = (ex.lift || 0) * sc;
+  if (RT && RT[2] > 0) it.holder.position.y += RT[2]; // v104: jumps from the video
   bonePowers(it, c, ex, sc, size, u);
   var FL = pp.fsit && pp.fse > 0 ? pp : null; it.fl = null;
   if (FL && !cur.proc) floorArms(it, FL.fsit, FL.fse);
@@ -953,6 +955,15 @@ function bodyLayer(it, c, lt) {
 /* ---------- v83: moves copied from a video (pose.js · MediaPipe world landmarks, metres, x = the person's left as seen, y down, z away from the camera) ---------- */
 var MC_I = {}; [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 31, 32].forEach(function (k, i) { MC_I[k] = i; });
 var MC_A = [], MC_B = []; for (var mci = 0; mci < 17; mci++) { MC_A.push(new THREE.Vector3()); MC_B.push(new THREE.Vector3()); }
+/* v104: root motion from a video (vid2anim.js c.root = {fps, n, x[], z[], y[]} in metres for a 1.7 m person, timeline-local
+   like c.mocap): [dx, dz, lift] scaled to this character's height, linear between frames, pure function of time */
+function rootAt(c, lt, hgt) {
+  var R = c.root, M = c.mocap; if (!R || !(R.n > 0) || !(R.fps > 0) || !R.x) return null;
+  var u = lt - (M && M.a ? +M.a : 0); if (u < 0) u = 0;
+  var f = Math.min(R.n - 1, u * R.fps), i = Math.floor(f), j = Math.min(R.n - 1, i + 1), a = f - i, k = (hgt || 1.78) / 1.7;
+  var L = function (A) { return A ? ((+A[i] || 0) + ((+A[j] || 0) - (+A[i] || 0)) * a) * k : 0; };
+  return [L(R.x), L(R.z), L(R.y)];
+}
 function mocapLayer(it, c, lt) {
   var M = c.mocap; if (!M || !M.d || !(M.n > 0) || !(M.fps > 0)) return;
   var u = lt - (+M.a || 0), D = M.n / M.fps; if (u < 0 || u > D) return;
@@ -1305,7 +1316,7 @@ function anchors(it, t) {
   // standing height on screen at the hips: a vertical stick of the person's height, projected
   var u = 0;
   if (pb) { pb.getWorldPosition(_c); var hgt = (it.h || 1.78) * s0, p0 = P(_a.copy(_c).addScaledVector(new THREE.Vector3(0, 1, 0), -hgt / 2)), p1 = P(_b.copy(_c).addScaledVector(new THREE.Vector3(0, 1, 0), hgt / 2)); u = Math.abs(p1[1] - p0[1]); }
-  it.anc = { t: t, feet: feet, pel: pel, chest: ch, head: hd, hc: hc, top: top, eyes: eyes || hc, hand: hand, side: side, d: d, u: u };
+  it.anc = { t: t, feet: feet, pel: pel, chest: ch, head: hd, hc: hc, top: top, eyes: eyes || hc, hand: hand, side: side, d: d, u: u, hand_l: f("hand_l"), hand_r: f("hand_r"), foot_l: fl, foot_r: fr }; // v104: each hand / foot for effects pinned to one (vid2anim.js pa.bone)
 }
 function anchor(c, t) { var it = INST.get(c); return it && it.anc && it.holder.visible && Math.abs(it.anc.t - t) < 1e-6 ? it.anc : null; }
 // blank scenes: a sky gradient into the work canvas (graded like 2D), then the 2D sky layer (sun, clouds, weather)
@@ -1336,4 +1347,4 @@ function probe(c) {
   if (FP && FP.userData.eyes) { var FE = FP.userData.eyes[0], FM = FP.userData.mouth; fc = { brow: +(FE.brow.position.y - FE.by0).toFixed(5), browRot: +FE.brow.rotation.z.toFixed(4), lid: +FE.up.rotation.x.toFixed(4), open: FM.open.visible ? +FM.open.scale.y.toFixed(5) : 0, arc: +(FM.arc.rotation.z === 0 ? -FM.arc.scale.y : FM.arc.scale.y).toFixed(5), teeth: FM.teeth.visible }; }
   return { ball_l: f("ball_l"), ball_r: f("ball_r"), head: f("Head"), hand_r: f("hand_r"), hand_l: f("hand_l"), spine: f("spine_03"), pelvis: f("pelvis"), thigh_l: f("thigh_l"), thigh_r: f("thigh_r"), calf_l: f("calf_l"), calf_r: f("calf_r"), foot_l: f("foot_l"), foot_r: f("foot_r"), fl: it.fl || null, seat: !!it.seat.visible, yaw: +it.holder.rotation.y.toFixed(3), acts: Object.keys(it.on), face: fc };
 }
-export { init, chars, prep, anchor, bg, set, invalidate, info, probe, pending, ACT, SHAPE_PRESETS, OUTFITS, addModel, floorAt };
+export { rootAt, init, chars, prep, anchor, bg, set, invalidate, info, probe, pending, ACT, SHAPE_PRESETS, OUTFITS, addModel, floorAt };

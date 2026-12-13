@@ -1,0 +1,351 @@
+/* Mini Maker v104 · 🎞 Video → Animation
+   Owner: "When a normal video is uploaded, the animation characters must do exactly what happens in that video. Even actions
+   and all, and then add anything more through VFX."
+   MMV2A.detect(file, { fps, maxSec, onProgress, detector, signal }) -> Promise<frames>
+       on the phone: MediaPipe Pose Landmarker (Apache-2.0, vendored lib/mediapipe/, lazy) with numPoses 4, VIDEO mode, the
+       video is seeked frame by frame (fps up to 30) on a hidden <video>; nothing is uploaded. `detector(video, ms)` can
+       replace the model (tests) and returns [{ img:[33 {x,y}], world:[33 {x,y,z}] }, …] for the people in that frame.
+   MMV2A.fromFrames(frames, fps, { aspect }) -> analysis { fps, n, dur, tracks:[{ t0, t1, mocap, root, acts2, x0, y0 }] }
+       tracking (greedy nearest hip centre, new track > 0.25 frame width away, ends after 0.5 s missing, < 1 s dropped),
+       One Euro smoothing (keeps fast punch / kick peaks), root motion (x / z / jump height in metres from the image),
+       action moments (punch, kick, jump landing, spin, run, fall).
+   MMV2A.apply(an, at) -> the new characters (one undo step): a 3D person per track, c.mocap (3d/mm3d.js mocapLayer),
+       c.root (applied in mm3d.js pose(), pure function of time), c.acts2 = [{t, kind, bone}] shown as ✦ on its bar.
+   MMV2A.addVfx(list) -> Hero FX layers at each action moment (one undo step), anchored to the hitting hand / foot.
+   Everything is data on the characters, so preview = export, and drafts / undo / .hsp.json carry it. */
+(function () {
+  "use strict";
+  var KEYS = [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 31, 32]; // same 17 points as pose.js (v83)
+  var MAXP = 4, PERSON_H = 1.7;
+  function $(id) { return document.getElementById(id); }
+  function H() { return window.HS; }
+  function say(t) { try { H().toast(t); } catch (e) {} }
+  function r3(v) { return Math.round(v * 1000) / 1000; }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function base() { var s = document.querySelector('script[src*="vid2anim.js"]'); return s ? s.src.replace(/vid2anim\.js.*$/, "") : "./"; }
+
+  /* ---------- the model (4 people) ---------- */
+  var lmP = null;
+  function landmarker() {
+    if (lmP) return lmP;
+    var B = base() + "lib/mediapipe/";
+    try { if (window.MMPose && window.MMPose.landmarker) window.MMPose.landmarker().catch(function () {}); } catch (e) {} // quiets the runtime log lines
+    lmP = import(B + "vision_bundle.mjs").then(function (V) {
+      return V.FilesetResolver.forVisionTasks(B + "wasm").then(function (fs) {
+        var mk = function (dg) { return V.PoseLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: B + "pose_landmarker_lite.task", delegate: dg }, runningMode: "VIDEO", numPoses: MAXP, minPoseDetectionConfidence: 0.4, minPosePresenceConfidence: 0.4, minTrackingConfidence: 0.4 }); };
+        return mk("GPU").catch(function () { return mk("CPU"); });
+      });
+    });
+    lmP.catch(function () { lmP = null; });
+    return lmP;
+  }
+  function wait(el, ev, ms) { return new Promise(function (ok, no) { var t = setTimeout(function () { cl(); no(new Error("The video did not answer (" + ev + ")")); }, ms || 15000); function h() { cl(); ok(); } function e2() { cl(); no(new Error("This video can't be opened here · try an MP4")); } function cl() { clearTimeout(t); el.removeEventListener(ev, h); el.removeEventListener("error", e2); } el.addEventListener(ev, h); el.addEventListener("error", e2); }); }
+
+  function detect(file, opt) {
+    opt = opt || {};
+    var fps = Math.min(30, opt.fps || 30), maxSec = opt.maxSec || 30, onp = opt.onProgress || function () {}, sig = opt.signal || {};
+    var v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto"; v.crossOrigin = "anonymous";
+    var url = typeof file === "string" ? file : URL.createObjectURL(file); v.src = url;
+    var det = opt.detector ? Promise.resolve({ fn: opt.detector }) : landmarker().then(function (L) {
+      return { fn: function (el, ms) { var r = L.detectForVideo(el, ms), out = []; if (r && r.landmarks) for (var i = 0; i < r.landmarks.length; i++) if (r.worldLandmarks && r.worldLandmarks[i]) out.push({ img: r.landmarks[i], world: r.worldLandmarks[i] }); return out; } };
+    }, function (e) { throw new Error("Couldn't load the pose reader: " + ((e && e.message) || e)); });
+    return Promise.all([det, wait(v, "loadedmetadata")]).then(function (x) {
+      var D = x[0], dur = Math.min(maxSec, isFinite(v.duration) && v.duration > 0 ? v.duration : maxSec), n = Math.max(1, Math.floor(dur * fps)), frames = [], i = 0, last = -1;
+      var aspect = v.videoWidth > 0 && v.videoHeight > 0 ? v.videoWidth / v.videoHeight : 16 / 9;
+      onp(0, n);
+      function next() {
+        if (sig.cancel) return Promise.reject(new Error("cancelled"));
+        if (i >= n) return Promise.resolve();
+        var t = Math.min(dur - 0.001, i / fps);
+        v.currentTime = t;
+        return wait(v, "seeked").then(function () {
+          var ms = Math.max(last + 1, Math.round(t * 1000)); last = ms; // VIDEO mode needs rising timestamps
+          var ps = []; try { ps = D.fn(v, ms) || []; } catch (e) { ps = []; }
+          frames.push(ps.slice(0, MAXP)); i++; onp(i, n);
+          return next();
+        });
+      }
+      return next().then(function () { frames.fps = fps; frames.aspect = aspect; frames.dur = +(n / fps).toFixed(2); frames.name = (file && file.name) || "video"; return frames; });
+    }).finally(function () { if (typeof file !== "string") URL.revokeObjectURL(url); v.removeAttribute("src"); try { v.load(); } catch (e) {} });
+  }
+
+  /* ---------- One Euro filter (Casiez et al. 2012): little lag on fast moves, little jitter when still ---------- */
+  function oneEuro(arr, fps, minCut, beta, dCut) {
+    var out = new Array(arr.length), te = 1 / fps, xp = null, dxp = 0;
+    function alpha(c) { var r = 2 * Math.PI * c * te; return r / (r + 1); }
+    for (var i = 0; i < arr.length; i++) {
+      var x = arr[i]; if (x == null || !isFinite(x)) { out[i] = xp; continue; }
+      if (xp == null) { xp = x; out[i] = x; continue; }
+      var dx = (x - xp) / te, ad = alpha(dCut); dxp = ad * dx + (1 - ad) * dxp;
+      var c = minCut + beta * Math.abs(dxp), a = alpha(c); xp = a * x + (1 - a) * xp; out[i] = xp;
+    }
+    return out;
+  }
+
+  /* ---------- tracking: which detection is which person ---------- */
+  function hipC(p) { var a = p.img[23], b = p.img[24]; return [(a.x + b.x) / 2, (a.y + b.y) / 2]; }
+  function track(frames, fps) {
+    var T = [], miss = Math.round(0.5 * fps);
+    frames.forEach(function (ps, f) {
+      var open = T.filter(function (tr) { return f - tr.last <= miss; }), used = {}, pairs = [];
+      (ps || []).forEach(function (p, j) { if (!p || !p.img || !p.world || p.img.length < 33) return; var c = hipC(p); open.forEach(function (tr, k) { pairs.push([Math.hypot(c[0] - tr.c[0], (c[1] - tr.c[1]) * 0.6), j, k]); }); });
+      pairs.sort(function (a, b) { return a[0] - b[0]; });
+      var taken = {};
+      pairs.forEach(function (q) { if (q[0] > 0.25 || used[q[1]] || taken[q[2]]) return; used[q[1]] = 1; taken[q[2]] = 1; var tr = open[q[2]], p = ps[q[1]]; tr.f[f] = p; tr.c = hipC(p); tr.last = f; });
+      (ps || []).forEach(function (p, j) { if (used[j] || !p || !p.img || !p.world || p.img.length < 33) return; if (T.length >= 8) return; var tr = { f: {}, c: hipC(p), first: f, last: f }; tr.f[f] = p; T.push(tr); });
+    });
+    return T.filter(function (tr) { return (tr.last - tr.first + 1) / fps >= 1; })
+      .sort(function (a, b) { return b.last - b.first - (a.last - a.first); }).slice(0, MAXP)
+      .sort(function (a, b) { return a.c[0] - b.c[0]; }); // left to right on screen = Person 1, 2, …
+  }
+
+  /* ---------- analysis of one person ---------- */
+  function analyse(tr, fps, aspect) {
+    var f0 = tr.first, f1 = tr.last, n = f1 - f0 + 1, i, k;
+    // fill frames where the person was missed with the nearest seen frame
+    var P = [];
+    for (i = 0; i < n; i++) { var p = tr.f[f0 + i]; if (!p) { for (var d = 1; d < n; d++) { if (tr.f[f0 + i - d]) { p = tr.f[f0 + i - d]; break; } if (tr.f[f0 + i + d]) { p = tr.f[f0 + i + d]; break; } } } P.push(p); }
+    // world landmarks (metres, hips at 0, y down), One Euro per coordinate
+    var W = KEYS.map(function (key) { return [0, 1, 2].map(function (q) { var nm = "xyz"[q]; return oneEuro(P.map(function (p) { return +p.world[key][nm] || 0; }), fps, 1.5, 4, 1.0); }); });
+    var dd = [];
+    for (i = 0; i < n; i++) for (k = 0; k < KEYS.length; k++) for (var q = 0; q < 3; q++) dd.push(r3(W[k][q][i]));
+    var wp = function (kk, j) { var ix = KEYS.indexOf(kk); return [W[ix][0][j], W[ix][1][j], W[ix][2][j]]; };
+    // image: hip centre x, lowest foot y, body height (nose → ankles) in frame heights
+    var hx = [], fy = [], bh = [];
+    P.forEach(function (p) { var I = p.img, c = hipC(p); hx.push(c[0]); var ft = Math.max(I[27].y, I[28].y, I[31].y, I[32].y); fy.push(ft); bh.push(Math.max(0.05, (ft - I[0].y) / 0.9)); });
+    hx = oneEuro(hx, fps, 1.2, 20, 1); fy = oneEuro(fy, fps, 1.2, 20, 1); bh = oneEuro(bh, fps, 0.4, 0.05, 1);
+    var bh0 = bh.slice().sort(function (a, b) { return a - b; })[Math.floor(n / 2)];
+    // metres per frame height at the person: PERSON_H / body height; camera distance from a ~50° tall lens
+    var mpf = function (j) { return PERSON_H / bh[j]; }, tanH = Math.tan(25 * Math.PI / 180), D0 = (PERSON_H / bh[0]) / (2 * tanH);
+    // the floor under the feet: the lowest foot over a 1.5 s window (a jump lifts the feet above it)
+    var win = Math.round(0.75 * fps), ground = [];
+    for (i = 0; i < n; i++) { var g = 0; for (var j = Math.max(0, i - win); j <= Math.min(n - 1, i + win); j++) g = Math.max(g, fy[j]); ground.push(g); }
+    var rx = [], rz = [], ry = [];
+    for (i = 0; i < n; i++) {
+      rx.push(r3(clamp((hx[i] - hx[0]) * aspect * mpf(i), -8, 8)));
+      rz.push(r3(clamp((D0 - D0 * bh[0] / bh[i]) * 0.6, -4, 4)));
+      var lift = (ground[i] - fy[i]) * mpf(i); ry.push(r3(lift > 0.04 ? Math.min(3, lift) : 0));
+    }
+    var root = { fps: fps, n: n, x: rx, z: rz, y: ry };
+    // yaw (hip line), for spins
+    var yaw = [], prev = null, off = 0;
+    for (i = 0; i < n; i++) { var L = wp(23, i), R = wp(24, i), a = Math.atan2(-(L[2] - R[2]), L[0] - R[0]); if (prev != null) { var dA = a - prev; if (dA > Math.PI) off -= 2 * Math.PI; else if (dA < -Math.PI) off += 2 * Math.PI; } prev = a; yaw.push(a + off); }
+    var acts = moments(wp, root, yaw, n, fps);
+    var I0 = P[0].img;
+    return { t0: f0 / fps, t1: (f1 + 1) / fps, n: n, mocap: { v: 1, fps: fps, n: n, d: dd, a: 0, w: 1, name: "video" }, root: root, acts2: acts, x0: r3(clamp(hx[0], 0.05, 0.95)), y0: r3(clamp(fy[0], 0.55, 0.98)), h0: bh0, yaw: yaw };
+  }
+  function dist(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); }
+  function ang(a, b, c) { var u = [a[0] - b[0], a[1] - b[1], a[2] - b[2]], v = [c[0] - b[0], c[1] - b[1], c[2] - b[2]]; var d = (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / (Math.hypot(u[0], u[1], u[2]) * Math.hypot(v[0], v[1], v[2]) || 1); return Math.acos(clamp(d, -1, 1)) * 180 / Math.PI; }
+  function moments(wp, root, yaw, n, fps) {
+    var out = [], dt = 1 / fps, i;
+    function spd(kk, j) { if (j < 1) return 0; var a = wp(kk, j), b = wp(kk, j - 1); return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / dt; }
+    // every local speed peak above thr (the gap between moments is applied after a peak qualifies as a hit, see push2)
+    function peaks(fn, thr) { var r = []; for (var j = 2; j < n - 1; j++) { var v = fn(j); if (v > thr && v >= fn(j - 1) && v >= fn(j + 1)) r.push(j); } return r; }
+    function push2(m) { if (out.some(function (x) { return x.kind === m.kind && x.bone === m.bone && Math.abs(x.t - m.t) < 0.3; })) return; out.push(m); }
+    var gap = Math.round(0.3 * fps);
+    // punch hit: a wrist speed peak > 4 m/s with the arm nearly straight (at the peak or just after)
+    [["l", 11, 13, 15], ["r", 12, 14, 16]].forEach(function (s) {
+      peaks(function (j) { return spd(s[3], j); }, 4).forEach(function (j) {
+        var best = 0, hit = j; for (var q = j; q <= Math.min(n - 1, j + 3); q++) { var aa = ang(wp(s[1], q), wp(s[2], q), wp(s[3], q)); if (aa > best) { best = aa; hit = q; } }
+        // the fist goes away from the shoulder (a reach), not back to the body or a straight arm swinging down
+        var reach = dist(wp(s[1], hit), wp(s[3], hit)) - dist(wp(s[1], Math.max(0, j - 3)), wp(s[3], Math.max(0, j - 3)));
+        if (best > 150 && reach > 0.15) push2({ t: r3(hit * dt), kind: "punch", bone: "hand_" + s[0] });
+      });
+    });
+    // kick hit: an ankle speed peak > 4.5 m/s, knee nearly straight, foot off the floor (above the other ankle)
+    [["l", 23, 25, 27, 28], ["r", 24, 26, 28, 27]].forEach(function (s) {
+      peaks(function (j) { return spd(s[3], j); }, 4.5).forEach(function (j) {
+        var best = 0, up = 0, hit = j; for (var q = j; q <= Math.min(n - 1, j + 3); q++) { var aa = ang(wp(s[1], q), wp(s[2], q), wp(s[3], q)); if (aa > best) { best = aa; hit = q; } up = Math.max(up, wp(s[4], q)[1] - wp(s[3], q)[1]); }
+        if (best > 150 && up > 0.15) push2({ t: r3(hit * dt), kind: "kick", bone: "foot_" + s[0] });
+      });
+    });
+    // jump: lift > 0.15 m, mark the landing
+    var inAir = false, top = 0;
+    for (i = 0; i < n; i++) {
+      var y = root.y[i];
+      if (!inAir && y > 0.08) { inAir = true; top = y; }
+      else if (inAir) { top = Math.max(top, y); if (y <= Math.max(0.03, top * 0.2)) { if (top > 0.15) out.push({ t: r3(i * dt), kind: "jump", bone: "feet" }); inAir = false; } }
+    }
+    // spin: hip line turning faster than 360°/s for 0.2 s
+    var run = 0, need = Math.max(2, Math.round(0.2 * fps));
+    for (i = 1; i < n; i++) { var w = Math.abs(yaw[i] - yaw[i - 1]) / dt; if (w > 2 * Math.PI) { run++; if (run === need) out.push({ t: r3((i - need + 1) * dt), kind: "spin", bone: "body" }); } else run = 0; }
+    // run: hips moving > 2.5 m/s for 0.5 s
+    var rr = 0, needR = Math.round(0.5 * fps), vx = function (j) { return j < 1 ? 0 : Math.hypot(root.x[j] - root.x[j - 1], root.z[j] - root.z[j - 1]) / dt; };
+    var vs = []; for (i = 0; i < n; i++) vs.push(vx(i)); vs = oneEuro(vs, fps, 1, 0, 1);
+    for (i = 1; i < n; i++) { if (vs[i] > 2.5) { rr++; if (rr === needR) out.push({ t: r3((i - needR + 1) * dt), kind: "run", bone: "body" }); } else rr = 0; }
+    // fall: shoulders come down to < 40 % of the standing shoulders-to-ankles height
+    var ht = []; for (i = 0; i < n; i++) { var sh = (wp(11, i)[1] + wp(12, i)[1]) / 2, an = Math.max(wp(27, i)[1], wp(28, i)[1]); ht.push(an - sh); }
+    var st = ht.slice().sort(function (a, b) { return a - b; })[Math.floor(n * 0.75)], down = false;
+    for (i = 0; i < n; i++) { if (!down && ht[i] < 0.4 * st) { down = true; out.push({ t: r3(i * dt), kind: "fall", bone: "body" }); } else if (down && ht[i] > 0.7 * st) down = false; }
+    out.sort(function (a, b) { return a.t - b.t; });
+    return out;
+  }
+  function fromFrames(frames, fps, opt) {
+    opt = opt || {}; fps = fps || frames.fps || 30;
+    var aspect = opt.aspect || frames.aspect || 16 / 9;
+    var T = track(frames, fps);
+    if (!T.length) throw new Error("No person found in the video · film the whole body, good light, up to 4 people");
+    var tracks = T.map(function (tr) { return analyse(tr, fps, aspect); });
+    return { v: 1, fps: fps, n: frames.length, dur: +(frames.length / fps).toFixed(2), aspect: aspect, tracks: tracks, name: frames.name || opt.name || "video" };
+  }
+
+  /* ---------- characters from the analysis ---------- */
+  var LOOKS = [
+    { type: "man", topCol: "#1e88e5", botCol: "#263238", hair: "short", hairCol: "#1b1b1b", skin: "#e8b98f" },
+    { type: "woman", topCol: "#e53935", botCol: "#37474f", hair: "long", hairCol: "#2b1a12", skin: "#d9a477" },
+    { type: "man", topCol: "#43a047", botCol: "#3e2723", hair: "short", hairCol: "#3e2723", skin: "#c68642" },
+    { type: "woman", topCol: "#8e24aa", botCol: "#212121", hair: "bun", hairCol: "#111", skin: "#f1c27d" }
+  ];
+  function uid() { return "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function apply(an, at) {
+    var h = H(), S = h.S; if (!an || !an.tracks || !an.tracks.length) return [];
+    at = Math.max(0, at == null ? +S.time || 0 : at);
+    try { h.editStart(); } catch (e) {}
+    // a scene under the people: a blank park scene of the video's length (or longer clip already there)
+    var cl = h.clips();
+    if (!cl.length) {
+      var c0 = { id: S.seq++, name: "Video → Animation", kind: "blank", url: "", el: null, bg: "sky", a: 0, b: Math.min(600, Math.max(3, Math.ceil(at + an.dur))), dur: 600, w: 1920, h: 1080, thumb: null };
+      for (var tk in h.TDEF) c0[tk] = h.TDEF[tk]; c0.env = "park";
+      try { h.makeThumb(c0); } catch (e) {} cl.push(c0);
+    } else {
+      var lastC = cl[cl.length - 1], end = 0; try { end = h.contentEnd ? h.contentEnd() : S.duration; } catch (e) { end = S.duration; }
+      if (lastC.kind === "blank" && at + an.dur > (+S.duration || 0)) lastC.b = +(lastC.b + (at + an.dur - S.duration) + 0.1).toFixed(2);
+    }
+    if (!S.v3) S.v3 = { on: true, env: "park", cam: { angle: "front", zoom: 1, height: 0 } };
+    S.v3.on = true;
+    var made = [], same = {};
+    (window.chars || []).forEach(function (c) { var m = /^Person (\d+)$/.exec(c.name || ""); if (m) same[+m[1]] = 1; });
+    var num = 1;
+    an.tracks.forEach(function (tr, i) {
+      while (same[num]) num++; same[num] = 1;
+      var lk = LOOKS[i % LOOKS.length], o = { type: lk.type, skin: lk.skin, hair: lk.hair, hairCol: lk.hairCol, top: "tshirt", bottom: "pants", shoes: "sneakers", topCol: lk.topCol, botCol: lk.botCol, shapePreset: "normal", shape: {}, outfit: "", beard: false, mustache: false, glasses: false, bindi: false, cap: false, watch: false, bag: false };
+      var a = +(at + tr.t0).toFixed(2), b = +(at + tr.t1).toFixed(2);
+      var c = { type: "person", name: "Person " + num, uid: uid(), o: o, act: "Idle", dir: "lr", shot: "wide", face: "front", facePk: false, head: { turn: 0, tilt: 0 }, acts: [{ act: "Idle", dir: "lr", from: 0, to: +(b - a).toFixed(2) }], a: a, b: b, x: tr.x0, y: tr.y0, sz: 100, op: 1, flip: false, v2a: 1 };
+      c.mocap = JSON.parse(JSON.stringify(tr.mocap)); c.root = JSON.parse(JSON.stringify(tr.root)); c.acts2 = JSON.parse(JSON.stringify(tr.acts2));
+      window.chars.push(c); made.push(c);
+    });
+    try { h.recompute(); h.durSync && h.durSync(); h.drawTimeline(); } catch (e) {}
+    try { if (window.HSpeople) { window.HSpeople.list(); window.HSpeople.refresh(); } } catch (e) {}
+    try { if (window.HSlayers) window.HSlayers.draw(); } catch (e) {}
+    try { if (window.HS3D) window.HS3D.sync(); } catch (e) {}
+    try { h.drawNow(); } catch (e) {}
+    try { document.dispatchEvent(new Event("change")); } catch (e) {}
+    try { window.HSundo && window.HSundo.later && window.HSundo.later(); } catch (e) {}
+    marks();
+    return made;
+  }
+
+  /* ---------- ✨ VFX at the action moments ---------- */
+  var FXOF = { punch: [["impact", "POW!"]], kick: [["impact", "BAM!"]], jump: [["shock"], ["smoke"]], run: [["trail"]], spin: [["trail"]], fall: [["smoke"], ["dizzy"]] };
+  function addVfx(list) {
+    var P = window.MMHERO, h = H(); if (!P || !h) return 0;
+    list = (list || (window.chars || []).filter(function (c) { return c.acts2 && c.acts2.length; }));
+    var n = 0, started = false;
+    list.forEach(function (c) {
+      if (!c.uid) c.uid = uid();
+      (c.acts2 || []).forEach(function (m) {
+        (FXOF[m.kind] || []).forEach(function (fx) {
+          var pre = P.PRE.filter(function (x) { return x[0] === fx[0]; })[0]; if (!pre) return;
+          // the same effect at the same moment is not added twice
+          var t = +(+c.a + m.t - (m.kind === "punch" || m.kind === "kick" ? 0.05 : 0)).toFixed(2);
+          if ((window.objs || []).some(function (o) { return o.v2a === c.uid && o.type === "pro_hx_" + fx[0] && Math.abs(o.a - t) < 0.05; })) return;
+          if (!started) { try { h.editStart(); } catch (e) {} started = true; }
+          var ob = { type: "pro_hx_" + fx[0], a: t, b: +(t + Math.min(pre[4], m.kind === "run" || m.kind === "spin" ? 1.2 : pre[4])).toFixed(2), x: Math.round((+c.x || 0.5) * 100), y: Math.round((c.y != null ? +c.y : 0.95) * 100), s: 100, layer: pre[5], v2a: c.uid,
+            pa: { col: pre[2], size: m.kind === "punch" || m.kind === "kick" ? 0.8 : 1, spd: 1, int: 1, amt: 50, dir: "auto", fol: c.uid } };
+          if (fx[1]) ob.pa.txt = fx[1];
+          if (m.bone && /^(hand|foot)_[lr]$/.test(m.bone)) ob.pa.bone = m.bone; // hero.js puts it on that hand / foot
+          if (window.HSobjects && window.HSobjects.insert) window.HSobjects.insert(ob, window.objs.length); else window.objs.push(ob);
+          n++;
+        });
+      });
+    });
+    if (n) {
+      try { if (window.HSlayers) window.HSlayers.draw(); } catch (e) {}
+      try { if (window.HS3D && window.HS3D.mod && window.HS3D.mod()) window.HS3D.mod().invalidate(); } catch (e) {}
+      try { h.drawNow(); } catch (e) {}
+      try { document.dispatchEvent(new Event("change")); } catch (e) {}
+      try { window.HSundo && window.HSundo.later && window.HSundo.later(); } catch (e) {}
+    }
+    return n;
+  }
+
+  /* ---------- ✦ action markers on the character bars (tap = playhead there) ---------- */
+  var KN = { punch: "Punch", kick: "Kick", jump: "Jump landing", spin: "Spin", run: "Run", fall: "Fall" };
+  function css() {
+    if ($("mm-v104s")) return;
+    var s = document.createElement("style"); s.id = "mm-v104s";
+    s.textContent = ".mmact{position:absolute;bottom:-1px;width:14px;height:14px;margin-left:-7px;padding:0;border:0;background:none;color:#ffd60a;font-size:12px;line-height:14px;z-index:2;text-shadow:0 0 2px #000,0 0 2px #000;cursor:pointer;touch-action:manipulation}.mmact::after{content:'';position:absolute;inset:-6px}" +
+      ".x-v2a{position:fixed;inset:0;z-index:4700;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center}.x-v2a__box{background:#1c1d26;color:#fff;border-radius:16px;padding:14px;width:min(420px,92vw);max-height:90vh;overflow:auto;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;font-size:13px}" +
+      ".x-v2a__bar{height:8px;border-radius:4px;background:#3a3a3c;overflow:hidden}.x-v2a__bar i{display:block;height:100%;width:0;background:#0a84ff}.x-v2a__box h3{margin:0;font-size:16px}.x-v2a__box ul{margin:0;padding-left:18px}.x-v2a__row{display:flex;flex-wrap:wrap;gap:6px}";
+    document.head.appendChild(s);
+  }
+  var mSig = "";
+  function marks(force) {
+    var box = $("tllayers"); if (!box) return;
+    var sg = []; (window.chars || []).forEach(function (c) { if (c.acts2 && c.acts2.length) sg.push(c.uid + ":" + c.a + ":" + c.b + ":" + c.acts2.length); });
+    sg.push(box.querySelectorAll(".x-lbar").length, box.querySelectorAll(".mmact").length);
+    var k = sg.join("|"); if (!force && k === mSig) return;
+    css();
+    Array.prototype.forEach.call(box.querySelectorAll(".mmact"), function (x) { x.remove(); });
+    Array.prototype.forEach.call(box.querySelectorAll(".x-lbar"), function (b) {
+      var ref = b._it && b._it.ref; if (!ref || !ref.acts2 || !ref.acts2.length) return;
+      var span = Math.max(0.1, (+ref.b || 0) - (+ref.a || 0));
+      ref.acts2.forEach(function (m) {
+        if (m.t < 0 || m.t > span) return;
+        var d = document.createElement("button"); d.type = "button"; d.className = "mmact"; d.textContent = "✦"; d.tabIndex = -1;
+        d.style.left = (m.t / span * 100).toFixed(2) + "%"; d.title = (KN[m.kind] || m.kind) + " at " + (+ref.a + m.t).toFixed(2) + " s";
+        d.setAttribute("aria-label", (ref.name || "Person") + " · " + (KN[m.kind] || m.kind) + " at " + (+ref.a + m.t).toFixed(2) + " s");
+        d.dataset.t = (+ref.a + m.t).toFixed(3); d.dataset.kind = m.kind;
+        d.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+        d.addEventListener("click", function (e) { e.stopPropagation(); try { H().editStart(); H().seek(+this.dataset.t); H().drawNow(); } catch (er) {} say("✦ " + (KN[m.kind] || m.kind) + " · " + (+this.dataset.t).toFixed(2) + " s"); });
+        b.appendChild(d);
+      });
+    });
+    var all = box.querySelectorAll(".x-lbar .mmact").length; mSig = sg.slice(0, -1).concat(all).join("|");
+  }
+  setInterval(function () { try { marks(); } catch (e) {} }, 400);
+
+  /* ---------- the sheet: pick a video → progress → result → ✨ Add VFX ---------- */
+  var sheet = null, job = null;
+  function close() { if (job) job.cancel = true; job = null; if (sheet) { sheet.remove(); sheet = null; } }
+  function open(file) {
+    close(); css();
+    var app = document.body; // .x-scsheet is turned by itself while the app is drawn turned (body.x-rot)
+    sheet = document.createElement("div"); sheet.className = "x-v2a x-scsheet"; sheet.id = "mmv2a"; sheet.setAttribute("role", "dialog"); sheet.setAttribute("aria-label", "Video to Animation");
+    sheet.innerHTML = '<div class="x-v2a__box x-scsheet__box"><h3>🎞 Video → Animation</h3><p id="v2ast">Reading the video on your phone · nothing is uploaded · 0 %</p><div class="x-v2a__bar"><i id="v2abar"></i></div>' +
+      '<div id="v2ares"></div><div class="x-v2a__row"><button class="x-btn x-btn--small" type="button" id="v2ax">Cancel</button></div></div>';
+    app.appendChild(sheet);
+    sheet.querySelector("#v2ax").addEventListener("click", close);
+    var sig = { cancel: false }; job = sig;
+    var h = H(), at = h ? Math.max(0, Math.min(+h.S.time || 0, +h.S.duration || 0)) : 0;
+    if (h && h.clips().length && at >= (+h.S.duration || 0) - 0.05) at = 0;
+    return detect(file, { fps: window.__v2aFps || 30, maxSec: window.__v2aMax || 30, signal: sig, onProgress: function (i, n) { if (!sheet || sig.cancel) return; var pc = Math.round(i / n * 100); $("v2ast").textContent = "Reading the video on your phone · nothing is uploaded · " + pc + " %"; $("v2abar").style.width = pc + "%"; } })
+      .then(function (fr) { if (sig.cancel) throw new Error("cancelled"); return fromFrames(fr, fr.fps, { aspect: fr.aspect, name: fr.name }); })
+      .then(function (an) { if (sig.cancel || !sheet) return null; job = null; var made = apply(an, at); result(made, an); return made; })
+      .catch(function (er) { if (!sheet || /cancelled/.test(er && er.message)) return null; $("v2ast").textContent = (er && er.message) || "Couldn't read the video"; $("v2ax").textContent = "Close"; job = null; return null; });
+  }
+  function result(made, an) {
+    var acts = []; made.forEach(function (c) { (c.acts2 || []).forEach(function (m) { acts.push(c.name + " · " + (KN[m.kind] || m.kind) + " " + (+c.a + m.t).toFixed(1) + " s"); }); });
+    $("v2ast").textContent = "Done · " + made.length + " " + (made.length === 1 ? "person" : "people") + " · " + an.dur + " s of moves (3D)";
+    $("v2abar").style.width = "100%";
+    $("v2ares").innerHTML = (acts.length ? "<p>✦ Actions found (marked on the timeline):</p><ul>" + acts.slice(0, 12).map(function (x) { return "<li>" + x.replace(/[<>&]/g, "") + "</li>"; }).join("") + (acts.length > 12 ? "<li>… " + (acts.length - 12) + " more</li>" : "") + "</ul>" : "<p>No fast actions (punch, kick, jump, spin, run, fall) found · you can still add effects in Pro.</p>") +
+      '<p class="x-note">Fingers and face are not copied yet. Undo removes the whole import.</p>' +
+      '<div class="x-v2a__row">' + (acts.length ? '<button class="x-btn x-btn--small x-btn--go" type="button" id="v2afx">✨ Add VFX at actions</button>' : "") + "</div>";
+    $("v2ax").textContent = "Done";
+    var b = $("v2afx"); if (b) b.addEventListener("click", function () { var n = addVfx(made); this.disabled = true; this.textContent = "✨ " + n + " effect" + (n === 1 ? "" : "s") + " added"; say("✨ " + n + " effects added at the actions · change them in Pro"); });
+  }
+
+  /* ---------- buttons: + Add, 🤖 Director, the character box ---------- */
+  function picker(label, id, cls) { return '<label class="x-btn ' + (cls || "x-btn--small") + ' x-file" id="' + id + '">' + label + '<input type="file" accept="video/*" hidden /></label>'; }
+  function wire(el) { if (!el || el._v2a) return; el._v2a = 1; var inp = el.querySelector("input"); inp.addEventListener("change", function (e) { var f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) open(f); }); }
+  function mount() {
+    var B = "🎞 Video → Animation";
+    var add = $("blank"); if (add && !$("v2aadd")) { add.insertAdjacentHTML("afterend", picker(B, "v2aadd", add.className.indexOf("x-btn--small") >= 0 ? "x-btn--small" : "")); wire($("v2aadd")); }
+    var dt = $("dirtakes"); if (dt && !$("v2adir")) { dt.insertAdjacentHTML("afterend", picker(B, "v2adir", "")); wire($("v2adir")); }
+    var mc = $("mcapbox"); if (mc && !$("v2ace")) { var ch = mc.querySelector(".x-chips"); if (ch) { ch.insertAdjacentHTML("beforeend", picker(B + " (all people)", "v2ace", "x-btn--small")); wire($("v2ace")); } }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount); else mount();
+  setInterval(mount, 1000);
+
+  window.MMV2A = { detect: detect, fromFrames: fromFrames, apply: apply, addVfx: addVfx, open: open, close: close, marks: marks, landmarker: landmarker, oneEuro: oneEuro, KEYS: KEYS, isOpen: function () { return !!sheet; } };
+})();

@@ -42,6 +42,9 @@
     var s = [h.pps ? h.pps() : 0, h.LP, (h.S.duration || 0).toFixed(2), JSON.stringify((h.S.v3 && h.S.v3.ck) || {})];
     (window.chars || []).concat(window.objs || []).forEach(function (r) { if (r && r.kf) s.push((+r.a).toFixed(3) + ":" + (+r.b).toFixed(3) + ":" + JSON.stringify(r.kf)); });
     var box = $("tllayers"); s.push(box ? box.childElementCount + ":" + box.querySelectorAll(".x-lbar").length : 0);
+    // v104: the ◆ actually on screen: when the timeline rebuilds its bars (same number of bars, e.g. after a draft opens) the
+    // old diamonds go with them, so a missing diamond / camera row must also bring a redraw
+    s.push(document.querySelectorAll(".mmk").length + ":" + (!!$("mmkcam") && !!$("mmkcam").parentNode));
     return s.join("|");
   }
   function mk(T, t, host, left) {

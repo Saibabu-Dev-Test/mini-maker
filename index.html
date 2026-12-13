@@ -373,7 +373,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v103</p>
+        <p class="x-note" id="appver">Mini Maker v104</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -6960,7 +6960,13 @@ fade out last 3 seconds
           var th = thumb(); if (th) meta.thumb = th; else if (lastThumb[curId]) meta.thumb = lastThumb[curId];
           if (meta.thumb) lastThumb[curId] = meta.thumb;
           try { localStorage.setItem(P().KEY, json); } catch (e) {}
-          return idbPut(json, med, curId, meta).then(function () { hasDraft = true; showRestore(); drList(); }, function () { /* storage unavailable: skip silently */ });
+          return idbPut(json, med, curId, meta).then(function () { hasDraft = true; quotaErr = 0; showRestore(); drList(); MMSTO.check(); }, function (er) {
+            // v104: the write is one IndexedDB transaction, so a failed save leaves the previous saved copy as it was (nothing half-written);
+            // a full phone (QuotaExceededError) shows the storage warning with ways to free space; the next edit tries again
+            lastKey = null;
+            var nm = er && (er.name || (er.inner && er.inner.name)) || "";
+            if (/Quota/i.test(nm) || /quota|space/i.test(String(er && er.message))) { quotaErr = Date.now(); MMSTO.warn(true); }
+          });
         }
         /* a small photo of the project for the Drafts screen, taken from the main preview */
         var lastThumb = {};
@@ -7253,11 +7259,102 @@ fade out last 3 seconds
         function metas() {
           return idbAll("").then(mergeOld).then(function (all) {
             var L = [];
-            for (var k in all) { if (k.indexOf("i:") !== 0) continue; try { var m = JSON.parse(all[k]); m.id = k.slice(2); L.push(m); } catch (e) {} }
+            for (var k in all) { if (k.indexOf("i:") !== 0) continue; try { var m = JSON.parse(all[k]); m.id = k.slice(2); m.size = draftSize(all, m.id); L.push(m); } catch (e) {} }
             L.sort(function (a, b) { return String(b.saved || "").localeCompare(String(a.saved || "")); });
             return L;
           }, function () { return []; });
         }
+        /* v104: storage · each draft's size (its saved data + the imported videos / music / voices it keeps), the phone's
+           storage bar, persistent storage (so the browser / WebView does not clear drafts by itself), the low-space warning */
+        var DSEL = {}, quotaErr = 0;
+        function bsz(v) { if (v == null) return 0; if (typeof v === "string") return v.length * 2; if (v.size != null) return +v.size || 0; try { return JSON.stringify(v).length * 2; } catch (e) { return 0; } }
+        function draftSize(all, id) {
+          var j = all["d:" + id], n = bsz(j) + bsz(all["i:" + id]), d = null, seen = {};
+          try { d = typeof j === "string" ? JSON.parse(j) : j; } catch (e) {}
+          if (d) {
+            var add = function (mid) { if (mid && !seen[mid] && all["m:" + mid]) { seen[mid] = 1; n += bsz(all["m:" + mid]); } };
+            (d.clips || []).forEach(function (c) { add(c.mid); }); (d.music || []).forEach(function (m) { add(m.mid); }); (d.lines || []).forEach(function (l) { add(l.vid); });
+          }
+          return n;
+        }
+        function fmtB(b) { b = +b || 0; return b >= 1073741824 ? (b / 1073741824).toFixed(1) + " GB" : b >= 1048576 ? (b / 1048576).toFixed(b >= 104857600 ? 0 : 1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB"; }
+        var MMSTO = window.MMSTO = (function () {
+          var LOWPCT = 0.15, LOWB = 300 * 1048576, last = null;
+          function est() {
+            try { if (window.__mmEstimate) return Promise.resolve(window.__mmEstimate()); if (navigator.storage && navigator.storage.estimate) return navigator.storage.estimate(); } catch (e) {}
+            return Promise.resolve(null);
+          }
+          function persist() {
+            try {
+              if (!navigator.storage || !navigator.storage.persist) return Promise.resolve(null);
+              if (localStorage.getItem("mmPersist") === "1") return Promise.resolve(true);
+              return (navigator.storage.persisted ? navigator.storage.persisted() : Promise.resolve(false)).then(function (y) {
+                if (y) { localStorage.setItem("mmPersist", "1"); return true; }
+                if (localStorage.getItem("mmPersistAsked")) return false; // asked once already
+                localStorage.setItem("mmPersistAsked", "1");
+                return navigator.storage.persist().then(function (g) { if (g) localStorage.setItem("mmPersist", "1"); return g; });
+              }).catch(function () { return null; });
+            } catch (e) { return Promise.resolve(null); }
+          }
+          function state(e) {
+            if (!e || !(e.quota > 0)) return { known: false, low: !!quotaErr, quotaErr: !!quotaErr };
+            var free = Math.max(0, e.quota - (e.usage || 0));
+            return { known: true, usage: e.usage || 0, quota: e.quota, free: free, low: !!quotaErr || free < LOWB || free / e.quota < LOWPCT, quotaErr: !!quotaErr };
+          }
+          function check() { return est().then(function (e) { last = state(e); bar(); banner(); return last; }, function () { last = state(null); bar(); banner(); return last; }); }
+          var MSG = "Phone storage takkuva undi — paata drafts / undo history delete cheyyandi";
+          var MSG_EN = "Phone storage is low — delete old drafts / undo history";
+          function bar() {
+            var el = $("drstore"); if (!el || !last) return;
+            var w = $("drwarn");
+            if (last.known) {
+              var pc = Math.min(100, last.usage / last.quota * 100);
+              el.innerHTML = '<div class="x-drbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pc.toFixed(0) + '" aria-label="Storage used by Mini Maker"><i style="width:' + Math.max(1, pc).toFixed(1) + '%"></i></div>' +
+                '<small>Mini Maker uses <b>' + fmtB(last.usage) + "</b> · " + fmtB(last.free) + " free for the app" + (last.low ? " · <b style=\"color:#ff9f0a\">low</b>" : "") + "</small>";
+            } else el.innerHTML = "<small>Storage size isn't shown on this phone.</small>";
+            if (w) w.hidden = !last.low;
+            if (w && last.low) $("drwmsg").innerHTML = "⚠️ <b>" + MSG + "</b><br><small>" + MSG_EN + (last.quotaErr ? " · the last save didn't fit, your previous saved copy is safe" : "") + "</small>";
+          }
+          function banner() {
+            var b = $("mmlow"); if (!last) return;
+            var show = last.low && $("drfs").hidden && !(sessionStorage.getItem("mmLowHide") && !last.quotaErr);
+            if (!show) { if (b) b.hidden = true; return; }
+            if (!b) {
+              b = document.createElement("div"); b.id = "mmlow"; b.setAttribute("role", "alert");
+              b.innerHTML = '<span id="mmlowt"></span><button class="x-btn x-btn--small" type="button" id="mmlowgo">Free space</button><button class="x-btn x-btn--small" type="button" id="mmlowx" aria-label="Close">✕</button>';
+              (document.querySelector(".x-app") || document.body).appendChild(b);
+              $("mmlowgo").addEventListener("click", function () { b.hidden = true; drOpen(); });
+              $("mmlowx").addEventListener("click", function () { b.hidden = true; quotaErr = 0; try { sessionStorage.setItem("mmLowHide", "1"); } catch (e) {} });
+            }
+            $("mmlowt").textContent = "⚠️ " + MSG + (last.quotaErr ? " · last save didn't fit (previous copy safe)" : "");
+            b.hidden = false;
+          }
+          function warn(fromSave) { if (fromSave) { try { H().toast("⚠️ " + MSG); } catch (e) {} } return check(); }
+          // one-tap helpers
+          function delSelected() {
+            var ids = Object.keys(DSEL).filter(function (k) { return DSEL[k] && k !== curId; }); if (!ids.length) { say("Tick Select on the drafts to delete first"); return Promise.resolve(0); }
+            return idbDo(function (st) { ids.forEach(function (id) { st.delete("d:" + id); st.delete("i:" + id); }); }).then(gc).then(function () { DSEL = {}; drGrid(); drList(); say(ids.length + " draft" + (ids.length > 1 ? "s" : "") + " deleted"); return check().then(function () { return ids.length; }); });
+          }
+          function clearUndo() { try { if (window.HSundoReset) window.HSundoReset(); } catch (e) {} say("Undo history cleared"); return check(); }
+          // imported videos / music / voices kept for drafts that are NOT open now (those drafts ask to re-add them), the drafts'
+          // photos (thumbnails) and the old "last session" copies; the open project keeps everything
+          function clearCache() {
+            return idbAll("").then(function (all) {
+              var keep = {}, d = null; try { d = snap(); } catch (e) {}
+              (d && d.clips || []).forEach(function (c) { if (c.mid) keep[c.mid] = 1; }); (d && d.music || []).forEach(function (m) { if (m.mid) keep[m.mid] = 1; }); (window.lines || []).forEach(function (l) { if (l.vid) keep[l.vid] = 1; });
+              var dead = Object.keys(all).filter(function (k) { return k.indexOf("m:") === 0 && !keep[k.slice(2)]; }), n = 0;
+              dead.forEach(function (k) { n += bsz(all[k]); });
+              var metasK = Object.keys(all).filter(function (k) { return k.indexOf("i:") === 0; });
+              return idbDo(function (st) {
+                dead.forEach(function (k) { st.delete(k); delete SAVED[k.slice(2)]; });
+                metasK.forEach(function (k) { try { var m = JSON.parse(all[k]); if (m.thumb) { n += m.thumb.length * 2; delete m.thumb; st.put(JSON.stringify(m), k); } } catch (e) {} });
+              }).then(function () { lastThumb = {}; drGrid(); say("Cleared " + fmtB(n) + " of saved videos & photos"); return check(); });
+            });
+          }
+          return { check: check, warn: warn, persist: persist, est: est, state: function () { return last; }, delSelected: delSelected, clearUndo: clearUndo, clearCache: clearCache, MSG: MSG, sel: function () { return DSEL; } };
+        })();
+        setTimeout(function () { MMSTO.persist().then(function () { MMSTO.check(); }); }, 2500);
+        setInterval(function () { if (document.visibilityState !== "hidden") MMSTO.check(); }, 60000);
         function drCount() { return metas().then(function (L) { return L.length; }, function () { return 0; }); }
         // media no draft points at any more are removed
         function gc() {
@@ -7305,27 +7402,41 @@ fade out last 3 seconds
           '<button class="x-btn x-btn--small" id="drfsx" type="button" aria-label="Back" style="font-size:20px;line-height:1;padding:6px 14px">&#8592;</button>' +
           '<h2 class="x-pill" style="font-size:16px">Drafts</h2><span class="x-sp" style="flex:1"></span>' +
           '<button class="x-btn x-btn--small" id="drfsnew" type="button">+ New project</button></div>' +
+          '<div id="drstore" class="x-drstore"></div>' +
+          '<div id="drwarn" class="x-drwarn" role="alert" hidden><p id="drwmsg"></p><div class="x-drfs__btns">' +
+          '<button class="x-btn x-btn--small" type="button" id="drwdel">🗑 Delete selected drafts</button><button class="x-btn x-btn--small" type="button" id="drwundo">↶ Clear undo history</button><button class="x-btn x-btn--small" type="button" id="drwcache">🎞 Delete saved videos &amp; photos</button></div>' +
+          '<small>Saved videos &amp; photos: only for drafts that are not open now; those drafts will ask to re-add their videos.</small></div>' +
           '<ul class="x-drfs__grid" id="drgrid"></ul></section>');
+        document.head.insertAdjacentHTML("beforeend", '<style>.x-drstore{max-width:900px;margin:0 auto 10px;color:#c7c7cc;font-size:12px}.x-drbar{height:8px;border-radius:4px;background:#3a3a3c;overflow:hidden;margin-bottom:4px}.x-drbar i{display:block;height:100%;background:#0a84ff}' +
+          '.x-drwarn{max-width:900px;margin:0 auto 10px;background:#3a2a10;border:1px solid #ff9f0a;border-radius:12px;padding:8px 10px;color:#fff;font-size:13px}.x-drwarn p{margin:0 0 6px}.x-drwarn small{color:#ffd8a8}' +
+          '.x-drsel{display:flex;align-items:center;gap:6px;color:#c7c7cc;font-size:12px;margin:0}.x-drsel input{width:18px;height:18px}.x-drsz{color:#8e8e93!important}' +
+          '#mmlow{position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:4500;max-width:94%;display:flex;align-items:center;gap:6px;background:#3a2a10;border:1px solid #ff9f0a;color:#fff;border-radius:12px;padding:6px 8px;font-size:12px;box-shadow:0 4px 16px rgba(0,0,0,.5)}#mmlow span{flex:1}' +
+          '</style>');
+        $("drgrid").addEventListener("change", function (e) { var x = e.target; if (x && x.dataset && x.dataset.drsel) DSEL[x.dataset.drsel] = x.checked; });
+        $("drwdel").addEventListener("click", function () { MMSTO.delSelected(); });
+        $("drwundo").addEventListener("click", function () { MMSTO.clearUndo(); });
+        $("drwcache").addEventListener("click", function () { MMSTO.clearCache(); });
         function drCard(m) {
           var cur = m.id === curId, nm = escH(m.name || "Untitled"), ini = escH(((m.name || "M").trim()[0] || "M").toUpperCase());
           var info = (m.clips || 0) + " clip" + (m.clips === 1 ? "" : "s") + (m.chars ? " · " + m.chars + " character" + (m.chars === 1 ? "" : "s") : "") + (m.dur ? " · " + fmtD(m.dur) : "");
           return '<li' + (cur ? ' class="is-cur"' : "") + ' data-did="' + escH(m.id) + '">' +
             '<button class="x-drfs__ph" type="button" data-dr="open" aria-label="Open ' + nm + '">' + (m.thumb ? '<img alt="" src="' + escH(m.thumb) + '">' : "<i>" + ini + "</i>") + "</button>" +
-            '<span class="x-sv__name"><b>' + nm + "</b><small>" + (cur ? "Open now · " : "") + (m.old && !m.thumb ? "Older project · " : "") + escH(when(m.saved)) + "</small><small>" + info + "</small></span>" +
+            '<span class="x-sv__name"><b>' + nm + "</b><small>" + (cur ? "Open now · " : "") + (m.old && !m.thumb ? "Older project · " : "") + escH(when(m.saved)) + "</small><small>" + info + "</small>" + (m.size != null ? '<small class="x-drsz" data-drsz="' + escH(m.id) + '">' + fmtB(m.size) + "</small>" : "") + "</span>" +
+            (cur ? "" : '<label class="x-drsel"><input type="checkbox" data-drsel="' + escH(m.id) + '"' + (DSEL[m.id] ? " checked" : "") + '> Select</label>') +
             '<div class="x-drfs__btns"><button class="x-btn x-btn--small" type="button" data-dr="open"' + (cur ? " disabled" : "") + ">" + (cur ? "Open now" : "Open") + '</button><button class="x-btn x-btn--small" type="button" data-dr="ren">Rename</button><button class="x-btn x-btn--small" type="button" data-dr="del">Delete</button></div></li>';
         }
         function fmtD(x) { x = Math.round(+x || 0); return Math.floor(x / 60) + ":" + ("0" + (x % 60)).slice(-2); }
         function drGrid() {
-          var ul = $("drgrid"); if (!ul || $("drfs").hidden || ul.querySelector("input")) return;
+          var ul = $("drgrid"); if (!ul || $("drfs").hidden || ul.querySelector("input[type=text]")) return;
           metas().then(function (L) {
-            if (ul.querySelector("input")) return;
+            if (ul.querySelector("input[type=text]")) return;
             ul.innerHTML = L.length ? L.map(drCard).join("") : '<li style="grid-column:1/-1"><span class="x-sv__name">No drafts yet. Your project is saved here automatically as you edit.</span></li>';
           });
         }
         function drOpen() {
           var f = $("drfs"); if (!f.hidden) { drGrid(); return; }
           if (timer) clearTimeout(timer);
-          Promise.resolve(ready && !restoring ? (lastKey = null, save()) : null).catch(function () {}).then(function () { f.hidden = false; document.body.style.overflow = "hidden"; drGrid(); });
+          Promise.resolve(ready && !restoring ? (lastKey = null, save()) : null).catch(function () {}).then(function () { f.hidden = false; document.body.style.overflow = "hidden"; drGrid(); var b = $("mmlow"); if (b) b.hidden = true; MMSTO.check(); });
           try { if (!(history.state && history.state.mmDr)) history.pushState({ mmDr: 1 }, ""); } catch (e) {}
         }
         function drClose(fromPop) {
@@ -7364,7 +7475,7 @@ fade out last 3 seconds
           inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); rb.click(); } });
         }
         function saveName(li, id) {
-          var inp = li.querySelector("input"), nm = (inp && inp.value.trim()) || "Untitled";
+          var inp = li.querySelector("input[type=text]"), nm = (inp && inp.value.trim()) || "Untitled";
           if (inp) inp.remove();
           if (id === curId) { $("pjname").value = nm; lastKey = null; Promise.resolve(save()).then(drList); say("Renamed to " + nm); return; }
           idbAll("").then(function (all) {
@@ -9882,6 +9993,7 @@ if(document.readyState==="complete")setTimeout(go,0);else window.addEventListene
 <script src="takes.js"></script>
 <script src="tlkeys.js"></script>
 <script src="pose.js"></script>
+<script src="vid2anim.js"></script>
 <script>
 /* 3D Studio: full-screen 3D creation space in studio/ (its own page, shown in an overlay frame) */
 (function () {
