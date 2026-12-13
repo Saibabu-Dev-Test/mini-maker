@@ -116,7 +116,14 @@
     if (/superhero landing|lands? hard|crash(es)? down/i.test(t)) ["shock", "crack"].forEach(function (x) { if (r.indexOf(x) < 0) r.push(x); });
     return r.slice(0, 3);
   }
-  window.MMTEAM = { POWERS: POWERS, TEAM: TEAM, byName: teamByName, heroFor: heroFor, fxWords: fxWords, episode: teamEpisode };
+  // v106: the Cast library for the other modules (photo characters made by face.js carry their whole look: c.look with look.face)
+  function lookFor(n) { var k = String(n || "").toLowerCase(), c = (D.cast || []).filter(function (x) { return x && x.name && x.name.toLowerCase() === k && x.look; })[0]; return c ? JSON.parse(JSON.stringify(c.look)) : null; }
+  function addCastEntry(e) {
+    if (!e || !e.name) return null; var n = String(e.name).trim().slice(0, 30), k = n.toLowerCase(); if (!n || isTeam(n)) return null;
+    var c = { name: n, type: e.type || "man", clothes: e.clothes || "casual" }; if (e.look) c.look = JSON.parse(JSON.stringify(e.look)); if (e.hero) c.hero = JSON.parse(JSON.stringify(e.hero));
+    D.cast = (D.cast || []).filter(function (x) { return x.name.toLowerCase() !== k; }); D.cast.push(c); save(); try { if (document.getElementById("dirbox") || D) view(); } catch (er) {} return c;
+  }
+  window.MMTEAM = { POWERS: POWERS, TEAM: TEAM, byName: teamByName, heroFor: heroFor, fxWords: fxWords, episode: teamEpisode, lookFor: lookFor, addCast: addCastEntry, cast: function () { return (D.cast || []).slice(); } };
 
   /* ---------- state ---------- */
   var D = { story: "", title: "", mode: "3d", plan: null, cast: [], series: [], cur: -1, json: false };
@@ -162,6 +169,7 @@
       if (!e.hero) delete e.hero;
       if (Array.isArray(c.powers)) { var pw = c.powers.map(function (q) { return String(q).toLowerCase(); }).filter(function (q, qi, a) { return POWERS[q] && a.indexOf(q) === qi; }).slice(0, 4); if (pw.length) e.powers = pw; }
       if (c.villain) e.villain = 1;
+      var lk = c.look && typeof c.look === "object" ? c.look : lookFor(n); if (lk) e.look = JSON.parse(JSON.stringify(lk)); // v106: photo character
       out.cast.push(e); byName[k] = e; return e;
     }
     (Array.isArray(p.cast) ? p.cast : []).slice(0, 12).forEach(addCast);
@@ -447,6 +455,7 @@
     plan.cast.forEach(function (c, i) {
       var e = M.castOf(c.name); if (!e) { e = { name: c.name, skin: ["#e8b98f", "#c68a5e", "#8d5a3b", "#f6d7c3", "#5a3825"][i % 5], col: ["#1e88e5", "#e53935", "#43a047", "#8e24aa", "#fdd835"][i % 5], bot: ["#263238", "#3e2723", "#1a237e"][i % 3] }; ST.cast.push(e); }
       e.type = c.type; e.clothes = c.clothes; if (c.hero) e.hero = JSON.parse(JSON.stringify(c.hero)); else delete e.hero;
+      if (c.look) e.look = JSON.parse(JSON.stringify(c.look)); // v106
     });
     var first;
     if (mode === "replace") {
@@ -468,7 +477,7 @@
     // a second read keeps the picks (they are carried over by text), the same as what Build does
     ks.forEach(function (k, j) { var s = M.reparse(k); applyOverrides(s, plan.scenes[j]); plan.scenes[j]._sid = s.sid; });
     // v75: reading scene 1 alone can prune cast members who only appear later; put the plan's looks back
-    plan.cast.forEach(function (c) { var e = M.castOf(c.name); if (!e) return; e.type = c.type; e.clothes = c.clothes; if (c.hero) e.hero = JSON.parse(JSON.stringify(c.hero)); if (c.powers) e.powers = c.powers.slice(); });
+    plan.cast.forEach(function (c) { var e = M.castOf(c.name); if (!e) return; e.type = c.type; e.clothes = c.clothes; if (c.hero) e.hero = JSON.parse(JSON.stringify(c.hero)); if (c.powers) e.powers = c.powers.slice(); if (c.look) e.look = JSON.parse(JSON.stringify(c.look)); });
     M.save(); try { M.view(); } catch (e) {}
     return ks;
   }
@@ -659,8 +668,8 @@
       '<label>Mask<select id="mkmask">' + opts(["eye", "full", "none"], "eye") + '</select></label><label>Power colour<input type="color" id="mkfx" value="#4fc3ff"></label><label>Villain<select id="mkvil">' + opts(["no", "yes"], "no") + "</select></label></div>" +
       '<p class="x-note">Powers (up to 4):</p><div class="x-row" style="flex-wrap:wrap;gap:8px">' + Object.keys(POWERS).map(function (k) { return '<label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" class="mkpw" value="' + k + '">' + esc(POWERS[k][0]) + "</label>"; }).join("") + "</div>" +
       '<div class="x-row" style="gap:6px;margin-top:6px"><button class="x-btn x-btn--go" type="button" data-dk="mkhero">💾 Save hero to Cast library</button></div>';
-    h += '<p class="x-pill" style="margin-top:14px">Cast library</p>' + (D.cast.length ? '<div class="x-row" style="flex-wrap:wrap;gap:6px">' + D.cast.map(function (c, i) { return '<span class="x-btn x-btn--small" style="cursor:default">' + esc(c.name) + (c.hero ? " 🦸" : "") + (c.powers ? " · " + c.powers.map(function (p) { return POWERS[p] ? POWERS[p][0] : p; }).join(", ") : "") + (isTeam(c.name) ? ' <b title="Ready-made hero · can\'t be deleted" aria-label="Ready-made, locked" style="margin-left:4px;opacity:.7">🔒</b>' : ' <b role="button" tabindex="0" aria-label="Delete ' + esc(c.name) + '" data-dk="castdel" data-i="' + i + '" style="cursor:pointer;margin-left:4px">🗑</b>') + '</span>'; }).join("") + "</div>" : '<p class="x-note">Empty · save a plan\'s cast, make a hero above, or add Team Shakti.</p>') +
-      '<div class="x-row" style="flex-wrap:wrap;gap:6px"><button class="x-btn x-btn--small" type="button" data-dk="castexp">⬇ Export cast</button><button class="x-btn x-btn--small" type="button" data-dk="castimp">⬆ Import cast</button>' + (D.cast.length ? '<button class="x-btn x-btn--small" type="button" data-dk="castclear">Clear</button>' : "") + "</div>";
+    h += '<p class="x-pill" style="margin-top:14px">Cast library</p>' + (D.cast.length ? '<div class="x-row" style="flex-wrap:wrap;gap:6px">' + D.cast.map(function (c, i) { return '<span class="x-btn x-btn--small" style="cursor:default">' + (c.look && c.look.face ? "📷 " : "") + esc(c.name) + (c.hero ? " 🦸" : "") + (c.look ? ' <b role="button" tabindex="0" aria-label="Add ' + esc(c.name) + ' to the scene" data-dk="castadd" data-i="' + i + '" style="cursor:pointer;margin-left:4px">＋</b>' : "") + (c.powers ? " · " + c.powers.map(function (p) { return POWERS[p] ? POWERS[p][0] : p; }).join(", ") : "") + (isTeam(c.name) ? ' <b title="Ready-made hero · can\'t be deleted" aria-label="Ready-made, locked" style="margin-left:4px;opacity:.7">🔒</b>' : ' <b role="button" tabindex="0" aria-label="Delete ' + esc(c.name) + '" data-dk="castdel" data-i="' + i + '" style="cursor:pointer;margin-left:4px">🗑</b>') + '</span>'; }).join("") + "</div>" : '<p class="x-note">Empty · save a plan\'s cast, make a hero above, or add Team Shakti.</p>') +
+      '<div class="x-row" style="flex-wrap:wrap;gap:6px"><button class="x-btn x-btn--small" type="button" data-dk="castphoto">📷 Character from photo</button><button class="x-btn x-btn--small" type="button" data-dk="castexp">⬇ Export cast</button><button class="x-btn x-btn--small" type="button" data-dk="castimp">⬆ Import cast</button>' + (D.cast.length ? '<button class="x-btn x-btn--small" type="button" data-dk="castclear">Clear</button>' : "") + "</div>";
     h += '<p class="x-pill" style="margin-top:14px">Series &amp; episodes</p><div class="x-row" style="flex-wrap:wrap;gap:6px"><select id="dirser"><option value="-1">— no series —</option>' + D.series.map(function (s, i) { return '<option value="' + i + '"' + (i === D.cur ? " selected" : "") + ">" + esc(s.name) + " (" + s.episodes.length + ")</option>"; }).join("") + "</select>" +
       '<button class="x-btn x-btn--small" type="button" data-dk="sernew">＋ New series</button><button class="x-btn x-btn--small" type="button" data-dk="serimp">⬆ Import series</button>' + (se ? '<button class="x-btn x-btn--small" type="button" data-dk="serexp">⬇ Export series</button><button class="x-btn x-btn--small" type="button" data-dk="serdel">🗑 Delete series</button>' : "") + "</div>";
     if (se) {
@@ -759,7 +768,9 @@
       }
       if (k === "castdel") { var cd = D.cast[+i]; if (cd && isTeam(cd.name)) { toast(cd.name + " is a ready-made hero and can't be deleted"); return; } if (cd && confirm("Delete " + cd.name + " from the Cast library?")) { D.cast.splice(+i, 1); toast("Deleted"); } save(); view(); return; }
       if (k === "serdel") { var sd = series(); if (sd && confirm('Delete the series "' + sd.name + '" and its ' + sd.episodes.length + " episode(s)? This can't be undone.")) { D.series.splice(D.cur, 1); D.cur = -1; toast("Series deleted"); } save(); view(); return; }
-      if (!p && /cast|scene|shot|json|plan|epsave/.test(k) && !/castexp|castimp|castclear/.test(k)) return;
+      if (k === "castadd") { var ca = D.cast[+i]; if (ca && ca.look && window.MMFACE) { var nc = window.MMFACE.addToScene(ca.name, ca.look); toast((nc ? nc.name : ca.name) + " added at the playhead"); } return; }
+      if (k === "castphoto") { var fi = document.createElement("input"); fi.type = "file"; fi.accept = "image/*"; fi.style.display = "none"; document.body.appendChild(fi); fi.addEventListener("change", function () { var f = fi.files && fi.files[0]; fi.remove(); if (f && window.MMFACE) window.MMFACE.photoSheet(f); }); fi.click(); return; }
+      if (!p && /cast|scene|shot|json|plan|epsave/.test(k) && !/castexp|castimp|castclear|castadd|castphoto/.test(k)) return;
       if (k === "addcast") { p.cast.push({ name: "Hero " + (p.cast.length + 1), type: "man", clothes: "casual" }); }
       else if (k === "savecast") { p.cast.filter(function (c) { return !isTeam(c.name); }).forEach(function (c) { D.cast = D.cast.filter(function (x) { return x.name.toLowerCase() !== c.name.toLowerCase(); }); D.cast.push(JSON.parse(JSON.stringify(c))); }); var se = series(); if (se) p.cast.forEach(function (c) { se.cast = se.cast.filter(function (x) { return x.name.toLowerCase() !== c.name.toLowerCase(); }); se.cast.push(JSON.parse(JSON.stringify(c))); }); toast("Cast saved"); }
       else if (k === "delscene") { p.scenes.splice(+i, 1); if (!p.scenes.length) p.scenes.push({ place: "park", time: "day", shots: [{ who: p.cast[0].name, say: "Hello!", expression: "Happy", shot: "mid", camera: "static" }] }); }
@@ -769,7 +780,7 @@
       else if (k === "applyjson") { setPlan($("dirjson").value, "JSON applied"); return; }
       else if (k === "exportplan") { exportJSON(stripTmp(p), (p.title || "plan").replace(/[^\w\- ]+/g, "").replace(/\s+/g, "-") + ".mmplan.json"); return; }
       else if (k === "castexp") { exportJSON({ mmcast: 1, cast: D.cast }, "mini-maker-cast.json"); return; }
-      else if (k === "castimp") { pickJSON().then(function (j) { if (!j) return; var L = Array.isArray(j) ? j : j.cast; if (!Array.isArray(L)) { toast("No cast in that file"); return; } try { castClean(L).filter(function (c) { return !isTeam(c.name); }).forEach(function (c) { D.cast = D.cast.filter(function (x) { return x.name.toLowerCase() !== c.name.toLowerCase(); }); D.cast.push(c); }); save(); view(); toast("Cast imported"); } catch (er) { toast(er.message); } }); return; }
+      else if (k === "castimp") { pickJSON().then(function (j) { if (!j) return; var L = Array.isArray(j) ? j : j.cast; if (!Array.isArray(L)) { toast("No cast in that file"); return; } try { castClean(L).filter(function (c) { return !isTeam(c.name); }).forEach(function (c) { var src = L.filter(function (x) { return x && x.name && String(x.name).trim().toLowerCase() === c.name.toLowerCase() && x.look; })[0]; if (src) c.look = JSON.parse(JSON.stringify(src.look)); D.cast = D.cast.filter(function (x) { return x.name.toLowerCase() !== c.name.toLowerCase(); }); D.cast.push(c); }); save(); view(); toast("Cast imported"); } catch (er) { toast(er.message); } }); return; }
       else if (k === "castclear") { if (confirm("Clear your own characters from the cast library? Ready-made heroes stay.")) { D.cast = D.cast.filter(function (x) { return isTeam(x.name); }); keepTeam(); } }
       else if (k === "sernew") { var nm = prompt("Series name", "My series"); if (!nm) return; D.series.push({ name: nm.slice(0, 40), cast: p ? JSON.parse(JSON.stringify(p.cast)) : [], episodes: [] }); D.cur = D.series.length - 1; }
       else if (k === "serexp") { var s2 = series(); exportJSON({ mmseries: 1, name: s2.name, cast: s2.cast, episodes: s2.episodes }, s2.name.replace(/[^\w\- ]+/g, "").replace(/\s+/g, "-") + ".mmseries.json"); return; }

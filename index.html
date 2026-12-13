@@ -373,7 +373,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v105</p>
+        <p class="x-note" id="appver">Mini Maker v106</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -1174,6 +1174,7 @@ fade out last 3 seconds
           var cord = use3 || (window.HS3D && window.HS3D.want && window.HS3D.want()) ? [] : window.HSorder ? window.HSorder(t, W, H) : chars;
           for (i = 0; i < cord.length; i++) if (t >= cord[i].a && t <= cord[i].b) {
             var chr = cord[i], cs = charAt(chr, t, W, H);
+            if (chr.mocap && window.MMV2A && window.MMV2A.pose2d) cs = window.MMV2A.pose2d(chr, t, cs) || cs; // v106: video moves in 2D too
             ctx.save();
             ctx.globalAlpha = (chr.op == null ? 1 : clamp(+chr.op, 0, 1)) * (cs.ko == null ? 1 : clamp(+cs.ko, 0, 1));
             if (cs.kr) { var kpy = cs.pz.fy - cs.pz.U * 0.5; ctx.translate(cs.pz.cx, kpy); ctx.rotate(cs.kr * Math.PI / 180); ctx.translate(-cs.pz.cx, -kpy); }
@@ -1605,7 +1606,13 @@ fade out last 3 seconds
           input.addEventListener("change", handle);
           input.addEventListener("input", handle);
         }
-        wirePicker($("file"), addClip);
+        // v106: one video or photo → ask "Add as clip" or "Make animation / character" (face.js); several files are added as clips
+        var askQ = [], askT = 0;
+        wirePicker($("file"), function (f) {
+          askQ.push(f); clearTimeout(askT);
+          askT = setTimeout(function () { var q = askQ; askQ = []; if (q.length === 1 && window.MMFACE && window.MMFACE.ask) window.MMFACE.ask(q[0], addClip); else q.forEach(addClip); }, 60);
+        });
+        window.HSaddClip = addClip;
         window.HSaddClipFile = addClip; // 3D Studio sends rendered shots here
         // a blank scene: no media, a filled background, 10 s (trim up to 600 s)
         $("blank").addEventListener("click", function () {
@@ -3150,6 +3157,7 @@ fade out last 3 seconds
         }
         return { pz: pz, pp: pp, shot: shot };
       }
+      window.HSdrawPerson = function (ctx, o, x, y, h, pose) { return drawPerson(ctx, o, x, y, h, pose); };
       function drawPerson(ctx, o, x, y, h, pose) {
         var P = pose || {};
         if (window.MMHERO && o && (o.suit || o.mask === "full")) o = window.MMHERO.look2d(o); // v62 hero suit / full mask
@@ -3328,7 +3336,7 @@ fade out last 3 seconds
           if (o.hair === "bald") { ctx.beginPath(); ctx.arc(hx - R * 0.2, hy - R * 0.2, R * 0.6, Math.PI * 1.15, Math.PI * 1.5); ctx.lineWidth = R * 0.12; ctx.strokeStyle = "rgba(255,255,255,0.45)"; ctx.stroke(); }
           circ(hx - R * 0.05, hy + R * 0.1, R * 0.2, hcol); circ(hx - R * 0.05, hy + R * 0.1, R * 0.08, "rgba(0,0,0,0.15)");
           if (HR && o.mask) HR.mask2d(ctx, o, 2, hx, hy, hx, ey, R, 1);
-          if (window.HSface) window.HSface(ctx, P, hx, ey, R, 1, 2); else {
+          if (o.face && window.MMFACE && o.mask !== "full" && window.MMFACE.draw2d(ctx, o, P, hx, hy, R, 1, 2)) {} else if (window.HSface) window.HSface(ctx, P, hx, ey, R, 1, 2); else {
           circ(hx + R * 0.55, ey, R * 0.09, "#222");
           ln(hx + R * 0.6, ey + R * 0.42, hx + R * 0.85, ey + R * 0.4, R * 0.06, "#7a2e2e"); }
           if (old) ln(hx + R * 0.3, hy - R * 0.5, hx + R * 0.75, hy - R * 0.45, R * 0.04, "rgba(0,0,0,0.3)");
@@ -3355,8 +3363,9 @@ fade out last 3 seconds
           if (o.hair === "bald") { ctx.beginPath(); ctx.arc(hx - R * 0.2, hy - R * 0.2, R * 0.6, Math.PI * 1.15, Math.PI * 1.5); ctx.lineWidth = R * 0.12; ctx.strokeStyle = "rgba(255,255,255,0.45)"; ctx.stroke(); }
           var ex = hx + d, es = 1 - Math.abs(d) / R * 0.35;
           if (HR && o.mask) HR.mask2d(ctx, o, 1, hx, hy, ex, ey, R, es);
-          if (window.HSface) window.HSface(ctx, P, ex, ey, R, es, 1); else { circ(ex - R * 0.35 * es, ey, R * 0.09, "#222"); circ(ex + R * 0.35 * es, ey, R * 0.09, "#222"); }
-          ln(ex, ey + R * 0.1, ex + R * 0.06 + d * 0.2, ey + R * 0.28, R * 0.05, "rgba(0,0,0,0.35)");
+          var PHF = !!(o.face && window.MMFACE && o.mask !== "full" && window.MMFACE.draw2d(ctx, o, P, ex, hy, R, es, 1)); // v106: the photo face
+          if (PHF) {} else if (window.HSface) window.HSface(ctx, P, ex, ey, R, es, 1); else { circ(ex - R * 0.35 * es, ey, R * 0.09, "#222"); circ(ex + R * 0.35 * es, ey, R * 0.09, "#222"); }
+          if (!PHF) ln(ex, ey + R * 0.1, ex + R * 0.06 + d * 0.2, ey + R * 0.28, R * 0.05, "rgba(0,0,0,0.35)");
           if (!window.HSface) { ctx.beginPath(); ctx.arc(ex, ey + R * 0.3, R * 0.25 * es, 0.2 * Math.PI, 0.8 * Math.PI); ctx.lineWidth = R * 0.07; ctx.strokeStyle = "#7a2e2e"; ctx.stroke(); }
           if (old) { ln(ex - R * 0.3, hy - R * 0.5, ex + R * 0.3, hy - R * 0.5, R * 0.04, "rgba(0,0,0,0.3)"); ln(ex - R * 0.25, hy - R * 0.38, ex + R * 0.25, hy - R * 0.38, R * 0.04, "rgba(0,0,0,0.3)"); }
           if (o.beard) { ctx.beginPath(); ctx.arc(hx, hy + R * 0.05, R * 1.0, 0.05 * Math.PI, 0.95 * Math.PI); ctx.quadraticCurveTo(ex, hy + R * 0.45, hx + R * 0.99, hy + R * 0.2); ctx.fillStyle = hair; ctx.fill(); }
@@ -4984,6 +4993,8 @@ fade out last 3 seconds
           var mix = {}, nm = 0; for (var mk = 0; mk < 4; mk++) { var me = mk ? emoOnly(c, t - mk * 0.12, st, pp.rEmo) : e; mix[me] = (mix[me] || 0) + 1; nm++; }
           for (var mq in mix) mix[mq] /= nm; pp.emoMix = mix; if (pp.seed == null) { var hs = 0, us = String(c.uid || c.name || ""); for (var q = 0; q < us.length; q++) hs = (hs * 31 + us.charCodeAt(q)) % 997; pp.seed = hs / 97; }
           if (L && !L.vo) pp.lip = (window.HSvoice && window.HSvoice.lip(L, t)) || lipAt(L, t); // v65: voice-over (V.O.) lines move no lips
+          // v106: face keys read from a video (jaw, blinks, smile, brows) drive the mouth and eyes, 2D + 3D + export
+          if (c.fcap && window.MMFACE) { var fcv = window.MMFACE.fcapAt(c, t); if (fcv) { pp.fc = fcv; if (!pp.lip || pp.lip.o < fcv.jaw) pp.lip = { o: fcv.jaw, r: fcv.pk > 0.45 }; } }
           if (c.uid && !pp.fall) {
             o = partner(c, t); if (o && !(t >= o.a && t <= o.b)) o = null;
             if (!o && L) { var best = Infinity; window.chars.forEach(function (q) { if (q === c || t < q.a || t > q.b) return; var dx = Math.abs(C1(q, t, W, H).pz.cx - r.pz.cx); if (dx < best) { best = dx; o = q; } }); }
@@ -5018,6 +5029,7 @@ fade out last 3 seconds
           var BO = { Sad: [-0.09, 0.02], Crying: [-0.09, 0.02], Angry: [0.07, -0.07], Surprised: [-0.12, -0.1], Scared: [-0.12, -0.04], Shy: [-0.05, 0], Happy: [-0.04, -0.04], Laughing: [-0.05, -0.05] }[E];
           // v56: eyes look around and blink (pure function of t, so the export matches the preview)
           var sd0 = Pz.seed || 0, per = 2.8 + (sd0 % 1.6), bph = ((t + sd0) % per) / per, blink = bph > 0.955 && !wide;
+          if (Pz.fc) blink = Math.max(Pz.fc.bl, Pz.fc.br) > 0.5 && !wide; // v106: blinks from the video
           var lk = function (k) { var i = Math.floor(k), f = k - i, a = Math.sin(i * 12.99) * 437.5, b = Math.sin((i + 1) * 12.99) * 437.5; a -= Math.floor(a); b -= Math.floor(b); return (a + (b - a) * f * f * (3 - 2 * f)) * 2 - 1; };
           var lx = (E === "Shy" ? 0.6 : lk(t * (E === "Scared" ? 3 : 0.7) + sd0) * 0.6), ly = E === "Sad" || E === "Crying" || E === "Shy" ? 0.45 : lk(t * 0.6 + sd0 + 7) * 0.25;
           eyes.forEach(function (x) {
@@ -9994,6 +10006,7 @@ if(document.readyState==="complete")setTimeout(go,0);else window.addEventListene
 <script src="takes.js"></script>
 <script src="tlkeys.js"></script>
 <script src="pose.js"></script>
+<script src="face.js"></script>
 <script src="vid2anim.js"></script>
 <script>
 /* 3D Studio: full-screen 3D creation space in studio/ (its own page, shown in an overlay frame) */

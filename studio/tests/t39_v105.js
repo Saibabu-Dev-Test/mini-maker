@@ -73,6 +73,6 @@ H.seek(0); $('play')&&$('play').click(); await sleep(1200); $('play')&&$('play')
 window.__mmGLWait=null;
 // --- GPU pose readers can be let go (they no longer stay open forever) ---
 ok('poseRelease', typeof MMPose.release==='function' && typeof MMV2A.release==='function' && typeof MMPose.hush==='function');
-ok('ver', /v105/.test(($('appver')||{}).textContent||''));
+ok('ver', /v10[5-9]|v1[1-9]\d/.test(($('appver')||{}).textContent||'')); // v106: any version from v105 on
 }catch(e){ fails.push('EXC '+e.message+' '+(e.stack||'').slice(0,300)); }
 o.fails=fails; return o; })()

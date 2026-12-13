@@ -243,6 +243,7 @@
     // v75: a Cast library hero or a Team Shakti hero keeps their own body type, costume and powers
     var hf = window.MMTEAM && window.MMTEAM.heroFor(n);
     if (hf) { c.type = hf.type || c.type; c.hero = JSON.parse(JSON.stringify(hf.hero)); if (hf.powers) c.powers = hf.powers.slice(); }
+    var pl = window.MMTEAM && window.MMTEAM.lookFor && window.MMTEAM.lookFor(n); if (pl) { c.type = pl.type || c.type; c.clothes = "casual"; c.skin = pl.skin; c.col = pl.topCol; c.bot = pl.botCol; } // v106: photo character by name
     ST.cast.push(c); return c;
   }
   // read one scene box. prev = the scene before it (place / sky carry forward when there is no heading)
@@ -403,6 +404,9 @@
     else if (k === "dress") { o.top = ty === "man" || ty === "boy" || ty === "oldman" ? "shirt" : "dress"; o.shoes = "sandals"; }
     else if (OF2D[k]) { o.outfit = k; o.top = "shirt"; o.bottom = "pants"; o.shoes = "formal"; o.topCol = OF2D[k][0]; o.botCol = OF2D[k][1]; }
     var chero = hon === false ? null : c.hero && typeof c.hero === "object" ? c.hero : hon ? ((window.MMTEAM && window.MMTEAM.heroFor(c.name)) || {}).hero || { suit: "hero", suitCol: "#1565c0", suitAcc: "#ffd600", emblem: "star", embCol: "#ffd600", cape: "on", capeCol: "#c62828", mask: "eye", maskCol: "#1565c0" } : null;
+    // v106: a photo character (Cast library, face.js) keeps its own look and face; written clothes other than casual still change the top
+    var lk = c.look || (window.MMTEAM && window.MMTEAM.lookFor && window.MMTEAM.lookFor(c.name));
+    if (lk) { var keep = o; o = JSON.parse(JSON.stringify(lk)); if (k !== "casual") { o.top = keep.top; o.bottom = keep.bottom; o.shoes = keep.shoes; o.outfit = keep.outfit; o.topCol = keep.topCol; o.botCol = keep.botCol; } if (ty && ty !== lk.type && c.typePk) o.type = ty; }
     if (chero) Object.keys(chero).forEach(function (q) { if (/^(suit|suitCol|suitAcc|emblem|embTxt|embCol|cape|capeCol|mask|maskCol|hair|hairCol|beard|mustache|glasses)$/.test(q)) o[q] = chero[q]; }); // v71 cast costume (Auto Director)
     return o;
   }
@@ -461,7 +465,8 @@
     if (s.head && s.head !== "Scene") h += '<p class="x-schd">' + esc(s.head) + (s.who && s.who.length ? " · " + esc(s.who.join(", ")) : "") + "</p>";
     if (s.open || !(s.src || "").trim()) {
       h += '<textarea class="x-scta" data-src="' + si + '" spellcheck="false" rows="9" placeholder="' + esc(si ? PH.replace("INT. PLACE - DAY", "INT. PLACE - NIGHT") : PH) + '">' + esc(s.src || "") + "</textarea>";
-      if (ST.cast.length) h += '<div class="x-scchips"><span>Insert</span>' + ST.cast.slice(0, 12).map(function (c) { return '<button type="button" class="x-scchip" data-ins="' + si + "|" + esc(c.name.toUpperCase()) + '">' + esc(c.name.toUpperCase()) + "</button>"; }).join("") +
+      var pcast = (window.MMTEAM && window.MMTEAM.cast ? window.MMTEAM.cast() : []).filter(function (c) { return c.look && !castOf(c.name); }); // v106: photo characters from the Cast library
+      if (ST.cast.length || pcast.length) h += '<div class="x-scchips"><span>Insert</span>' + ST.cast.slice(0, 12).concat(pcast.slice(0, 8)).map(function (c) { return '<button type="button" class="x-scchip" data-ins="' + si + "|" + esc(c.name.toUpperCase()) + '">' + esc(c.name.toUpperCase()) + "</button>"; }).join("") +
         '<button type="button" class="x-scchip" data-ins="' + si + '|INT. ">INT.</button><button type="button" class="x-scchip" data-ins="' + si + '|EXT. ">EXT.</button><button type="button" class="x-scchip" data-ins="' + si + '|()">( )</button></div>';
     } else h += '<div class="x-scpv" data-open="' + si + '" role="button" tabindex="0" aria-label="Edit scene ' + (si + 1) + '">' + fmt(s.src) + "</div>";
     h += '<div class="x-row x-scbtns"><button class="x-btn x-btn--go x-btn--small" type="button" data-bld="' + si + '">' + (sp ? "🔄 Rebuild scene" : "🎬 Build scene") + "</button>" +

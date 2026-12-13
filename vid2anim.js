@@ -26,14 +26,18 @@
 
   /* ---------- the model (4 people) ---------- */
   var lmP = null;
-  function landmarker() {
+  var lmDg = "GPU";
+  function landmarker(cpu) {
+    if (cpu && lmP && lmDg !== "CPU") { release(); }
     if (lmP) return lmP;
     var B = base() + "lib/mediapipe/";
     try { if (window.MMPose && window.MMPose.hush) window.MMPose.hush(); } catch (e) {} // quiets the runtime log lines (v105: without loading a 2nd GPU pose reader)
     lmP = import(B + "vision_bundle.mjs").then(function (V) {
       return V.FilesetResolver.forVisionTasks(B + "wasm").then(function (fs) {
         var mk = function (dg) { return V.PoseLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: B + "pose_landmarker_lite.task", delegate: dg }, runningMode: "VIDEO", numPoses: MAXP, minPoseDetectionConfidence: 0.4, minPosePresenceConfidence: 0.4, minTrackingConfidence: 0.4 }); };
-        return mk("GPU").catch(function () { return mk("CPU"); });
+        // v106: some Android GPUs open the GPU reader but then find nobody; detect() then reads again on the CPU
+        if (cpu) { lmDg = "CPU"; return mk("CPU"); }
+        return mk("GPU").then(function (L) { lmDg = "GPU"; return L; }, function () { lmDg = "CPU"; return mk("CPU"); });
       });
     });
     lmP.catch(function () { lmP = null; });
@@ -47,16 +51,34 @@
   function release() { var p = lmP; lmP = null; if (p) p.then(function (L) { try { L.close(); } catch (e) {} }, function () {}); return !!p; }
   function wait(el, ev, ms) { return new Promise(function (ok, no) { var t = setTimeout(function () { cl(); no(new Error("The video did not answer (" + ev + ")")); }, ms || 15000); function h() { cl(); ok(); } function e2() { cl(); no(new Error("This video can't be opened here · try an MP4")); } function cl() { clearTimeout(t); el.removeEventListener(ev, h); el.removeEventListener("error", e2); } el.addEventListener(ev, h); el.addEventListener("error", e2); }); }
 
+  // v106: + face expressions per person (MMFACE.videoFaces: each person's head cut out and read, blendshapes, CPU), every
+  // frame (every 2nd at 30 fps); a test face reader may instead return faces with a nose point (matched to the nearest person). Nobody found with the GPU reader → the whole video is read again on the CPU.
   function detect(file, opt) {
     opt = opt || {};
+    return detect1(file, opt, false).then(function (fr) {
+      var any = fr.some(function (ps) { return ps && ps.length; });
+      if (any || opt.detector || lmDg === "CPU" || (opt.signal && opt.signal.cancel)) return fr;
+      if (opt.onRetry) opt.onRetry();
+      return detect1(file, opt, true);
+    });
+  }
+  function nearFace(p, fs) {
+    var n = p.img && p.img[0], best = null, bd = 0.12; if (!n || !fs) return null;
+    fs.forEach(function (f) { var d = Math.hypot(f.nose.x - n.x, f.nose.y - n.y); if (d < bd) { bd = d; best = f; } });
+    return best ? best.bs : null;
+  }
+  function detect1(file, opt, cpu) {
     var fps = Math.min(30, opt.fps || 30), maxSec = opt.maxSec || 30, onp = opt.onProgress || function () {}, sig = opt.signal || {};
     var v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto"; v.crossOrigin = "anonymous";
     var url = typeof file === "string" ? file : URL.createObjectURL(file); v.src = url;
     var own = !opt.detector; if (own) lmUse();
-    var det = opt.detector ? Promise.resolve({ fn: opt.detector }) : landmarker().then(function (L) {
+    var wantF = opt.faces !== false && (opt.faceDetector || (!opt.detector && window.MMFACE)), FD = null;
+    var fdet = !wantF ? Promise.resolve(null) : opt.faceDetector ? Promise.resolve({ detect: opt.faceDetector, done: function () {} }) : window.MMFACE.videoFaces().catch(function () { return null; }); // no face reader → moves only
+    var det = opt.detector ? Promise.resolve({ fn: opt.detector }) : landmarker(cpu).then(function (L) {
       return { fn: function (el, ms) { var r = L.detectForVideo(el, ms), out = []; if (r && r.landmarks) for (var i = 0; i < r.landmarks.length; i++) if (r.worldLandmarks && r.worldLandmarks[i]) out.push({ img: r.landmarks[i], world: r.worldLandmarks[i] }); return out; } };
     }, function (e) { throw new Error("Couldn't load the pose reader: " + ((e && e.message) || e)); });
-    return Promise.all([det, wait(v, "loadedmetadata")]).then(function (x) {
+    return Promise.all([det, wait(v, "loadedmetadata"), fdet]).then(function (x) {
+      FD = x[2]; var fstep = fps > 15 ? 2 : 1, lastF = -1;
       var D = x[0], dur = Math.min(maxSec, isFinite(v.duration) && v.duration > 0 ? v.duration : maxSec), n = Math.max(1, Math.floor(dur * fps)), frames = [], i = 0, last = -1;
       var aspect = v.videoWidth > 0 && v.videoHeight > 0 ? v.videoWidth / v.videoHeight : 16 / 9;
       onp(0, n);
@@ -68,12 +90,14 @@
         return wait(v, "seeked").then(function () {
           var ms = Math.max(last + 1, Math.round(t * 1000)); last = ms; // VIDEO mode needs rising timestamps
           var ps = []; try { ps = D.fn(v, ms) || []; } catch (e) { ps = []; }
-          frames.push(ps.slice(0, MAXP)); i++; onp(i, n);
+          ps = ps.slice(0, MAXP);
+          if (FD && ps.length && i % fstep === 0) { var fs = null; try { var fm = Math.max(lastF + 1, ms); lastF = fm; fs = FD.detect(v, fm, ps); } catch (e) { fs = null; } if (fs) ps.forEach(function (p, j) { var b = fs[j]; if (b && b.nose) b = nearFace(p, fs); if (b) p.face = b; }); }
+          frames.push(ps); i++; onp(i, n);
           return next();
         });
       }
       return next().then(function () { frames.fps = fps; frames.aspect = aspect; frames.dur = +(n / fps).toFixed(2); frames.name = (file && file.name) || "video"; return frames; });
-    }).finally(function () { if (own) lmDone(); if (typeof file !== "string") URL.revokeObjectURL(url); v.removeAttribute("src"); try { v.load(); } catch (e) {} });
+    }).finally(function () { if (own) lmDone(); if (FD) FD.done(); if (typeof file !== "string") URL.revokeObjectURL(url); v.removeAttribute("src"); try { v.load(); } catch (e) {} });
   }
 
   /* ---------- One Euro filter (Casiez et al. 2012): little lag on fast moves, little jitter when still ---------- */
@@ -138,8 +162,19 @@
     var yaw = [], prev = null, off = 0;
     for (i = 0; i < n; i++) { var L = wp(23, i), R = wp(24, i), a = Math.atan2(-(L[2] - R[2]), L[0] - R[0]); if (prev != null) { var dA = a - prev; if (dA > Math.PI) off -= 2 * Math.PI; else if (dA < -Math.PI) off += 2 * Math.PI; } prev = a; yaw.push(a + off); }
     var acts = moments(wp, root, yaw, n, fps);
-    var I0 = P[0].img;
-    return { t0: f0 / fps, t1: (f1 + 1) / fps, n: n, mocap: { v: 1, fps: fps, n: n, d: dd, a: 0, w: 1, name: "video" }, root: root, acts2: acts, x0: r3(clamp(hx[0], 0.05, 0.95)), y0: r3(clamp(fy[0], 0.55, 0.98)), h0: bh0, yaw: yaw };
+    // v106: face keys (0..100) — jaw, blinks, smile, brows up / down, pucker — lightly smoothed (blinks stay)
+    var fcap = null, nf = 0; for (i = 0; i < n; i++) { var pf = tr.f[f0 + i]; if (pf && pf.face) nf++; }
+    if (nf >= Math.max(2, n * 0.1)) {
+      fcap = { v: 1, fps: fps, n: n, a: 0 };
+      [["jaw", "jaw"], ["bl", "blL"], ["br", "blR"], ["sm", "sm"], ["bu", "bu"], ["bd", "bd"], ["pk", "pk"]].forEach(function (q) {
+        var raw = []; for (var j2 = 0; j2 < n; j2++) { var pf2 = tr.f[f0 + j2]; raw.push(pf2 && pf2.face && pf2.face[q[1]] != null ? +pf2.face[q[1]] : null); }
+        var first = null; for (j2 = 0; j2 < n; j2++) if (raw[j2] != null) { first = raw[j2]; break; }
+        if (raw[0] == null) raw[0] = first;
+        var sm = oneEuro(raw, fps, q[0] === "bl" || q[0] === "br" ? 6 : 3, 1.5, 1);
+        fcap[q[0]] = sm.map(function (v) { return Math.round(clamp(v || 0, 0, 1) * 100); });
+      });
+    }
+    return { t0: f0 / fps, t1: (f1 + 1) / fps, n: n, mocap: { v: 1, fps: fps, n: n, d: dd, a: 0, w: 1, name: "video" }, root: root, acts2: acts, fcap: fcap, x0: r3(clamp(hx[0], 0.05, 0.95)), y0: r3(clamp(fy[0], 0.55, 0.98)), h0: bh0, yaw: yaw };
   }
   function dist(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); }
   function ang(a, b, c) { var u = [a[0] - b[0], a[1] - b[1], a[2] - b[2]], v = [c[0] - b[0], c[1] - b[1], c[2] - b[2]]; var d = (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / (Math.hypot(u[0], u[1], u[2]) * Math.hypot(v[0], v[1], v[2]) || 1); return Math.acos(clamp(d, -1, 1)) * 180 / Math.PI; }
@@ -204,7 +239,7 @@
     { type: "woman", topCol: "#8e24aa", botCol: "#212121", hair: "bun", hairCol: "#111", skin: "#f1c27d" }
   ];
   function uid() { return "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
-  function apply(an, at) {
+  function apply(an, at, looks) {
     var h = H(), S = h.S; if (!an || !an.tracks || !an.tracks.length) return [];
     at = Math.max(0, at == null ? +S.time || 0 : at);
     try { h.editStart(); } catch (e) {}
@@ -229,6 +264,8 @@
       var a = +(at + tr.t0).toFixed(2), b = +(at + tr.t1).toFixed(2);
       var c = { type: "person", name: "Person " + num, uid: uid(), o: o, act: "Idle", dir: "lr", shot: "wide", face: "front", facePk: false, head: { turn: 0, tilt: 0 }, acts: [{ act: "Idle", dir: "lr", from: 0, to: +(b - a).toFixed(2) }], a: a, b: b, x: tr.x0, y: tr.y0, sz: 100, op: 1, flip: false, v2a: 1 };
       c.mocap = JSON.parse(JSON.stringify(tr.mocap)); c.root = JSON.parse(JSON.stringify(tr.root)); c.acts2 = JSON.parse(JSON.stringify(tr.acts2));
+      if (tr.fcap) { c.fcap = JSON.parse(JSON.stringify(tr.fcap)); if (window.MMFACE) { var em = window.MMFACE.emosOf(c.fcap); if (em.length) c.emos = em; } } // v106: face expressions
+      if (looks && looks[i]) { c.o = JSON.parse(JSON.stringify(looks[i].o)); if (looks[i].name) c.name = looks[i].name; }
       window.chars.push(c); made.push(c);
     });
     try { h.recompute(); h.durSync && h.durSync(); h.drawTimeline(); } catch (e) {}
@@ -282,7 +319,7 @@
     if ($("mm-v104s")) return;
     var s = document.createElement("style"); s.id = "mm-v104s";
     s.textContent = ".mmact{position:absolute;bottom:-1px;width:14px;height:14px;margin-left:-7px;padding:0;border:0;background:none;color:#ffd60a;font-size:12px;line-height:14px;z-index:2;text-shadow:0 0 2px #000,0 0 2px #000;cursor:pointer;touch-action:manipulation}.mmact::after{content:'';position:absolute;inset:-6px}" +
-      ".x-v2a{position:fixed;inset:0;z-index:4700;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center}.x-v2a__box{background:#1c1d26;color:#fff;border-radius:16px;padding:14px;width:min(420px,92vw);max-height:90vh;overflow:auto;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;font-size:13px}" +
+      ".x-v2a{position:fixed;inset:0;z-index:4700;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center}.x-v2a__box{background:#1c1d26;color:#fff;border-radius:16px;padding:14px;width:min(420px,92vw);max-height:min(90vh,90vmin);overflow:auto;-webkit-overflow-scrolling:touch;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;font-size:13px}" +
       ".x-v2a__bar{height:8px;border-radius:4px;background:#3a3a3c;overflow:hidden}.x-v2a__bar i{display:block;height:100%;width:0;background:#0a84ff}.x-v2a__box h3{margin:0;font-size:16px}.x-v2a__box ul{margin:0;padding-left:18px}.x-v2a__row{display:flex;flex-wrap:wrap;gap:6px}";
     document.head.appendChild(s);
   }
@@ -326,20 +363,94 @@
     var sig = { cancel: false }; job = sig;
     var h = H(), at = h ? Math.max(0, Math.min(+h.S.time || 0, +h.S.duration || 0)) : 0;
     if (h && h.clips().length && at >= (+h.S.duration || 0) - 0.05) at = 0;
-    return detect(file, { fps: window.__v2aFps || 30, maxSec: window.__v2aMax || 30, signal: sig, onProgress: function (i, n) { if (!sheet || sig.cancel) return; var pc = Math.round(i / n * 100); $("v2ast").textContent = "Reading the video on your phone · nothing is uploaded · " + pc + " %"; $("v2abar").style.width = pc + "%"; } })
+    var pass = "";
+    return detect(file, { fps: window.__v2aFps || 30, maxSec: window.__v2aMax || 30, signal: sig, detector: window.__v2aDet, faceDetector: window.__v2aFaceDet, onRetry: function () { pass = " · 2nd try (CPU)"; }, onProgress: function (i, n) { if (!sheet || sig.cancel) return; var pc = Math.round(i / n * 100); $("v2ast").textContent = "Reading the video on your phone · nothing is uploaded · frame " + i + " / " + n + " · " + pc + " %" + pass; $("v2abar").style.width = pc + "%"; } })
       .then(function (fr) { if (sig.cancel) throw new Error("cancelled"); return fromFrames(fr, fr.fps, { aspect: fr.aspect, name: fr.name }); })
       .then(function (an) { if (sig.cancel || !sheet) return null; job = null; var made = apply(an, at); result(made, an); return made; })
-      .catch(function (er) { if (!sheet || /cancelled/.test(er && er.message)) return null; $("v2ast").textContent = (er && er.message) || "Couldn't read the video"; $("v2ax").textContent = "Close"; job = null; return null; });
+      .catch(function (er) { if (!sheet || /cancelled/.test(er && er.message)) return null; var m = (er && er.message) || "Couldn't read the video"; $("v2ast").textContent = "⚠ " + m + (/No person/.test(m) ? " / video lo person kanipinchaledu · full body, manchi light tho film cheyyandi" : " / video chadavaledu"); $("v2ast").className = "x-mmf__err"; $("v2abar").style.width = "0"; $("v2ax").textContent = "Close"; job = null; return null; });
   }
   function result(made, an) {
     var acts = []; made.forEach(function (c) { (c.acts2 || []).forEach(function (m) { acts.push(c.name + " · " + (KN[m.kind] || m.kind) + " " + (+c.a + m.t).toFixed(1) + " s"); }); });
     $("v2ast").textContent = "Done · " + made.length + " " + (made.length === 1 ? "person" : "people") + " · " + an.dur + " s of moves (3D)";
     $("v2abar").style.width = "100%";
     $("v2ares").innerHTML = (acts.length ? "<p>✦ Actions found (marked on the timeline):</p><ul>" + acts.slice(0, 12).map(function (x) { return "<li>" + x.replace(/[<>&]/g, "") + "</li>"; }).join("") + (acts.length > 12 ? "<li>… " + (acts.length - 12) + " more</li>" : "") + "</ul>" : "<p>No fast actions (punch, kick, jump, spin, run, fall) found · you can still add effects in Pro.</p>") +
-      '<p class="x-note">Fingers and face are not copied yet. Undo removes the whole import.</p>' +
+      '<p class="x-pill" style="margin-top:4px">' + "Character for each person / prathi person ki character" + '</p>' + made.map(function (c, i) {
+        return '<label class="x-lab" style="display:flex;gap:6px;align-items:center">' + esc(c.name) + (c.fcap ? " 🙂" : "") + ' <select data-v2ach="' + i + '" aria-label="Character for ' + esc(c.name) + '">' + charOpts() + "</select></label>";
+      }).join("") +
+      '<p class="x-note">' + (made.some(function (c) { return c.fcap; }) ? "🙂 = face expressions copied (mouth, blinks, smile, brows). " : "No face seen clearly · moves only. ") + "The moves + expressions play on an animated character (2D / 3D). The real video is not changed (no real face swap). Fingers are not copied yet. Undo removes the whole import.</p>" +
       '<div class="x-v2a__row">' + (acts.length ? '<button class="x-btn x-btn--small x-btn--go" type="button" id="v2afx">✨ Add VFX at actions</button>' : "") + "</div>";
     $("v2ax").textContent = "Done";
+    Array.prototype.forEach.call(document.querySelectorAll("#mmv2a [data-v2ach]"), function (sl) {
+      sl.addEventListener("change", function () { var c = made[+sl.dataset.v2ach]; if (c) pickChar(c, sl.value, sl); });
+    });
     var b = $("v2afx"); if (b) b.addEventListener("click", function () { var n = addVfx(made); this.disabled = true; this.textContent = "✨ " + n + " effect" + (n === 1 ? "" : "s") + " added"; say("✨ " + n + " effects added at the actions · change them in Pro"); });
+  }
+
+  /* ---------- v106: which character plays each person: auto look, a Cast character, or a new one from a photo ---------- */
+  function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]; }); }
+  function charOpts() {
+    var L = window.MMFACE ? window.MMFACE.castList() : [];
+    return '<option value="auto">Auto (made from the video)</option>' + L.map(function (c, i) { return '<option value="cast:' + i + '">' + (c.look && c.look.face ? "📷 " : c.hero ? "🦸 " : "") + esc(c.name) + "</option>"; }).join("") + '<option value="photo">📷 From photo…</option>';
+  }
+  function setLook(c, o, name) {
+    var h = H(); try { h.editStart(); } catch (e) {}
+    if (!c.v2aLook) c.v2aLook = JSON.parse(JSON.stringify(c.o)); c.o = JSON.parse(JSON.stringify(o)); if (name) c.name = name;
+    try { var m = window.HS3D && window.HS3D.mod && window.HS3D.mod(); if (m && m.invalidate) m.invalidate(); } catch (e) {}
+    if (window.MMFACE) window.MMFACE.refresh(); else { try { h.drawNow(); } catch (e) {} }
+  }
+  function pickChar(c, v, sl) {
+    if (v === "auto") { if (c.v2aLook) setLook(c, c.v2aLook); return; }
+    if (/^cast:/.test(v)) { var e = window.MMFACE.castList()[+v.slice(5)]; if (e) { setLook(c, window.MMFACE.lookOf(e), e.name); say("✓ " + e.name + " plays these moves"); } return; }
+    if (v === "photo") {
+      var fi = document.createElement("input"); fi.type = "file"; fi.accept = "image/*"; fi.style.display = "none"; document.body.appendChild(fi);
+      fi.addEventListener("change", function () {
+        var f = fi.files && fi.files[0]; fi.remove(); if (!f) return;
+        // the photo sheet opens over the result; the new look goes on this person, then the result comes back
+        window.MMFACE.photoSheet(f, { onLook: function (o, name) { setLook(c, o, name); say("✓ " + name + " plays these moves"); if (sheet) sheet.style.display = ""; if (sl) sl.innerHTML = charOpts(); var L = window.MMFACE.castList(); for (var k = 0; k < L.length; k++) if (L[k].name === name) { sl.value = "cast:" + k; break; } } });
+        if (sheet) sheet.style.display = "none";
+        var iv = setInterval(function () { if (!window.MMFACE.isOpen()) { clearInterval(iv); if (sheet) sheet.style.display = ""; } }, 300);
+      });
+      fi.click(); if (sl) sl.value = "auto";
+    }
+  }
+  // moves + face expressions of a video onto ONE existing character (📷 Animate this photo → Copy moves from a video)
+  function movesOnto(c, file, onp) {
+    return detect(file, { fps: window.__v2aFps || 30, maxSec: window.__v2aMax || 30, onProgress: onp || function () {} }).then(function (fr) {
+      var an = fromFrames(fr, fr.fps, { aspect: fr.aspect, name: fr.name }), tr = an.tracks.slice().sort(function (a, b) { return (b.t1 - b.t0) - (a.t1 - a.t0); })[0];
+      var h = H(); try { h.editStart(); } catch (e) {}
+      c.mocap = JSON.parse(JSON.stringify(tr.mocap)); c.mocap.a = 0; c.root = JSON.parse(JSON.stringify(tr.root)); c.acts2 = JSON.parse(JSON.stringify(tr.acts2));
+      if (tr.fcap) { c.fcap = JSON.parse(JSON.stringify(tr.fcap)); var em = window.MMFACE ? window.MMFACE.emosOf(c.fcap) : []; if (em.length) c.emos = em; }
+      c.b = +((+c.a || 0) + (tr.t1 - tr.t0)).toFixed(2); c.acts = [];
+      if (!h.S.v3) h.S.v3 = { on: true, env: "park", cam: { angle: "front", zoom: 1, height: 0 } }; h.S.v3.on = true;
+      if (window.MMFACE) window.MMFACE.refresh(); marks(true);
+      return c;
+    });
+  }
+
+  /* ---------- v106: the video moves on the 2D figure (2D mode, or while the phone has no 3D surface) ----------
+     The 3D body aims its bones at the recorded points (mm3d mocapLayer); the 2D figure takes the same points as angles:
+     upper arm / forearm / thigh / shin directions on the screen (front view), body lean, root motion (sideways + jumps). */
+  function mcAt(m, f, k) { var i = Math.floor(f), u = f - i, j = Math.min(m.n - 1, i + 1), a = (i * 17 + k) * 3, b = (j * 17 + k) * 3; return [m.d[a] + (m.d[b] - m.d[a]) * u, m.d[a + 1] + (m.d[b + 1] - m.d[a + 1]) * u, m.d[a + 2] + (m.d[b + 2] - m.d[a + 2]) * u]; }
+  function pose2d(c, t, cs) {
+    var m = c.mocap; if (!m || !m.n || !m.d || !cs || !cs.pp) return null;
+    var f = (t - (+c.a || 0) - (+m.a || 0)) * m.fps; if (f < 0 || f > m.n - 1 + 0.5) return null; f = Math.min(m.n - 1, f);
+    var w = m.w == null ? 1 : +m.w, P = function (k) { return mcAt(m, f, k); };
+    var dirA = function (a, b) { return Math.atan2(-(b[0] - a[0]), (b[1] - a[1])); }; // 0 = straight down, + = toward screen left
+    var pp = Object.assign({}, cs.pp), pz = Object.assign({}, cs.pz);
+    var sL = P(3), sR = P(4), scrL = sL[0] < sR[0]; // which shoulder is on the screen's left
+    var arm = function (s, e, wr) { var a = dirA(s, e), b = dirA(e, wr), d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return [a, d]; };
+    var A1 = scrL ? arm(P(3), P(5), P(7)) : arm(P(4), P(6), P(8)), A2 = scrL ? arm(P(4), P(6), P(8)) : arm(P(3), P(5), P(7));
+    var leg = function (h, k, an) { var a = dirA(h, k), b = dirA(k, an); return [a, Math.abs(b - a)]; };
+    var hL = P(9), hR = P(10), lsL = hL[0] < hR[0];
+    var G1 = lsL ? leg(P(9), P(11), P(13)) : leg(P(10), P(12), P(14)), G2 = lsL ? leg(P(10), P(12), P(14)) : leg(P(9), P(11), P(13));
+    var mix = function (k, v) { pp[k] = (pp[k] || 0) * (1 - w) + v * w; };
+    mix("aL", A1[0]); mix("eL", A1[1]); mix("aR", A2[0]); mix("eR", -A2[1]); // the right arm's elbow is mirrored in drawPerson
+    mix("lL", G1[0]); mix("kL", G1[1]); mix("lR", G2[0]); mix("kR", G2[1]);
+    var sm = [(sL[0] + sR[0]) / 2, (sL[1] + sR[1]) / 2], hm = [(hL[0] + hR[0]) / 2, (hL[1] + hR[1]) / 2];
+    mix("lean", Math.max(-0.8, Math.min(0.8, Math.atan2(sm[0] - hm[0], hm[1] - sm[1]) * 0.6)));
+    pp.gait = false; pp.sag = false; pp.travel = false; if (pp.face === "left" || pp.face === "right") pp.face = "front";
+    var R = c.root; if (R && R.n) { var i = Math.max(0, Math.min(R.n - 1, Math.round(f))); pz.cx += (+R.x[i] || 0) * pz.U / PERSON_H * w; if (+R.y[i] > 0) pp.by = (pp.by || 0) - (+R.y[i] / PERSON_H) * w; }
+    return Object.assign({}, cs, { pz: pz, pp: pp });
   }
 
   /* ---------- buttons: + Add, 🤖 Director, the character box ---------- */
@@ -354,5 +465,5 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount); else mount();
   setInterval(mount, 1000);
 
-  window.MMV2A = { detect: detect, fromFrames: fromFrames, apply: apply, addVfx: addVfx, open: open, close: close, marks: marks, landmarker: landmarker, release: release, oneEuro: oneEuro, KEYS: KEYS, isOpen: function () { return !!sheet; } };
+  window.MMV2A = { css: css, movesOnto: movesOnto, pickChar: pickChar, pose2d: pose2d, detect: detect, fromFrames: fromFrames, apply: apply, addVfx: addVfx, open: open, close: close, marks: marks, landmarker: landmarker, release: release, oneEuro: oneEuro, KEYS: KEYS, isOpen: function () { return !!sheet; } };
 })();

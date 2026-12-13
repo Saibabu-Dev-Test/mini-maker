@@ -326,6 +326,22 @@ function accessories(it) {
     var arc = new THREE.Mesh(new THREE.TorusGeometry(1, 0.11, 6, 24, Math.PI), lineM); arc.position.set(cx, my, mz + hw * 0.025); o.add(arc);
     F.mouth = { open: open, teeth: teeth, arc: arc, y: my, z: mz, w: mw, base: open.scale.clone() };
   });
+  // v106: the photo face (face.js) on the front of the head: part of an ellipsoid round the head, its texture laid out so the
+  // photo's eyes and mouth land on the head's eye and mouth spots (MMFACE.L); the texture is redrawn when the expression changes
+  part("photo", "Head", function (o) {
+    var Lf = (window.MMFACE && window.MMFACE.L) || { ex: [0.33, 0.67], ey: 0.42, my: 0.73, W: 192, H: 240 };
+    var ew = eb.max.x - eb.min.x, eh = Math.max(0.014, eb.max.y - eb.min.y), ey = (eb.min.y + eb.max.y) / 2, er = Math.min(eh * 0.52, ew * 0.17), sep = Math.max(er * 1.4, ew / 2 - er);
+    var my = ey - (top - ey) * 0.62, cy = ey - (top - ey) * 0.25, ry = (top - ey) * 1.35, rx = hw * 0.53, rz = Math.max(hd * 0.5, hb.max.z - cz) * 1.06;
+    var th = function (y) { return Math.acos(Math.max(-0.99, Math.min(0.99, (y - cy) / ry))); }, te = th(ey), tm = th(my);
+    var pad = 1.12, tl = (tm - te) / (Lf.my - Lf.ey), ts = te - Lf.ey * tl; tl *= pad; // the canvas is 12 % taller (room for an open jaw)
+    var sE = Math.min(0.98, sep / (rx * Math.sin(te))), L0 = Math.asin(sE) / ((Lf.ex[1] - Lf.ex[0]) / 2);
+    var geo = new THREE.SphereGeometry(1, 28, 20, Math.PI / 2 - L0 / 2, L0, Math.max(0.01, ts), Math.min(Math.PI - Math.max(0.01, ts), tl));
+    var cvs = document.createElement("canvas"); cvs.width = Lf.W; cvs.height = Math.round(Lf.H * pad);
+    var tex = new THREE.CanvasTexture(cvs); tex.colorSpace = THREE.SRGBColorSpace;
+    var mat = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0x555555, transparent: true, alphaTest: 0.04, roughness: 0.85, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2 }); // a little self-lit: a photo already has its own light
+    var m = new THREE.Mesh(geo, mat); m.scale.set(rx, ry, rz); m.position.set(cx, cy, cz); m.castShadow = false; m.renderOrder = 2; o.add(m);
+    o.userData.cv = cvs; o.userData.tex = tex; o.userData.key = "";
+  });
   // glasses
   part("glasses", "Head", function (o) {
     var ey = (eb.min.y + eb.max.y) / 2, ez = Math.max(eb.max.z, hb.max.z - 0.015) + 0.012, ew = eb.max.x - eb.min.x, eh = Math.max(0.018, eb.max.y - eb.min.y);
@@ -538,7 +554,9 @@ function dress(it, c) {
   it.shape = sh;
   if (it.acc && it.acc.parts) {
     var P = it.acc.parts, hat = OF && OF.hat;
-    if (P.face) P.face.visible = true;
+    var PH = !!(o.face && o.face.img && window.MMFACE && !FM); // v106: a photo face replaces the cartoon eyes / mouth
+    if (P.face) P.face.visible = !PH;
+    if (P.photo) P.photo.visible = PH && window.MMFACE.ready(o.face);
     if (it.acc.faceMats) { it.acc.faceMats.lid.color.copy(FM ? hexC(o.maskCol, "#c62828") : skin).multiplyScalar(0.92); it.acc.faceMats.brow.color.copy(hexC(old ? "#9e9e9e" : o.hairCol, "#1b1b1b")).multiplyScalar(0.8); }
     if (P.face && P.face.userData.eyes) P.face.userData.eyes.forEach(function (e) { e.brow.visible = !FM; });
     if (P.emblem) P.emblem.visible = HS0 && !!o.emblem;
@@ -907,6 +925,7 @@ function pose(it, c, t, W, H) {
   bodyLayer(it, c, lt);
   mocapLayer(it, c, lt); // v83: moves copied from a video (pose.js)
   faceAnim(it, c, pp, t);
+  photoAnim(it, c, pp, t);
   if (FL) floorLayer(it, FL.fsit, FL.fse, FL.surf, P, size);
   // seat under the hips while sitting
   if (ex.seat) {
@@ -1191,6 +1210,13 @@ var FX = {
   Angry: [0.42, 0.12, 1, -0.45, 0.5, -0.35, 0.15, 0], Surprised: [0, 0, 1.25, 0.9, -0.1, 0, 0.85, 0.1], Crying: [0.5, 0.15, 1, 0.25, -0.5, -0.75, 0.25, -0.3],
   Laughing: [0.72, 0.55, 1, 0.35, -0.15, 0.9, 0.7, 0], Scared: [0, 0, 1.2, 0.7, -0.4, -0.25, 0.35, 0], Shy: [0.45, 0.2, 1, 0.1, -0.2, 0.35, 0, -0.45]
 };
+// v106: the photo face texture with the expression of this moment (MMFACE.paint: jaw, blinks, smile, brows)
+function photoAnim(it, c, pp, t) {
+  var P = it.acc && it.acc.parts.photo; if (!P || !P.visible || !window.MMFACE) return;
+  var F = c.o.face, U = P.userData, st = window.MMFACE.state(c.o, pp, t, pp.seed != null ? pp.seed : hsh(c.uid || c.name) * 100), k = (F.id || "") + "|" + window.MMFACE.key(st);
+  if (U.key === k) return;
+  window.MMFACE.paint(F, st, U.cv); U.tex.needsUpdate = true; U.key = k;
+}
 function faceAnim(it, c, pp, t) {
   var P = it.acc && it.acc.parts.face; if (!P || !P.visible) return;
   // v100: the face is the mix of the last moment's expressions (smooth change); every value is weighted by it
@@ -1200,6 +1226,7 @@ function faceAnim(it, c, pp, t) {
   // blink: a short close every 2.6–4.6 s (per character), never while surprised/scared
   var per = 2.6 + (seed % 2), ph = ((t + seed) % per) / per, bl = ph > 0.955 ? Math.sin((ph - 0.955) / 0.045 * Math.PI) : 0;
   bl *= 1 - 0.8 * (w("Surprised") + w("Scared"));
+  var FC = pp.fc; if (FC) { bl = Math.max(FC.bl, FC.br); E[3] += FC.bu * 0.9; E[5] += FC.sm * 0.9; } // v106: face keys from a video
   // where the eyes look: slow wander + quick saccades; scared darts, shy and sad look down
   var sp = 0.7 + 2.5 * w("Scared"), lx = nz(t * sp + seed) * 0.5 + 0.35 * Math.sign(nz(Math.floor(t * 0.8 + seed) + 0.5)) * (0.4 + 0.6 * w("Shy")), ly = E[7] + nz(t * sp * 0.8 + seed + 9) * 0.18;
   lx = lx + (0.55 - lx) * w("Shy");
@@ -1244,7 +1271,7 @@ function faceAnim(it, c, pp, t) {
 // person at the same time), their settings and the camera. The old cache only checked time + size, so a frame drawn for
 // the preview could be reused for the main screen (a duplicate person) and the other way round.
 var lastSig = "";
-function sigRep(k, v) { if (k === "mocap") return v ? [v.n, v.a, v.w, v.fps] : v; if (k === "el" || k === "thumb" || k === "buf") return undefined; return v; }
+function sigRep(k, v) { if (k === "mocap") return v ? [v.n, v.a, v.w, v.fps] : v; if (k === "face" && v && typeof v === "object") return [v.id, window.MMFACE && window.MMFACE.ready(v) ? 1 : 0]; if (k === "fcap" && v) return [v.n, v.a, v.fps]; if (k === "el" || k === "thumb" || k === "buf") return undefined; return v; }
 function frameSig(cs, w, h) { var s = w + "x" + h; try { s += JSON.stringify(camNow()) + "|" + JSON.stringify(cs, sigRep); } catch (e) { s += Math.random(); } return s; }
 function frame(ctx, W, H, t) {
   var cs = window.chars || [], now = performance.now(), asp = W / H;

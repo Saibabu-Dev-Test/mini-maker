@@ -11,7 +11,8 @@ try:
   with sync_playwright() as p:
     b = p.chromium.launch(args=["--use-gl=angle","--use-angle=swiftshader","--enable-webgl","--ignore-gpu-blocklist","--enable-unsafe-swiftshader","--autoplay-policy=no-user-gesture-required"])
     mob = os.environ.get("MM_MOBILE")=="1"
-    ctx = b.new_context(viewport={"width":w,"height":h}, has_touch=True, accept_downloads=True, **({"is_mobile":True,"device_scale_factor":2.625} if mob else {}))
+    ua = {"user_agent":"Mozilla/5.0 (Linux; Android 14; RMX5116) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"} if os.environ.get("MM_UA")=="android" else {}
+    ctx = b.new_context(viewport={"width":w,"height":h}, has_touch=True, accept_downloads=True, **ua, **({"is_mobile":True,"device_scale_factor":2.625} if mob else {}))
     pg = ctx.new_page(); pg.set_default_timeout(600000)
     pg.on("console", lambda m: (errs.append("console."+m.type+": "+m.text) if m.type in ("error","warning") else logs.append(m.text)))
     pg.on("pageerror", lambda e: errs.append("pageerror: "+str(e)))
@@ -25,8 +26,17 @@ try:
       out = pg.evaluate(open(js).read())
       print("STEP",i+1,js,"RESULT:", json.dumps(out, indent=1)[:6000])
       if shot!='-': pg.screenshot(path=shot+"_%d.png"%(i+1))
+      # v106: frames kept in window.__shots = { name: dataURL } → shot_<step>_<name>.png
+      for k in pg.evaluate("window.__shots ? Object.keys(window.__shots) : []"):
+        d = pg.evaluate("window.__shots[%s]" % json.dumps(k))
+        if shot!='-' and isinstance(d,str) and d.startswith("data:image"):
+          import base64; open(shot+"_%d_%s.png"%(i+1,k),"wb").write(base64.b64decode(d.split(",",1)[1]))
     b.close()
 finally:
   srv.terminate()
 print("LOGS:", logs[:10])
+# v106: Chromium's own GL driver performance notes ("GPU stall due to ReadPixels"), printed when MediaPipe's WebGL image
+# pipeline reads its results back on the SwiftShader software GPU, are not app errors: listed apart, not counted
+gperf=[e for e in errs if "GL Driver Message (OpenGL, Performance" in e]; errs=[e for e in errs if e not in gperf]
+if gperf: print("GL PERF NOTES (not counted):", len(gperf))
 print("ERRORS/WARN:", len(errs)); [print(" ",e[:300]) for e in errs[:30]]
