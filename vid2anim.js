@@ -94,7 +94,10 @@
     var det = opt.detector ? Promise.resolve({ fn: opt.detector }) : landmarker(cpu).then(mkFn, function (e) { throw new Error("Couldn't load the pose reader: " + ((e && e.message) || e)); });
     return Promise.all([det, fdet]);
   }
-  function mkFn(L) { return { fn: function (el, ms) { var r = L.detectForVideo(el, ms), out = []; if (r && r.landmarks) for (var i = 0; i < r.landmarks.length; i++) if (r.worldLandmarks && r.worldLandmarks[i]) out.push({ img: r.landmarks[i], world: r.worldLandmarks[i] }); return out; } }; }
+  // v108: VIDEO mode needs rising timestamps for the WHOLE life of a reader: a 2nd video read within 15 s (same reader)
+  // started again at 0 ms → "Packet timestamp mismatch", nobody found. Each read now continues after the last stamp.
+  function stamp(L) { var base = L.__last != null ? L.__last + 1000 : 0; return function (ms) { var t = Math.max((L.__last != null ? L.__last : -1) + 1, Math.round(base + ms)); L.__last = t; return t; }; }
+  function mkFn(L) { var ts = stamp(L); return { fn: function (el, ms) { var r = L.detectForVideo(el, ts(ms)), out = []; if (r && r.landmarks) for (var i = 0; i < r.landmarks.length; i++) if (r.worldLandmarks && r.worldLandmarks[i]) out.push({ img: r.landmarks[i], world: r.worldLandmarks[i] }); return out; } }; }
   function eta(t0, done, all) { var el = (performance.now() - t0) / 1000; return done > 0.02 ? Math.max(0, el / done * (all - done)) : null; }
   function detectPlay(file, opt, cpu) {
     var fps = Math.min(30, opt.fps || ANA_FPS), maxSec = opt.maxSec || 30, onp = opt.onProgress || function () {}, sig = opt.signal || {};
@@ -172,7 +175,7 @@
     var wantF = opt.faces !== false && (opt.faceDetector || (!opt.detector && window.MMFACE)), FD = null;
     var fdet = !wantF ? Promise.resolve(null) : opt.faceDetector ? Promise.resolve({ detect: opt.faceDetector, done: function () {} }) : window.MMFACE.videoFaces().catch(function () { return null; }); // no face reader → moves only
     var det = opt.detector ? Promise.resolve({ fn: opt.detector }) : landmarker(cpu).then(function (L) {
-      return { fn: function (el, ms) { var r = L.detectForVideo(el, ms), out = []; if (r && r.landmarks) for (var i = 0; i < r.landmarks.length; i++) if (r.worldLandmarks && r.worldLandmarks[i]) out.push({ img: r.landmarks[i], world: r.worldLandmarks[i] }); return out; } };
+      var ts = stamp(L); return { fn: function (el, ms) { var r = L.detectForVideo(el, ts(ms)), out = []; if (r && r.landmarks) for (var i = 0; i < r.landmarks.length; i++) if (r.worldLandmarks && r.worldLandmarks[i]) out.push({ img: r.landmarks[i], world: r.worldLandmarks[i] }); return out; } };
     }, function (e) { throw new Error("Couldn't load the pose reader: " + ((e && e.message) || e)); });
     return Promise.all([det, wait(v, "loadedmetadata"), fdet]).then(function (x) {
       FD = x[2]; var fstep = fps > 15 ? 2 : 1, lastF = -1, lk = {};
@@ -218,7 +221,9 @@
   function sizeOf(p) { var I = p.img, ft = Math.max(I[27].y, I[28].y), sh = Math.hypot(I[11].x - I[12].x, I[11].y - I[12].y); return Math.max(0.02, ft - I[0].y) + sh * 0.5; }
   function track(frames, fps) {
     var T = [], miss = Math.round(0.5 * fps);
-    frames.forEach(function (ps, f) {
+    frames.forEach(function (ps0, f) {
+      // v108: the reader sometimes returns one person twice (two poses on one body): the 2nd copy is dropped
+      var ps = []; (ps0 || []).forEach(function (p) { if (!p || !p.img || p.img.length < 33) return; var c = hipC(p), z = sizeOf(p); if (ps.some(function (q) { var d = hipC(q); return Math.hypot(c[0] - d[0], c[1] - d[1]) < 0.06 && Math.abs(sizeOf(q) - z) / Math.max(z, sizeOf(q)) < 0.3; })) return; ps.push(p); });
       var open = T.filter(function (tr) { return f - tr.last <= miss; }), used = {}, pairs = [];
       (ps || []).forEach(function (p, j) { if (!p || !p.img || !p.world || p.img.length < 33) return; var c = hipC(p), sz = sizeOf(p);
         open.forEach(function (tr, k) { var g = f - tr.last, px = tr.c[0] + tr.v[0] * g, py = tr.c[1] + tr.v[1] * g, ds = Math.abs(sz - tr.sz) / Math.max(tr.sz, sz);
@@ -229,6 +234,15 @@
         tr.v = [tr.v[0] * 0.6 + (c[0] - tr.c[0]) / g * 0.4, tr.v[1] * 0.6 + (c[1] - tr.c[1]) / g * 0.4]; tr.f[f] = p; tr.c = c; tr.sz = tr.sz * 0.8 + sizeOf(p) * 0.2; tr.last = f; });
       (ps || []).forEach(function (p, j) { if (used[j] || !p || !p.img || !p.world || p.img.length < 33) return; if (T.length >= 8) return; var tr = { f: {}, c: hipC(p), v: [0, 0], sz: sizeOf(p), first: f, last: f }; tr.f[f] = p; T.push(tr); });
     });
+    // v108: pieces of one person (lost for up to 1 s, found again near where it was going) are joined into one track
+    T.sort(function (a, b) { return a.first - b.first; });
+    for (var a = 0; a < T.length; a++) for (var b = a + 1; b < T.length; b++) {
+      var A = T[a], B = T[b]; if (!A || !B || B.first <= A.last || B.first - A.last > fps) continue;
+      var bc = hipC(B.f[B.first]), g = B.first - A.last, px = A.c[0] + A.v[0] * g, py = A.c[1] + A.v[1] * g;
+      if (Math.hypot(bc[0] - px, (bc[1] - py) * 0.6) > 0.3 || T.some(function (C, ci) { return ci !== a && ci !== b && C && C.first <= B.first && C.last >= A.last && Math.hypot(hipC(C.f[C.last])[0] - bc[0], 0) < 0.1; })) continue;
+      for (var kf in B.f) A.f[kf] = B.f[kf]; A.last = B.last; A.c = B.c; A.v = B.v; T[b] = null;
+    }
+    T = T.filter(Boolean);
     return T.filter(function (tr) { return (tr.last - tr.first + 1) / fps >= 1; })
       .sort(function (a, b) { return b.last - b.first - (a.last - a.first); }).slice(0, MAXP)
       .sort(function (a, b) { return a.c[0] - b.c[0]; }); // left to right on screen = Person 1, 2, …
@@ -259,13 +273,16 @@
     // metres per frame height at the person: PERSON_H / body height; camera distance from a ~50° tall lens
     var mpf = function (j) { return PERSON_H / bh[j]; }, tanH = Math.tan(25 * Math.PI / 180), D0 = (PERSON_H / bh[0]) / (2 * tanH);
     // the floor under the feet: the lowest foot over a 1.5 s window (a jump lifts the feet above it)
-    var win = Math.round(0.75 * fps), ground = [];
+    var win = Math.round((CL ? 0.45 : 0.75) * fps), ground = []; // v108: shorter floor window (a panning / tilting camera moved the floor line → walks read as jumps)
     for (i = 0; i < n; i++) { var g = 0; for (var j = Math.max(0, i - win); j <= Math.min(n - 1, i + win); j++) g = Math.max(g, fy[j]); ground.push(g); }
-    var rx = [], rz = [], ry = [];
+    var rx = [], rz = [], ry = [], hy = [], hg = [];
+    // v108: a jump lifts the hips too: the lift is the smaller of the feet's and the hips' rise over their own floor line
+    if (CL) { for (i = 0; i < n; i++) hy.push((CL.I[KEYS.indexOf(23)][1][i] + CL.I[KEYS.indexOf(24)][1][i]) / 2); for (i = 0; i < n; i++) { var g2 = 0; for (j = Math.max(0, i - win); j <= Math.min(n - 1, i + win); j++) g2 = Math.max(g2, hy[j]); hg.push(g2); } }
     for (i = 0; i < n; i++) {
       rx.push(r3(clamp((hx[i] - hx[0]) * aspect * mpf(i), -8, 8)));
       rz.push(r3(clamp((D0 - D0 * bh[0] / bh[i]) * 0.6, -4, 4)));
-      var lift = (ground[i] - fy[i]) * mpf(i); ry.push(r3(lift > 0.04 ? Math.min(3, lift) : 0));
+      var lift = (ground[i] - fy[i]) * mpf(i); if (CL) lift = Math.min(lift, (hg[i] - hy[i]) * mpf(i) + 0.02, 0.9);
+      ry.push(r3(lift > (CL ? 0.06 : 0.04) ? Math.min(3, lift - (CL ? 0.03 : 0)) : 0));
     }
     var root = { fps: fps, n: n, x: rx, z: rz, y: ry };
     // yaw (hip line), for spins

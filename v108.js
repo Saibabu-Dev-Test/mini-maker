@@ -197,7 +197,7 @@
       nx.push(nx[i - 1] + dx); nz.push(nz[i - 1] + dz);
     }
     // long-term: still the video's path (drift between the two, low-passed over ~0.7 s, is added back)
-    var sig = 0.7 * m.fps, ddx = gauss(R.x.map(function (v, i) { return v - nx[i]; }), sig), ddz = gauss(R.z.map(function (v, i) { return v - nz[i]; }), sig);
+    var sig = 1.6 * m.fps, ddx = gauss(R.x.map(function (v, i) { return v - nx[i]; }), sig), ddz = gauss(R.z.map(function (v, i) { return v - nz[i]; }), sig);
     R.x = nx.map(function (v, i) { return r3(v + ddx[i]); }); R.z = nz.map(function (v, i) { return r3(v + ddz[i]); });
     return { before: +before.toFixed(4), after: +slide(m, R).toFixed(4), locked: locked };
   }
@@ -213,9 +213,11 @@
     var spd = [], air = [], stride = [], sit = [], waveA = [], energy = [], yaw = tr.yaw && tr.yaw.length === n ? tr.yaw : null;
     for (i = 0; i < n; i++) {
       var j0 = Math.max(0, i - 1), j1 = Math.min(n - 1, i + 1), dt = (j1 - j0) / fps || 1;
-      spd.push(Math.hypot(R.x[j1] - R.x[j0], R.z[j1] - R.z[j0]) / dt);
+      spd.push(Math.hypot(R.x[j1] - R.x[j0], 0.5 * (R.z[j1] - R.z[j0])) / dt); // the depth (z) comes from the body's size on the picture: bending changes it, so it counts half
       air.push(+R.y[i] || 0);
-      var aL = P(i, 13), aR = P(i, 14); stride.push(Math.hypot(aL[0] - aR[0], aL[2] - aR[2]));
+      // leg swing along the way the hips face (a step), not along the hip line (jumping jacks / side steps spread the feet sideways)
+      var aL = P(i, 13), aR = P(i, 14), hl = P(i, 9), hr = P(i, 10), lx = hl[0] - hr[0], lz = hl[2] - hr[2], ll = Math.hypot(lx, lz) || 1;
+      stride.push(Math.abs(((aL[0] - aR[0]) * -lz + (aL[2] - aR[2]) * lx) / ll));
       var hipY = (P(i, 9)[1] + P(i, 10)[1]) / 2, knY = (P(i, 11)[1] + P(i, 12)[1]) / 2, anY = (aL[1] + aR[1]) / 2, shY = (P(i, 3)[1] + P(i, 4)[1]) / 2;
       sit.push((knY - hipY) / Math.max(0.05, anY - hipY) < 0.42 && hipY - shY > 0.3 ? 1 : 0); // knees almost as high as the hips, body upright
       var hy = Math.min(P(i, 0)[1], (P(i, 1)[1] + P(i, 2)[1]) / 2);
@@ -238,7 +240,7 @@
     var lab = [];
     for (i = 0; i < n; i++) {
       var L = "stand";
-      if (air[i] > 0.05) L = "jump";
+      if (air[i] > 0.02) L = "jump";
       else if (sit[i]) L = "sit";
       else if (wv[i]) L = "wave";
       else if (spd[i] > 2.3 || (cad[i] > 2.6 && amp[i] > 0.3 && spd[i] > 1.2)) L = "run";
@@ -390,7 +392,8 @@
   // one crop → per region: colours + segmenter classes (0 bg, 1 hair, 2 body skin, 3 face skin, 4 clothes, 5 other)
   function readCrop(sm, mask) {
     var cv = sm.cv, w = cv.width, h = cv.height, data; try { data = cv.getContext("2d").getImageData(0, 0, w, h).data; } catch (e) { return null; }
-    var R = regions(sm.img), out = {};
+    var R = regions(sm.img), out = {}, I = sm.img;
+    out.legsApart = Math.abs(I[25].x - I[26].x) > Math.abs(I[23].x - I[24].x) * 0.9 && Math.abs(I[23].x - I[24].x) > 0.04; // knees at least hip width apart
     Object.keys(R).forEach(function (k) {
       out[k] = R[k].map(function (p) {
         if (!(p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1)) return null;
@@ -402,7 +405,7 @@
     if (mask) { // whole-mask colours per class (more pixels than the pose points)
       var acc = { 1: [], 2: [], 3: [], 4: [] };
       for (var y = 0; y < mask.h; y += 2) for (var x = 0; x < mask.w; x += 2) { var cl = mask.a[y * mask.w + x]; if (acc[cl] && acc[cl].length < 4000) { var cc = px(null, w, h, data, x / (mask.w - 1), y / (mask.h - 1)); acc[cl].push(cc); } }
-      out.cls = acc;
+      out.cls = acc; out.body = (acc[2].length + acc[3].length + acc[4].length) * 4 / (mask.w * mask.h); // share of the crop that is the person
       // hair below the ears = long hair
       var sY = (sm.img[11].y + sm.img[12].y) / 2, eY = (sm.img[7].y + sm.img[8].y) / 2, hl = 0, ht = 0;
       for (y = Math.round(eY * mask.h); y < Math.round(Math.min(1, sY + 0.04) * mask.h); y++) for (x = 0; x < mask.w; x++) { if (mask.a[y * mask.w + x] === 1) hl++; ht++; }
@@ -419,6 +422,8 @@
   }
   // one person's look from its samples (+ face net results)
   function lookOf(reads, faces, body, seg) {
+    // the segmenter is used only where it really found the person (a tiny / blurry person comes back as background)
+    if (seg && med(reads.map(function (r) { return r.body || 0; })) < 0.12) { seg = false; reads.forEach(function (r) { Object.keys(r).forEach(function (k) { if (Array.isArray(r[k])) r[k].forEach(function (x) { if (x && x.cls != null) x.cls = -1; }); }); r.cls = null; r.hairBelow = null; }); }
     var all = function (k) { var a = []; reads.forEach(function (r) { (r[k] || []).forEach(function (x) { a.push(x); }); }); return a; };
     var skinRef = medCol(seg ? reads.reduce(function (a, r) { return a.concat(r.cls ? r.cls[3].slice(0, 600) : []); }, []) : all("face").map(function (x) { return x.c; })) || medCol(all("face").map(function (x) { return x.c; })) || [220, 180, 140];
     // a point is "skin" when the segmenter says skin, else when its colour is near the face skin
@@ -426,22 +431,27 @@
     var isCloth = function (x) { return seg ? x.cls === 4 || x.cls === 5 : !isSkin(x); };
     var frac = function (k, fn) { var a = all(k); if (!a.length) return null; return a.filter(fn).length / a.length; };
     var colOf = function (k, fn) { return medCol(all(k).filter(fn).map(function (x) { return x.c; })); };
-    var top = colOf("torso", isCloth) || colOf("torso", function () { return true; });
+    var torsoCloth = frac("torso", isCloth), bare = torsoCloth != null && torsoCloth < 0.3; // no shirt: the torso is skin
+    var top = bare ? skinRef : colOf("torso", isCloth) || colOf("torso", function () { return true; });
     var upSkin = frac("upArm", isSkin), foreSkin = frac("foreArm", isSkin), thighSkin = frac("thigh", isSkin), shinSkin = frac("shin", isSkin);
-    var gapK = frac("gapKnee", function (x) { return seg ? x.cls === 4 : !isSkin(x) && (top ? cdist(x.c, top) < 60 : false); }), gapS = frac("gapShin", function (x) { return seg ? x.cls === 4 : !isSkin(x) && (top ? cdist(x.c, top) < 60 : false); });
+    // between the knees / shins only counts when the legs are apart on the picture (a side view puts one leg over the other)
+    var gapPts = function (k) { var a = []; reads.forEach(function (r) { if (r.legsApart) (r[k] || []).forEach(function (x) { a.push(x); }); }); return a; };
+    var gfrac = function (k) { var a = gapPts(k); if (a.length < 3) return null; return a.filter(function (x) { return seg ? x.cls === 4 : !isSkin(x) && (top ? cdist(x.c, top) < 60 : false); }).length / a.length; };
+    var gapK = gfrac("gapKnee"), gapS = gfrac("gapShin");
     var thighCol = colOf("thigh", isCloth), shinCol = colOf("shin", isCloth);
     var bot = thighCol || shinCol || top;
-    var sleeves = upSkin == null ? "short" : upSkin > 0.6 ? "none" : foreSkin != null && foreSkin < 0.4 ? "long" : "short";
-    var sameTB = top && bot ? cdist(top, bot) < 55 : false, bottom, topT;
+    var sleeves = bare ? "none" : upSkin == null ? "short" : upSkin > 0.85 ? "none" : foreSkin != null && foreSkin < 0.4 ? "long" : "short";
+    var sameTB = !bare && top && bot ? cdist(top, bot) < 55 : false, bottom, topT;
+    var shinBare = shinSkin != null && shinSkin > 0.55, thighCl = thighSkin == null || thighSkin < 0.5;
     if (gapS != null && gapS > 0.6 && sameTB) { topT = "saree"; bottom = "skirt"; } // cloth between the shins, top colour = long dress / saree
-    else if (gapK != null && gapK > 0.6 && sameTB) { topT = "dress"; bottom = "skirt"; } // frock / dress to the knees
+    else if ((gapK != null && gapK > 0.6 && sameTB) || (sameTB && thighCl && shinBare)) { topT = "dress"; bottom = "skirt"; } // frock / dress to the knees (same cloth top to thighs, bare shins)
     else if (gapK != null && gapK > 0.6) { bottom = "skirt"; topT = sleeves === "long" ? "shirt" : "tshirt"; }
-    else { bottom = shinSkin != null && shinSkin > 0.55 && (thighSkin == null || thighSkin < 0.5) ? "shorts" : "pants"; topT = sleeves === "long" ? "shirt" : "tshirt"; }
-    if (bottom === "shorts" && thighSkin != null && thighSkin > 0.6) bottom = "shorts";
-    var shoe = medCol(all("shoe").filter(function (x) { return !isSkin(x) || seg; }).map(function (x) { return x.c; }));
+    else { bottom = shinBare && thighCl ? "shorts" : shinBare && !thighCl ? "shorts" : "pants"; topT = sleeves === "long" ? "shirt" : "tshirt"; }
+    var shoeAll = all("shoe"), shoeSkin = shoeAll.length ? shoeAll.filter(isSkin).length / shoeAll.length : 0, barefoot = shoeSkin > 0.6;
+    var shoe = barefoot ? skinRef : medCol(shoeAll.filter(function (x) { return !isSkin(x); }).map(function (x) { return x.c; })) || medCol(shoeAll.map(function (x) { return x.c; }));
     var hairC = medCol(seg ? reads.reduce(function (a, r) { return a.concat(r.cls ? r.cls[1].slice(0, 800) : []); }, []) : all("hairTop").map(function (x) { return x.c; })) || [30, 25, 22];
     var hb = reads.map(function (r) { return r.hairBelow; }).filter(function (v) { return v != null; }), hairFrac = reads.map(function (r) { return r.hairFrac; }).filter(function (v) { return v != null; });
-    var hairLong = hb.length ? med(hb) > 0.08 : null, bald = hairFrac.length ? med(hairFrac) < 0.004 : false;
+    var hairLong = hb.length ? med(hb) > 0.08 : null, bald = false; // bald is not guessed (a small head in the picture shows little hair)
     // who: face net (age / gender) + body proportions + clothes
     var fa = faces.filter(Boolean), age = null, male = null, conf = 0;
     if (fa.length) { age = med(fa.map(function (f) { return f.age; })); var pm = fa.reduce(function (s, f) { return s + (f.gender === "male" ? f.genderProbability : 1 - f.genderProbability); }, 0) / fa.length; male = pm; conf = Math.abs(pm - 0.5) * 2; }
@@ -458,14 +468,14 @@
     var hair = bald ? "bald" : hairLong ? (ageG === "kid" && fem ? "ponytail" : "long") : fem && hairLong == null ? (ageG === "kid" ? "ponytail" : "long") : "short";
     return {
       type: type, age: ageG, fem: fem, faceAge: age != null ? Math.round(age) : null, faceMale: male != null ? +male.toFixed(2) : null, kidScore: +body.kid.toFixed(2),
-      top: topT, bottom: bottom, sleeves: sleeves, topCol: top ? hex(top) : null, botCol: bot ? hex(bot) : null, shoeCol: shoe ? hex(shoe) : null, hairCol: hex(hairC), skin: hex(skinRef), hair: hair,
+      top: topT, bottom: bottom, sleeves: sleeves, bare: bare, barefoot: barefoot, topCol: top ? hex(top) : null, botCol: bot ? hex(bot) : null, shoeCol: shoe ? hex(shoe) : null, hairCol: hex(hairC), skin: hex(skinRef), hair: hair,
       names: { top: cname(top), bot: cname(bot), shoe: cname(shoe), hair: cname(hairC) }, seg: !!seg, faces: fa.length,
-      dbg: { upSkin: upSkin, foreSkin: foreSkin, thighSkin: thighSkin, shinSkin: shinSkin, gapK: gapK, gapS: gapS, hairBelow: hb.length ? +med(hb).toFixed(3) : null }
+      dbg: { torsoCloth: torsoCloth, shoeSkin: shoeSkin, upSkin: upSkin, foreSkin: foreSkin, thighSkin: thighSkin, shinSkin: shinSkin, gapK: gapK, gapS: gapS, hairBelow: hb.length ? +med(hb).toFixed(3) : null }
     };
   }
   // body proportions from the 2D landmarks of a track (head height vs body height): ~0.2+ for small kids, ~0.13 for adults
   function bodyKid(tr) {
-    var r = []; (tr.lookSamples || []).forEach(function (s) {
+    var r = [], lt = []; (tr.lookSamples || []).forEach(function (s) {
       var I = s.img, A = s.aspect || 1, sw = s.box[2] * A, sh = s.box[3]; // to square units
       var P = function (i) { return [I[i].x * sw, I[i].y * sh]; }, dist = function (a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); };
       var vis = function (i) { return I[i].v > 0.5; }; if (!vis(0) || !vis(27) && !vis(28)) return;
@@ -473,10 +483,12 @@
       var an = vis(27) && vis(28) ? [(P(27)[0] + P(28)[0]) / 2, (P(27)[1] + P(28)[1]) / 2] : vis(27) ? P(27) : P(28);
       var head = Math.max(dist(P(7), P(8)) * 1.25, dist(P(0), sm) * 1.05); // ear width or nose → shoulders
       var legs = dist(hm, an), torso = dist(sm, hm); if (!(legs > 0) || !(torso > 0)) return;
-      r.push(head / (torso + legs));
+      r.push(head / (torso + legs)); lt.push(legs / torso);
     });
     if (!r.length) return { kid: 0.3, ratio: null };
-    var m = med(r); return { kid: clamp((m - 0.21) / 0.12, 0, 1), ratio: +m.toFixed(3) }; // adult ~0.19-0.22, toddler ~0.33
+    // small children: big head for the body AND short legs for the trunk (adults: legs ~1.5× the shoulders → hips line)
+    var m = med(r), l2 = med(lt), k1 = clamp((m - 0.2) / 0.1, 0, 1), k2 = clamp((1.45 - l2) / 0.4, 0, 1);
+    return { kid: +(0.5 * k1 + 0.5 * k2).toFixed(2), ratio: +m.toFixed(3), legs: +l2.toFixed(2) };
   }
   // per track: segment the crops, read the faces, decide the look (models are optional: offline still gives colours)
   function looks(an, onp) {
@@ -492,7 +504,7 @@
         var ss = (tr.lookSamples || []).slice(0, LOOK_MAX), reads = [], fq = [];
         ss.forEach(function (sm) { var mk = S ? segCrop(S, sm) : null; var rd = readCrop(sm, mk); if (rd) reads.push(rd); if (F && sm.face) fq.push(sm.face); });
         var fP2 = fq.reduce(function (pr, fc) { return pr.then(function (acc) { return F.nets.ageGenderNet.predictAgeAndGender(fc).then(function (r) { acc.push(r && { age: +r.age, gender: r.gender, genderProbability: +r.genderProbability }); return acc; }, function () { return acc; }); }); }, Promise.resolve([]));
-        return fP2.then(function (faces) { var body = bodyKid(tr); var L = reads.length ? lookOf(reads, faces, body, !!S) : null; if (L) L.ratio = body.ratio; return L; });
+        return fP2.then(function (faces) { var body = bodyKid(tr); var L = reads.length ? lookOf(reads, faces, body, !!S) : null; if (L) { L.ratio = body.ratio; L.legs = body.legs; } return L; });
       });
       return Promise.all(jobs).then(function (L) { window.__v108LookMs = Math.round(performance.now() - T0); return L; });
     });
@@ -512,9 +524,9 @@
     if (!L) return (acts || []).join(" → ");
     var who = { boy: "Boy", girl: "Girl", man: "Man", woman: "Woman", oldman: "Man", oldwoman: "Woman" }[L.type] || "Person", age = { kid: "Kid", teen: "Teen", adult: "Adult", older: "Older" }[L.age];
     var cloth = L.top === "dress" ? (L.age === "kid" ? "frock" : "dress") : L.top === "saree" ? "long dress" : L.top === "shirt" ? "full-sleeve top" : L.sleeves === "none" ? "sleeveless top" : "T-shirt";
-    var parts = [(L.names.top ? L.names.top + " " : "") + cloth];
+    var parts = [L.bare ? "no shirt" : (L.names.top ? L.names.top + " " : "") + cloth];
     if (L.top !== "dress" && L.top !== "saree") parts.push((L.names.bot ? L.names.bot + " " : "") + L.bottom);
-    if (L.names.shoe) parts.push(L.names.shoe + " shoes");
+    if (L.barefoot) parts.push("barefoot"); else if (L.names.shoe) parts.push(L.names.shoe + " shoes");
     var s = who + " · " + age + (acts && acts.length ? " · " + acts.join(" → ") : "") + " · " + parts.join(", ");
     return s.charAt(0).toUpperCase() + s.slice(1);
   }
@@ -524,6 +536,7 @@
   function onTrack(tr) {
     var m = tr.mocap; if (!m || !m.n) return tr;
     tr.v108 = tr.v108 || {};
+    tr.acts2 = (tr.acts2 || []).filter(function (a) { if (a.kind !== "punch") return true; var f = clamp(Math.round(a.t * m.fps), 0, m.n - 1), s = a.bone === "hand_l" ? 0 : 1, w = mc(m, f, 7 + s), sh = mc(m, f, 3 + s); return w[1] - sh[1] < 0.22; }); // a punch reaches out near shoulder height
     tr.v108.slideRaw = +slide(m, tr.root).toFixed(4);
     var fl = footLock(m, tr.root); if (fl) tr.v108.foot = fl;
     var A = actions(tr); tr.v108.segs = A.segs.map(function (s) { var o = { k: s.k, t0: s.t0, t1: s.t1 }; if (s.steps) { o.steps = s.steps; o.cad = s.cad; } if (s.k === "jump") { o.tk = s.tk; o.ld = s.ld; } return o; });
