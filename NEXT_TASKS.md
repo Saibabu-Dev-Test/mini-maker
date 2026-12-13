@@ -439,3 +439,9 @@ Rules: commit as "Mini Maker Bot" <saibabu8870@gmail.com>; never push broken mai
 - [x] t31_v99 (412x915, 915x412 pass; 1280x720 headless native-scroll limit, see RESUME) + t31b_v99 (both sizes) + full suite one test at a time: 0 page errors
 - [ ] real phone: timeline swipe / glide feel, sliders in Pro + sheets + 3D Studio while upright, Install chip position
 
+
+### v101 (2026-12-13, IN PROGRESS): 🎬 Takes per shot + render + result; APK with background service
+Owner scope: "From the script, give options for each clip, let the user select, render, and show the result. Also build a new APK that has a background service." (an earlier try in another account never pushed anything).
+- [x] `takes.js` (`window.MMTakes`) on branch `wip/v101` (c78e2a6, on main v100 3543e2b): sheet `#mmtakes` (class x-scsheet, turned with x-rot) opened from "🎬 Takes · pick & render" (Script tab top `#mmtkopen`, Director plan row `#dirtakes` / any `[data-mmtk]`); one row per built shot (dialogue line or action step), Take 1 = as built, Take 2/3 = MMDIR.camShot camera shots + MMHERO FX (2D: FX only); tap = peek still (same render()); Render = apply (undo step) + clicks `#renderdraft` / `#render` → existing "Your video is ready" player. sw mm-v101 + takes.js precached, #appver v101.
+- [ ] NEXT: write studio/tests/t34_v101.js and run it (412x915, 915x412, MM_MOBILE=1, turned), then t0, t33_v100, t31_v99 at 412x915 (0 console errors); fix; update RESUME; commit "v101: …" on main.
+- [ ] APK (Part B): see "v101 APK status" below once written.
