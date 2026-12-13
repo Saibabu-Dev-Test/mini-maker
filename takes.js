@@ -211,6 +211,8 @@
     var rdy = $("rdy"), was = rdy && !rdy.hidden ? 1 : 0, t0 = Date.now();
     btn.click();
     stopWatch(); st.busy = true;
+    // the result player opens: make room at once
+    if (rdy && window.MutationObserver) { var mo = new MutationObserver(function () { if (!rdy.hidden) { mo.disconnect(); close(); } }); mo.observe(rdy, { attributes: true, attributeFilter: ["hidden"] }); setTimeout(function () { mo.disconnect(); }, 600000); }
     watch = setInterval(function () {
       var p = $("pct"), on = h.S.recording || ($("stop") && !$("stop").disabled);
       if (rdy && !rdy.hidden && (!was || Date.now() - t0 > 400)) { close(); return; }
