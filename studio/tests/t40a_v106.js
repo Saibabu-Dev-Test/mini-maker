@@ -9,7 +9,7 @@ const fails=[]; const ok=(k,v)=>{ o[k]=v; if(v!==true) fails.push(k); };
 o.viewport=innerWidth+'x'+innerHeight; o.ua=/Android/.test(navigator.userAgent);
 try{
 MMScript.state().voice=false; const H=HS, $=id=>document.getElementById(id); window.__shots={}; window.__v2aFps=15; // 15 fps keeps the headless run short (the phone default is 30)
-ok('version', /v106/.test($('appver').textContent) && /mm-v106/.test(await (await fetch('sw.js')).text()) && /face\.js/.test(await (await fetch('sw.js')).text()));
+ok('version', /v1(0[6-9]|[1-9]\d)/.test($('appver').textContent) && /mm-v1(0[6-9]|[1-9]\d)/.test(await (await fetch('sw.js')).text()) && /face\.js/.test(await (await fetch('sw.js')).text()));
 await HSdrafts.fresh(); await sleep(400);
 const vb=await (await fetch('studio/tests/assets/person.webm')).blob(), vf=new File([vb],'person.webm',{type:'video/webm'});
 const pick=(f)=>{ const dt=new DataTransfer(); dt.items.add(f); const inp=$('file'); inp.files=dt.files; inp.dispatchEvent(new Event('change',{bubbles:true})); };

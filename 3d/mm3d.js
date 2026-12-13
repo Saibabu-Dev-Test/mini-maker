@@ -10,7 +10,7 @@ import { MeshoptDecoder } from "./meshopt_decoder.module.js";
 var BASE = new URL(".", import.meta.url).href;
 var MOBILE = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || "");
 var CAP_H = MOBILE ? 540 : 720;          // internal WebGL height cap for the live preview
-var EXP_CAP = MOBILE ? 1440 : 2160;
+var EXP_CAP = window.__mm3dExpCap || 2160; // v107: 4K export renders 3D at 2160 on phones too (was 1440 → upscaled, soft); the GL context-loss rebuild (v105) covers a phone that runs out of GPU memory
 var STILL_CAP = 720;                      // v84: a paused phone preview draws 3D sharper (720p); while playing it stays at CAP_H for speed      // v61: export renders 3D at the export size (up to this), so 4K and close-ups stay sharp
 // v61: pixel height to render 3D at: the frame height times any zoom on the 2D canvas (close-up shots), capped
 function capFor(H, z) { var S0 = window.HS && window.HS.S, cap = S0 && (S0.recording || S0.hq) && !S0.draft ? EXP_CAP : MOBILE && S0 && !S0.playing ? STILL_CAP : CAP_H; /* v62: Quick draft keeps 3D at preview resolution */ return Math.min(cap, H * Math.max(1, z || 1)); }
@@ -924,6 +924,7 @@ function pose(it, c, t, W, H) {
   if (FL && !cur.proc) floorArms(it, FL.fsit, FL.fse);
   bodyLayer(it, c, lt);
   mocapLayer(it, c, lt); // v83: moves copied from a video (pose.js)
+  if (c.kf && window.MM107) window.MM107.pose3d(it, c, lt, turn, X, Y, Z); // v107: 🦴 body pose keys (head, arms, legs, lean)
   faceAnim(it, c, pp, t);
   photoAnim(it, c, pp, t);
   if (FL) floorLayer(it, FL.fsit, FL.fse, FL.surf, P, size);

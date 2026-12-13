@@ -373,7 +373,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v106</p>
+        <p class="x-note" id="appver">Mini Maker v107</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -766,7 +766,8 @@ fade out last 3 seconds
             <label class="x-lab">Size
               <select id="res">
                                 <option value="1080" selected>1080p</option>
-                <option value="2160">4K</option>
+                <option value="1440">1440p (2K)</option>
+                <option value="2160">4K (3840×2160)</option>
               </select>
             </label>
             <span class="x-time" id="exsize">1920×1080</span>
@@ -1175,6 +1176,7 @@ fade out last 3 seconds
           for (i = 0; i < cord.length; i++) if (t >= cord[i].a && t <= cord[i].b) {
             var chr = cord[i], cs = charAt(chr, t, W, H);
             if (chr.mocap && window.MMV2A && window.MMV2A.pose2d) cs = window.MMV2A.pose2d(chr, t, cs) || cs; // v106: video moves in 2D too
+            if (chr.kf && window.MM107) cs = window.MM107.pose2d(chr, t, cs) || cs; // v107: 🦴 body pose keys on top
             ctx.save();
             ctx.globalAlpha = (chr.op == null ? 1 : clamp(+chr.op, 0, 1)) * (cs.ko == null ? 1 : clamp(+cs.ko, 0, 1));
             if (cs.kr) { var kpy = cs.pz.fy - cs.pz.U * 0.5; ctx.translate(cs.pz.cx, kpy); ctx.rotate(cs.kr * Math.PI / 180); ctx.translate(-cs.pz.cx, -kpy); }
@@ -2447,7 +2449,11 @@ fade out last 3 seconds
           if (r >= 16 / 9) { var w = h * 16 / 9; return [even(w), even(w / r)]; }
           return [even(h * r), even(h)];
         }
-        function showExportSize() { var z = exportSize(+$("res").value); $("exsize").textContent = z[0] + "×" + z[1]; }
+        function showExportSize() {
+          var hh = +$("res").value, z = exportSize(hh); $("exsize").textContent = z[0] + "×" + z[1];
+          // v107: 1440p / 4K: ask this phone's encoder now and say it (the render steps down 4K → 1440p → 1080p when it can't)
+          if (hh >= 1440) hqCodec(z[0], z[1]).then(function (c) { if (+$("res").value !== hh) return; window.HSexpSupport = { h: hh, w: z[0], hh: z[1], codec: c }; $("exsize").textContent = z[0] + "×" + z[1] + (c ? " · ✓ this phone can encode it" : " · ⚠ this phone can't encode it · falls back to " + (hh >= 2160 ? "1440p / 1080p" : "1080p")); }, function () {});
+        }
         // the preview always shows the whole frame: full width of its area, height by ratio, centred
         // v88: the portrait preview size follows the screen, not the moving address bar / keyboard: the height only
         // changes when the width changes (rotation, split screen); a shorter window with the same width keeps the old size.
@@ -2642,7 +2648,9 @@ fade out last 3 seconds
         function hqBits(w, h) { var p = w * h; return p >= 3840 * 2160 ? 40e6 : p >= 2560 * 1440 ? 20e6 : p >= 1920 * 1080 ? 12e6 : 8e6; }
         function hqCodec(w, h) {
           if (!window.VideoEncoder || !VideoEncoder.isConfigSupported || !window.VideoFrame) return Promise.resolve(null);
-          var lv = w * h > 2560 * 1440 ? "34" : w * h > 1920 * 1080 ? "33" : "28", list = ["avc1.6400" + lv, "avc1.4D40" + lv, "avc1.42E0" + lv, "avc1.42001f"], i = 0;
+          // v107: H.264 High → Main → Baseline at the level the size needs (5.2 / 5.1 / 4.0), then VP9 (mp4 muxer takes vp9 too)
+          var lv = w * h > 2560 * 1440 ? "34" : w * h > 1920 * 1080 ? "33" : "28", list = ["avc1.6400" + lv, "avc1.4D40" + lv, "avc1.42E0" + lv, "avc1.42001f", w * h > 2560 * 1440 ? "vp09.00.51.08" : "vp09.00.41.08", "vp09.00.40.08"], i = 0;
+          if (window.__mmNoEnc && window.__mmNoEnc(w, h)) return Promise.resolve(null); // test hook: pretend this phone cannot encode this size
           function next() {
             if (i >= list.length) return Promise.resolve(null);
             var c = list[i++];
@@ -2654,25 +2662,33 @@ fade out last 3 seconds
         // the old Render path (MediaRecorder, real time), unchanged
         function oldRender() {
           var hq = +$("res").value;
-          if (hq < 2160) { startExport(); return; }
+          if (hq < 1440) { startExport(); return; }
           var z0 = exportSize(hq);
           canEncode(z0[0], z0[1]).then(function (ok) {
-            if (!ok) { $("res").value = "1080"; showExportSize(); toast("This phone can't record 4K video · exporting in 1080p"); }
+            if (!ok) { $("res").value = "1080"; showExportSize(); toast("This phone can't record " + (hq >= 2160 ? "4K" : hq + "p") + " video · exporting in 1080p"); }
             startExport();
           });
         }
+        function pickEnc(h, apply) {
+          var steps = [h].concat([1440, 1080].filter(function (x) { return x < h; }));
+          function tryAt(k) {
+            if (k >= steps.length) return Promise.resolve(null);
+            var zz = exportSize(steps[k]);
+            return hqCodec(zz[0], zz[1]).then(function (c) {
+              if (!c) return tryAt(k + 1);
+              var r = { c: c, z: zz, want: h, got: steps[k], codec: c, msg: k ? "This phone can't encode " + (h >= 2160 ? "4K" : h + "p") + " video · exporting in " + steps[k] + "p (" + zz[0] + "×" + zz[1] + ")" : "" };
+              if (apply) { window.HSexpFallback = { want: h, got: steps[k], codec: c }; if (k) { $("res").value = String(steps[k]); showExportSize(); toast(r.msg); } }
+              return r;
+            });
+          }
+          return tryAt(0);
+        }
+        window.HSexpPick = function (h) { return pickEnc(+h || 2160, false); }; // v107 test hook: which size / codec a render would use
         function startHQ() {
           if (S.recording || hqRun) return;
           var h = +$("res").value, z = exportSize(h);
-          hqCodec(z[0], z[1]).then(function (c) {
-            if (c || h < 2160) return c ? { c: c, z: z } : null;
-            var z2 = exportSize(1080); // v61 rule kept: 4K the encoder can't take → 1080p
-            return hqCodec(z2[0], z2[1]).then(function (c2) {
-              if (!c2) return null;
-              $("res").value = "1080"; showExportSize(); toast("This phone can't encode 4K video · exporting in 1080p");
-              return { c: c2, z: z2 };
-            });
-          }).then(function (p) { if (p) hqExport(p.c, p.z[0], p.z[1]); else oldRender(); }, function () { oldRender(); });
+          // v107: a size the phone's encoder can't take steps down 4K → 1440p → 1080p, with a clear message (HSexpFallback = what happened)
+          pickEnc(h, true).then(function (p) { if (p) hqExport(p.c, p.z[0], p.z[1]); else oldRender(); }, function () { oldRender(); });
         }
         // the clip's <video> at the frame's time, decoded
         function hqSeek(t) {
@@ -2870,7 +2886,7 @@ fade out last 3 seconds
             var useAu = au && au.peak > 1e-4 ? au : null;
             return (useAu ? hqAudioCodec(useAu.sr) : Promise.resolve(null)).then(function (ac) {
               return hqMux().then(function (M) {
-                var o = { target: new M.ArrayBufferTarget(), video: { codec: "avc", width: W, height: H, frameRate: HQ_FPS }, fastStart: "in-memory", firstTimestampBehavior: "offset" };
+                var o = { target: new M.ArrayBufferTarget(), video: { codec: /^vp09/.test(codec) ? "vp9" : "avc", width: W, height: H, frameRate: HQ_FPS }, fastStart: "in-memory", firstTimestampBehavior: "offset" };
                 if (ac) o.audio = { codec: ac.mux, numberOfChannels: 2, sampleRate: ac.sr };
                 var mux = new M.Muxer(o);
                 chunks.forEach(function (x) { mux.addVideoChunk(x[0], x[1]); }); chunks.length = 0;
@@ -10008,6 +10024,7 @@ if(document.readyState==="complete")setTimeout(go,0);else window.addEventListene
 <script src="pose.js"></script>
 <script src="face.js"></script>
 <script src="vid2anim.js"></script>
+<script src="v107.js"></script>
 <script>
 /* 3D Studio: full-screen 3D creation space in studio/ (its own page, shown in an overlay frame) */
 (function () {

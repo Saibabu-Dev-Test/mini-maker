@@ -28,6 +28,7 @@
   var lmP = null;
   var lmDg = "GPU";
   function landmarker(cpu) {
+    if (window.__v2aCpu) cpu = true; // test hook: CPU reader
     if (cpu && lmP && lmDg !== "CPU") { release(); }
     if (lmP) return lmP;
     var B = base() + "lib/mediapipe/";
@@ -67,11 +68,103 @@
     fs.forEach(function (f) { var d = Math.hypot(f.nose.x - n.x, f.nose.y - n.y); if (d < bd) { bd = d; best = f; } });
     return best ? best.bs : null;
   }
+  // v107: FAST reading. The old way seeked the video to every frame (30 fps) and gave the full-size frame to the pose reader:
+  // on a phone a seek costs a decode from the last key frame, so a 30 s clip took minutes. Now (default): the video PLAYS muted
+  // (sequential decode, no seeks), requestVideoFrameCallback hands over frames, each analysed frame is drawn into a small canvas
+  // (long side ANA_PX = 384 px; the pose model itself works at 256 px), analysis at ANA_FPS = 15 fps (the result is made smooth
+  // at 30 fps afterwards: MM107.up), faces on every 2nd analysed frame (head crops cut from the full-size video). The playback
+  // speed follows the reader (up to 4× when it keeps up, slower when it does not) so no frame is missed; samples are put on an even
+  // time grid. No requestVideoFrameCallback / the video does not play → the seek way (also at 15 fps, small canvas).
+  // opt.legacy = the v106 way (seek every frame at opt.fps, full-size frame), kept for the speed test.
+  var ANA_FPS = 15, ANA_PX = 384;
+  function small(v, cv) {
+    var w = v.videoWidth || 384, h = v.videoHeight || 384, k = Math.min(1, ANA_PX / Math.max(w, h));
+    var W = Math.max(2, Math.round(w * k)), Hh = Math.max(2, Math.round(h * k));
+    if (cv.width !== W || cv.height !== Hh) { cv.width = W; cv.height = Hh; }
+    cv.getContext("2d").drawImage(v, 0, 0, W, Hh); return cv;
+  }
   function detect1(file, opt, cpu) {
-    var fps = Math.min(30, opt.fps || 30), maxSec = opt.maxSec || 30, onp = opt.onProgress || function () {}, sig = opt.signal || {};
+    if (!opt.legacy && !opt.detector && opt.mode !== "seek" && window.HTMLVideoElement && "requestVideoFrameCallback" in HTMLVideoElement.prototype)
+      return detectPlay(file, opt, cpu).catch(function (e) { if (/cancelled/.test(e && e.message) || !/stalled/.test(e && e.message)) throw e; return detectSeek(file, opt, cpu); });
+    return detectSeek(file, opt, cpu);
+  }
+  function readers(opt, cpu) {
+    var wantF = opt.faces !== false && (opt.faceDetector || (!opt.detector && window.MMFACE));
+    var fdet = !wantF ? Promise.resolve(null) : opt.faceDetector ? Promise.resolve({ detect: opt.faceDetector, done: function () {} }) : window.MMFACE.videoFaces().catch(function () { return null; });
+    var det = opt.detector ? Promise.resolve({ fn: opt.detector }) : landmarker(cpu).then(mkFn, function (e) { throw new Error("Couldn't load the pose reader: " + ((e && e.message) || e)); });
+    return Promise.all([det, fdet]);
+  }
+  function mkFn(L) { return { fn: function (el, ms) { var r = L.detectForVideo(el, ms), out = []; if (r && r.landmarks) for (var i = 0; i < r.landmarks.length; i++) if (r.worldLandmarks && r.worldLandmarks[i]) out.push({ img: r.landmarks[i], world: r.worldLandmarks[i] }); return out; } }; }
+  function eta(t0, done, all) { var el = (performance.now() - t0) / 1000; return done > 0.02 ? Math.max(0, el / done * (all - done)) : null; }
+  function detectPlay(file, opt, cpu) {
+    var fps = Math.min(30, opt.fps || ANA_FPS), maxSec = opt.maxSec || 30, onp = opt.onProgress || function () {}, sig = opt.signal || {};
+    var v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto"; v.crossOrigin = "anonymous"; v.defaultMuted = true;
+    var url = typeof file === "string" ? file : URL.createObjectURL(file); v.src = url;
+    lmUse(); var FD = null, cv = document.createElement("canvas"), T0 = performance.now();
+    var st = window.__v2aStat = { mode: "play", fps: fps, px: ANA_PX, rate: [], det: 0, n: 0 };
+    return Promise.all([readers(opt, cpu), wait(v, "loadedmetadata")]).then(function (x) {
+      var D = x[0][0]; FD = x[0][1]; st.dg = lmDg;
+      var dur = Math.min(maxSec, isFinite(v.duration) && v.duration > 0 ? v.duration : maxSec), n = Math.max(1, Math.floor(dur * fps));
+      var aspect = v.videoWidth > 0 && v.videoHeight > 0 ? v.videoWidth / v.videoHeight : 16 / 9;
+      var smp = [], last = -1, lastF = -1, nextT = 0, k = 0, avg = 0, pAvg = 0, switched = false, rate = 2; try { v.playbackRate = rate; } catch (e) {}
+      onp(0, n, null);
+      return new Promise(function (ok, no) {
+        var done = false, stall = 0, seen = 0;
+        function fin(e) { if (done) return; done = true; clearInterval(iv); try { v.pause(); } catch (er) {} if (e) no(e); else ok(); }
+        var iv = setInterval(function () { if (sig.cancel) return fin(new Error("cancelled")); if (v.ended || v.currentTime >= dur - 0.02) return fin(); if (++stall > 30) fin(new Error(seen ? "stalled" : "stalled (no frames)")); }, 100);
+        function cb(now, meta) {
+          if (done) return; stall = 0; seen++;
+          var t = meta && meta.mediaTime != null ? meta.mediaTime : v.currentTime;
+          if (t >= dur) return fin();
+          if (t + 0.5 / fps >= nextT) {
+            // the video waits while this frame is read (pause = no frame is skipped; play again = the next frames decode in order, no seek)
+            try { v.pause(); } catch (e) {}
+            var ms = Math.max(last + 1, Math.round(t * 1000)), a0 = performance.now(); last = ms;
+            var ps = []; try { ps = D.fn(small(v, cv), ms) || []; } catch (e) { ps = []; }
+            ps = ps.slice(0, MAXP);
+            var dp = performance.now() - a0; st.pdet = (st.pdet || 0) + dp; pAvg = k ? pAvg * 0.7 + dp * 0.3 : dp;
+            if (FD && ps.length && k % 2 === 0) { var fs = null; try { var fm = Math.max(lastF + 1, ms); lastF = fm; fs = FD.detect(v, fm, ps); } catch (e) { fs = null; } if (fs) ps.forEach(function (p, j) { var b = fs[j]; if (b && b.nose) b = nearFace(p, fs); if (b) p.face = b; }); }
+            var dt = performance.now() - a0; avg = k ? avg * 0.8 + dt * 0.2 : dt; st.det += dt; st.n++;
+            smp.push({ t: t, ps: ps }); k++; nextT = t + 1 / fps;
+            // speed: one analysed frame per 1/fps of video, with 20 % room; 0.25× … 4×
+            // between two read frames the video only has to move 1/fps s: fast (up to 4×) unless the frames come too far apart
+            var want = smp.length > 1 && t - smp[smp.length - 2].t > 1.6 / fps ? Math.max(1, rate * 0.7) : Math.min(4, rate * 1.25);
+            if (Math.abs(want - rate) > 0.1) { rate = want; try { v.playbackRate = rate; } catch (e) {} st.rate.push(+rate.toFixed(2)); }
+            onp(Math.min(n, Math.round(t * fps)), n, eta(T0, t / dur, 1));
+            v.requestVideoFrameCallback(cb);
+            // GPU first; a GPU reader slower than SLOW_GPU ms a frame after 3 frames (software GL, weak phone GPU) → the CPU reader
+            if (k === 3 && !switched && lmDg === "GPU" && !opt.detector && pAvg > (window.__v2aSlowGpu || 120)) {
+              switched = true; stall = -80; st.switch = "GPU " + Math.round(pAvg) + " ms/frame → CPU"; last = -1;
+              landmarker(true).then(function (L) { D = mkFn(L); st.dg = lmDg; }, function () {}).then(function () { if (done) return; var p3 = v.play(); if (p3 && p3.catch) p3.catch(function () {}); });
+              return;
+            }
+            var pl2 = v.play(); if (pl2 && pl2.catch) pl2.catch(function () {});
+            return;
+          }
+          v.requestVideoFrameCallback(cb);
+        }
+        v.requestVideoFrameCallback(cb);
+        var pl = v.play(); if (pl && pl.catch) pl.catch(function () { fin(new Error("stalled (no play)")); });
+      }).then(function () {
+        if (!smp.length) throw new Error("stalled (no frames)");
+        // samples → an even time grid (nearest sample within 1.5 grid steps, else nobody seen there)
+        var frames = [], j = 0;
+        for (var i = 0; i < n; i++) {
+          var tt = i / fps; while (j < smp.length - 1 && Math.abs(smp[j + 1].t - tt) <= Math.abs(smp[j].t - tt)) j++;
+          frames.push(Math.abs(smp[j].t - tt) <= 1.5 / fps ? smp[j].ps : []);
+        }
+        onp(n, n, 0);
+        frames.fps = fps; frames.aspect = aspect; frames.dur = +(n / fps).toFixed(2); frames.name = (file && file.name) || "video"; frames.mode = "play";
+        st.secs = +((performance.now() - T0) / 1000).toFixed(2); st.samples = smp.length;
+        return frames;
+      });
+    }).finally(function () { lmDone(); if (FD) FD.done(); if (typeof file !== "string") URL.revokeObjectURL(url); v.removeAttribute("src"); try { v.load(); } catch (e) {} });
+  }
+  function detectSeek(file, opt, cpu) {
+    var fps = Math.min(30, opt.fps || (opt.legacy ? 30 : ANA_FPS)), maxSec = opt.maxSec || 30, onp = opt.onProgress || function () {}, sig = opt.signal || {};
     var v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto"; v.crossOrigin = "anonymous";
     var url = typeof file === "string" ? file : URL.createObjectURL(file); v.src = url;
-    var own = !opt.detector; if (own) lmUse();
+    var own = !opt.detector; if (own) lmUse(); var scv = document.createElement("canvas"), T0 = performance.now();
     var wantF = opt.faces !== false && (opt.faceDetector || (!opt.detector && window.MMFACE)), FD = null;
     var fdet = !wantF ? Promise.resolve(null) : opt.faceDetector ? Promise.resolve({ detect: opt.faceDetector, done: function () {} }) : window.MMFACE.videoFaces().catch(function () { return null; }); // no face reader → moves only
     var det = opt.detector ? Promise.resolve({ fn: opt.detector }) : landmarker(cpu).then(function (L) {
@@ -89,14 +182,14 @@
         v.currentTime = t;
         return wait(v, "seeked").then(function () {
           var ms = Math.max(last + 1, Math.round(t * 1000)); last = ms; // VIDEO mode needs rising timestamps
-          var ps = []; try { ps = D.fn(v, ms) || []; } catch (e) { ps = []; }
+          var ps = []; try { ps = D.fn(opt.legacy || opt.detector ? v : small(v, scv), ms) || []; } catch (e) { ps = []; }
           ps = ps.slice(0, MAXP);
           if (FD && ps.length && i % fstep === 0) { var fs = null; try { var fm = Math.max(lastF + 1, ms); lastF = fm; fs = FD.detect(v, fm, ps); } catch (e) { fs = null; } if (fs) ps.forEach(function (p, j) { var b = fs[j]; if (b && b.nose) b = nearFace(p, fs); if (b) p.face = b; }); }
-          frames.push(ps); i++; onp(i, n);
+          frames.push(ps); i++; onp(i, n, eta(T0, i / n, 1));
           return next();
         });
       }
-      return next().then(function () { frames.fps = fps; frames.aspect = aspect; frames.dur = +(n / fps).toFixed(2); frames.name = (file && file.name) || "video"; return frames; });
+      return next().then(function () { frames.fps = fps; frames.aspect = aspect; frames.dur = +(n / fps).toFixed(2); frames.name = (file && file.name) || "video"; frames.mode = opt.legacy ? "legacy" : "seek"; window.__v2aStat = { mode: frames.mode, fps: fps, secs: +((performance.now() - T0) / 1000).toFixed(2), dg: lmDg }; return frames; });
     }).finally(function () { if (own) lmDone(); if (FD) FD.done(); if (typeof file !== "string") URL.revokeObjectURL(url); v.removeAttribute("src"); try { v.load(); } catch (e) {} });
   }
 
@@ -228,7 +321,8 @@
     var T = track(frames, fps);
     if (!T.length) throw new Error("No person found in the video · film the whole body, good light, up to 4 people");
     var tracks = T.map(function (tr) { return analyse(tr, fps, aspect); });
-    return { v: 1, fps: fps, n: frames.length, dur: +(frames.length / fps).toFixed(2), aspect: aspect, tracks: tracks, name: frames.name || opt.name || "video" };
+    var an = { v: 1, fps: fps, n: frames.length, dur: +(frames.length / fps).toFixed(2), aspect: aspect, tracks: tracks, name: frames.name || opt.name || "video" };
+    return window.MM107 && opt.raw !== true ? window.MM107.onAnalysis(an) : an; // v107: smooth 30 fps poses + Savitzky-Golay
   }
 
   /* ---------- characters from the analysis ---------- */
@@ -275,6 +369,7 @@
     try { h.drawNow(); } catch (e) {}
     try { document.dispatchEvent(new Event("change")); } catch (e) {}
     try { window.HSundo && window.HSundo.later && window.HSundo.later(); } catch (e) {}
+    if (window.MM107) window.MM107.onMade(made); // v107: moves in editable parts
     marks();
     return made;
   }
@@ -364,7 +459,7 @@
     var h = H(), at = h ? Math.max(0, Math.min(+h.S.time || 0, +h.S.duration || 0)) : 0;
     if (h && h.clips().length && at >= (+h.S.duration || 0) - 0.05) at = 0;
     var pass = "";
-    return detect(file, { fps: window.__v2aFps || 30, maxSec: window.__v2aMax || 30, signal: sig, detector: window.__v2aDet, faceDetector: window.__v2aFaceDet, onRetry: function () { pass = " · 2nd try (CPU)"; }, onProgress: function (i, n) { if (!sheet || sig.cancel) return; var pc = Math.round(i / n * 100); $("v2ast").textContent = "Reading the video on your phone · nothing is uploaded · frame " + i + " / " + n + " · " + pc + " %" + pass; $("v2abar").style.width = pc + "%"; } })
+    return detect(file, { fps: window.__v2aFps || 0, maxSec: window.__v2aMax || 30, signal: sig, detector: window.__v2aDet, faceDetector: window.__v2aFaceDet, onRetry: function () { pass = " · 2nd try (CPU)"; }, onProgress: function (i, n, et) { if (!sheet || sig.cancel) return; var pc = Math.round(i / n * 100); $("v2ast").textContent = "Reading the video on your phone · nothing is uploaded · frame " + i + " / " + n + " · " + pc + " %" + (et != null && pc < 100 ? " · ~" + Math.ceil(et) + " s left" : "") + pass; $("v2abar").style.width = pc + "%"; } })
       .then(function (fr) { if (sig.cancel) throw new Error("cancelled"); return fromFrames(fr, fr.fps, { aspect: fr.aspect, name: fr.name }); })
       .then(function (an) { if (sig.cancel || !sheet) return null; job = null; var made = apply(an, at); result(made, an); return made; })
       .catch(function (er) { if (!sheet || /cancelled/.test(er && er.message)) return null; var m = (er && er.message) || "Couldn't read the video"; $("v2ast").textContent = "⚠ " + m + (/No person/.test(m) ? " / video lo person kanipinchaledu · full body, manchi light tho film cheyyandi" : " / video chadavaledu"); $("v2ast").className = "x-mmf__err"; $("v2abar").style.width = "0"; $("v2ax").textContent = "Close"; job = null; return null; });
@@ -415,13 +510,14 @@
   }
   // moves + face expressions of a video onto ONE existing character (📷 Animate this photo → Copy moves from a video)
   function movesOnto(c, file, onp) {
-    return detect(file, { fps: window.__v2aFps || 30, maxSec: window.__v2aMax || 30, onProgress: onp || function () {} }).then(function (fr) {
+    return detect(file, { fps: window.__v2aFps || 0, maxSec: window.__v2aMax || 30, onProgress: onp || function () {} }).then(function (fr) {
       var an = fromFrames(fr, fr.fps, { aspect: fr.aspect, name: fr.name }), tr = an.tracks.slice().sort(function (a, b) { return (b.t1 - b.t0) - (a.t1 - a.t0); })[0];
       var h = H(); try { h.editStart(); } catch (e) {}
       c.mocap = JSON.parse(JSON.stringify(tr.mocap)); c.mocap.a = 0; c.root = JSON.parse(JSON.stringify(tr.root)); c.acts2 = JSON.parse(JSON.stringify(tr.acts2));
       if (tr.fcap) { c.fcap = JSON.parse(JSON.stringify(tr.fcap)); var em = window.MMFACE ? window.MMFACE.emosOf(c.fcap) : []; if (em.length) c.emos = em; }
       c.b = +((+c.a || 0) + (tr.t1 - tr.t0)).toFixed(2); c.acts = [];
       if (!h.S.v3) h.S.v3 = { on: true, env: "park", cam: { angle: "front", zoom: 1, height: 0 } }; h.S.v3.on = true;
+      if (window.MM107) window.MM107.onMade([c]);
       if (window.MMFACE) window.MMFACE.refresh(); marks(true);
       return c;
     });

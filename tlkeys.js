@@ -23,7 +23,7 @@
       ".mmk::after{content:'';position:absolute;inset:-7px}" +
       ".mmk.is-sel{background:#ffd60a;border-color:#000;box-shadow:0 0 0 2px rgba(255,214,10,.45)}.mmk.is-drag{background:#ffd60a}" +
       "#mmkcam{position:absolute;left:0;top:0;height:12px;width:100%;pointer-events:none;z-index:4}#mmkcam .mmk{pointer-events:auto;background:#64d2ff;top:7px}#mmkcam .mmk.is-sel{background:#ffd60a}" +
-      "#mmkpop{position:fixed;z-index:4800;background:#1c1d26;color:#fff;border-radius:12px;padding:8px 10px;box-shadow:0 6px 24px rgba(0,0,0,.5);width:250px;max-width:92%;font-size:12px;display:flex;flex-direction:column;gap:6px}" +
+      "#mmstudio #mmkpop{z-index:9600}#mmkpop{position:fixed;z-index:4800;background:#1c1d26;color:#fff;border-radius:12px;padding:8px 10px;box-shadow:0 6px 24px rgba(0,0,0,.5);width:250px;max-width:92%;font-size:12px;display:flex;flex-direction:column;gap:6px}" +
       "#mmkpop .mmk-hd{display:flex;align-items:center;gap:6px}#mmkpop .mmk-hd b{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
       "#mmkpop label{display:grid;grid-template-columns:62px 1fr 58px;align-items:center;gap:6px;margin:0;font-size:12px}#mmkpop input[type=range]{width:100%;min-height:22px;touch-action:none}#mmkpop input[type=number],#mmkpop select{width:100%;min-height:26px;font-size:12px;padding:2px 4px;box-sizing:border-box}" +
       "#mmkpop .mmk-row{display:flex;gap:6px;align-items:center}";
@@ -32,7 +32,8 @@
 
   /* ---------- targets ---------- */
   function camT() { var h = H(); if (!h || !h.S) return null; var S = h.S; if (!S.v3) S.v3 = { on: false, env: "park", cam: { angle: "front", zoom: 1, height: 0 } }; if (!S.v3.ck) S.v3.ck = {}; return { cam: true, kf: S.v3.ck, chs: P().CAMCH || {}, off: 0, span: Math.max(0.1, S.duration || 0), name: "Camera" }; }
-  function refT(ref) { if (!ref.kf || typeof ref.kf !== "object") ref.kf = {}; return { ref: ref, kf: ref.kf, chs: P().CH || {}, off: +ref.a || 0, span: Math.max(0.1, (+ref.b || 0) - (+ref.a || 0)), name: ref.name || (ref.type ? String(ref.type).replace(/^pro_hx_/, "") : "Layer") }; }
+  // v107: characters also have the body pose channels (MM107.PCH)
+  function refT(ref) { if (!ref.kf || typeof ref.kf !== "object") ref.kf = {}; return { ref: ref, kf: ref.kf, chs: ref.o && window.MM107 ? Object.assign({}, P().CH || {}, window.MM107.PCH) : P().CH || {}, off: +ref.a || 0, span: Math.max(0.1, (+ref.b || 0) - (+ref.a || 0)), name: ref.name || (ref.type ? String(ref.type).replace(/^pro_hx_/, "") : "Layer") }; }
   function times(kf) { var o = []; if (!kf) return o; Object.keys(kf).forEach(function (c) { (kf[c] || []).forEach(function (k) { if (!o.some(function (x) { return Math.abs(x - k[0]) < EPS; })) o.push(+k[0]); }); }); return o.sort(function (a, b) { return a - b; }); }
   function same(T, t) { return T && cur && cur.T.kf === T.kf && Math.abs(cur.t - t) < EPS; }
 
@@ -141,7 +142,9 @@
   function keysAt(T, t) { var o = {}; Object.keys(T.kf).forEach(function (c) { (T.kf[c] || []).forEach(function (k) { if (Math.abs(k[0] - t) < EPS) o[c] = k; }); }); return o; }
   function open(T, t) {
     css(); cur = { T: T, t: t };
-    var app = document.querySelector(".x-app") || document.body;
+    // v107: inside the Pro studio when it is open: the popup was appended to .x-app (z 4800) and showed BEHIND the studio (z 9000)
+    var app = window.MMSTUDIO && window.MMSTUDIO.isOpen() && $("mmstudio") ? $("mmstudio") : document.querySelector(".x-app") || document.body;
+    if (pop && pop.parentNode !== app) app.appendChild(pop);
     if (!pop) {
       pop = document.createElement("div"); pop.id = "mmkpop"; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Keyframe");
       pop.addEventListener("input", onInput); pop.addEventListener("change", onInput); pop.addEventListener("click", onClick);
@@ -172,7 +175,7 @@
   function place() {
     if (!pop || !cur) return; var h = H();
     var d = Array.prototype.filter.call(document.querySelectorAll(".mmk"), function (x) { return same(x._k.T, x._k.t); })[0];
-    var app = document.querySelector(".x-app"), ar = app && h.lrect ? h.lrect(app) : { left: 0, top: 0, width: innerWidth, height: innerHeight };
+    var app = pop.parentNode && pop.parentNode !== document.body ? pop.parentNode : document.querySelector(".x-app"), ar = app && h.lrect ? h.lrect(app) : { left: 0, top: 0, width: innerWidth, height: innerHeight };
     var W = ar.width || innerWidth, Hh = ar.height || innerHeight, pw = Math.min(250, W * 0.92), ph = pop.offsetHeight || 160;
     var x = W / 2 - pw / 2, y = 8;
     if (d) { var r = h.lrect(d); x = r.left - ar.left - pw / 2; y = r.top - ar.top - ph - 8; if (y < 4) y = r.top - ar.top + r.height + 8; }
