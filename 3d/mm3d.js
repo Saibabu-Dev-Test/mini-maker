@@ -715,6 +715,21 @@ function turn(it, bn, axis, ang) {
 var V = function (x, y, z) { return new THREE.Vector3(x, y, z); }, X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1);
 // character space: +z forward, +x the character's left, +y up
 function arm(it, side, up, lo, w) { var s = side === "l" ? 1 : -1; aim(it, "upperarm_" + side, "lowerarm_" + side, V(up[0] * s, up[1], up[2]), w); aim(it, "lowerarm_" + side, "hand_" + side, V(lo[0] * s, lo[1], lo[2]), w); }
+/* v109: fingers from a video (MM109 c.hcap: 0 open … 1 fist): each finger joint bends toward the palm (the palm side =
+   the side of the knuckle plane the thumb is on), so it works for both hands without knowing the rig's bone axes */
+var _hv = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+function bendW(b, axis, ang) { if (!b || !b.parent || !ang) return; b.updateWorldMatrix(true, false); _q2.setFromAxisAngle(axis, ang); b.getWorldQuaternion(_q3); _q3.premultiply(_q2); b.parent.getWorldQuaternion(_q); b.quaternion.copy(_q.invert().multiply(_q3)); b.updateWorldMatrix(false, true); }
+function curlHand(it, sd, k) {
+  var B = it.bones, hb = B["hand_" + sd], i1 = B["index_01_" + sd], p1 = B["pinky_01_" + sd], t2 = B["thumb_02_" + sd] || B["thumb_01_" + sd]; if (!hb || !i1 || !p1 || !(k > 0.02)) return;
+  hb.updateWorldMatrix(true, true);
+  var H = hb.getWorldPosition(_hv[0]), A = i1.getWorldPosition(_hv[1]).sub(H), Bv = p1.getWorldPosition(_hv[2]).sub(H), n = _hv[3].crossVectors(A, Bv).normalize();
+  if (t2 && t2.getWorldPosition(_hv[4]).sub(H).dot(n) < 0) n.negate();
+  var bendTo = function (bn, ang) { var b = B[bn]; if (!b) return; var ch = null; for (var q = 0; q < b.children.length; q++) if (b.children[q].isBone) { ch = b.children[q]; break; }
+    var p0 = b.getWorldPosition(new THREE.Vector3()), dir = ch ? ch.getWorldPosition(new THREE.Vector3()).sub(p0) : p0.clone().sub(b.parent.getWorldPosition(new THREE.Vector3()));
+    var ax = new THREE.Vector3().crossVectors(dir, n); if (ax.lengthSq() < 1e-12) return; bendW(b, ax.normalize(), ang); };
+  ["index", "middle", "ring", "pinky"].forEach(function (f) { bendTo(f + "_01_" + sd, k * 1.0); bendTo(f + "_02_" + sd, k * 1.3); bendTo(f + "_03_" + sd, k * 0.9); });
+  bendTo("thumb_02_" + sd, k * 0.5); bendTo("thumb_03_" + sd, k * 0.6);
+}
 // open a hand (fingers back to the relaxed rest pose); only: limit to one finger name, e.g. index
 function openHand(it, side, w, only) {
   for (var k in it.bones) if (/^(index|middle|ring|pinky|thumb)_0[123]_/.test(k) && k.slice(-1) === side && (!only || k.indexOf(only) === 0)) {
@@ -964,6 +979,12 @@ function pose(it, c, t, W, H) {
   if (FL && !cur.proc) floorArms(it, FL.fsit, FL.fse);
   bodyLayer(it, c, lt);
   mocapLayer(it, c, lt); // v83: moves copied from a video (pose.js)
+  var HF = pp.fc; if (HF && HF.hy != null && c.mocap) { // v109: head turn / nod / tilt from the video's face (on top of the body's neck aim)
+    it.v109head = [+(HF.hy * 0.75).toFixed(3), +(HF.hp * 0.45).toFixed(3), +(-HF.hr * 0.8).toFixed(3)];
+    turn(it, "Head", Y, Math.max(-0.9, Math.min(0.9, HF.hy * 0.75))); turn(it, "Head", X, Math.max(-0.5, Math.min(0.5, HF.hp * 0.45))); turn(it, "Head", Z, Math.max(-0.6, Math.min(0.6, -HF.hr * 0.8)));
+  } else it.v109head = null;
+  it.v109hand = null; if (c.hcap && c.mocap && window.MM109) { var hu = lt - (+c.mocap.a || 0), kl = window.MM109.hcAt(c, hu, "l"), kr = window.MM109.hcAt(c, hu, "r"); // v109: fingers from the video
+    if (kl != null) curlHand(it, "l", kl); if (kr != null) curlHand(it, "r", kr); it.v109hand = [kl, kr]; }
   if (c.kf && window.MM107) window.MM107.pose3d(it, c, lt, turn, X, Y, Z); // v107: 🦴 body pose keys (head, arms, legs, lean)
   faceAnim(it, c, pp, t);
   photoAnim(it, c, pp, t);
@@ -1272,6 +1293,7 @@ function faceAnim(it, c, pp, t) {
   // where the eyes look: slow wander + quick saccades; scared darts, shy and sad look down
   var sp = 0.7 + 2.5 * w("Scared"), lx = nz(t * sp + seed) * 0.5 + 0.35 * Math.sign(nz(Math.floor(t * 0.8 + seed) + 0.5)) * (0.4 + 0.6 * w("Shy")), ly = E[7] + nz(t * sp * 0.8 + seed + 9) * 0.18;
   lx = lx + (0.55 - lx) * w("Shy");
+  if (FC && FC.lx != null) { lx = FC.lx * 0.75; ly = FC.ly * 0.6; } // v109: the eyes look where the video's eyes look
   lx = Math.max(-0.6, Math.min(0.6, lx)); ly = Math.max(-0.55, Math.min(0.5, ly));
   var upC = Math.min(1, E[0] + bl * (1 - E[0])), loC = E[1] * (1 - bl * 0.3);
   if (w("Laughing")) upC = Math.min(1, upC + 0.12 * w("Laughing") * Math.abs(Math.sin(t * 18)));
@@ -1461,7 +1483,7 @@ function probe(c) {
   var f = function (n) { var b = it.bones[n]; return b ? b.getWorldPosition(new THREE.Vector3()).toArray().map(function (v) { return +v.toFixed(3); }) : null; };
   var FP = it.acc && it.acc.parts && it.acc.parts.face, fc = null; // v100: face state for tests
   if (FP && FP.userData.eyes) { var FE = FP.userData.eyes[0], FM = FP.userData.mouth; fc = { brow: +(FE.brow.position.y - FE.by0).toFixed(5), browRot: +FE.brow.rotation.z.toFixed(4), lid: +FE.up.rotation.x.toFixed(4), open: FM.open.visible ? +FM.open.scale.y.toFixed(5) : 0, arc: +(FM.arc.rotation.z === 0 ? -FM.arc.scale.y : FM.arc.scale.y).toFixed(5), teeth: FM.teeth.visible }; }
-  return { ball_l: f("ball_l"), ball_r: f("ball_r"), head: f("Head"), hand_r: f("hand_r"), hand_l: f("hand_l"), spine: f("spine_03"), pelvis: f("pelvis"), thigh_l: f("thigh_l"), thigh_r: f("thigh_r"), calf_l: f("calf_l"), calf_r: f("calf_r"), foot_l: f("foot_l"), foot_r: f("foot_r"), fl: it.fl || null, seat: !!it.seat.visible, yaw: +it.holder.rotation.y.toFixed(3), acts: Object.keys(it.on), face: fc };
+  return { ball_l: f("ball_l"), ball_r: f("ball_r"), head: f("Head"), hand_r: f("hand_r"), hand_l: f("hand_l"), spine: f("spine_03"), pelvis: f("pelvis"), thigh_l: f("thigh_l"), thigh_r: f("thigh_r"), calf_l: f("calf_l"), calf_r: f("calf_r"), foot_l: f("foot_l"), foot_r: f("foot_r"), fl: it.fl || null, v109head: it.v109head || null, v109hand: it.v109hand || null, tip_l: f("index_03_l"), tip_r: f("index_03_r"), thumb_l: f("thumb_01_l"), thumb_r: f("thumb_01_r"), seat: !!it.seat.visible, yaw: +it.holder.rotation.y.toFixed(3), acts: Object.keys(it.on), face: fc };
 }
 // v105: tests reach the live context (WEBGL_lose_context) through this
 function glCtx() { return R.getContext(); }

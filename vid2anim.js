@@ -77,7 +77,8 @@
   // time grid. No requestVideoFrameCallback / the video does not play → the seek way (also at 15 fps, small canvas).
   // opt.legacy = the v106 way (seek every frame at opt.fps, full-size frame), kept for the speed test.
   var ANA_FPS = 15, ANA_PX = 384;
-  function small(v, cv) {
+  function small(v, cv, rot) {
+    if (rot && window.MM109) return window.MM109.drawRot(v, rot, cv, ANA_PX); // v109: a sideways video is read turned upright
     var w = v.videoWidth || 384, h = v.videoHeight || 384, k = Math.min(1, ANA_PX / Math.max(w, h));
     var W = Math.max(2, Math.round(w * k)), Hh = Math.max(2, Math.round(h * k));
     if (cv.width !== W || cv.height !== Hh) { cv.width = W; cv.height = Hh; }
@@ -92,23 +93,43 @@
     var wantF = opt.faces !== false && (opt.faceDetector || (!opt.detector && window.MMFACE));
     var fdet = !wantF ? Promise.resolve(null) : opt.faceDetector ? Promise.resolve({ detect: opt.faceDetector, done: function () {} }) : window.MMFACE.videoFaces().catch(function () { return null; });
     var det = opt.detector ? Promise.resolve({ fn: opt.detector }) : landmarker(cpu).then(mkFn, function (e) { throw new Error("Couldn't load the pose reader: " + ((e && e.message) || e)); });
-    return Promise.all([det, fdet]);
+    // v109: hands (open / closed fingers) — MM109.handReader (lib/mediapipe/hand_landmarker.task), or a test reader
+    var wantH = window.MM109 && !window.__v109NoHands && (opt.handDetector || (!opt.detector && window.MMFACE));
+    var hdet = !wantH ? Promise.resolve(null) : opt.handDetector ? Promise.resolve({ detect: opt.handDetector, done: function () {} }) : window.MM109.handReader().catch(function () { return null; });
+    return Promise.all([det, fdet, hdet]);
   }
   // v108: VIDEO mode needs rising timestamps for the WHOLE life of a reader: a 2nd video read within 15 s (same reader)
   // started again at 0 ms → "Packet timestamp mismatch", nobody found. Each read now continues after the last stamp.
   function stamp(L) { var base = L.__last != null ? L.__last + 1000 : 0; return function (ms) { var t = Math.max((L.__last != null ? L.__last : -1) + 1, Math.round(base + ms)); L.__last = t; return t; }; }
   function mkFn(L) { var ts = stamp(L); return { fn: function (el, ms) { var r = L.detectForVideo(el, ts(ms)), out = []; if (r && r.landmarks) for (var i = 0; i < r.landmarks.length; i++) if (r.worldLandmarks && r.worldLandmarks[i]) out.push({ img: r.landmarks[i], world: r.worldLandmarks[i] }); return out; } }; }
+  // v109: which way up the video stands (0 / 90 / 270): a few frames read each way before the real reading (MM109.probe).
+  // opt.rot given (the sheet's ↻ Rotate video) = that way, no probe. The real reader gets a fresh timestamp base after it.
+  function probeRot(v, x, opt, cpu, maxSec) {
+    if (opt.rot != null) return Promise.resolve(+opt.rot || 0);
+    var M9 = window.MM109; if (!M9 || !M9.ST.probe || (opt.detector && !opt.probe) || window.__v109NoProbe) return Promise.resolve(0);
+    var D = x[0][0], dur = Math.min(maxSec, isFinite(v.duration) && v.duration > 0 ? v.duration : maxSec), pc = document.createElement("canvas");
+    var seek = function (t) { if (Math.abs(v.currentTime - t) < 0.01 && v.readyState >= 2) return Promise.resolve(); var p = wait(v, "seeked", 8000); v.currentTime = t; return p; };
+    return M9.probe(v, D.fn, seek, dur, pc).then(function (r) {
+      return seek(0).catch(function () {}).then(function () {
+        if (opt.detector) return r.rot;
+        return landmarker(cpu).then(function (L) { x.D2 = mkFn(L); return r.rot; }, function () { return r.rot; });
+      });
+    }, function () { return 0; });
+  }
   function eta(t0, done, all) { var el = (performance.now() - t0) / 1000; return done > 0.02 ? Math.max(0, el / done * (all - done)) : null; }
   function detectPlay(file, opt, cpu) {
     var fps = Math.min(30, opt.fps || ANA_FPS), maxSec = opt.maxSec || 30, onp = opt.onProgress || function () {}, sig = opt.signal || {};
     var v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto"; v.crossOrigin = "anonymous"; v.defaultMuted = true;
     var url = typeof file === "string" ? file : URL.createObjectURL(file); v.src = url;
-    lmUse(); var FD = null, cv = document.createElement("canvas"), T0 = performance.now();
+    lmUse(); var FD = null, HD = null, cv = document.createElement("canvas"), T0 = performance.now();
     var st = window.__v2aStat = { mode: "play", fps: fps, px: ANA_PX, rate: [], det: 0, n: 0 };
-    return Promise.all([readers(opt, cpu), wait(v, "loadedmetadata")]).then(function (x) {
-      var D = x[0][0]; FD = x[0][1]; st.dg = lmDg;
+    var rot = opt.rot != null ? +opt.rot || 0 : 0, rcv = null, bcv = document.createElement("canvas");
+    return Promise.all([readers(opt, cpu), wait(v, "loadedmetadata")]).then(function (x) { return probeRot(v, x, opt, cpu, maxSec).then(function (r) { rot = r; st.rot = rot; return x; }); }).then(function (x) {
+      var D = x[0][0]; FD = x[0][1]; HD = x[0][2]; st.dg = lmDg;
+      if (x.D2) D = x.D2;
+      var big = function () { return rot ? window.MM109.drawRot(v, rot, bcv, 960) : v; }; // v109: look / face crops from the turned frame
       var dur = Math.min(maxSec, isFinite(v.duration) && v.duration > 0 ? v.duration : maxSec), n = Math.max(1, Math.floor(dur * fps));
-      var aspect = v.videoWidth > 0 && v.videoHeight > 0 ? v.videoWidth / v.videoHeight : 16 / 9;
+      var aspect = v.videoWidth > 0 && v.videoHeight > 0 ? v.videoWidth / v.videoHeight : 16 / 9; if (rot === 90 || rot === 270) aspect = 1 / aspect;
       var smp = [], last = -1, lastF = -1, nextT = 0, k = 0, avg = 0, pAvg = 0, switched = false, rate = 2; try { v.playbackRate = rate; } catch (e) {}
       onp(0, n, null);
       return new Promise(function (ok, no) {
@@ -123,11 +144,12 @@
             // the video waits while this frame is read (pause = no frame is skipped; play again = the next frames decode in order, no seek)
             try { v.pause(); } catch (e) {}
             var ms = Math.max(last + 1, Math.round(t * 1000)), a0 = performance.now(); last = ms;
-            var ps = []; try { ps = D.fn(small(v, cv), ms) || []; } catch (e) { ps = []; }
+            var ps = []; try { ps = D.fn(small(v, cv, rot), ms) || []; } catch (e) { ps = []; }
             ps = ps.slice(0, MAXP);
             var dp = performance.now() - a0; st.pdet = (st.pdet || 0) + dp; pAvg = k ? pAvg * 0.7 + dp * 0.3 : dp;
-            if (FD && ps.length && k % 2 === 0) { var fs = null; try { var fm = Math.max(lastF + 1, ms); lastF = fm; fs = FD.detect(v, fm, ps); } catch (e) { fs = null; } if (fs) ps.forEach(function (p, j) { var b = fs[j]; if (b && b.nose) b = nearFace(p, fs); if (b) p.face = b; }); }
-            if (window.MM108 && ps.length) { try { window.MM108.grab(st, v, t, ps); } catch (e) {} } // v108: a few person / face crops for the look
+            if (FD && ps.length && k % 2 === 0) { var fs = null; try { var fm = Math.max(lastF + 1, ms); lastF = fm; fs = FD.detect(rot ? big() : v, fm, ps); } catch (e) { fs = null; } if (fs) ps.forEach(function (p, j) { var b = fs[j]; if (b && b.nose) b = nearFace(p, fs); if (b) p.face = b; }); }
+            if (HD && ps.length && k % window.MM109.HAND_EVERY === 1) { var hs = null; try { hs = HD.detect(rot ? big() : v, ps); } catch (e) { hs = null; } if (hs) ps.forEach(function (p, j) { if (hs[j]) p.hands = hs[j]; }); st.hands = (st.hands || 0) + 1; } // v109: fingers every 3rd frame
+            if (window.MM108 && ps.length && (!st.look || (st.look.n < 8 && t - st.look.last >= 0.7))) { try { window.MM108.grab(st, rot ? big() : v, t, ps); } catch (e) {} } // v108: a few person / face crops for the look
             var dt = performance.now() - a0; avg = k ? avg * 0.8 + dt * 0.2 : dt; st.det += dt; st.n++;
             smp.push({ t: t, ps: ps }); k++; nextT = t + 1 / fps;
             // speed: one analysed frame per 1/fps of video, with 20 % room; 0.25× … 4×
@@ -161,11 +183,11 @@
           frames.push(Math.abs(smp[j].t - tt) <= 1.5 / fps ? smp[j].ps : []);
         }
         onp(n, n, 0);
-        frames.fps = fps; frames.aspect = aspect; frames.dur = +(n / fps).toFixed(2); frames.name = (file && file.name) || "video"; frames.mode = "play";
+        frames.fps = fps; frames.aspect = aspect; frames.dur = +(n / fps).toFixed(2); frames.name = (file && file.name) || "video"; frames.mode = "play"; frames.rot = rot; frames.rotSet = opt.rot != null;
         st.secs = +((performance.now() - T0) / 1000).toFixed(2); st.samples = smp.length;
         return frames;
       });
-    }).finally(function () { lmDone(); if (FD) FD.done(); if (typeof file !== "string") URL.revokeObjectURL(url); v.removeAttribute("src"); try { v.load(); } catch (e) {} });
+    }).finally(function () { lmDone(); if (FD) FD.done(); if (HD) HD.done(); if (typeof file !== "string") URL.revokeObjectURL(url); v.removeAttribute("src"); try { v.load(); } catch (e) {} });
   }
   function detectSeek(file, opt, cpu) {
     var fps = Math.min(30, opt.fps || (opt.legacy ? 30 : ANA_FPS)), maxSec = opt.maxSec || 30, onp = opt.onProgress || function () {}, sig = opt.signal || {};
@@ -177,10 +199,11 @@
     var det = opt.detector ? Promise.resolve({ fn: opt.detector }) : landmarker(cpu).then(function (L) {
       var ts = stamp(L); return { fn: function (el, ms) { var r = L.detectForVideo(el, ts(ms)), out = []; if (r && r.landmarks) for (var i = 0; i < r.landmarks.length; i++) if (r.worldLandmarks && r.worldLandmarks[i]) out.push({ img: r.landmarks[i], world: r.worldLandmarks[i] }); return out; } };
     }, function (e) { throw new Error("Couldn't load the pose reader: " + ((e && e.message) || e)); });
-    return Promise.all([det, wait(v, "loadedmetadata"), fdet]).then(function (x) {
-      FD = x[2]; var fstep = fps > 15 ? 2 : 1, lastF = -1, lk = {};
+    var rot = opt.rot != null ? +opt.rot || 0 : 0, bcv = document.createElement("canvas");
+    return Promise.all([det, wait(v, "loadedmetadata"), fdet]).then(function (x) { var px = [[x[0]]]; return probeRot(v, px, opt, cpu, maxSec).then(function (r) { rot = r; if (px.D2) x[0] = px.D2; return x; }); }).then(function (x) {
+      FD = x[2]; var big = function () { return rot ? window.MM109.drawRot(v, rot, bcv, 960) : v; }; var fstep = fps > 15 ? 2 : 1, lastF = -1, lk = {};
       var D = x[0], dur = Math.min(maxSec, isFinite(v.duration) && v.duration > 0 ? v.duration : maxSec), n = Math.max(1, Math.floor(dur * fps)), frames = [], i = 0, last = -1;
-      var aspect = v.videoWidth > 0 && v.videoHeight > 0 ? v.videoWidth / v.videoHeight : 16 / 9;
+      var aspect = v.videoWidth > 0 && v.videoHeight > 0 ? v.videoWidth / v.videoHeight : 16 / 9; if (rot === 90 || rot === 270) aspect = 1 / aspect;
       onp(0, n);
       function next() {
         if (sig.cancel) return Promise.reject(new Error("cancelled"));
@@ -189,15 +212,15 @@
         v.currentTime = t;
         return wait(v, "seeked").then(function () {
           var ms = Math.max(last + 1, Math.round(t * 1000)); last = ms; // VIDEO mode needs rising timestamps
-          var ps = []; try { ps = D.fn(opt.legacy || opt.detector ? v : small(v, scv), ms) || []; } catch (e) { ps = []; }
+          var ps = []; try { ps = D.fn(rot ? small(v, scv, rot) : opt.legacy || opt.detector ? v : small(v, scv), ms) || []; } catch (e) { ps = []; }
           ps = ps.slice(0, MAXP);
-          if (window.MM108 && ps.length) { try { window.MM108.grab(lk, v, t, ps); } catch (e) {} } // v108: look samples
-          if (FD && ps.length && i % fstep === 0) { var fs = null; try { var fm = Math.max(lastF + 1, ms); lastF = fm; fs = FD.detect(v, fm, ps); } catch (e) { fs = null; } if (fs) ps.forEach(function (p, j) { var b = fs[j]; if (b && b.nose) b = nearFace(p, fs); if (b) p.face = b; }); }
+          if (window.MM108 && ps.length) { try { window.MM108.grab(lk, rot ? big() : v, t, ps); } catch (e) {} } // v108: look samples
+          if (FD && ps.length && i % fstep === 0) { var fs = null; try { var fm = Math.max(lastF + 1, ms); lastF = fm; fs = FD.detect(rot ? big() : v, fm, ps); } catch (e) { fs = null; } if (fs) ps.forEach(function (p, j) { var b = fs[j]; if (b && b.nose) b = nearFace(p, fs); if (b) p.face = b; }); }
           frames.push(ps); i++; onp(i, n, eta(T0, i / n, 1));
           return next();
         });
       }
-      return next().then(function () { frames.fps = fps; frames.aspect = aspect; frames.dur = +(n / fps).toFixed(2); frames.name = (file && file.name) || "video"; frames.mode = opt.legacy ? "legacy" : "seek"; window.__v2aStat = { mode: frames.mode, fps: fps, secs: +((performance.now() - T0) / 1000).toFixed(2), dg: lmDg }; return frames; });
+      return next().then(function () { frames.fps = fps; frames.aspect = aspect; frames.dur = +(n / fps).toFixed(2); frames.name = (file && file.name) || "video"; frames.mode = opt.legacy ? "legacy" : "seek"; frames.rot = rot; frames.rotSet = opt.rot != null; window.__v2aStat = { mode: frames.mode, fps: fps, secs: +((performance.now() - T0) / 1000).toFixed(2), dg: lmDg }; return frames; });
     }).finally(function () { if (own) lmDone(); if (FD) FD.done(); if (typeof file !== "string") URL.revokeObjectURL(url); v.removeAttribute("src"); try { v.load(); } catch (e) {} });
   }
 
@@ -293,17 +316,20 @@
     var fcap = null, nf = 0; for (i = 0; i < n; i++) { var pf = tr.f[f0 + i]; if (pf && pf.face) nf++; }
     if (nf >= Math.max(2, n * 0.1)) {
       fcap = { v: 1, fps: fps, n: n, a: 0 };
-      [["jaw", "jaw"], ["bl", "blL"], ["br", "blR"], ["sm", "sm"], ["bu", "bu"], ["bd", "bd"], ["pk", "pk"]].forEach(function (q) {
+      [["lx", "lx"], ["ly", "ly"], ["hy", "hy"], ["hp", "hp"], ["hr", "hr"], ["jaw", "jaw"], ["bl", "blL"], ["br", "blR"], ["sm", "sm"], ["bu", "bu"], ["bd", "bd"], ["pk", "pk"]].forEach(function (q) {
         var raw = []; for (var j2 = 0; j2 < n; j2++) { var pf2 = tr.f[f0 + j2]; raw.push(pf2 && pf2.face && pf2.face[q[1]] != null ? +pf2.face[q[1]] : null); }
         var first = null; for (j2 = 0; j2 < n; j2++) if (raw[j2] != null) { first = raw[j2]; break; }
+        if (first == null && /^(lx|ly|hy|hp|hr)$/.test(q[0])) return; // v109 keys only when the face reader gave them
         if (raw[0] == null) raw[0] = first;
         var sm = oneEuro(raw, fps, q[0] === "bl" || q[0] === "br" ? 6 : 3, 1.5, 1);
+        if (q[0] === "hp") { var mh = sm.slice().sort(function (x, y) { return x - y; })[Math.floor(sm.length / 2)]; sm = sm.map(function (v) { return 0.5 + ((v || 0) - mh) * 2.5; }); } // v109: nod = nose height vs the clip's own resting height
         fcap[q[0]] = sm.map(function (v) { return Math.round(clamp(v || 0, 0, 1) * 100); });
       });
     }
     // v108: the look samples (person / face crops) of this person
     var ls = []; for (i = 0; i < n; i++) { var pq = tr.f[f0 + i]; if (pq && pq._ls && ls.indexOf(pq._ls) < 0) ls.push(pq._ls); }
-    return { t0: f0 / fps, t1: (f1 + 1) / fps, n: n, mocap: { v: 1, fps: fps, n: n, d: dd, a: 0, w: 1, name: "video" }, root: root, acts2: acts, fcap: fcap, x0: r3(clamp(hx[0], 0.05, 0.95)), y0: r3(clamp(fy[0], 0.55, 0.98)), h0: bh0, yaw: yaw, lookSamples: ls, clean: CL ? CL.stat : null };
+    var hcap = window.MM109 && !opt2.v107 ? window.MM109.hcapOf(tr, f0, n, fps) : null; // v109: hands open / closed
+    return { t0: f0 / fps, t1: (f1 + 1) / fps, n: n, mocap: { v: 1, fps: fps, n: n, d: dd, a: 0, w: 1, name: "video" }, root: root, acts2: acts, fcap: fcap, hcap: hcap, x0: r3(clamp(hx[0], 0.05, 0.95)), y0: r3(clamp(fy[0], 0.55, 0.98)), h0: bh0, yaw: yaw, lookSamples: ls, clean: CL ? CL.stat : null };
   }
   function dist(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); }
   function ang(a, b, c) { var u = [a[0] - b[0], a[1] - b[1], a[2] - b[2]], v = [c[0] - b[0], c[1] - b[1], c[2] - b[2]]; var d = (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / (Math.hypot(u[0], u[1], u[2]) * Math.hypot(v[0], v[1], v[2]) || 1); return Math.acos(clamp(d, -1, 1)) * 180 / Math.PI; }
@@ -353,11 +379,15 @@
   }
   function fromFrames(frames, fps, opt) {
     opt = opt || {}; fps = fps || frames.fps || 30;
-    var aspect = opt.aspect || frames.aspect || 16 / 9;
+    var M9 = window.MM109 && !opt.v107 && !opt.v108 ? window.MM109 : null;
+    if (M9) M9.prep(frames, fps, { aspect: opt.aspect || frames.aspect }); // v109: a sideways person turned upright (every pose + look crop)
+    var aspect = frames.v109rot ? frames.aspect : opt.aspect || frames.aspect || 16 / 9;
     var T = track(frames, fps);
     if (!T.length) throw new Error("No person found in the video · film the whole body, good light, up to 4 people");
-    var tracks = T.map(function (tr) { return analyse(tr, fps, aspect, opt); });
+    if (M9) T = M9.pick(T, fps, aspect); // v109: people cut by the picture's edge are dropped when a clearer person is there
+    var tracks = T.map(function (tr) { var a = analyse(tr, fps, aspect, opt); if (M9) { a.legsVis = M9.legsVis(tr, tr.first, a.n); a.v109 = tr.v109; } return a; });
     var an = { v: 1, fps: fps, n: frames.length, dur: +(frames.length / fps).toFixed(2), aspect: aspect, tracks: tracks, name: frames.name || opt.name || "video" };
+    if (M9) { an.rot = frames.rot || 0; an.rotAll = ((frames.rot || 0) + (frames.v109rot || 0)) % 360; an.autoRot = frames.v109rot || 0; an.dropped = T.dropped || 0; an.main = Math.max(0, T.indexOf(T.mainTrack)); an.rotSet = !!frames.rotSet; }
     // v107: smooth 30 fps poses + Savitzky-Golay; v108 (unless opt.v107): Strong smoothing, foot lock, actions per part
     return window.MM107 && opt.raw !== true ? window.MM107.onAnalysis(an, opt) : an;
   }
@@ -448,7 +478,7 @@
   }
 
   /* ---------- ✦ action markers on the character bars (tap = playhead there) ---------- */
-  var KN = { punch: "Punch", kick: "Kick", jump: "Jump landing", spin: "Spin", run: "Run", fall: "Fall" };
+  var KN = { eat: "Eating", punch: "Punch", kick: "Kick", jump: "Jump landing", spin: "Spin", run: "Run", fall: "Fall" };
   function css() {
     if ($("mm-v104s")) return;
     var s = document.createElement("style"); s.id = "mm-v104s";
@@ -486,30 +516,52 @@
   /* ---------- the sheet: pick a video → progress → result → ✨ Add VFX ---------- */
   var sheet = null, job = null;
   function close() { if (job) job.cancel = true; job = null; if (sheet) { sheet.remove(); sheet = null; } }
-  function open(file) {
+  // v109: ↻ Rotate video — the same video read again turned 90° more (Auto → 90° → 180° → 270° → 0°); the people it
+  // made before are taken away first (one edit step)
+  function unmake(made) {
+    if (!made || !made.length) return; var h = H(); try { h.editStart(); } catch (e) {}
+    var ids = {}; made.forEach(function (c) { ids[c.uid] = 1; var k = (window.chars || []).indexOf(c); if (k >= 0) window.chars.splice(k, 1); });
+    if (window.objs) for (var i = window.objs.length - 1; i >= 0; i--) if (window.objs[i] && ids[window.objs[i].v2a]) window.objs.splice(i, 1);
+    try { h.recompute(); h.drawTimeline(); } catch (e) {} try { if (window.HSpeople) { window.HSpeople.list(); window.HSpeople.refresh(); } } catch (e) {}
+    try { if (window.HSlayers) window.HSlayers.draw(); } catch (e) {} try { if (window.HS3D) window.HS3D.sync(); } catch (e) {} try { h.drawNow(); } catch (e) {}
+    try { window.HSundo && window.HSundo.later && window.HSundo.later(); } catch (e) {}
+  }
+  function rotLabel(r, auto) { return "↻ Rotate video" + (r == null ? " · Auto" : " · " + r + "°" + (auto ? " (auto)" : "")); }
+  function open(file, o2) {
+    o2 = o2 || {};
     close(); css();
     var app = document.body; // .x-scsheet is turned by itself while the app is drawn turned (body.x-rot)
     sheet = document.createElement("div"); sheet.className = "x-v2a x-scsheet"; sheet.id = "mmv2a"; sheet.setAttribute("role", "dialog"); sheet.setAttribute("aria-label", "Video to Animation");
     sheet.innerHTML = '<div class="x-v2a__box x-scsheet__box"><h3>🎞 Video → Animation</h3><p id="v2ast">Reading the video on your phone · nothing is uploaded · 0 %</p><div class="x-v2a__bar"><i id="v2abar"></i></div>' +
-      '<div id="v2ares"></div><div class="x-v2a__row"><button class="x-btn x-btn--small" type="button" id="v2ax">Cancel</button></div></div>';
+      '<div id="v2ares"></div><div class="x-v2a__row"><button class="x-btn x-btn--small" type="button" id="v2ax">Cancel</button>' +
+      (window.MM109 ? '<button class="x-btn x-btn--small" type="button" id="v2arot" title="Read the video turned 90° more (for a video filmed sideways)">' + rotLabel(o2.rot) + "</button>" : "") + "</div></div>";
     app.appendChild(sheet);
     sheet.querySelector("#v2ax").addEventListener("click", close);
     var sig = { cancel: false }; job = sig;
     var h = H(), at = h ? Math.max(0, Math.min(+h.S.time || 0, +h.S.duration || 0)) : 0;
     if (h && h.clips().length && at >= (+h.S.duration || 0) - 0.05) at = 0;
+    if (o2.at != null) at = o2.at;
+    var mine = null, effRot = o2.rot != null ? o2.rot : null, rb = $("v2arot");
+    if (rb) rb.addEventListener("click", function () {
+      var cur = effRot != null ? effRot : (window.__v2aStat && window.__v2aStat.rot) || 0, next = (cur + 90) % 360;
+      sig.cancel = true; unmake(mine); mine = null;
+      open(file, { rot: next, at: at });
+    });
     var pass = "";
-    return detect(file, { fps: window.__v2aFps || 0, maxSec: window.__v2aMax || 30, signal: sig, detector: window.__v2aDet, faceDetector: window.__v2aFaceDet, onRetry: function () { pass = " · 2nd try (CPU)"; }, onProgress: function (i, n, et) { if (!sheet || sig.cancel) return; var pc = Math.round(i / n * 100); $("v2ast").textContent = "Reading the video on your phone · nothing is uploaded · frame " + i + " / " + n + " · " + pc + " %" + (et != null && pc < 100 ? " · ~" + Math.ceil(et) + " s left" : "") + pass; $("v2abar").style.width = pc + "%"; } })
+    return detect(file, { rot: o2.rot, fps: window.__v2aFps || 0, maxSec: window.__v2aMax || 30, signal: sig, detector: window.__v2aDet, faceDetector: window.__v2aFaceDet, onRetry: function () { pass = " · 2nd try (CPU)"; }, onProgress: function (i, n, et) { if (!sheet || sig.cancel) return; var pc = Math.round(i / n * 100); $("v2ast").textContent = "Reading the video on your phone · nothing is uploaded · frame " + i + " / " + n + " · " + pc + " %" + (et != null && pc < 100 ? " · ~" + Math.ceil(et) + " s left" : "") + pass; $("v2abar").style.width = pc + "%"; } })
       .then(function (fr) { if (sig.cancel) throw new Error("cancelled"); return fromFrames(fr, fr.fps, { aspect: fr.aspect, name: fr.name }); })
       .then(function (an) { // v108: who / age / dress per person (free on-device models, offline → colours only)
         if (sig.cancel || !sheet || !window.MM108 || window.__v108NoLook) return [an, null];
         return window.MM108.looks(an, function (t) { if (sheet && $("v2ast")) $("v2ast").textContent = t; }).then(function (L) { return [an, L]; }, function () { return [an, null]; });
       })
-      .then(function (x) { var an = x && x[0]; if (!an || sig.cancel || !sheet) return null; job = null; var made = apply(an, at, x[1]); result(made, an); return made; })
+      .then(function (x) { var an = x && x[0]; if (!an || sig.cancel || !sheet) return null; job = null; var made = apply(an, at, x[1]); mine = made;
+        if (an.rotAll != null) { effRot = an.rotAll; var b2 = $("v2arot"); if (b2) b2.textContent = rotLabel(an.rotAll, !an.rotSet); }
+        result(made, an); return made; })
       .catch(function (er) { if (!sheet || /cancelled/.test(er && er.message)) return null; var m = (er && er.message) || "Couldn't read the video"; $("v2ast").textContent = "⚠ " + m + (/No person/.test(m) ? " / video lo person kanipinchaledu · full body, manchi light tho film cheyyandi" : " / video chadavaledu"); $("v2ast").className = "x-mmf__err"; $("v2abar").style.width = "0"; $("v2ax").textContent = "Close"; job = null; return null; });
   }
   function result(made, an) {
     var acts = []; made.forEach(function (c) { (c.acts2 || []).forEach(function (m) { acts.push(c.name + " · " + (KN[m.kind] || m.kind) + " " + (+c.a + m.t).toFixed(1) + " s"); }); });
-    $("v2ast").textContent = "Done · " + made.length + " " + (made.length === 1 ? "person" : "people") + " · " + an.dur + " s of moves (3D)";
+    $("v2ast").textContent = "Done · " + made.length + " " + (made.length === 1 ? "person" : "people") + " · " + an.dur + " s of moves (3D)" + (an.rotAll ? " · video turned " + an.rotAll + "°" : "") + (an.dropped ? " · " + an.dropped + " partly seen " + (an.dropped === 1 ? "person" : "people") + " left out" : "");
     if (window.MM108) window.MM108.css();
     $("v2abar").style.width = "100%";
     $("v2ares").innerHTML = (window.MM108 ? window.MM108.card(made) : "") + (acts.length ? "<p>✦ Actions found (marked on the timeline):</p><ul>" + acts.slice(0, 12).map(function (x) { return "<li>" + x.replace(/[<>&]/g, "") + "</li>"; }).join("") + (acts.length > 12 ? "<li>… " + (acts.length - 12) + " more</li>" : "") + "</ul>" : "<p>No fast actions (punch, kick, jump, spin, run, fall) found · you can still add effects in Pro.</p>") +

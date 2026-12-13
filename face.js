@@ -53,7 +53,21 @@
   function bsOf(cats) {
     var m = {}; (cats || []).forEach(function (c) { m[c.categoryName] = c.score; });
     var g = function (k) { return +m[k] || 0; };
-    return { jaw: g("jawOpen"), blL: g("eyeBlinkLeft"), blR: g("eyeBlinkRight"), sm: (g("mouthSmileLeft") + g("mouthSmileRight")) / 2, bu: Math.max(g("browInnerUp"), (g("browOuterUpLeft") + g("browOuterUpRight")) / 2), pk: Math.max(g("mouthPucker"), g("mouthFunnel")), bd: (g("browDownLeft") + g("browDownRight")) / 2 };
+    return { jaw: g("jawOpen"), blL: g("eyeBlinkLeft"), blR: g("eyeBlinkRight"), sm: (g("mouthSmileLeft") + g("mouthSmileRight")) / 2, bu: Math.max(g("browInnerUp"), (g("browOuterUpLeft") + g("browOuterUpRight")) / 2), pk: Math.max(g("mouthPucker"), g("mouthFunnel")), bd: (g("browDownLeft") + g("browDownRight")) / 2,
+      // v109: where the eyes look (0.5 = straight; lx > 0.5 = to the person's own left, ly > 0.5 = up)
+      lx: clamp(0.5 + 0.5 * ((g("eyeLookOutLeft") + g("eyeLookInRight")) / 2 - (g("eyeLookInLeft") + g("eyeLookOutRight")) / 2), 0, 1),
+      ly: clamp(0.5 + 0.5 * ((g("eyeLookUpLeft") + g("eyeLookUpRight")) / 2 - (g("eyeLookDownLeft") + g("eyeLookDownRight")) / 2), 0, 1) };
+  }
+  // v109: head turn / nod / tilt from the 478 face points (in the face's own frame, so a sideways picture reads the same):
+  // hy 0.5 = straight (> 0.5 turned to the person's left), hp = nose height between the brow and the chin (raw, centred per
+  // clip later), hr = the eye line's angle in the picture (0.5 = level, 1 = a full turn)
+  function headOf(P) {
+    if (!P || P.length < 455) return null;
+    var e1 = P[33], e2 = P[263], a = Math.atan2(e2.y - e1.y, e2.x - e1.x), c = Math.cos(-a), s = Math.sin(-a), o = P[168];
+    var R = function (q) { var x = q.x - o.x, y = q.y - o.y; return [x * c - y * s, x * s + y * c]; };
+    var n = R(P[1]), l = R(P[234]), r = R(P[454]), ch = R(P[152]);
+    var w = r[0] - l[0]; if (!(Math.abs(w) > 1e-4) || !(ch[1] > 1e-4)) return null;
+    return { hy: clamp(0.5 + ((n[0] - l[0]) / w - 0.5), 0, 1), hp: clamp(n[1] / ch[1], 0, 1), hr: ((0.5 + a / (2 * Math.PI)) % 1 + 1) % 1 };
   }
   var vfP = null, vfBusy = 0, vfT = 0;
   function videoFaces() {
@@ -73,7 +87,9 @@
             cx2.fillStyle = "#808080"; cx2.fillRect(0, 0, 256, 256);
             try { cx2.drawImage(el, nx - sz / 2, ny - sz / 2, sz, sz, 0, 0, 256, 256); } catch (e) { out.push(null); return; }
             var r = null; try { r = F.detect(cx2.getImageData(0, 0, 256, 256)); } catch (e) { r = null; }
-            out.push(r && r.faceLandmarks && r.faceLandmarks[0] ? bsOf(r.faceBlendshapes && r.faceBlendshapes[0] && r.faceBlendshapes[0].categories) : null);
+            var bs = r && r.faceLandmarks && r.faceLandmarks[0] ? bsOf(r.faceBlendshapes && r.faceBlendshapes[0] && r.faceBlendshapes[0].categories) : null;
+            if (bs) { var hd = headOf(r.faceLandmarks[0]); if (hd) { bs.hy = hd.hy; bs.hp = hd.hp; bs.hr = hd.hr; } } // v109
+            out.push(bs);
           });
           return out;
         },
@@ -174,7 +190,11 @@
     var u = (t - (+c.a || 0) - (+F.a || 0)) * F.fps; if (u < -0.5 || u > F.n - 0.5) return null;
     u = clamp(u, 0, F.n - 1); var i = Math.floor(u), f = u - i, j = Math.min(F.n - 1, i + 1);
     var g = function (a) { return a ? ((+a[i] || 0) * (1 - f) + (+a[j] || 0) * f) / 100 : 0; };
-    return { jaw: g(F.jaw), bl: g(F.bl), br: g(F.br), sm: g(F.sm), bu: g(F.bu), pk: g(F.pk) };
+    var o = { jaw: g(F.jaw), bl: g(F.bl), br: g(F.br), sm: g(F.sm), bu: g(F.bu), pk: g(F.pk) };
+    // v109: eyes look (−1..1), head turn / nod (−1..1), tilt (radians), when the video gave them
+    if (F.lx) { o.lx = (g(F.lx) - 0.5) * 2; o.ly = (g(F.ly) - 0.5) * 2; }
+    if (F.hy) { o.hy = (g(F.hy) - 0.5) * 2; o.hp = F.hp ? (g(F.hp) - 0.5) * 2 : 0; o.hr = F.hr ? (g(F.hr) - 0.5) * 2 * Math.PI : 0; }
+    return o;
   }
   // expressions (the app's own Happy / Laughing / Surprised … ranges in c.emos) read from the face keys
   function emosOf(F) {
@@ -399,6 +419,6 @@
     });
   }
 
-  window.MMFACE = { L: L, fromPhoto: fromPhoto, paint: paint, state: state, key: key, draw2d: draw2d, img: img, ready: ready, whenAll: whenAll, fcapAt: fcapAt, emosOf: emosOf, bsOf: bsOf, videoFaces: videoFaces,
+  window.MMFACE = { vision: vision, headOf: headOf, L: L, fromPhoto: fromPhoto, paint: paint, state: state, key: key, draw2d: draw2d, img: img, ready: ready, whenAll: whenAll, fcapAt: fcapAt, emosOf: emosOf, bsOf: bsOf, videoFaces: videoFaces,
     ask: ask, photoSheet: photoSheet, addToScene: addToScene, saveCast: saveCast, lookOf: lookOf, castList: castList, close: closeSheet, isOpen: function () { return !!sheet; }, refresh: refresh };
 })();

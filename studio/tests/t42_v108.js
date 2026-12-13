@@ -10,7 +10,7 @@ o.viewport=innerWidth+'x'+innerHeight;
 try{
 MMScript.state().voice=false; const H=HS, $=id=>document.getElementById(id); window.__shots={};
 const sw=await (await fetch('sw.js')).text();
-ok('version', /v108/.test($('appver').textContent) && /mm-v108/.test(sw) && /v108\.js/.test(sw) && !!window.MM108 && MM108.ST.models===false);
+ok('version', /v1(0[8-9]|[1-9]\d)/.test($('appver').textContent) && /mm-v1(0[8-9]|[1-9]\d)/.test(sw) && /v108\.js/.test(sw) && !!window.MM108 && MM108.ST.models===false);
 await HSdrafts.fresh(); await sleep(400);
 const fps=15, CW=640, CH=360, AS=CW/CH; let seed=11; const rnd=()=>{ seed=(seed*16807)%2147483647; return seed/2147483647-0.5; };
 const P=(x,y,z)=>({x,y,z:z||0});

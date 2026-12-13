@@ -373,7 +373,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v108</p>
+        <p class="x-note" id="appver">Mini Maker v109</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -3315,6 +3315,8 @@ fade out last 3 seconds
           ctx.lineWidth = armW * 1.15; ctx.strokeStyle = tc; ctx.stroke();
           var fl2 = Math.hypot(qx - ex, qy - ey2) || 1, ux = (qx - ex) / fl2, uy = (qy - ey2) / fl2, hx2 = qx + ux * armW * 0.3, hy2 = qy + uy * armW * 0.3;
           circ(hx2, hy2, armW * 0.6, o.top === "suit" ? o.suitAcc || "#c62828" : skin);
+          // v109: fingers from a video (P.hc = [left, right] curl 0 open … 1 fist): an open hand shows its fingers
+          var hcv = P.hc ? P.hc[s < 0 ? 0 : 1] : null; if (hcv != null && hcv < 0.6 && o.top !== "suit") { var fl3 = armW * 0.85 * (1 - hcv / 0.6); for (var fi = -1.5; fi <= 1.5; fi++) { var sx3 = hx2 + ux * armW * 0.4 - uy * fi * armW * 0.22, sy3 = hy2 + uy * armW * 0.4 + ux * fi * armW * 0.22; ln(sx3, sy3, sx3 + ux * fl3, sy3 + uy * fl3, armW * 0.2, skin); } }
           if (s < 0 && o.watch && !dark) { var wx = qx - ux * armW * 0.6, wy = qy - uy * armW * 0.6; ln(wx - uy * armW * 0.55, wy + ux * armW * 0.55, wx + uy * armW * 0.55, wy - ux * armW * 0.55, armW * 0.45, "#222"); circ(wx, wy, armW * 0.32, "#cfd8dc"); }
           if (P.prop && s > 0) {
             if (P.prop === "phone") { ctx.save(); ctx.translate(hx2, hy2); ctx.rotate(Math.atan2(uy, ux) - Math.PI / 2); ctx.fillStyle = "#222"; ctx.fillRect(-h * 0.012, -h * 0.03, h * 0.024, h * 0.05); ctx.fillStyle = "#4fc3f7"; ctx.fillRect(-h * 0.009, -h * 0.026, h * 0.018, h * 0.03); ctx.restore(); }
@@ -10026,6 +10028,7 @@ if(document.readyState==="complete")setTimeout(go,0);else window.addEventListene
 <script src="vid2anim.js"></script>
 <script src="v107.js"></script>
 <script src="v108.js"></script>
+<script src="v109.js"></script>
 <script>
 /* 3D Studio: full-screen 3D creation space in studio/ (its own page, shown in an overlay frame) */
 (function () {

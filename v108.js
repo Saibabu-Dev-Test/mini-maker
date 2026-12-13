@@ -223,8 +223,8 @@
   }
 
   /* ================= B. actions per part ================= */
-  var ACTN = { walk: "Walk", run: "Run", jump: "Jump", stand: "Idle", sit: "Sit", wave: "Wave", dance: "Dance", punch: "Punch", kick: "Kick", turn: "Idle" };
-  var LABEL = { walk: "Walking", run: "Running", jump: "Jumping", stand: "Standing", sit: "Sitting", wave: "Waving", dance: "Dancing", punch: "Punching", kick: "Kicking", turn: "Turning" };
+  var ACTN = { floorsit: "Sit on floor", walk: "Walk", run: "Run", jump: "Jump", stand: "Idle", sit: "Sit", wave: "Wave", dance: "Dance", punch: "Punch", kick: "Kick", turn: "Idle" };
+  var LABEL = { floorsit: "Sitting", walk: "Walking", run: "Running", jump: "Jumping", stand: "Standing", sit: "Sitting", wave: "Waving", dance: "Dancing", punch: "Punching", kick: "Kicking", turn: "Turning" };
   function actions(tr) {
     var m = tr.mocap, R = tr.root, n = m.n, fps = m.fps, i, j, P = function (i, k) { return mc(m, i, k); };
     if (!n || !R) return { segs: [], lab: [] };
@@ -303,16 +303,17 @@
   }
   function runs(lab, fps) { var out = [], i0 = 0; for (var i = 1; i <= lab.length; i++) if (i === lab.length || lab[i] !== lab[i0]) { out.push({ k: lab[i0], f0: i0, f1: i - 1 }); i0 = i; } return out; }
   // the character's steps (library actions, in place: the hips path comes from the video) + legs blend + parts
-  var LEGW = { walk: 0.55, run: 0.55, jump: 0.5 };
+  var LEGW = { walk: 0.55, run: 0.55, jump: 0.5, floorsit: 0 }; // v109: floor sit = the legs of the floor style (floorsit.js / mm3d floorLayer)
   function steps(segs) {
     return segs.map(function (s) {
       var st = { act: ACTN[s.k] || "Idle", dir: "in", from: s.t0, to: s.t1, v2a: s.k };
       if (s.steps && s.steps.length) st.sync = s.steps.slice(0, 64);
       if (s.k === "jump") { st.tk = s.tk; st.ld = s.ld; }
+      if (s.k === "floorsit" && s.t0 <= 0.05) st.v2in = 1; // v109: seated from the first frame (no sit-down ease)
       return st;
     });
   }
-  function legW(segs) { var o = []; segs.forEach(function (s) { if (LEGW[s.k]) o.push([s.t0, s.t1, LEGW[s.k]]); }); return o; }
+  function legW(segs) { var o = []; segs.forEach(function (s) { if (LEGW[s.k] != null) o.push([s.t0, s.t1, LEGW[s.k]]); }); return o; }
   // legs weight of the captured pose at local mocap time u (1 = only the video, < 1 = mixed with the clean library cycle), eased 0.2 s at the edges
   function legsAt(M, u) {
     var L = M && M.lw; if (!L || !L.length) return 1;
@@ -335,7 +336,10 @@
       var xs = [], ys = []; p.img.forEach(function (q, i) { if (i > 10 || i === 0 || (q.visibility == null || q.visibility > 0.3)) { xs.push(q.x); ys.push(q.y); } });
       if (xs.length < 6) return;
       var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
-      var hh = y1 - y0; y0 -= hh * 0.16; y1 += hh * 0.05; var ww = x1 - x0, cx = (x0 + x1) / 2; ww = Math.max(ww, hh * 0.45) * 1.25; x0 = cx - ww / 2; x1 = cx + ww / 2;
+      var hh = y1 - y0; y0 -= hh * 0.16; y1 += hh * 0.05;
+      // v109: the whole head (hair ornaments) also when the body is short (sitting) or the video is sideways: a circle round the nose
+      var edp = Math.hypot((p.img[7].x - p.img[8].x) * vw, (p.img[7].y - p.img[8].y) * vh) * 1.6, nz = p.img[0];
+      x0 = Math.min(x0, nz.x - edp / vw); x1 = Math.max(x1, nz.x + edp / vw); y0 = Math.min(y0, nz.y - edp / vh); y1 = Math.max(y1, nz.y + edp / vh); hh = y1 - y0; var ww = x1 - x0, cx = (x0 + x1) / 2; ww = Math.max(ww, hh * 0.45) * 1.25; x0 = cx - ww / 2; x1 = cx + ww / 2;
       x0 = clamp(x0, 0, 1); x1 = clamp(x1, 0, 1); y0 = clamp(y0, 0, 1); y1 = clamp(y1, 0, 1); if (x1 - x0 < 0.02 || y1 - y0 < 0.05) return;
       var sx = x0 * vw, sy = y0 * vh, sw = (x1 - x0) * vw, sh = (y1 - y0) * vh, k = Math.min(1, 256 / Math.max(sw, sh));
       var cv = document.createElement("canvas"); cv.width = Math.max(8, Math.round(sw * k)); cv.height = Math.max(8, Math.round(sh * k));
@@ -384,7 +388,7 @@
   function hex(c) { return "#" + c.map(function (v) { return ("0" + clamp(Math.round(v), 0, 255).toString(16)).slice(-2); }).join(""); }
   function medCol(arr) { if (!arr.length) return null; var ch = [0, 1, 2].map(function (k) { return arr.map(function (c) { return c[k]; }).sort(function (a, b) { return a - b; })[Math.floor(arr.length / 2)]; }); return ch; }
   function cdist(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); }
-  var NAMES = [["black", [25, 25, 25]], ["white", [240, 240, 240]], ["grey", [128, 128, 128]], ["red", [210, 40, 40]], ["pink", [240, 130, 170]], ["orange", [240, 140, 40]], ["yellow", [240, 210, 50]], ["green", [60, 160, 70]], ["blue", [40, 90, 200]], ["navy", [30, 40, 90]], ["purple", [130, 60, 160]], ["brown", [120, 80, 50]], ["beige", [215, 190, 150]], ["maroon", [120, 25, 40]], ["sky blue", [120, 180, 230]], ["dark grey", [70, 70, 75]]];
+  var NAMES = [["black", [25, 25, 25]], ["white", [240, 240, 240]], ["grey", [128, 128, 128]], ["red", [210, 40, 40]], ["pink", [240, 130, 170]], ["orange", [240, 140, 40]], ["yellow", [240, 210, 50]], ["green", [60, 160, 70]], ["blue", [40, 90, 200]], ["navy", [30, 40, 90]], ["purple", [130, 60, 160]], ["brown", [120, 80, 50]], ["beige", [215, 190, 150]], ["maroon", [120, 25, 40]], ["sky blue", [120, 180, 230]], ["teal", [20, 150, 140]], ["dark grey", [70, 70, 75]]];
   function cname(c) {
     if (!c) return ""; var mx = Math.max(c[0], c[1], c[2]), mn = Math.min(c[0], c[1], c[2]), l = (mx + mn) / 2, s = mx - mn;
     if (s < 28) return l < 50 ? "black" : l < 100 ? "dark grey" : l < 175 ? "grey" : "white";
@@ -392,7 +396,8 @@
   }
   function px(ctx, w, h, data, x, y) { var X = clamp(Math.round(x * (w - 1)), 0, w - 1), Y = clamp(Math.round(y * (h - 1)), 0, h - 1), i = (Y * w + X) * 4; return [data[i], data[i + 1], data[i + 2]]; }
   // points along the body (crop coords 0..1) per region
-  function regions(I) {
+  function regions(I, ky) { // ky = crop width / height (an x distance in crop units × ky = the same length in y units)
+    ky = ky || 1;
     var lerp = function (a, b, u) { return { x: I[a].x + (I[b].x - I[a].x) * u, y: I[a].y + (I[b].y - I[a].y) * u }; }, R = {};
     var quad = function (a, b, c, d, nu, nv) { var o = []; for (var i = 1; i <= nu; i++) for (var j = 1; j <= nv; j++) { var u = i / (nu + 1), v = j / (nv + 1); var top = { x: I[a].x + (I[b].x - I[a].x) * u, y: I[a].y + (I[b].y - I[a].y) * u }, bot = { x: I[d].x + (I[c].x - I[d].x) * u, y: I[d].y + (I[c].y - I[d].y) * u }; o.push({ x: top.x + (bot.x - top.x) * v, y: top.y + (bot.y - top.y) * v }); } return o; };
     R.torso = quad(11, 12, 24, 23, 4, 4);
@@ -407,13 +412,15 @@
     // v108: forehead + cheeks + nose (not under the nose: a beard / moustache there made dark "skin" → grey pants read as bare legs)
     var eyY = (I[2].y + I[5].y) / 2; R.face = [{ x: nose.x, y: nose.y }, { x: nose.x - ed * 0.28, y: nose.y - ed * 0.05 }, { x: nose.x + ed * 0.28, y: nose.y - ed * 0.05 }, { x: (I[2].x + I[5].x) / 2, y: eyY - ed * 0.25 }, { x: (I[2].x + I[5].x) / 2, y: eyY - ed * 0.4 }];
     R.hairTop = [{ x: nose.x, y: nose.y - ed * 1.0 }, { x: nose.x - ed * 0.3, y: nose.y - ed * 0.9 }, { x: nose.x + ed * 0.3, y: nose.y - ed * 0.9 }];
+    // v109: on the hair cap (flowers / clips / hair bands = a girl's hair ornaments)
+    R.hairDeco = []; for (var hd = 0; hd < 9; hd++) { var ha = -Math.PI * (0.15 + 0.7 * hd / 8); R.hairDeco.push({ x: nose.x + Math.cos(ha) * ed * 0.62, y: nose.y - (ed * 0.55 - Math.sin(ha) * ed * 0.45) * ky }); }
     var shY = (I[11].y + I[12].y) / 2; R.hairLong = [{ x: I[7].x, y: (I[7].y + shY) / 2 + ed * 0.3 }, { x: I[8].x, y: (I[8].y + shY) / 2 + ed * 0.3 }, { x: (I[7].x + I[11].x) / 2, y: shY + ed * 0.2 }, { x: (I[8].x + I[12].x) / 2, y: shY + ed * 0.2 }];
     return R;
   }
   // one crop → per region: colours + segmenter classes (0 bg, 1 hair, 2 body skin, 3 face skin, 4 clothes, 5 other)
   function readCrop(sm, mask) {
     var cv = sm.cv, w = cv.width, h = cv.height, data; try { data = cv.getContext("2d").getImageData(0, 0, w, h).data; } catch (e) { return null; }
-    var R = regions(sm.img), out = {}, I = sm.img;
+    var R = regions(sm.img, w / h), out = {}, I = sm.img;
     out.legsApart = Math.abs(I[25].x - I[26].x) > Math.abs(I[23].x - I[24].x) * 0.9 && Math.abs(I[23].x - I[24].x) > 0.04; // knees at least hip width apart
     Object.keys(R).forEach(function (k) {
       out[k] = R[k].map(function (p) {
@@ -480,6 +487,14 @@
       var hlp = all("hairLong"), hn = hlp.filter(function (x) { return !isSkin(x) && cdist(x.c, hairC) < 48 && (!top || cdist(x.c, top) > 40 || cdist(hairC, top) < 40); }).length;
       if (hlp.length >= 4) { var hf = hn / hlp.length; hairLong = hf > 0.55 ? true : hf < 0.25 ? false : null; }
     } // bald is not guessed (a small head in the picture shows little hair)
+    // v109: hair ornaments (flowers / clips / a hair band on the hair cap: bright colour or white on dark hair) → a girl
+    var decoR = 0, decoN = 0; reads.forEach(function (r) { var a = r.hairDeco || []; if (a.length < 4) return; decoN++;
+      var k = a.filter(function (x) { var c = x.c, mx = Math.max(c[0], c[1], c[2]), mn = Math.min(c[0], c[1], c[2]); if (cdist(c, hairC) < 70 || cdist(c, skinRef) < 45) return false; return (mx - mn > 70 && mx > 140) || (mn > 200 && Math.max(hairC[0], hairC[1], hairC[2]) < 110); }).length;
+      if (k >= 2) decoR++; });
+    var hairDeco = decoN >= 2 && decoR / decoN >= 0.3;
+    // v109: a top of two colours (sleeves another colour than the body: "blue-pink top")
+    var upCol = sleeves === "short" || sleeves === "long" ? colOf("upArm", function (x) { return !armSkin(x); }) : null;
+    var top2 = !bare && top && upCol && cdist(upCol, top) > 80 && cname(upCol) !== cname(top) ? upCol : null;
     // who: face net (age / gender) + body proportions + clothes
     var fa = faces.filter(Boolean), age = null, male = null, conf = 0;
     if (fa.length) { age = med(fa.map(function (f) { return f.age; })); var pm = fa.reduce(function (s, f) { return s + (f.gender === "male" ? f.genderProbability : 1 - f.genderProbability); }, 0) / fa.length; male = pm; conf = Math.abs(pm - 0.5) * 2; }
@@ -490,35 +505,51 @@
     if (male != null) femScore += (0.5 - male) * 4 * Math.max(0.3, conf);
     if (topT === "dress" || topT === "saree") femScore += 1.2; else if (bottom === "skirt") femScore += 0.9;
     if (hairLong === true) femScore += 0.6; else if (hairLong === false) femScore -= 0.35;
+    if (hairDeco) femScore += 0.9; // v109
     if (bald) femScore -= 0.5;
     if (body.sh != null && ageG !== "kid") femScore += clamp((1.5 - body.sh) * 2.5, -0.6, 0.6); // v108: shoulders much wider than the hips = man (weak)
     var fem = femScore > 0;
     var type = ageG === "kid" ? (fem ? "girl" : "boy") : ageG === "older" ? (fem ? "oldwoman" : "oldman") : (fem ? "woman" : "man");
-    var hair = bald ? "bald" : hairLong ? (ageG === "kid" && fem ? "ponytail" : "long") : fem && hairLong == null ? (ageG === "kid" ? "ponytail" : "long") : "short";
+    var hair = bald ? "bald" : hairDeco && !hairLong && fem ? "ponytail" : hairLong ? (ageG === "kid" && fem ? "ponytail" : "long") : fem && hairLong == null ? (ageG === "kid" ? "ponytail" : "long") : "short";
     return {
       type: type, age: ageG, fem: fem, faceAge: age != null ? Math.round(age) : null, faceMale: male != null ? +male.toFixed(2) : null, kidScore: +body.kid.toFixed(2),
       top: topT, bottom: bottom, sleeves: sleeves, bare: bare, barefoot: barefoot, topCol: top ? hex(top) : null, botCol: bot ? hex(bot) : null, shoeCol: shoe ? hex(shoe) : null, hairCol: hex(hairC), skin: hex(skinRef), hair: hair,
-      names: { top: cname(top), bot: cname(bot), shoe: cname(shoe), hair: cname(hairC) }, seg: !!seg, faces: fa.length,
+      names: { top: cname(top), top2: top2 ? cname(top2) : "", bot: cname(bot), shoe: cname(shoe), hair: cname(hairC) }, top2Col: top2 ? hex(top2) : null, hairDeco: hairDeco, seated: !!body.seated, seg: !!seg, faces: fa.length,
       dbg: { torsoCloth: torsoCloth, shoeSkin: shoeSkin, upSkin: upSkin, foreSkin: foreSkin, thighSkin: thighSkin, shinSkin: shinSkin, gapK: gapK, gapS: gapS, hairBelow: hb.length ? +med(hb).toFixed(3) : null }
     };
   }
   // body proportions from the 2D landmarks of a track (head height vs body height): ~0.2+ for small kids, ~0.13 for adults
+  // v109: + a SEATED person or one with the legs out of the picture: the body's height can't be measured, so the head is
+  // compared with the trunk (shoulders → hips) and the shoulder width instead (a small child: head ~0.7 of the trunk and the
+  // shoulders < 2 heads wide; an adult: ~0.45 and ~2.5 heads)
   function bodyKid(tr) {
-    var r = [], lt = [], sr = []; (tr.lookSamples || []).forEach(function (s) {
+    var r = [], lt = [], sr = [], ht = [], hw = [], seatN = 0, nS = 0, seatTr = tr.v109 && tr.v109.seated > 0.5;
+    (tr.lookSamples || []).forEach(function (s) {
       var I = s.img, A = s.aspect || 1, sw = s.box[2] * A, sh = s.box[3]; // to square units
       var P = function (i) { return [I[i].x * sw, I[i].y * sh]; }, dist = function (a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); };
-      var vis = function (i) { return I[i].v > 0.5; }; if (!vis(0) || !vis(27) && !vis(28)) return;
+      var vis = function (i) { return I[i].v > 0.5; }; if (!vis(0)) return;
       var sm = [(P(11)[0] + P(12)[0]) / 2, (P(11)[1] + P(12)[1]) / 2], hm = [(P(23)[0] + P(24)[0]) / 2, (P(23)[1] + P(24)[1]) / 2];
-      var an = vis(27) && vis(28) ? [(P(27)[0] + P(28)[0]) / 2, (P(27)[1] + P(28)[1]) / 2] : vis(27) ? P(27) : P(28);
       var head = Math.max(dist(P(7), P(8)) * 1.25, dist(P(0), sm) * 1.05); // ear width or nose → shoulders
-      var legs = dist(hm, an), torso = dist(sm, hm); if (!(legs > 0) || !(torso > 0)) return;
+      var torso = dist(sm, hm); if (!(torso > 0)) return; nS++;
+      if (vis(11) && vis(12) && vis(23) && vis(24)) { ht.push(head / torso); var ew = dist(P(7), P(8)); if (ew > 0.01 && vis(7) && vis(8)) hw.push(dist(P(11), P(12)) / (ew * 1.25)); }
+      var legsIn = vis(27) || vis(28);
+      var an = vis(27) && vis(28) ? [(P(27)[0] + P(28)[0]) / 2, (P(27)[1] + P(28)[1]) / 2] : vis(27) ? P(27) : P(28);
+      var seated = !legsIn || an[1] - hm[1] < torso * 0.75; // feet not far below the hips (sitting) or not in the picture
+      if (seated) { seatN++; return; }
+      var legs = dist(hm, an); if (!(legs > 0)) return;
       r.push(head / (torso + legs)); lt.push(legs / torso);
-      if (vis(11) && vis(12) && vis(23) && vis(24)) { var hw = dist(P(23), P(24)); if (hw > 0.01 && dist(P(11), P(12)) > hw * 0.8) sr.push(dist(P(11), P(12)) / hw); } // frontal only
+      if (vis(11) && vis(12) && vis(23) && vis(24)) { var hw2 = dist(P(23), P(24)); if (hw2 > 0.01 && dist(P(11), P(12)) > hw2 * 0.8) sr.push(dist(P(11), P(12)) / hw2); } // frontal only
     });
-    if (!r.length) return { kid: 0.3, ratio: null };
+    var kT = ht.length ? clamp((med(ht) - 0.36) / 0.14, 0, 1) : null, kW = hw.length ? clamp((2.25 - med(hw)) / 0.45, 0, 1) : null;
+    var kHead = kT == null ? null : kW == null ? kT : 0.6 * kT + 0.4 * kW;
+    var seatedMost = seatTr || (nS && seatN / nS > 0.5);
+    if (!r.length || seatedMost) {
+      if (kHead == null) return { kid: 0.3, ratio: null, seated: !!seatedMost };
+      return { kid: +kHead.toFixed(2), ratio: ht.length ? +med(ht).toFixed(3) : null, legs: null, seated: !!seatedMost, headTorso: ht.length ? +med(ht).toFixed(2) : null, shHead: hw.length ? +med(hw).toFixed(2) : null };
+    }
     // small children: big head for the body AND short legs for the trunk (adults: legs ~1.5× the shoulders → hips line)
     var m = med(r), l2 = med(lt), k1 = clamp((m - 0.2) / 0.1, 0, 1), k2 = clamp((1.45 - l2) / 0.4, 0, 1);
-    return { kid: +(0.5 * k1 + 0.5 * k2).toFixed(2), ratio: +m.toFixed(3), legs: +l2.toFixed(2), sh: sr.length >= 2 ? +med(sr).toFixed(2) : null };
+    return { kid: +(0.5 * k1 + 0.5 * k2).toFixed(2), ratio: +m.toFixed(3), legs: +l2.toFixed(2), sh: sr.length >= 2 ? +med(sr).toFixed(2) : null, headTorso: ht.length ? +med(ht).toFixed(2) : null };
   }
   // per track: segment the crops, read the faces, decide the look (models are optional: offline still gives colours)
   function looks(an, onp) {
@@ -555,7 +586,9 @@
     if (!L) return (acts || []).join(" → ");
     var who = { boy: "Boy", girl: "Girl", man: "Man", woman: "Woman", oldman: "Man", oldwoman: "Woman" }[L.type] || "Person", age = { kid: "Kid", teen: "Teen", adult: "Adult", older: "Older" }[L.age];
     var cloth = L.top === "dress" ? (L.age === "kid" ? "frock" : "dress") : L.top === "saree" ? "long dress" : L.top === "shirt" ? "full-sleeve top" : L.sleeves === "none" ? "sleeveless top" : "T-shirt";
-    var parts = [L.bare ? "no shirt" : (L.names.top ? L.names.top + " " : "") + cloth];
+    var two = L.names.top2 && L.names.top2 !== L.names.top && L.top !== "dress" && L.top !== "saree";
+    var tn = L.names.top ? L.names.top + (two ? "-" + L.names.top2 : "") + " " : ""; if (two && cloth === "T-shirt") cloth = "top";
+    var parts = [L.bare ? "no shirt" : tn + cloth];
     if (L.top !== "dress" && L.top !== "saree") parts.push((L.names.bot ? L.names.bot + " " : "") + L.bottom);
     if (L.barefoot) parts.push("barefoot"); else if (L.names.shoe) parts.push(L.names.shoe + " shoes");
     var s = who + " · " + age + (acts && acts.length ? " · " + acts.join(" → ") : "") + " · " + parts.join(", ");
@@ -610,7 +643,7 @@
   function opts(list, v) { return list.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === v ? " selected" : "") + ">" + x[1] + "</option>"; }).join(""); }
   function lineOf(c) {
     var o = c.o || {}, L = c.v2look ? JSON.parse(JSON.stringify(c.v2look)) : null;
-    if (L) { L.type = o.type; L.age = ageOf(c); L.top = o.top; L.bottom = o.bottom; L.names = { top: cname(rgb(o.topCol)), bot: cname(rgb(o.botCol)), shoe: o.shoeCol ? cname(rgb(o.shoeCol)) : L.names.shoe, hair: L.names.hair }; }
+    if (L) { L.type = o.type; L.age = ageOf(c); L.top = o.top; L.bottom = o.bottom; L.names = { top2: L.names && L.names.top2 && (o.topCol || "").toLowerCase() === (c.v2look.topCol || "").toLowerCase() ? L.names.top2 : "", top: cname(rgb(o.topCol)), bot: cname(rgb(o.botCol)), shoe: o.shoeCol ? cname(rgb(o.shoeCol)) : L.names.shoe, hair: L.names.hair }; }
     return describe(L, c.v2acts || []);
   }
   function rgb(h) { var m = /^#?([0-9a-f]{6})$/i.exec(h || ""); if (!m) return null; var v = parseInt(m[1], 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; }

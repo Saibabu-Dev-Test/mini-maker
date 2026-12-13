@@ -108,7 +108,7 @@
   }
   function weight(c, lt) {
     var sn = stepNow(c, lt); if (!sn || !STY[sn.s.act]) return null;
-    var s = sn.s, ein = sn.p && STY[sn.p.act] && sn.p.to >= s.from - 1e-6 ? 1 : (lt - s.from) / EASE;
+    var s = sn.s, ein = (sn.p && STY[sn.p.act] && sn.p.to >= s.from - 1e-6) || (s.v2in && !sn.p) ? 1 : (lt - s.from) / EASE; // v109: a video that starts seated (s.v2in) is seated from its first frame
     var eout = sn.n && !STY[sn.n.act] ? (s.to - lt) / EASE : 1;
     return { st: STY[s.act], e: sm(Math.min(ein, eout)) };
   }

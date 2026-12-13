@@ -130,7 +130,7 @@
     }
     return out;
   }
-  var FC = ["jaw", "bl", "br", "sm", "bu", "bd", "pk"];
+  var FC = ["jaw", "bl", "br", "sm", "bu", "bd", "pk", "lx", "ly", "hy", "hp", "hr"]; // v109: + eyes look, head turn / nod / tilt
   function up(tr, fps2) {
     var m = tr.mocap; if (!m || !(m.fps < 24)) return tr;
     fps2 = fps2 || 30; var n = m.n, n2 = Math.max(2, Math.round(n * fps2 / m.fps));

@@ -1,2 +1,3 @@
 MediaPipe Tasks Vision 0.10.21 (@mediapipe/tasks-vision, Google, Apache License 2.0 – see LICENSE) and the Pose Landmarker lite model (pose_landmarker_lite.task, Apache-2.0, from storage.googleapis.com/mediapipe-models). Used by pose.js to read body moves from a video on the phone.
 v106: Face Landmarker model (face_landmarker.task, float16 v1, Apache-2.0, from storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/) used by face.js (face expressions from a video, Photo → Character).
+v109: Hand Landmarker model (hand_landmarker.task, float16 v1, Apache-2.0, from storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/) used by v109.js (open / closed hands and fingers from a video).
