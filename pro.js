@@ -405,7 +405,7 @@
       for (var i = 0; i < L.length; i++) { try { postOne(ctx, W, Hh, L[i], t); } catch (e) {} }
     },
     split: function (r, n, cut) { try { splitKf(r, n, cut, CH); } catch (e) {} },
-    kfAt: kfAt, sample: sample, names: NAMES, isPro: isPro
+    kfAt: kfAt, sample: sample, names: NAMES, isPro: isPro, CH: CH, CAMCH: CAMCH, EASES: EASES, setKey: setKey, allTimes: allTimes
   };
 
   /* names in the Objects list and timeline bars */
@@ -668,7 +668,11 @@
   $("mmgraph").addEventListener("pointermove", function (e) {
     if (!gdrag || e.pointerId !== gdrag.id) return; var T = target(); if (!T) return;
     var M = gMap(T, gdrag.c, this), p = gPt(e), d = T.chs[gdrag.c];
-    gdrag.k[0] = +M.ft(p.x).toFixed(3); gdrag.k[1] = +clamp(M.fv(p.y), d.min, d.max).toFixed(4);
+    // v101: time snaps to the playhead and to the other keys (any channel) within 8 px, else to 0.05 s
+    var nt = M.ft(p.x), sn = [T.lt].concat(allTimes(T.kf).filter(function (x) { return !(T.kf[gdrag.c] || []).some(function (k) { return Math.abs(k[0] - x) < 1e-4; }); })), bx = 8, st2 = null;
+    sn.forEach(function (x) { var dx = Math.abs(M.tx(x) - p.x); if (dx < bx) { bx = dx; st2 = x; } });
+    gdrag.snap = st2 != null; nt = st2 != null ? st2 : Math.round(nt / 0.05) * 0.05;
+    gdrag.k[0] = +clamp(nt, 0, T.span).toFixed(3); gdrag.k[1] = +clamp(M.fv(p.y), d.min, d.max).toFixed(4);
     var L = T.kf[gdrag.c]; L.sort(function (a, b) { return a[0] - b[0]; }); gsel = L.indexOf(gdrag.k);
     try { H().drawNow(); } catch (er) {} drawGraph();
   });

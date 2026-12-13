@@ -563,7 +563,7 @@
     var ks = loadPlanIntoScript(plan, mode);
     var go = mode === "replace" ? Promise.resolve(M.buildAll()) : ks.reduce(function (p, k) { return p.then(function () { return M.build(k); }); }, Promise.resolve());
     return go.then(function () { return afterBuild(plan); }).then(function () {
-      building = false; msg("✓ Built · press ▶ to watch. Edit the plan and build again to change it.");
+      building = false; msg("✓ Built · press ▶ to watch, or 🎬 Takes to pick a take for each shot and render. Edit the plan and build again to change it.");
       try { $("tab-edit").click(); } catch (e) {}
       return true;
     }, function (e) { building = false; msg("Build stopped: " + ((e && e.message) || e)); return false; });
@@ -647,7 +647,7 @@
       });
       h += '<button class="x-btn x-btn--small" type="button" data-dk="addscene">＋ Scene</button>';
       h += '<details id="dirjs"' + (D.json ? " open" : "") + '><summary>Edit plan as JSON</summary><textarea id="dirjson" spellcheck="false" style="min-height:200px;font-family:monospace;font-size:12px">' + esc(JSON.stringify(stripTmp(p), null, 2)) + '</textarea><button class="x-btn x-btn--small" type="button" data-dk="applyjson">Apply JSON</button> <button class="x-btn x-btn--small" type="button" data-dk="exportplan">⬇ Export plan</button></details>';
-      h += '<div class="x-row" style="flex-wrap:wrap;gap:6px;margin-top:10px"><button class="x-btn x-btn--go" type="button" data-dk="build">🎬 Build video (replace script)</button><button class="x-btn" type="button" data-dk="append">＋ Add as new scenes</button></div>';
+      h += '<div class="x-row" style="flex-wrap:wrap;gap:6px;margin-top:10px"><button class="x-btn x-btn--go" type="button" data-dk="build">🎬 Build video (replace script)</button><button class="x-btn" type="button" data-dk="append">＋ Add as new scenes</button><button class="x-btn" type="button" data-mmtk="1" id="dirtakes">🎬 Takes · pick &amp; render</button></div>';
     }
     h += '<p class="x-pill" style="margin-top:14px">🦸 Team Shakti (our own heroes)</p><p class="x-note">' + TEAM.map(function (c) { return '<span style="display:inline-flex;align-items:center;gap:3px;margin-right:8px"><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + c.hero.suitCol + ';border:2px solid ' + c.hero.suitAcc + '"></i>' + esc(c.name) + (c.villain ? " (villain)" : "") + " · " + c.powers.map(function (p) { return POWERS[p][0]; }).join(", ") + "</span>"; }).join("") + "</p>" +
       '<div class="x-row" style="flex-wrap:wrap;gap:6px"><button class="x-btn x-btn--go" type="button" data-dk="teamstart">🦸 Start Team Shakti series</button><button class="x-btn x-btn--small" type="button" data-dk="teamcast">＋ Add team to Cast library</button></div>';
