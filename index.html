@@ -373,7 +373,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v99</p>
+        <p class="x-note" id="appver">Mini Maker v100</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -4948,6 +4948,15 @@ fade out last 3 seconds
           return { o: o * (0.8 + 0.2 * Math.sin((lt * rate - i) * PI)), r: r };
         }
         var C1 = charAt;
+        // v100: the expression rule above on its own (no pose), for mixing the last moment's expressions
+        function emoOnly(c, t, st, rEmo) {
+          var lt = t - c.a, s = null, i; if (lt < 0) lt = 0;
+          for (i = 0; i < st.length; i++) if (lt >= st[i].from && lt < st[i].to) { s = st[i]; break; }
+          if (!s && st.length && lt >= st[st.length - 1].to - 1e-6 && lt <= st[st.length - 1].to + 1 / 30) s = st[st.length - 1];
+          var em2 = null; if (c.emos) for (i = 0; i < c.emos.length; i++) if (lt >= c.emos[i].from && lt < c.emos[i].to) { em2 = c.emos[i].emo; break; }
+          var L = c.uid ? lineOf(c, Math.max(c.a, t)) : null;
+          return (L && L.emo) || em2 || (s && s.emo) || rEmo || c.emo || "Normal";
+        }
         charAt = function (c, t, W, H) {
           var r = C1(c, t, W, H), pp = r && r.pp; if (!pp) return r;
           if (!c.o) { if (!pp.emo) pp.emo = c.emo || "Normal"; return r; } // v84: never the People tab's own picked face
@@ -4959,7 +4968,10 @@ fade out last 3 seconds
           // v84: expressions added at the playhead live on their own short ranges (c.emos), so they never repaint a whole action step
           var em2 = null; if (c.emos) for (i = 0; i < c.emos.length; i++) if (lt >= c.emos[i].from && lt < c.emos[i].to) { em2 = c.emos[i].emo; break; }
           var L = c.uid ? lineOf(c, t) : null, e = (L && L.emo) || em2 || (s && s.emo) || pp.rEmo || c.emo || "Normal";
-          pp.emo = e; pp.et = t; if (pp.seed == null) { var hs = 0, us = String(c.uid || c.name || ""); for (var q = 0; q < us.length; q++) hs = (hs * 31 + us.charCodeAt(q)) % 997; pp.seed = hs / 97; }
+          pp.emo = e; pp.et = t;
+          // v100: the expression of the last 0.36 s, mixed (a face changes over a moment instead of snapping); 3D face + body read pp.emoMix
+          var mix = {}, nm = 0; for (var mk = 0; mk < 4; mk++) { var me = mk ? emoOnly(c, t - mk * 0.12, st, pp.rEmo) : e; mix[me] = (mix[me] || 0) + 1; nm++; }
+          for (var mq in mix) mix[mq] /= nm; pp.emoMix = mix; if (pp.seed == null) { var hs = 0, us = String(c.uid || c.name || ""); for (var q = 0; q < us.length; q++) hs = (hs * 31 + us.charCodeAt(q)) % 997; pp.seed = hs / 97; }
           if (L && !L.vo) pp.lip = (window.HSvoice && window.HSvoice.lip(L, t)) || lipAt(L, t); // v65: voice-over (V.O.) lines move no lips
           if (c.uid && !pp.fall) {
             o = partner(c, t); if (o && !(t >= o.a && t <= o.b)) o = null;

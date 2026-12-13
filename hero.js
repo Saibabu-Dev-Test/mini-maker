@@ -177,10 +177,12 @@
     // v84: in 3D the effect follows the person as the 3D camera shows them (orbit, zoom, track, tilt), not the 2D spot
     var A3 = cs && cs.pz && window.HS3D && window.HS3D.anchor ? window.HS3D.anchor(c, t) : null;
     if (A3) {
-      cx = A3.feet[0] * W; fy = A3.feet[1] * H; U = Math.max(4, (A3.feet[1] - A3.head[1]) * H / 0.93); d = A3.d || 1;
+      // v99: size from the person's standing height on screen (stays right while flying / crouching), head = middle of the
+      // head, eyes = the 3D face's eyes, hand = the power hand (mm3d.js anchors)
+      cx = A3.feet[0] * W; fy = A3.feet[1] * H; U = Math.max(4, A3.u ? A3.u * H : (A3.feet[1] - A3.head[1]) * H / 0.93); d = A3.d || 1;
       if (p.dir === "l") d = -1; else if (p.dir === "r") d = 1;
-      var R3 = U * 0.07, hx = A3.head[0] * W, hy = A3.head[1] * H;
-      return { cx: cx + kx, fy: fy + ky, U: U, d: d, R: R3, hx: hx + kx, hy: hy + ky, ex: hx + d * R3 * 0.15 + kx, ey: hy + U * 0.005 + ky, chx: A3.chest[0] * W + kx, chy: A3.chest[1] * H + ky, bx: A3.pel[0] * W + kx, by: A3.pel[1] * H + ky, hdx: A3.hand[0] * W + kx, hdy: A3.hand[1] * H + ky, a3: 1 };
+      var R3 = U * 0.07, hc = A3.hc || A3.head, ey3 = A3.eyes || hc, hx = hc[0] * W, hy = hc[1] * H;
+      return { cx: cx + kx, fy: fy + ky, U: U, d: d, R: R3, hx: hx + kx, hy: hy + ky, ex: ey3[0] * W + kx, ey: ey3[1] * H + ky, chx: A3.chest[0] * W + kx, chy: A3.chest[1] * H + ky, bx: A3.pel[0] * W + kx, by: A3.pel[1] * H + ky, hdx: A3.hand[0] * W + kx, hdy: A3.hand[1] * H + ky, a3: 1, c: c };
     }
     if (cs && cs.pz) {
       U = cs.pz.U; cx = cs.pz.cx; fy = cs.pz.fy + ((cs.pp && cs.pp.by) || 0) * U;
@@ -193,7 +195,23 @@
     if (!(cs && cs.pz)) cx -= anc === "hand" ? d * U * 0.24 : 0;
     cx += kx; fy += ky;
     var R = U * 0.07;
-    return { cx: cx, fy: fy, U: U, d: d, R: R, hx: cx, hy: fy - U * 0.93, ex: cx + d * R * 0.15, ey: fy - U * 0.925, chx: cx, chy: fy - U * 0.68, bx: cx, by: fy - U * 0.5, hdx: cx + d * U * 0.24, hdy: fy - U * 0.6 };
+    return { cx: cx, fy: fy, U: U, d: d, R: R, hx: cx, hy: fy - U * 0.93, ex: cx + d * R * 0.15, ey: fy - U * 0.925, chx: cx, chy: fy - U * 0.68, bx: cx, by: fy - U * 0.5, hdx: cx + d * U * 0.24, hdy: fy - U * 0.6, c: c };
+  }
+  /* v99: who a power is aimed at: the layer's own target (p.tgt = a character uid), else the nearest other person on screen
+     in front of the hero (facing side), else nobody (the beam goes to the frame edge as before). Returns the target's chest
+     (blast / fireball / ice) and head (laser) on screen, from the same 3D / 2D anchors the hero uses. */
+  function aimAt(ob, t, W, H, F, p) {
+    var cs = window.chars || [], best = null, bd = 1e9, me = F.c, vis = function (c) { return c && c !== me && !c.hid && t >= c.a && t <= c.b; };
+    for (var i = 0; i < cs.length; i++) {
+      var c = cs[i]; if (!vis(c)) continue; if (p.tgt && c.uid !== p.tgt) continue;
+      var P = null, A = window.HS3D && window.HS3D.anchor ? window.HS3D.anchor(c, t) : null;
+      if (A) { var hc = A.hc || A.head; P = { x: A.chest[0] * W, y: A.chest[1] * H, hx: hc[0] * W, hy: hc[1] * H, U: (A.u || 0.4) * H }; }
+      else if (typeof window.charAt === "function") { try { var z = window.charAt(c, t, W, H); if (z && z.pz) P = { x: z.pz.cx, y: z.pz.fy - z.pz.U * 0.68, hx: z.pz.cx, hy: z.pz.fy - z.pz.U * 0.93, U: z.pz.U }; } catch (e) {} }
+      if (!P || P.x < -W * 0.05 || P.x > W * 1.05) continue;
+      var dx = P.x - F.hdx; if (!p.tgt && dx * F.d < F.U * 0.15) continue; // only people in front of the hero
+      var dd = Math.abs(dx) + Math.abs(P.y - F.hdy) * 0.5; if (dd < bd) { bd = dd; best = P; }
+    }
+    return best;
   }
 
   function star(ctx, x, y, r, n, inner, rot) { ctx.beginPath(); for (var i = 0; i < n * 2; i++) { var a = (rot || 0) - PI / 2 + i * PI / n, rr = i % 2 ? r * inner : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); }
@@ -221,6 +239,8 @@
     var env = clamp(Math.min(lt / 0.12, (dur - lt) / 0.25), 0, 1) * clamp(k.o, 0, 1), al = env * Math.min(1, I);
     if (al <= 0.002) return;
     var F = figure(ob, t, W, H, k, p), U = F.U * clamp(+p.size || 1, 0.1, 5), d = F.d, i, x, y, r, q, s = lt * spd, m = Math.min(W, H);
+    var T = (id === "blast" || id === "laser" || id === "fireball" || id === "ice") && p.aim !== false ? aimAt(ob, t, W, H, F, p) : null; // v99
+    function hitGlow(x0, y0, a) { glowDot(ctx, x0, y0, U * 0.16 * (1 + 0.15 * Math.sin(lt * 40)), col, a); for (var hi = 0; hi < 10; hi++) { var ha = rnd(hi, Math.floor(lt * 24)) * TAU, hr = U * (0.06 + 0.12 * rnd(hi, 3)); ctx.strokeStyle = rgba(hi % 2 ? "#ffffff" : col, a); ctx.lineWidth = Math.max(1, U * 0.006); ctx.beginPath(); ctx.moveTo(x0 + Math.cos(ha) * hr * 0.4, y0 + Math.sin(ha) * hr * 0.4); ctx.lineTo(x0 + Math.cos(ha) * hr, y0 + Math.sin(ha) * hr); ctx.stroke(); } }
     ctx.save(); ctx.lineCap = "round"; ctx.lineJoin = "round";
     switch (id) {
       case "blast": {
@@ -228,10 +248,13 @@
         ctx.globalCompositeOperation = "lighter";
         glowDot(ctx, hx, hy, U * (0.04 + 0.08 * cp) * (1 + 0.1 * Math.sin(lt * 50)), col, al);
         if (lt > ch) {
-          var bp = clamp((lt - ch) / 0.22, 0, 1), ex = hx + d * bp * (W * 1.3), th = U * 0.045 * (1 + 0.15 * Math.sin(lt * 45)) * (dur - lt < 0.3 ? (dur - lt) / 0.3 : 1);
-          beam(ctx, hx, hy, ex, hy, th, col, al, Math.sin(lt * 37));
-          for (i = 0; i < 18; i++) { q = ((s * 1.6 + rnd(i, 1)) % 1); x = hx + d * q * bp * W * 1.2; y = hy + (rnd(i, 2) - 0.5) * th * 3 * (1 + q); ctx.fillStyle = rgba(i % 3 ? col : "#ffffff", al * (1 - q)); ctx.beginPath(); ctx.arc(x, y, th * 0.35 * (1 - q * 0.5), 0, TAU); ctx.fill(); }
+          // v99: straight at the target's chest when someone is in front of the hero (else on to the frame edge)
+          var bL = T ? Math.max(U * 0.2, Math.hypot(T.x - hx, T.y - hy)) : W * 1.3, bux = T ? (T.x - hx) / bL : d, buy = T ? (T.y - hy) / bL : 0;
+          var bp = clamp((lt - ch) / 0.22, 0, 1), th = U * 0.045 * (1 + 0.15 * Math.sin(lt * 45)) * (dur - lt < 0.3 ? (dur - lt) / 0.3 : 1);
+          beam(ctx, hx, hy, hx + bux * bp * bL, hy + buy * bp * bL, th, col, al, Math.sin(lt * 37));
+          for (i = 0; i < 18; i++) { q = ((s * 1.6 + rnd(i, 1)) % 1); var bo = (rnd(i, 2) - 0.5) * th * 3 * (1 + q); x = hx + bux * q * bp * bL * 0.92 - buy * bo; y = hy + buy * q * bp * bL * 0.92 + bux * bo; ctx.fillStyle = rgba(i % 3 ? col : "#ffffff", al * (1 - q)); ctx.beginPath(); ctx.arc(x, y, th * 0.35 * (1 - q * 0.5), 0, TAU); ctx.fill(); }
           glowDot(ctx, hx, hy, th * 4, col, al);
+          if (T && bp >= 1) hitGlow(T.x, T.y, al);
         }
         break;
       }
@@ -239,10 +262,12 @@
         ctx.globalCompositeOperation = "lighter";
         var on = clamp(lt / 0.15, 0, 1), fl = 0.8 + 0.2 * Math.sin(lt * 60), ang = 0.07;
         [-1, 1].forEach(function (e) {
-          var sx = F.ex + e * F.R * 0.33, sy = F.ey + e * F.R * 0.06, L = W * 1.4 * on;
-          beam(ctx, sx, sy, sx + d * Math.cos(ang) * L, sy + Math.sin(ang) * L, U * 0.012 * fl, col, al, 0);
+          var sx = F.ex + e * F.R * 0.33, sy = F.ey + e * F.R * 0.06;
+          if (T) { var tl2 = Math.hypot(T.hx - sx, T.hy - sy) || 1, L2 = tl2 * on; beam(ctx, sx, sy, sx + (T.hx - sx) / tl2 * L2, sy + (T.hy - sy) / tl2 * L2, U * 0.012 * fl, col, al, 0); } // v99: at the target's head
+          else { var L = W * 1.4 * on; beam(ctx, sx, sy, sx + d * Math.cos(ang) * L, sy + Math.sin(ang) * L, U * 0.012 * fl, col, al, 0); }
           glowDot(ctx, sx, sy, U * 0.035 * fl, col, al);
         });
+        if (T && on >= 1) hitGlow(T.hx, T.hy, al * 0.8);
         break;
       }
       case "aura": {
@@ -296,18 +321,31 @@
         break;
       }
       case "fireball": {
-        var fx = F.hdx + d * s * W * 0.42, fy = F.hdy + Math.sin(s * 3) * U * 0.02, fr = U * 0.07;
+        // v99: the ball flies from the hand to the target's chest and bursts there (no target: on across the frame)
+        var fL = T ? Math.max(U * 0.2, Math.hypot(T.x - F.hdx, T.y - F.hdy)) : 1e9, fux = T ? (T.x - F.hdx) / fL : d, fuy = T ? (T.y - F.hdy) / fL : 0, ftr = s * W * 0.42;
+        if (T && ftr >= fL) {
+          var fa = clamp((ftr - fL) / (W * 0.42) / 0.5, 0, 1), fbr = U * (0.1 + 0.35 * fa);
+          ctx.globalCompositeOperation = "lighter"; glowDot(ctx, T.x, T.y, fbr * 1.4, col, al * (1 - fa * 0.8));
+          for (i = 0; i < 14; i++) { var fq = rnd(i, 4) * TAU, fd = fbr * (0.6 + 0.6 * rnd(i, 5)); ctx.fillStyle = rgba(i % 2 ? "#ffd54f" : col, al * (1 - fa)); ctx.beginPath(); ctx.arc(T.x + Math.cos(fq) * fd, T.y + Math.sin(fq) * fd, U * 0.012 * (1 - fa * 0.5), 0, TAU); ctx.fill(); }
+          break;
+        }
+        var fx = F.hdx + fux * ftr, fy = F.hdy + fuy * ftr + Math.sin(s * 3) * U * 0.02, fr = U * 0.07;
         for (i = 16; i >= 1; i--) {
-          var tq = i / 16, tx2 = fx - d * tq * U * 0.75 * Math.min(1, s * 3), ty2 = fy + Math.sin(s * 20 + i) * U * 0.02 * tq, tr = fr * (1 - tq * 0.8) * (0.9 + 0.2 * rnd(i, Math.floor(s * 20)));
+          var tq = i / 16, tx2 = fx - fux * tq * U * 0.75 * Math.min(1, s * 3), ty2 = fy - fuy * tq * U * 0.75 * Math.min(1, s * 3) + Math.sin(s * 20 + i) * U * 0.02 * tq, tr = fr * (1 - tq * 0.8) * (0.9 + 0.2 * rnd(i, Math.floor(s * 20)));
           var gf = ctx.createRadialGradient(tx2, ty2, 0, tx2, ty2, tr * 1.6); gf.addColorStop(0, rgba(tq < 0.3 ? "#fff3c4" : col, 0.6 * al * (1 - tq))); gf.addColorStop(1, rgba("#ff1a00", 0));
           ctx.fillStyle = gf; ctx.beginPath(); ctx.arc(tx2, ty2, tr * 1.6, 0, TAU); ctx.fill();
         }
         ctx.globalCompositeOperation = "lighter"; glowDot(ctx, fx, fy, fr * 2.2, col, al);
-        for (i = 0; i < 12; i++) { q = (s * 2 + rnd(i, 1)) % 1; ctx.fillStyle = rgba(i % 2 ? "#ffd54f" : col, al * (1 - q)); ctx.beginPath(); ctx.arc(fx - d * q * U * 0.6, fy + (rnd(i, 2) - 0.5) * U * 0.2 * q - q * U * 0.05, U * 0.008, 0, TAU); ctx.fill(); }
+        for (i = 0; i < 12; i++) { q = (s * 2 + rnd(i, 1)) % 1; ctx.fillStyle = rgba(i % 2 ? "#ffd54f" : col, al * (1 - q)); ctx.beginPath(); ctx.arc(fx - fux * q * U * 0.6, fy - fuy * q * U * 0.6 + (rnd(i, 2) - 0.5) * U * 0.2 * q - q * U * 0.05, U * 0.008, 0, TAU); ctx.fill(); }
         break;
       }
       case "ice": {
         var ic = clamp(lt / 0.2, 0, 1), ix = F.hdx, iy = F.hdy, iL = W * 1.2 * clamp((lt - 0.1) / 0.3, 0, 1);
+        if (T) { // v99: frozen ray straight at the target: same drawing, turned about the hand and ending at the target
+          var iT = Math.max(U * 0.2, Math.hypot(T.x - ix, T.y - iy)); iL = Math.min(iL, iT);
+          ctx.translate(ix, iy); ctx.rotate(Math.atan2(T.y - iy, T.x - ix)); ix = 0; iy = 0; d = 1;
+          if (iL >= iT) { ctx.globalCompositeOperation = "lighter"; glowDot(ctx, iT, 0, U * 0.14, col, al); ctx.globalCompositeOperation = "source-over"; }
+        }
         ctx.globalCompositeOperation = "lighter";
         glowDot(ctx, ix, iy, U * 0.1 * ic, col, al);
         if (iL > 0) {
@@ -552,7 +590,7 @@
   var api = {
     t: 0, PRE: PRE, NAMES: NAMES, TXT: TXT, EMBLEMS: EMBLEMS, DEFS: DEFS,
     look2d: look2d, emblem: emblem, cape2d: cape2d, mask2d: mask2d, flow2d: flow2d,
-    isHx: isHx, idOf: idOf, col: function (type) { var p = BY[idOf(type)]; return p ? p[2] : null; }, draw: function () { return draw.apply(null, arguments); },
+    isHx: isHx, idOf: idOf, aim: aimAt, col: function (type) { var p = BY[idOf(type)]; return p ? p[2] : null; }, draw: function () { return draw.apply(null, arguments); },
     add: add, buttons: buttons, onAdd: null, rgba: rgba, shade: shade, figure: figure
   };
   window.MMHERO = api;
