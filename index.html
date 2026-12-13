@@ -373,7 +373,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v109</p>
+        <p class="x-note" id="appver">Mini Maker v110</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -1177,6 +1177,7 @@ fade out last 3 seconds
             var chr = cord[i], cs = charAt(chr, t, W, H);
             if (chr.mocap && window.MMV2A && window.MMV2A.pose2d) cs = window.MMV2A.pose2d(chr, t, cs) || cs; // v106: video moves in 2D too
             if (chr.kf && window.MM107) cs = window.MM107.pose2d(chr, t, cs) || cs; // v107: 🦴 body pose keys on top
+            if (window.MM110 && window.MM110.still(chr)) cs.pp = window.MM110.pose2d(chr.o, cs.pp); // v110: the photo's still pose (hand in pocket)
             ctx.save();
             ctx.globalAlpha = (chr.op == null ? 1 : clamp(+chr.op, 0, 1)) * (cs.ko == null ? 1 : clamp(+cs.ko, 0, 1));
             if (cs.kr) { var kpy = cs.pz.fy - cs.pz.U * 0.5; ctx.translate(cs.pz.cx, kpy); ctx.rotate(cs.kr * Math.PI / 180); ctx.translate(-cs.pz.cx, -kpy); }
@@ -3308,11 +3309,12 @@ fade out last 3 seconds
           ctx.save();
           if (dark && "filter" in ctx) ctx.filter = "brightness(0.7)";
           ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ex, ey2); ctx.lineTo(qx, qy); ctx.lineWidth = armW; ctx.strokeStyle = skin; ctx.stroke();
-          var f = o.top === "suit" ? 1 : longS ? 0.9 : o.top === "dress" ? 0.15 : 0.35;
+          var f = o.top === "suit" ? 1 : longS ? (o.sleeves === "rolled" ? 0.68 : o.sleeves === "short" ? 0.35 : 0.9) : o.top === "dress" ? 0.15 : 0.35, scol = o.sleeveCol || tc; // v110: rolled / short shirt sleeves, sleeve colour
           ctx.beginPath(); ctx.moveTo(ax, ay);
           if (f <= 0.5) ctx.lineTo(ax + (ex - ax) * f * 2, ay + (ey2 - ay) * f * 2);
           else { ctx.lineTo(ex, ey2); ctx.lineTo(ex + (qx - ex) * (f - 0.5) * 2, ey2 + (qy - ey2) * (f - 0.5) * 2); }
-          ctx.lineWidth = armW * 1.15; ctx.strokeStyle = tc; ctx.stroke();
+          ctx.lineWidth = armW * 1.15; ctx.strokeStyle = scol; ctx.stroke();
+          if (longS && o.sleeves === "rolled") { var rfx = ex + (qx - ex) * 0.36, rfy = ey2 + (qy - ey2) * 0.36, rux = (qx - ex), ruy = (qy - ey2), rl = Math.hypot(rux, ruy) || 1; ln(rfx - rux / rl * armW * 0.25, rfy - ruy / rl * armW * 0.25, rfx, rfy, armW * 1.35, scol); ln(rfx - rux / rl * armW * 0.05, rfy - ruy / rl * armW * 0.05, rfx, rfy, armW * 1.35, "rgba(0,0,0,0.18)"); }
           var fl2 = Math.hypot(qx - ex, qy - ey2) || 1, ux = (qx - ex) / fl2, uy = (qy - ey2) / fl2, hx2 = qx + ux * armW * 0.3, hy2 = qy + uy * armW * 0.3;
           circ(hx2, hy2, armW * 0.6, o.top === "suit" ? o.suitAcc || "#c62828" : skin);
           // v109: fingers from a video (P.hc = [left, right] curl 0 open … 1 fist): an open hand shows its fingers
@@ -3335,7 +3337,10 @@ fade out last 3 seconds
           if (o.top === "saree") ln(x - sw * 0.45, sy + h * 0.01, x + hw * 0.9, hip, h * 0.01, "#d4a017");
         }
         if (o.top === "tshirt" && !back) { ctx.beginPath(); ctx.arc(x, sy, sw * 0.14, 0, Math.PI); ctx.fillStyle = skin; ctx.fill(); }
-        if (back) {} else if (o.top === "shirt") { poly([x - sw * 0.18, sy, x, sy + h * 0.04, x - sw * 0.02, sy], "#fff"); poly([x + sw * 0.18, sy, x, sy + h * 0.04, x + sw * 0.02, sy], "#fff"); for (i = 1; i < 5; i++) circ(x, sy + (hip - sy) * i / 5, h * 0.005, "rgba(0,0,0,0.5)"); }
+        if (back) {} else if (o.top === "shirt") { var ccol = o.collar ? (o.topCol || "#fff") : "#fff"; if (o.print && !side) { var pxo = x + sw * (o.printX != null ? Math.max(-0.3, Math.min(0.3, o.printX - 0.5)) : -0.18); if (o.print === "strip") poly([pxo - sw * 0.06, sy + h * 0.03, pxo + sw * 0.06, sy + h * 0.03, pxo + sw * 0.06, hip - h * 0.01, pxo - sw * 0.06, hip - h * 0.01], o.printCol || "#111"); else for (i = 0; i < 6; i++) circ(x + sw * (((i * 37) % 7) / 7 - 0.45), sy + (hip - sy) * (0.15 + 0.13 * i), h * 0.01, o.printCol || "#111"); } // v110: print
+          poly([x - sw * 0.18, sy, x, sy + h * 0.04, x - sw * 0.02, sy], ccol); poly([x + sw * 0.18, sy, x, sy + h * 0.04, x + sw * 0.02, sy], ccol);
+          if (o.collar) { ctx.lineWidth = h * 0.003; ctx.strokeStyle = "rgba(0,0,0,0.45)"; ctx.beginPath(); ctx.moveTo(x - sw * 0.22, sy - h * 0.012); ctx.lineTo(x - sw * 0.02, sy + h * 0.045); ctx.lineTo(x - sw * 0.03, sy - h * 0.004); ctx.closePath(); ctx.moveTo(x + sw * 0.22, sy - h * 0.012); ctx.lineTo(x + sw * 0.02, sy + h * 0.045); ctx.lineTo(x + sw * 0.03, sy - h * 0.004); ctx.closePath(); ctx.fillStyle = ccol; ctx.fill(); ctx.stroke(); }
+          for (i = 1; i < 5; i++) circ(x, sy + (hip - sy) * i / 5, h * 0.005, "rgba(0,0,0,0.5)"); }
         if (o.top === "kurta" && !back) { ln(x, sy, x, sy + (hip - sy) * 0.45, h * 0.008, "#d4a017"); ln(x - hw * 1.2, tb - h * 0.005, x + hw * 1.2, tb - h * 0.005, h * 0.012, "#d4a017"); }
         if (o.top === "saree" && !back) { poly([x - sw / 2, sy, x - sw * 0.2, sy, x + hw, hip, x + hw * 0.6, hip + h * 0.03], "rgba(255,255,255,0.25)"); ln(x - sw * 0.35, sy, x + hw * 0.8, hip + h * 0.015, h * 0.01, "#d4a017"); }
         if (o.top === "dress") ln(x - hw * 0.95, hip - h * 0.02, x + hw * 0.95, hip - h * 0.02, h * 0.012, "rgba(0,0,0,0.35)");
@@ -3354,13 +3359,13 @@ fade out last 3 seconds
           if (o.hair === "bald") { ctx.beginPath(); ctx.arc(hx - R * 0.2, hy - R * 0.2, R * 0.6, Math.PI * 1.15, Math.PI * 1.5); ctx.lineWidth = R * 0.12; ctx.strokeStyle = "rgba(255,255,255,0.45)"; ctx.stroke(); }
           circ(hx - R * 0.05, hy + R * 0.1, R * 0.2, hcol); circ(hx - R * 0.05, hy + R * 0.1, R * 0.08, "rgba(0,0,0,0.15)");
           if (HR && o.mask) HR.mask2d(ctx, o, 2, hx, hy, hx, ey, R, 1);
-          if (o.face && window.MMFACE && o.mask !== "full" && window.MMFACE.draw2d(ctx, o, P, hx, hy, R, 1, 2)) {} else if (window.HSface) window.HSface(ctx, P, hx, ey, R, 1, 2); else {
+          if (o.face && !o.faceOff && window.MMFACE && o.mask !== "full" && window.MMFACE.draw2d(ctx, o, P, hx, hy, R, 1, 2)) {} else if (window.HSface) window.HSface(ctx, P, hx, ey, R, 1, 2); else {
           circ(hx + R * 0.55, ey, R * 0.09, "#222");
           ln(hx + R * 0.6, ey + R * 0.42, hx + R * 0.85, ey + R * 0.4, R * 0.06, "#7a2e2e"); }
           if (old) ln(hx + R * 0.3, hy - R * 0.5, hx + R * 0.75, hy - R * 0.45, R * 0.04, "rgba(0,0,0,0.3)");
-          if (o.beard) { ctx.beginPath(); ctx.arc(hx, hy, R, 0, Math.PI * 0.6); ctx.quadraticCurveTo(hx + R * 0.1, hy + R * 0.35, hx + R * 0.99, hy + R * 0.25); ctx.closePath(); ctx.fillStyle = hair; ctx.fill(); }
-          if (o.mustache) ell(hx + R * 0.72, ey + R * 0.33, R * 0.16, R * 0.06, 0, hair);
-          if (o.glasses) { ctx.lineWidth = R * 0.07; ctx.strokeStyle = "#111"; ctx.beginPath(); ctx.arc(hx + R * 0.58, ey, R * 0.2, 0, Math.PI * 2); ctx.moveTo(hx + R * 0.38, ey); ctx.lineTo(hx - R * 0.05, ey); ctx.stroke(); }
+          if (o.beard && !(o.face && !o.faceOff)) { ctx.beginPath(); ctx.arc(hx, hy, R, 0, Math.PI * 0.6); ctx.quadraticCurveTo(hx + R * 0.1, hy + R * 0.35, hx + R * 0.99, hy + R * 0.25); ctx.closePath(); ctx.fillStyle = o.beardCol || hair; ctx.fill(); }
+          if (o.mustache && !(o.face && !o.faceOff)) ell(hx + R * 0.72, ey + R * 0.33, R * 0.16, R * 0.06, 0, o.beardCol || hair);
+          if (o.glasses && !(o.face && !o.faceOff)) { if (o.glassType === "sun") { ctx.save(); ctx.beginPath(); if (o.glassShape === "round") ctx.arc(hx + R * 0.58, ey, R * 0.21, 0, Math.PI * 2); else { ctx.moveTo(hx + R * 0.36, ey - R * 0.17); ctx.lineTo(hx + R * 0.86, ey - R * 0.17); ctx.lineTo(hx + R * 0.8, ey + R * 0.15); ctx.lineTo(hx + R * 0.42, ey + R * 0.15); ctx.closePath(); } ctx.fillStyle = o.lensCol || "#1c2a38"; ctx.fill(); ctx.restore(); } ctx.lineWidth = R * 0.07; ctx.strokeStyle = "#111"; ctx.beginPath(); if (o.glassShape === "wayfarer") ctx.rect(hx + R * 0.36, ey - R * 0.17, R * 0.5, R * 0.32); else ctx.arc(hx + R * 0.58, ey, R * 0.2, 0, Math.PI * 2); ctx.moveTo(hx + R * 0.38, ey); ctx.lineTo(hx - R * 0.05, ey); ctx.stroke(); }
           if (o.bindi) circ(hx + R * 0.82, hy - R * 0.3, R * 0.08, "#d50000");
           if (o.cap) { ctx.beginPath(); ctx.arc(hx, hy - R * 0.1, R * 1.05, Math.PI, 0); ctx.closePath(); ctx.fillStyle = "#d32f2f"; ctx.fill(); ell(hx + R * 1.1, hy - R * 0.12, R * 0.6, R * 0.13, 0, "#b71c1c"); }
         } else if (back) {
@@ -3381,14 +3386,17 @@ fade out last 3 seconds
           if (o.hair === "bald") { ctx.beginPath(); ctx.arc(hx - R * 0.2, hy - R * 0.2, R * 0.6, Math.PI * 1.15, Math.PI * 1.5); ctx.lineWidth = R * 0.12; ctx.strokeStyle = "rgba(255,255,255,0.45)"; ctx.stroke(); }
           var ex = hx + d, es = 1 - Math.abs(d) / R * 0.35;
           if (HR && o.mask) HR.mask2d(ctx, o, 1, hx, hy, ex, ey, R, es);
-          var PHF = !!(o.face && window.MMFACE && o.mask !== "full" && window.MMFACE.draw2d(ctx, o, P, ex, hy, R, es, 1)); // v106: the photo face
+          var PHF = !!(o.face && !o.faceOff && window.MMFACE && o.mask !== "full" && window.MMFACE.draw2d(ctx, o, P, ex, hy, R, es, 1)); // v106: the photo face
           if (PHF) {} else if (window.HSface) window.HSface(ctx, P, ex, ey, R, es, 1); else { circ(ex - R * 0.35 * es, ey, R * 0.09, "#222"); circ(ex + R * 0.35 * es, ey, R * 0.09, "#222"); }
           if (!PHF) ln(ex, ey + R * 0.1, ex + R * 0.06 + d * 0.2, ey + R * 0.28, R * 0.05, "rgba(0,0,0,0.35)");
           if (!window.HSface) { ctx.beginPath(); ctx.arc(ex, ey + R * 0.3, R * 0.25 * es, 0.2 * Math.PI, 0.8 * Math.PI); ctx.lineWidth = R * 0.07; ctx.strokeStyle = "#7a2e2e"; ctx.stroke(); }
           if (old) { ln(ex - R * 0.3, hy - R * 0.5, ex + R * 0.3, hy - R * 0.5, R * 0.04, "rgba(0,0,0,0.3)"); ln(ex - R * 0.25, hy - R * 0.38, ex + R * 0.25, hy - R * 0.38, R * 0.04, "rgba(0,0,0,0.3)"); }
-          if (o.beard) { ctx.beginPath(); ctx.arc(hx, hy + R * 0.05, R * 1.0, 0.05 * Math.PI, 0.95 * Math.PI); ctx.quadraticCurveTo(ex, hy + R * 0.45, hx + R * 0.99, hy + R * 0.2); ctx.fillStyle = hair; ctx.fill(); }
-          if (o.mustache) ell(ex, ey + R * 0.36, R * 0.3 * es, R * 0.08, 0, hair);
-          if (o.glasses) { var g1 = ex - R * 0.35 * es, g2 = ex + R * 0.35 * es; ctx.lineWidth = R * 0.07; ctx.strokeStyle = "#111"; ctx.beginPath(); ctx.arc(g1, ey, R * 0.22, 0, Math.PI * 2); ctx.moveTo(g2 + R * 0.22, ey); ctx.arc(g2, ey, R * 0.22, 0, Math.PI * 2); ctx.moveTo(g1 + R * 0.22, ey); ctx.lineTo(g2 - R * 0.22, ey); ctx.stroke(); }
+          if (o.beard && !PHF) { ctx.beginPath(); ctx.arc(hx, hy + R * 0.05, R * 1.0, 0.05 * Math.PI, 0.95 * Math.PI); ctx.quadraticCurveTo(ex, hy + R * 0.45, hx + R * 0.99, hy + R * 0.2); ctx.fillStyle = o.beardCol || hair; ctx.fill(); }
+          if (o.mustache && !PHF) ell(ex, ey + R * 0.36, R * 0.3 * es, R * 0.08, 0, o.beardCol || hair);
+          if (o.glasses && !PHF) { var g1 = ex - R * 0.35 * es, g2 = ex + R * 0.35 * es, gw = R * 0.26 * Math.max(0.6, es); // v110: sunglasses (wayfarer / round, lens colour, mirrored)
+            var lensP = function (gx) { ctx.beginPath(); if (o.glassShape === "wayfarer") { ctx.moveTo(gx - gw, ey - R * 0.17); ctx.lineTo(gx + gw, ey - R * 0.17); ctx.lineTo(gx + gw * 0.85, ey + R * 0.15); ctx.lineTo(gx - gw * 0.85, ey + R * 0.15); ctx.closePath(); } else ctx.arc(gx, ey, R * 0.22, 0, Math.PI * 2); };
+            [g1, g2].forEach(function (gx) { lensP(gx); if (o.glassType === "sun") { ctx.fillStyle = o.lensCol || "#1c2a38"; ctx.fill(); if (o.mirror) { ctx.save(); ctx.clip(); ln(gx - gw, ey + R * 0.05, gx + gw * 0.2, ey - R * 0.2, R * 0.07, "rgba(255,255,255,0.55)"); ctx.restore(); } } ctx.lineWidth = R * (o.glassShape === "wayfarer" ? 0.08 : 0.06); ctx.strokeStyle = "#111"; ctx.stroke(); });
+            ctx.beginPath(); ctx.moveTo(g1 + (o.glassShape === "wayfarer" ? gw : R * 0.22), ey - R * 0.05); ctx.lineTo(g2 - (o.glassShape === "wayfarer" ? gw : R * 0.22), ey - R * 0.05); ctx.lineWidth = R * 0.06; ctx.strokeStyle = "#111"; ctx.stroke(); }
           if (o.bindi) circ(ex, hy - R * 0.3, R * 0.08, "#d50000");
           if (o.cap) { ctx.beginPath(); ctx.arc(hx, hy - R * 0.1, R * 1.05, Math.PI, 0); ctx.closePath(); ctx.fillStyle = "#d32f2f"; ctx.fill(); ell(hx + R * 0.9 + d * 0.3, hy - R * 0.12, R * 0.75, R * 0.14, 0, "#b71c1c"); }
         }
@@ -10029,6 +10037,7 @@ if(document.readyState==="complete")setTimeout(go,0);else window.addEventListene
 <script src="v107.js"></script>
 <script src="v108.js"></script>
 <script src="v109.js"></script>
+<script src="v110.js"></script>
 <script>
 /* 3D Studio: full-screen 3D creation space in studio/ (its own page, shown in an overlay frame) */
 (function () {

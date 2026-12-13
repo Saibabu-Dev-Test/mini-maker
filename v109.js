@@ -180,8 +180,9 @@
     if (tr.hcap) { tr.hcap = hcapUp(tr.hcap, m.n); tr.hcap.fps = m.fps; } // hands at the moves' 30 fps
     var n = m.n, lv0 = tr.legsVis || null, lv = [], i;
     for (i = 0; i < n; i++) lv.push(lv0 && lv0.length ? lv0[Math.min(lv0.length - 1, Math.floor(i * lv0.length / n))] : 1);
-    var so = seatedOf(m);
-    tr.v109 = Object.assign(tr.v109 || {}, { seatF: so.s, seatStyle: so.style, legs: lv, seated: so.s.reduce(function (a, b) { return a + b; }, 0) / n, legsMed: r3(med(lv)) });
+    var so = seatedOf(m), lm = med(lv);
+    if (lm < 0.5) so.s = so.s.map(function () { return 0; }); // v110: legs not in the picture (waist-up) = standing, library legs, never "sitting"
+    tr.v109 = Object.assign(tr.v109 || {}, { seatF: so.s, seatStyle: so.style, legs: lv, seated: so.s.reduce(function (a, b) { return a + b; }, 0) / n, legsMed: r3(lm), waistUp: lm < 0.5 });
     var y0 = R.y.slice(), cut = 0;
     for (i = 0; i < n; i++) if (R.y[i] > 0 && (so.s[i] || lv[i] < 0.5)) { R.y[i] = 0; cut++; }
     tr.v109.yCut = cut; tr.v109.yMax0 = r3(Math.max.apply(null, y0.concat([0])));
@@ -191,7 +192,8 @@
     var n = m.n, fps = m.fps, lab = new Array(n), i, j;
     A.segs.forEach(function (s) { var a = Math.round(s.t0 * fps), b = Math.min(n - 1, Math.round(s.t1 * fps) - 1); for (j = a; j <= b; j++) lab[j] = s.k; });
     for (i = 0; i < n; i++) if (!lab[i]) lab[i] = i ? lab[i - 1] : "stand";
-    for (i = 0; i < n; i++) { if (V.seatF[i]) lab[i] = "floorsit"; else if (lab[i] === "sit" && V.legs[i] < 0.5) lab[i] = "floorsit"; } // seated with the legs hidden (under a table / cut off) = on the floor
+    if (V.waistUp) { for (i = 0; i < n; i++) if (/^(sit|floorsit|jump|kick|walk|run)$/.test(lab[i])) lab[i] = "stand"; } // v110: waist-up = the legs are not seen: standing
+    else for (i = 0; i < n; i++) { if (V.seatF[i]) lab[i] = "floorsit"; else if (lab[i] === "sit" && V.legs[i] < 0.5) lab[i] = "floorsit"; } // seated with the legs hidden (under a table / cut off) = on the floor
     // short runs join their neighbour (0.4 s; a jump 0.2 s)
     for (var pass = 0; pass < 3; pass++) {
       var sg = runs(lab), ch = false;
@@ -238,6 +240,11 @@
     if (eats.length >= 2) { var k = out.indexOf("Sitting"); if (k >= 0) out[k] = "Sitting (eating)"; else out.push("Eating"); }
     A.acts = out;
     m.lw = []; A.segs.forEach(function (s) { var w = { walk: 0.55, run: 0.55, jump: 0.5, floorsit: 0 }[s.k]; if (w != null) m.lw.push([s.t0, s.t1, w]); });
+    if (V.waistUp) { // v110: library idle legs for the whole clip, no jump / land / kick moments, no height, hips still
+      m.lw = [[0, r3(n / fps), 0]];
+      tr.acts2 = (tr.acts2 || []).filter(function (a) { return !/^(jump|land|kick|step|run|fall|spin)$/.test(a.kind); });
+      var mx0 = med(R.x), mz0 = med(R.z); for (i = 0; i < n; i++) { R.y[i] = 0; R.x[i] = mx0 + (R.x[i] - mx0) * 0.15; R.z[i] = mz0 + (R.z[i] - mz0) * 0.15; }
+    }
   }
   function wrap() {
     var M8 = window.MM108; if (!M8 || M8.__v109) return !!M8;

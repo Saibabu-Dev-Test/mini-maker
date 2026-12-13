@@ -346,9 +346,10 @@ function accessories(it) {
   part("glasses", "Head", function (o) {
     var ey = (eb.min.y + eb.max.y) / 2, ez = Math.max(eb.max.z, hb.max.z - 0.015) + 0.012, ew = eb.max.x - eb.min.x, eh = Math.max(0.018, eb.max.y - eb.min.y);
     var sep = Math.max(0.03, (ew - eh) / 2), rr = Math.max(0.016, eh * 0.62), mat = M2("#111111", 0.4, 0.3), lens = new THREE.MeshStandardMaterial({ color: 0x223344, transparent: true, opacity: 0.35, roughness: 0.1 });
+    o.userData.lens = lens; o.userData.rims = []; // v110: sunglasses lens colour / mirror, wayfarer vs round
     [-1, 1].forEach(function (sd) {
       var ring = mesh(o, new THREE.TorusGeometry(rr, 0.0028, 8, 24), mat, cx + sd * sep, ey, ez);
-      mesh(o, new THREE.CircleGeometry(rr, 20), lens, cx + sd * sep, ey, ez - 0.001);
+      var ln = mesh(o, new THREE.CircleGeometry(rr, 20), lens, cx + sd * sep, ey, ez - 0.001); o.userData.rims.push(ring, ln);
       var tmp = mesh(o, new THREE.BoxGeometry(0.006, 0.006, hd * 0.62), mat, cx + sd * (hw / 2 + 0.004), ey + 0.004, ez - hd * 0.31); tmp.rotation.x = 0;
       mesh(o, new THREE.BoxGeometry(Math.max(0.004, hw / 2 - sep - rr + 0.004), 0.006, 0.006), mat, cx + sd * (sep + rr + (hw / 2 - sep - rr) / 2), ey + 0.004, ez);
     });
@@ -436,6 +437,15 @@ function accessories(it) {
     A.skirt = { mesh: sk, mat: m, wy: wy, knee: bb.min.y + Hh * 0.29, ankle: bb.min.y + Hh * 0.06 };
   });
   // tie (suit)
+  // v110: shirt collar + a vertical print strip on the chest (photo / video look)
+  part("collar", "spine_03", function (o) {
+    var m = M2("#ffffff", 0.8), x = (tb.min.x + tb.max.x) / 2; A.collarMat = m;
+    [-1, 1].forEach(function (sd) { var c = mesh(o, new THREE.BoxGeometry(0.07, 0.035, 0.01), m, x + sd * 0.04, tb.max.y + 0.055, tb.max.z - 0.035); c.rotation.z = sd * 0.6; c.rotation.x = -0.5; });
+  });
+  part("print", "spine_03", function (o) {
+    var m = M2("#111111", 0.8); A.printMat = m; var x = (tb.min.x + tb.max.x) / 2;
+    var p = mesh(o, new THREE.BoxGeometry(0.035, 0.3, 0.004), m, x - 0.045, tb.max.y - 0.2, tb.max.z + 0.006); p.rotation.x = -0.1; A.printMesh = p; A.printX0 = x;
+  });
   part("tie", "spine_03", function (o) {
     var m = M2("#b71c1c", 0.6), x = (tb.min.x + tb.max.x) / 2;
     var t = mesh(o, new THREE.BoxGeometry(0.055, 0.28, 0.012), m, x, tb.max.y - 0.2, tb.max.z + 0.004); t.rotation.x = -0.12;
@@ -533,6 +543,7 @@ function dress(it, c) {
   var G = [[skin, 0], [top, 1], [top, 1], [top, long ? 1 : 0], [skin, 0], [bot, 1], [bot, Bt === "pants" || Bt === "dhoti" ? 1 : 0], [shoe, o.shoes === "sandals" ? 0.55 : 1]];
   if (T === "dress" || T === "saree") { G[5] = [top, 1]; G[6] = [top, T === "saree" ? 1 : 0]; G[3] = [top, T === "saree" ? 0 : 0]; }
   if (T === "kurta") { G[5] = [top, 1]; }
+  if (T === "shirt") { var slc = o.sleeveCol ? hexC(o.sleeveCol, "#1e88e5") : top; G[2] = [slc, 1]; G[3] = [slc, o.sleeves === "rolled" ? 0.35 : o.sleeves === "short" ? 0 : 1]; } // v110: sleeve colour + rolled / short sleeves
   if (Bt === "skirt" && T !== "dress" && T !== "saree") G[6] = [skin, 0];
   if (Bt === "dhoti") { G[6] = [bot, 1]; }
   var OF = OUTFITS[o.outfit];
@@ -562,7 +573,7 @@ function dress(it, c) {
   it.shape = sh;
   if (it.acc && it.acc.parts) {
     var P = it.acc.parts, hat = OF && OF.hat;
-    var PH = !!(o.face && o.face.img && window.MMFACE && !FM); // v106: a photo face replaces the cartoon eyes / mouth
+    var PH = !!(o.face && o.face.img && !o.faceOff && window.MMFACE && !FM); // v106: a photo face replaces the cartoon eyes / mouth
     if (P.face) P.face.visible = !PH;
     if (P.photo) P.photo.visible = PH && window.MMFACE.ready(o.face);
     if (it.acc.faceMats) { it.acc.faceMats.lid.color.copy(FM ? hexC(o.maskCol, "#c62828") : skin).multiplyScalar(0.92); it.acc.faceMats.brow.color.copy(hexC(old ? "#9e9e9e" : o.hairCol, "#1b1b1b")).multiplyScalar(0.8); }
@@ -578,7 +589,9 @@ function dress(it, c) {
     if (it.acc.maskMat) it.acc.maskMat.color.copy(hexC(o.maskCol, "#111111"));
     var EB = it.acc.emb, ek = [o.emblem, o.embCol, o.suitCol, o.embTxt].join("|");
     if (EB && HS0 && o.emblem && EB.key !== ek && window.MMHERO) { var ex2 = EB.cv.getContext("2d"); ex2.clearRect(0, 0, 256, 256); window.MMHERO.emblem(ex2, o.emblem, 128, 128, 112, o.embCol, o.suitCol || "#1565c0", o.embTxt); EB.tex.needsUpdate = true; EB.key = ek; }
-    if (P.glasses) P.glasses.visible = !!o.glasses;
+    if (P.glasses) { P.glasses.visible = !!o.glasses && !PH; var GU = P.glasses.userData; if (GU.lens) { var sun = o.glassType === "sun"; GU.lens.color.copy(sun ? hexC(o.lensCol, "#1c2a38") : hexC("#223344")); GU.lens.opacity = sun ? 0.96 : 0.35; GU.lens.metalness = sun && o.mirror ? 0.85 : 0; GU.lens.roughness = sun && o.mirror ? 0.12 : 0.1; (GU.rims || []).forEach(function (r) { r.scale.set(o.glassShape === "wayfarer" ? 1.22 : 1, o.glassShape === "wayfarer" ? 0.82 : 1, 1); }); } }
+    if (P.collar) { P.collar.visible = !!o.collar && T === "shirt" && !OF && !HS0; if (it.acc.collarMat) it.acc.collarMat.color.copy(top); }
+    if (P.print) { P.print.visible = !!o.print && T === "shirt" && !OF && !HS0; if (it.acc.printMat) it.acc.printMat.color.copy(hexC(o.printCol, "#111111")); if (it.acc.printMesh && o.printX != null) it.acc.printMesh.position.x = it.acc.printX0 + Math.max(-0.3, Math.min(0.3, o.printX - 0.5)) * 0.25; }
     if (P.cap) P.cap.visible = !!o.cap && !hat;
     if (P.helmet) P.helmet.visible = hat === "helmet";
     if (P.police) P.police.visible = hat === "police";
@@ -591,7 +604,11 @@ function dress(it, c) {
   }
   var hair = hairFor(o, fem);
   it.meshes.forEach(function (x) {
-    if (/^Hair_/.test(x.name)) x.visible = !FM && (x.name === hair || (x.name === "Hair_Beard" && !!(o.beard || o.mustache)));
+    if (/^Hair_/.test(x.name)) x.visible = !FM && (x.name === hair || (x.name === "Hair_Beard" && !!(o.beard || o.mustache) && !(o.face && o.face.img && !o.faceOff)));
+    if (x.name === "Hair_Beard" && x.material && x.material.userData && x.material.userData.U) { // v110: its own beard colour (greying)
+      if (o.beardCol && !x.userData.ownMat) { var bm = hairMat(x.material); bm.map = x.material.map; x.material = bm; x.userData.ownMat = 1; }
+      if (x.userData.ownMat) x.material.userData.U.uHair.value.copy(hexC(old ? "#c8c8c8" : (o.beardCol || o.hairCol), "#1b1b1b"));
+    }
     if (/^(Eyes|Eyebrows)$/.test(x.name)) x.visible = !(it.acc && it.acc.parts.face); // replaced by the animated face
     if (x.material && x.material.opacity !== undefined && !it.mats.body.includes(x.material) && !it.mats.hair.includes(x.material)) { x.material.transparent = op < 1; x.material.opacity = op; }
   });

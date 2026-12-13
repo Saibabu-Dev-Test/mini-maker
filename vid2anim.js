@@ -78,11 +78,11 @@
   // opt.legacy = the v106 way (seek every frame at opt.fps, full-size frame), kept for the speed test.
   var ANA_FPS = 15, ANA_PX = 384;
   function small(v, cv, rot) {
-    if (rot && window.MM109) return window.MM109.drawRot(v, rot, cv, ANA_PX); // v109: a sideways video is read turned upright
+    if (rot && window.MM109) { var rc = window.MM109.drawRot(v, rot, cv, ANA_PX); if (window.MM110 && rc) window.MM110.lowLight(rc, { src: v }); return rc; } // v109: a sideways video is read turned upright
     var w = v.videoWidth || 384, h = v.videoHeight || 384, k = Math.min(1, ANA_PX / Math.max(w, h));
     var W = Math.max(2, Math.round(w * k)), Hh = Math.max(2, Math.round(h * k));
     if (cv.width !== W || cv.height !== Hh) { cv.width = W; cv.height = Hh; }
-    cv.getContext("2d").drawImage(v, 0, 0, W, Hh); return cv;
+    cv.getContext("2d").drawImage(v, 0, 0, W, Hh); if (window.MM110) window.MM110.lowLight(cv, { src: v }); return cv; // v110: low light → brighter for the pose reader
   }
   function detect1(file, opt, cpu) {
     if (!opt.legacy && !opt.detector && opt.mode !== "seek" && window.HTMLVideoElement && "requestVideoFrameCallback" in HTMLVideoElement.prototype)
@@ -242,27 +242,32 @@
   // v108: the cost also uses where the person is going (hip speed) and how big the person is, so two people crossing or
   // standing close do not swap (v107: nearest hip centre only)
   function sizeOf(p) { var I = p.img, ft = Math.max(I[27].y, I[28].y), sh = Math.hypot(I[11].x - I[12].x, I[11].y - I[12].y); return Math.max(0.02, ft - I[0].y) + sh * 0.5; }
+  // v110: a waist-up person (hips / feet out of the picture): the reader's guessed hips and feet jump around, so tracking uses
+  // the shoulders (+ 1.3 shoulder widths down) and the head → shoulders size instead; otherwise the same as before
+  function seen(q) { return (q.visibility == null || q.visibility > 0.5) && q.y < 1.02 && q.y > -0.02; }
+  function trC(p) { var I = p.img; if (seen(I[23]) && seen(I[24])) return hipC(p); var sw = Math.hypot(I[11].x - I[12].x, I[11].y - I[12].y); return [(I[11].x + I[12].x) / 2, (I[11].y + I[12].y) / 2 + sw * 1.3]; }
+  function trSz(p) { var I = p.img; if (seen(I[27]) || seen(I[28])) return sizeOf(p); var sh = Math.hypot(I[11].x - I[12].x, I[11].y - I[12].y); return Math.max(0.02, ((I[11].y + I[12].y) / 2 - I[0].y) * 4.2) + sh * 0.5; }
   function track(frames, fps) {
     var T = [], miss = Math.round(0.5 * fps);
     frames.forEach(function (ps0, f) {
       // v108: the reader sometimes returns one person twice (two poses on one body): the 2nd copy is dropped
-      var ps = []; (ps0 || []).forEach(function (p) { if (!p || !p.img || p.img.length < 33) return; var c = hipC(p), z = sizeOf(p); if (ps.some(function (q) { var d = hipC(q); return Math.hypot(c[0] - d[0], c[1] - d[1]) < 0.06 && Math.abs(sizeOf(q) - z) / Math.max(z, sizeOf(q)) < 0.3; })) return; ps.push(p); });
+      var ps = []; (ps0 || []).forEach(function (p) { if (!p || !p.img || p.img.length < 33) return; var c = trC(p), z = trSz(p); if (ps.some(function (q) { var d = trC(q); return Math.hypot(c[0] - d[0], c[1] - d[1]) < 0.06 && Math.abs(trSz(q) - z) / Math.max(z, trSz(q)) < 0.3; })) return; ps.push(p); });
       var open = T.filter(function (tr) { return f - tr.last <= miss; }), used = {}, pairs = [];
-      (ps || []).forEach(function (p, j) { if (!p || !p.img || !p.world || p.img.length < 33) return; var c = hipC(p), sz = sizeOf(p);
+      (ps || []).forEach(function (p, j) { if (!p || !p.img || !p.world || p.img.length < 33) return; var c = trC(p), sz = trSz(p);
         open.forEach(function (tr, k) { var g = f - tr.last, px = tr.c[0] + tr.v[0] * g, py = tr.c[1] + tr.v[1] * g, ds = Math.abs(sz - tr.sz) / Math.max(tr.sz, sz);
           pairs.push([Math.hypot(c[0] - px, (c[1] - py) * 0.6) + 0.15 * ds, j, k, Math.hypot(c[0] - tr.c[0], (c[1] - tr.c[1]) * 0.6)]); }); });
       pairs.sort(function (a, b) { return a[0] - b[0]; });
       var taken = {};
-      pairs.forEach(function (q) { if (q[3] > 0.25 + 0.02 * (f - open[q[2]].last) || used[q[1]] || taken[q[2]]) return; used[q[1]] = 1; taken[q[2]] = 1; var tr = open[q[2]], p = ps[q[1]], c = hipC(p), g = Math.max(1, f - tr.last);
-        tr.v = [tr.v[0] * 0.6 + (c[0] - tr.c[0]) / g * 0.4, tr.v[1] * 0.6 + (c[1] - tr.c[1]) / g * 0.4]; tr.f[f] = p; tr.c = c; tr.sz = tr.sz * 0.8 + sizeOf(p) * 0.2; tr.last = f; });
-      (ps || []).forEach(function (p, j) { if (used[j] || !p || !p.img || !p.world || p.img.length < 33) return; if (T.length >= 8) return; var tr = { f: {}, c: hipC(p), v: [0, 0], sz: sizeOf(p), first: f, last: f }; tr.f[f] = p; T.push(tr); });
+      pairs.forEach(function (q) { if (q[3] > 0.25 + 0.02 * (f - open[q[2]].last) || used[q[1]] || taken[q[2]]) return; used[q[1]] = 1; taken[q[2]] = 1; var tr = open[q[2]], p = ps[q[1]], c = trC(p), g = Math.max(1, f - tr.last);
+        tr.v = [tr.v[0] * 0.6 + (c[0] - tr.c[0]) / g * 0.4, tr.v[1] * 0.6 + (c[1] - tr.c[1]) / g * 0.4]; tr.f[f] = p; tr.c = c; tr.sz = tr.sz * 0.8 + trSz(p) * 0.2; tr.last = f; });
+      (ps || []).forEach(function (p, j) { if (used[j] || !p || !p.img || !p.world || p.img.length < 33) return; if (T.length >= 8) return; var tr = { f: {}, c: trC(p), v: [0, 0], sz: trSz(p), first: f, last: f }; tr.f[f] = p; T.push(tr); });
     });
     // v108: pieces of one person (lost for up to 1 s, found again near where it was going) are joined into one track
     T.sort(function (a, b) { return a.first - b.first; });
     for (var a = 0; a < T.length; a++) for (var b = a + 1; b < T.length; b++) {
       var A = T[a], B = T[b]; if (!A || !B || B.first <= A.last || B.first - A.last > fps) continue;
-      var bc = hipC(B.f[B.first]), g = B.first - A.last, px = A.c[0] + A.v[0] * g, py = A.c[1] + A.v[1] * g;
-      if (Math.hypot(bc[0] - px, (bc[1] - py) * 0.6) > 0.3 || T.some(function (C, ci) { return ci !== a && ci !== b && C && C.first <= B.first && C.last >= A.last && Math.hypot(hipC(C.f[C.last])[0] - bc[0], 0) < 0.1; })) continue;
+      var bc = trC(B.f[B.first]), g = B.first - A.last, px = A.c[0] + A.v[0] * g, py = A.c[1] + A.v[1] * g;
+      if (Math.hypot(bc[0] - px, (bc[1] - py) * 0.6) > 0.3 || T.some(function (C, ci) { return ci !== a && ci !== b && C && C.first <= B.first && C.last >= A.last && Math.hypot(trC(C.f[C.last])[0] - bc[0], 0) < 0.1; })) continue;
       for (var kf in B.f) A.f[kf] = B.f[kf]; A.last = B.last; A.c = B.c; A.v = B.v; T[b] = null;
     }
     T = T.filter(Boolean);

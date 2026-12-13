@@ -523,6 +523,7 @@
   // compared with the trunk (shoulders → hips) and the shoulder width instead (a small child: head ~0.7 of the trunk and the
   // shoulders < 2 heads wide; an adult: ~0.45 and ~2.5 heads)
   function bodyKid(tr) {
+    if (tr.v109 && tr.v109.waistUp) return { kid: 0.15, ratio: null, legs: null, seated: false, waistUp: true }; // v110: hips / legs out of the picture: head ÷ trunk can't be trusted → adult unless the face says otherwise
     var r = [], lt = [], sr = [], ht = [], hw = [], seatN = 0, nS = 0, seatTr = tr.v109 && tr.v109.seated > 0.5;
     (tr.lookSamples || []).forEach(function (s) {
       var I = s.img, A = s.aspect || 1, sw = s.box[2] * A, sh = s.box[3]; // to square units

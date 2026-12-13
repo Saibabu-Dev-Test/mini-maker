@@ -225,6 +225,7 @@
       var sc = Math.min(1, 1280 / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement("canvas");
       cv.width = Math.max(1, Math.round(im.naturalWidth * sc)); cv.height = Math.max(1, Math.round(im.naturalHeight * sc));
       cv.getContext("2d", { willReadFrequently: true }).drawImage(im, 0, 0, cv.width, cv.height);
+      var gain = 1; if (window.MM110) try { window.MM110.resetLow(); gain = window.MM110.lowLight(cv, { once: true }); } catch (e) {} // v110: a dark photo is read brighter
       var det = opt.detector ? Promise.resolve(opt.detector(cv)) : photoReaders().then(function (M) {
         try {
           var cvd = cv.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, cv.width, cv.height); // ImageData: read on the CPU, no GPU read-back
@@ -283,7 +284,9 @@
         var lid = avg(out, [[L.ex[0] * L.W, (L.ey - 0.07) * L.H], [L.ex[1] * L.W, (L.ey - 0.07) * L.H]], L.W * 0.03) || skin; // eyelid colour = the skin just above the eyes
         var face = { v: 1, id: uid(), img: dataUrl, skin: lid };
         var look = { type: opt.type || "man", skin: skin, hair: "short", hairCol: hair, top: "tshirt", bottom: "pants", shoes: "sneakers", topCol: top || "#1e88e5", botCol: bot || "#263238", shapePreset: preset, shape: shape, outfit: "", beard: false, mustache: false, glasses: false, bindi: false, cap: false, watch: false, bag: false, face: face };
-        return { look: look, face: face, info: { body: body, legs: legs, full: full, top: top, bot: bot, skin: skin, hair: hair } };
+        var info = { body: body, legs: legs, full: full, top: top, bot: bot, skin: skin, hair: hair, gain: gain }, v110 = null;
+        if (window.MM110) try { v110 = window.MM110.photo(cv, D, look, info); } catch (e) { v110 = { err: String(e && e.message || e) }; } // v110: eyewear, beard, collar, sleeves, print, shoes…
+        return { look: look, face: face, info: info, v110: v110 };
       });
     }).finally(function () { if (typeof file !== "string") try { URL.revokeObjectURL(url); } catch (e) {} });
   }
@@ -349,7 +352,7 @@
     return fromPhoto(file, { detector: window.__mmFaceDet }).then(function (R) {
       if (!sheet || sheet !== sh) return null;
       var st = sh.querySelector("#mmfst"), res = sh.querySelector("#mmfres"), look = R.look, name = opt.name || nextName();
-      st.textContent = R.info.full ? tr("✓ Face + full body found", "✓ face + full body dorikindi") : R.info.body ? tr("✓ Face + upper body found · legs use the default", "✓ face + upper body · kaallu default") : tr("✓ Face found · no body in the photo, the body uses default colours", "✓ face dorikindi · body photo lo ledu, default body");
+      st.textContent = R.info.full ? tr("✓ Face + full body found", "✓ face + full body dorikindi") : R.info.upper && !R.info.body ? tr("✓ Face + upper body found · legs use the default", "✓ face + upper body · kaallu default") : R.info.full ? tr("✓ Face + full body found", "✓ face + full body dorikindi") : R.info.body ? tr("✓ Face + upper body found · legs use the default", "✓ face + upper body · kaallu default") : tr("✓ Face found · no body in the photo, the body uses default colours", "✓ face dorikindi · body photo lo ledu, default body");
       res.innerHTML = '<div class="x-mmf__row"><img class="x-mmf__img" id="mmfimg" alt="Face from the photo" src="' + R.face.img + '" /><canvas id="mmfprev" width="120" height="150" style="width:72px;height:90px;border-radius:12px;background:#9ccfff" aria-label="Character preview"></canvas></div>' +
         '<label class="x-lab">' + tr("Name", "Peru") + ' <input class="x-mmf__in" id="mmfname" maxlength="30" value="' + esc(name) + '" /></label>' +
         '<div class="x-mmf__chips" id="mmftype">' + TYPES.map(function (t) { return '<button class="x-btn x-btn--small" type="button" data-ty="' + t[0] + '" aria-pressed="' + (look.type === t[0]) + '">' + t[1] + "</button>"; }).join("") + "</div>" +
@@ -358,6 +361,7 @@
       var pv = res.querySelector("#mmfprev");
       function preview() { var x = pv.getContext("2d"); x.clearRect(0, 0, pv.width, pv.height); try { var pp = { face: "front", emo: "Happy", et: 0.3, seed: 0 }; window.HSdrawPerson ? window.HSdrawPerson(x, look, pv.width / 2, pv.height * 0.96, pv.height * 0.9, pp) : null; } catch (e) {} }
       img(R.face); setTimeout(preview, 60); setTimeout(preview, 400);
+      if (window.MM110) try { window.MM110.sheetExtras(sh, R, look, preview); } catch (e) {} // v110: Detected line + Change (eyewear, beard, top, sleeves, print, shoes, photo face)
       res.querySelector("#mmftype").addEventListener("click", function (e) { var b = e.target.closest("[data-ty]"); if (!b) return; look.type = b.dataset.ty; if (/woman|girl/.test(look.type) && look.hair === "short") look.hair = "long"; else if (!/woman|girl/.test(look.type)) look.hair = "short"; Array.prototype.forEach.call(this.querySelectorAll("[data-ty]"), function (x) { x.setAttribute("aria-pressed", x === b); }); preview(); });
       res.querySelector("#mmfsave").addEventListener("click", function () {
         if (done) return; done = true;
@@ -408,7 +412,7 @@
     sh.querySelector("#mmfdone").addEventListener("click", closeSheet);
     sh.querySelector("#mmfacts").addEventListener("click", function (e) {
       var b = e.target.closest("[data-act]"); if (!b) return; var hh = H(); try { hh.editStart(); } catch (er) {}
-      var span = Math.max(0.5, c.b - c.a); c.act = b.dataset.act; c.acts = [{ act: b.dataset.act, dir: "lr", from: 0, to: +span.toFixed(2) }];
+      var span = Math.max(0.5, c.b - c.a); c.act = b.dataset.act; if (c.o && c.o.pose110) { c.o = JSON.parse(JSON.stringify(c.o)); delete c.o.pose110; } // v110: a preset action replaces the photo's still pose c.acts = [{ act: b.dataset.act, dir: "lr", from: 0, to: +span.toFixed(2) }];
       if (b.dataset.act === "Talk") c.emo = "Happy";
       refresh(); say("✓ " + c.name + " · " + b.textContent.replace(/^\S+\s/, "")); Array.prototype.forEach.call(this.querySelectorAll("[data-act]"), function (x) { x.setAttribute("aria-pressed", x === b); });
     });
