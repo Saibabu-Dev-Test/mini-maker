@@ -123,7 +123,7 @@
   var pd = null;
   var tr = $("tltrack");
   if (tr) {
-    tr.addEventListener("pointerdown", function (e) { pd = e.target.closest(".x-lbar,.x-clip") ? { x: e.clientX, y: e.clientY } : null; }, true);
+    tr.addEventListener("pointerdown", function (e) { pd = e.target.closest(".x-lbar,.x-clip") && !e.target.closest(".mmk") ? { x: e.clientX, y: e.clientY } : null; }, true); // v101: a keyframe ◆ opens its own popup
     tr.addEventListener("pointerup", function (e) {
       if (!pd || !on3()) return; var far = Math.abs(e.clientX - pd.x) > 8 || Math.abs(e.clientY - pd.y) > 8; pd = null; if (far) return;
       if (e.target.closest(".x-mmute")) return;

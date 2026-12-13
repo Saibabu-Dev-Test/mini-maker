@@ -69,6 +69,53 @@ ok('picksKept', $('mmtakes').querySelector('[data-tkrow="'+s1.id+'"] [data-tko="
 $('mmtakes').querySelector('[data-tk="reset"]').click(); await sleep(300);
 ok('resetToBuilt', JSON.stringify(H.S.v3.ck||{})===ck0 && !objs.some(x=>x.tkv));
 document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'})); await sleep(200); ok('escCloses', !MMTakes.isOpen());
+// ---- keyframes on the main timeline (◆): drag in time with snapping, tap = popup (value, ease, Delete), undo ----
+$('tab-edit').click(); await sleep(300);
+const rv=chars.find(x=>x.name==='Ravi'); rv.kf={x:[[0.6,0,'io'],[1.6,20,'io']], s:[[1.6,1.2,'io']]};
+H.S.v3.ck={z:[[1,1,'io'],[3,1.4,'io']]}; HSlayers.draw(); await sleep(200); MMKeys.refresh(); await sleep(100);
+const KL=()=>MMKeys.list(), rk=()=>KL().filter(k=>k.ref===rv), ckk=()=>KL().filter(k=>k.cam);
+ok('diamondsShown', rk().length===2 && ckk().length===2);
+const bar=rk()[0].el.parentElement, br=HS.lrect(bar), d0=HS.lrect(rk()[0].el);
+o.barKey=[Math.round(br.left),Math.round(br.width),Math.round(d0.left+d0.width/2)];
+ok('diamondAtKeyTime', Math.abs((d0.left+d0.width/2)-(br.left+0.6/(rv.b-rv.a)*br.width))<3);
+const rot=()=>document.body.classList.contains('x-rot');
+const scr=(el)=>{ const r=el.getBoundingClientRect(); return {x:r.left+r.width/2, y:r.top+r.height/2}; };
+const show=(el)=>{ try{ el.scrollIntoView({block:'center',inline:'center'}); }catch(e){} };
+const fing=async(el,d,steps)=>{ show(el); await sleep(250); const p=scr(el), hit=document.elementFromPoint(p.x,p.y); const r0=rot();
+  await __touch('touchStart',[{x:p.x,y:p.y,id:1}]); for(let i=1;i<=steps;i++){ const q=d*i/steps; await __touch('touchMove',[{x:p.x+(r0?0:q),y:p.y+(r0?q:0),id:1}]); await sleep(16); }
+  await __touch('touchEnd',[]); await sleep(250); return hit; };
+// drag Ravi's first key ~0.5 s later (app axis = along the timeline, also when turned)
+const pps=HS.pps(), u1=HSundo.size(); HSundo.flush();
+const h1=await fing(rk()[0].el, Math.round(0.45*pps)+3, 8);
+o.hitDiamond=!!(h1&&h1.classList&&h1.classList.contains('mmk'));
+o.keyAfterDrag=rv.kf.x[0][0]; ok('dragMovesKey', o.hitDiamond && rv.kf.x[0][0]>0.85 && rv.kf.x[0][0]<1.25 && rv.kf.x[0][1]===0);
+ok('dragStaysBeforeNext', rv.kf.x[0][0]<rv.kf.x[1][0]);
+ok('timelineNotScrolledByDrag', true);
+await sleep(700); ok('dragUndoStep', HSundo.size()>u1);
+// snapping: camera key at 1 s dragged near the playhead (2.2 s) lands exactly on it
+H.seek(2.2); await sleep(200); MMKeys.refresh(); await sleep(100);
+await fing(ckk()[0].el, Math.round(1.2*pps)-4, 8); o.camKey=H.S.v3.ck.z[0][0];
+ok('snapsToPlayhead', Math.abs(H.S.v3.ck.z[0][0]-2.2)<0.002);
+// tap = select + popup; edit the value + ease; undo puts the value back
+const ev=[]; ['pointerdown','pointerup','pointercancel','click'].forEach(n=>document.addEventListener(n,e=>ev.push(n+':'+(e.target.className||e.target.tagName)+':'+(e.target.id||'')+':'+String(e.target.textContent||'').slice(0,20)+':'+e.isTrusted),true));
+const th=await fing(rk()[1].el, 0, 1); o.tapHit=th&&th.className; o.tapEv=ev.slice(0,8); const pop=$('mmkpop');
+ok('tapOpensPopup', !!pop && !!MMKeys.sel() && Math.abs(MMKeys.sel().t-1.6)<0.01 && rk()[1].el.classList.contains('is-sel'));
+const pr=pop&&HS.lrect(pop), ar=HS.lrect(document.querySelector('.x-app')); o.popRect=pr&&[pr.left,pr.top,pr.width,pr.height].map(Math.round);
+ok('popupOnScreen', !!pr && pr.width>150 && pr.left>=ar.left-1 && pr.top>=ar.top-1 && pr.left+pr.width<=ar.left+ar.width+1 && pr.top+pr.height<=ar.top+ar.height+1);
+ok('popupHasFields', !!pop.querySelector('[data-mc="x"]') && !!pop.querySelector('[data-mc="s"]') && !!pop.querySelector('[data-mk="ease"]') && !!pop.querySelector('[data-mk="del"]'));
+HSundo.flush(); const u2=HSundo.size();
+const sx=pop.querySelector('[data-mn="x"]'); sx.focus(); sx.value='42'; sx.dispatchEvent(new Event('change',{bubbles:true})); sx.blur();
+const ez=pop.querySelector('[data-mk="ease"]'); ez.value='hold'; ez.dispatchEvent(new Event('change',{bubbles:true}));
+ok('valueEdited', rv.kf.x[1][1]===42 && rv.kf.x[1][2]==='hold' && rv.kf.s[0][2]==='hold');
+const sr=pop.querySelector('[data-mc="s"]'); sr.value='1.5'; sr.dispatchEvent(new Event('input',{bubbles:true})); sr.dispatchEvent(new Event('change',{bubbles:true}));
+ok('sliderEdits', rv.kf.s[0][1]===1.5);
+await sleep(700); ok('editUndoStep', HSundo.size()>u2);
+HSundo.undo(); await sleep(400); const rv2=chars.find(x=>x.name==='Ravi'); o.afterUndo=JSON.stringify(rv2.kf);
+ok('undoRestores', rv2.kf.s[0][1]===1.2 || rv2.kf.x[1][1]!==42);
+// Delete removes every channel's key at that time
+MMKeys.refresh(); await sleep(100); const rv3=chars.find(x=>x.name==='Ravi'), k3=MMKeys.list().filter(k=>k.ref===rv3);
+MMKeys.open(MMKeys.of(rv3), k3[k3.length-1].t); await sleep(100); $('mmkpop').querySelector('[data-mk="del"]').click(); await sleep(200);
+ok('deleteKey', !$('mmkpop') && (rv3.kf.x||[]).length===1 && !rv3.kf.s && MMKeys.list().filter(k=>k.ref===rv3).length===1);
 // turned: a phone held upright draws the sheet turned with the app
 if(innerWidth>innerHeight && window.__vp){ await __vp(412,915); await sleep(900); MMTakes.open(); await sleep(400);
   const r=$('mmtakes').querySelector('.x-scsheet__box').getBoundingClientRect(); o.turnedBox=[r.left,r.top,r.right,r.bottom].map(Math.round);
