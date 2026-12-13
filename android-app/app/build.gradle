@@ -12,8 +12,8 @@ android {
         applicationId "com.minimaker.app"
         minSdk 24
         targetSdk 35
-        versionCode((System.getenv("MM_VERSION_CODE") ?: "102") as int)
-        versionName(System.getenv("MM_VERSION_NAME") ?: "102")
+        versionCode((System.getenv("MM_VERSION_CODE") ?: "106001") as int)
+        versionName(System.getenv("MM_VERSION_NAME") ?: "v106")
     }
 
     signingConfigs {

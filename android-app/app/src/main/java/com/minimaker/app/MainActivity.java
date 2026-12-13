@@ -9,6 +9,9 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.net.ConnectivityManager;
+import android.net.NetworkCapabilities;
+import android.net.NetworkInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -33,6 +36,7 @@ import android.webkit.ServiceWorkerController;
 import android.webkit.URLUtil;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -55,16 +59,20 @@ import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Mini Maker = a WebView wrapper around the Mini Maker web app.
- * The app files are bundled in assets/www and served from https://appassets.androidplatform.net/
- * (a real https origin: ES modules, IndexedDB, service worker and WebCodecs all work).
- * If the bundle is missing it falls back to the GitHub Pages site.
+ * v106: the app opens the LIVE GitHub Pages site (REMOTE_URL), so every new web version reaches the app
+ * without a new APK (the site's sw.js caches it, so later launches also work offline). The files bundled in
+ * assets/www (served from https://appassets.androidplatform.net/, LOCAL_URL) are only the fallback when the
+ * live site cannot load (offline before the site was ever opened, or the main page fails to load).
+ * The native bridge (MMBgNative / page shim) and camera / mic are only given to these two origins.
  * The WebView lives in this app's own process, so the RenderService keeps an export
  * rendering while the app is in the background (a TWA could not: Chrome froze the tab).
  */
@@ -72,6 +80,14 @@ public class MainActivity extends Activity {
     static final String HOST = "appassets.androidplatform.net";
     static final String LOCAL_URL = "https://" + HOST + "/index.html?source=app";
     static final String REMOTE_URL = "https://saibabu-dev-test.github.io/mini-maker/?source=app";
+    static final String REMOTE_HOST = "saibabu-dev-test.github.io";
+    static final String REMOTE_PATH = "/mini-maker/";
+    static final String LOCAL_ORIGIN = "https://" + HOST;
+    static final String REMOTE_ORIGIN = "https://" + REMOTE_HOST;
+    /** origins that get MMBgNative, the page shim, downloads and camera / mic */
+    static final Set<String> OUR_ORIGINS = new HashSet<>(java.util.Arrays.asList(LOCAL_ORIGIN, REMOTE_ORIGIN));
+    /** first load of the live site: if nothing loads in this time and the site never opened before, use the bundle */
+    static final long FIRST_LOAD_TIMEOUT_MS = 25000;
 
     static volatile boolean inForeground = false;
     private static WeakReference<MainActivity> current = new WeakReference<>(null);
@@ -86,6 +102,13 @@ public class MainActivity extends Activity {
     private PermissionRequest pendingPerm;
     private WebViewAssetLoader loader;
     private final Handler ui = new Handler(Looper.getMainLooper());
+    /** origin of the page in the main frame (read by the JS bridge on its own thread) */
+    private volatile String pageOrigin = "";
+    private boolean triedLocal = false;
+    private boolean remotePending = false;
+    private final Runnable firstLoadTimeout = () -> {
+        if (remotePending && !remoteEverOk() && hasBundle()) { remotePending = false; loadLocal("slow"); }
+    };
 
     /** WebView that can keep "being visible" while a render runs in the background, so Chromium
      *  does not hide the page (hidden pages get their timers throttled to ~1/s and rAF stopped). */
@@ -121,7 +144,62 @@ public class MainActivity extends Activity {
         immersive();
         setupWebView();
         if (state != null) web.restoreState(state);
-        if (web.getUrl() == null) web.loadUrl(hasBundle() ? LOCAL_URL : REMOTE_URL);
+        if (web.getUrl() == null) loadStart();
+    }
+
+    /** v106: live site first; bundled copy only when offline and the live site never opened on this phone. */
+    private void loadStart() {
+        if (hasBundle() && !online() && !remoteEverOk()) { loadLocal("offline"); return; }
+        loadRemote();
+    }
+
+    private void loadRemote() {
+        remotePending = true;
+        web.loadUrl(REMOTE_URL);
+        if (!remoteEverOk() && hasBundle()) { ui.removeCallbacks(firstLoadTimeout); ui.postDelayed(firstLoadTimeout, FIRST_LOAD_TIMEOUT_MS); }
+    }
+
+    private void loadLocal(String why) {
+        if (triedLocal || !hasBundle()) return;
+        triedLocal = true;
+        remotePending = false;
+        ui.removeCallbacks(firstLoadTimeout);
+        web.stopLoading();
+        web.loadUrl(LOCAL_URL);
+        toast("Offline: opened the copy inside the app · the latest version opens when you are online");
+    }
+
+    private boolean remoteEverOk() { return getSharedPreferences("mm", MODE_PRIVATE).getBoolean("remoteOk", false); }
+
+    private boolean online() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return true;
+            if (Build.VERSION.SDK_INT >= 23) {
+                NetworkCapabilities c = cm.getNetworkCapabilities(cm.getActiveNetwork());
+                return c != null && c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+            }
+            NetworkInfo n = cm.getActiveNetworkInfo();
+            return n != null && n.isConnected();
+        } catch (Exception e) { return true; }
+    }
+
+    static String originOf(Uri u) {
+        if (u == null || u.getScheme() == null || u.getHost() == null) return "";
+        String o = u.getScheme().toLowerCase(Locale.ROOT) + "://" + u.getHost().toLowerCase(Locale.ROOT);
+        if (u.getPort() != -1 && u.getPort() != 443) o += ":" + u.getPort();
+        return o;
+    }
+
+    static boolean isOurs(Uri u) { return OUR_ORIGINS.contains(originOf(u)); }
+
+    /** our app pages: the bundle, or the live site under /mini-maker/ (not other github.io pages) */
+    static boolean isOurPage(Uri u) {
+        String o = originOf(u);
+        if (LOCAL_ORIGIN.equals(o)) return true;
+        if (!REMOTE_ORIGIN.equals(o)) return false;
+        String p = u.getPath() == null ? "" : u.getPath();
+        return p.equals("/mini-maker") || p.startsWith(REMOTE_PATH);
     }
 
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
@@ -216,7 +294,8 @@ public class MainActivity extends Activity {
 
         web.addJavascriptInterface(new Bridge(), "MMBgNative");
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            try { WebViewCompat.addDocumentStartJavaScript(web, SHIM, Collections.singleton("*")); } catch (Exception ignored) {}
+            // only our two origins get the shim (window.MMBg, downloads to Downloads/MiniMaker)
+            try { WebViewCompat.addDocumentStartJavaScript(web, SHIM, OUR_ORIGINS); } catch (Exception ignored) {}
         }
 
         web.setWebViewClient(new WebViewClient() {
@@ -225,15 +304,38 @@ public class MainActivity extends Activity {
             }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
-                String h = u.getHost() == null ? "" : u.getHost();
-                if (HOST.equals(h) || h.endsWith("saibabu-dev-test.github.io")) return false;
-                String sch = u.getScheme() == null ? "" : u.getScheme();
+                if (isOurPage(u)) return false;
+                String sch = u.getScheme() == null ? "" : u.getScheme().toLowerCase(Locale.ROOT);
                 if (sch.equals("blob") || sch.equals("data") || sch.equals("about")) return false;
+                // web frames inside our page (3D Studio, sign-in widgets) stay in it; upi: / intent: links go to Android
+                if (!r.isForMainFrame() && (sch.equals("https") || sch.equals("http"))) return false;
                 // UPI pay links, sign-in pages, other sites: hand to Android
                 try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception e) { toast("No app can open this link"); }
                 return true;
             }
-            @Override public void onPageFinished(WebView v, String url) { v.evaluateJavascript(SHIM, null); }
+            @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap fav) {
+                pageOrigin = originOf(Uri.parse(url));
+            }
+            @Override public void onPageCommitVisible(WebView v, String url) {
+                Uri u = Uri.parse(url);
+                if (REMOTE_ORIGIN.equals(originOf(u)) && remotePending) {
+                    remotePending = false;
+                    ui.removeCallbacks(firstLoadTimeout);
+                    getSharedPreferences("mm", MODE_PRIVATE).edit().putBoolean("remoteOk", true).apply();
+                }
+            }
+            @Override public void onPageFinished(WebView v, String url) {
+                pageOrigin = originOf(Uri.parse(url));
+                if (OUR_ORIGINS.contains(pageOrigin)) v.evaluateJavascript(SHIM, null);
+            }
+            @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
+                // the live site's main page did not load (offline and not in the site's cache): use the bundle
+                if (r.isForMainFrame() && REMOTE_ORIGIN.equals(originOf(r.getUrl()))) ui.post(() -> loadLocal("error"));
+            }
+            @Override public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse resp) {
+                if (r.isForMainFrame() && REMOTE_ORIGIN.equals(originOf(r.getUrl())) && resp != null && resp.getStatusCode() >= 500
+                        && !remoteEverOk()) ui.post(() -> loadLocal("http"));
+            }
             @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
                 // the page renderer died (out of memory on a big export): rebuild instead of crashing the app
                 if (RenderService.running) RenderService.send(MainActivity.this, RenderService.ACT_STOP, 0);
@@ -335,6 +437,7 @@ public class MainActivity extends Activity {
     // ---------------------------------------------------------------- permissions
 
     private void handlePermission(PermissionRequest r) {
+        if (!isOurs(r.getOrigin())) { r.deny(); return; } // camera / mic only for Mini Maker itself
         List<String> need = new ArrayList<>();
         for (String res : r.getResources()) {
             if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res)) need.add(Manifest.permission.RECORD_AUDIO);
@@ -371,8 +474,12 @@ public class MainActivity extends Activity {
     private final Map<String, Object[]> saves = new HashMap<>(); // id -> {OutputStream, Uri or File, name}
     private final AtomicInteger saveSeq = new AtomicInteger();
 
+    /** the bridge answers only while one of our pages is in the main frame */
+    private boolean bridgeOk() { return OUR_ORIGINS.contains(pageOrigin); }
+
     class Bridge {
         @JavascriptInterface public void start() {
+            if (!bridgeOk()) return;
             ui.post(() -> {
                 if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
                         && !getSharedPreferences("mm", MODE_PRIVATE).getBoolean("askedNotify", false)) {
@@ -384,6 +491,7 @@ public class MainActivity extends Activity {
         }
         /** p = 0..1 (or 0..100) */
         @JavascriptInterface public void progress(double p) {
+            if (!bridgeOk()) return;
             int pct = (int) Math.round(p <= 1.0 ? p * 100 : p);
             RenderService.send(MainActivity.this, RenderService.ACT_PROGRESS, Math.max(0, Math.min(100, pct)));
         }
@@ -394,6 +502,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String version() { return appVersion(); }
 
         @JavascriptInterface public String saveBegin(String name, String mime) {
+            if (!bridgeOk()) return "";
             try {
                 name = safeName(name);
                 if (mime == null || mime.isEmpty()) mime = "application/octet-stream";
@@ -427,6 +536,7 @@ public class MainActivity extends Activity {
             } catch (Exception e) { return ""; }
         }
         @JavascriptInterface public boolean saveChunk(String id, String b64) {
+            if (!bridgeOk()) return false;
             Object[] s; synchronized (saves) { s = saves.get(id); }
             if (s == null) return false;
             try { ((OutputStream) s[0]).write(Base64.decode(b64, Base64.DEFAULT)); return true; }
