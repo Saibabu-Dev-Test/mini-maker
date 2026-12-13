@@ -1,0 +1,40 @@
+name: Publish committed APK
+
+# Puts the committed, already signed MiniMaker.apk on the GitHub release apk-vNN
+# (NN = #appver in index.html). Used while the signing secrets are not in the repo:
+# the APK is signed outside CI and committed, this workflow verifies and publishes it.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "MiniMaker.apk"
+      - ".github/workflows/apk-release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Verify signature
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --verbose --print-certs MiniMaker.apk | tee /tmp/sig.txt
+          grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" /tmp/sig.txt
+          grep "certificate SHA-256 digest" /tmp/sig.txt
+      - name: Upload to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          N=$(grep -oE 'id="appver">Mini Maker v[0-9]+' index.html | grep -oE '[0-9]+$' | head -1)
+          TAG="apk-v$N"
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "Mini Maker APK v$N" \
+              --notes "Android app v$N (package com.minimaker.app). Uninstall the old (pre-v102) Mini Maker app once before installing: new signing key."
+          fi
+          gh release upload "$TAG" MiniMaker.apk --clobber
+          gh release view "$TAG" --json assets --jq '.assets[] | .name + " " + (.size|tostring) + " " + .url'
