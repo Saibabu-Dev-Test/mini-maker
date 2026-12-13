@@ -146,8 +146,8 @@
   }
 
   /* ---------- 3. moves in parts ---------- */
-  var KN = { punch: "Punch", kick: "Kick", jump: "Jump", spin: "Spin", run: "Run", fall: "Fall", move: "Move", idle: "Idle" };
-  var KC = { punch: "#ff453a", kick: "#ff9f0a", jump: "#30d158", spin: "#64d2ff", run: "#bf5af2", fall: "#ac8e68", move: "#0a84ff", idle: "#8e8e93" };
+  var KN = { punch: "Punch", kick: "Kick", jump: "Jump", spin: "Spin", run: "Run", fall: "Fall", move: "Move", idle: "Idle", walk: "Walk", stand: "Stand", sit: "Sit", wave: "Wave", dance: "Dance", turn: "Turn" };
+  var KC = { punch: "#ff453a", kick: "#ff9f0a", jump: "#30d158", spin: "#64d2ff", run: "#bf5af2", fall: "#ac8e68", move: "#0a84ff", idle: "#8e8e93", walk: "#5e5ce6", stand: "#8e8e93", sit: "#a2845e", wave: "#ffd60a", dance: "#ff375f", turn: "#64d2ff" };
   var WIN = { punch: [0.35, 0.25], kick: [0.35, 0.3], jump: [0.7, 0.25], spin: [0.3, 0.4], run: [0.4, 0.6], fall: [0.5, 0.5] };
   function sid() { return "s" + Math.random().toString(36).slice(2, 8); }
   function derive(c) {
@@ -241,7 +241,7 @@
   function css() {
     if ($("mm-v107")) return;
     var s = document.createElement("style"); s.id = "mm-v107";
-    s.textContent = ".mm7sg{position:absolute;top:0;height:6px;border-radius:3px;opacity:.95;z-index:2;padding:0;border:0;cursor:pointer;touch-action:none;box-sizing:border-box}.mm7sg::after{content:'';position:absolute;left:0;right:0;top:-4px;bottom:-8px}.mm7sg.is-del{opacity:.35;background-image:repeating-linear-gradient(45deg,transparent 0 3px,rgba(0,0,0,.6) 3px 5px)!important}.mm7sg.is-sel{box-shadow:0 0 0 2px #ffd60a}" +
+    s.textContent = ".mm7sl{position:absolute;top:6px;font-size:8px;line-height:9px;color:#fff;text-shadow:0 0 2px #000,0 0 2px #000;pointer-events:none;overflow:hidden;white-space:nowrap;z-index:2;padding-left:1px}" + ".mm7sg{position:absolute;top:0;height:6px;border-radius:3px;opacity:.95;z-index:2;padding:0;border:0;cursor:pointer;touch-action:none;box-sizing:border-box}.mm7sg::after{content:'';position:absolute;left:0;right:0;top:-4px;bottom:-8px}.mm7sg.is-del{opacity:.35;background-image:repeating-linear-gradient(45deg,transparent 0 3px,rgba(0,0,0,.6) 3px 5px)!important}.mm7sg.is-sel{box-shadow:0 0 0 2px #ffd60a}" +
       ".mm7pop{position:fixed;z-index:9600;background:#1c1d26;color:#fff;border-radius:12px;padding:8px 10px;box-shadow:0 6px 24px rgba(0,0,0,.5);width:260px;max-width:92%;font-size:12px;display:flex;flex-direction:column;gap:6px}" +
       ".mm7pop .mm7hd{display:flex;align-items:center;gap:6px}.mm7pop .mm7hd b{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mm7pop label{display:grid;grid-template-columns:58px 1fr 44px;align-items:center;gap:6px;margin:0}.mm7pop input[type=range]{width:100%;min-height:22px;touch-action:none}.mm7pop select{min-height:26px;font-size:12px;width:100%}.mm7pop .mm7row{display:flex;gap:6px;flex-wrap:wrap}" +
       ".mm-st #mmkpop{z-index:9600}#exsize{white-space:normal}" +
@@ -256,6 +256,7 @@
     var k = sg.join("|"); if (!force && k === segSig) return;
     css();
     Array.prototype.forEach.call(box.querySelectorAll(".mm7sg"), function (x) { if (!sdrag || x !== sdrag.el) x.remove(); });
+    Array.prototype.forEach.call(box.querySelectorAll(".mm7sl"), function (x) { x.remove(); });
     Array.prototype.forEach.call(box.querySelectorAll(".x-lbar"), function (b) {
       var c = b._it && b._it.ref; if (!c || !c.segs || !c.segs.length || !c.mocap) return;
       var span = Math.max(0.1, (+c.b || 0) - (+c.a || 0)), off = +c.mocap.a || 0;
@@ -264,7 +265,9 @@
         var d = document.createElement("button"); d.type = "button"; d.className = "mm7sg" + (s.del ? " is-del" : "") + (s.id === popId ? " is-sel" : ""); d.tabIndex = -1;
         d.style.left = (a / span * 100).toFixed(2) + "%"; d.style.width = Math.max(0.6, len / span * 100).toFixed(2) + "%"; d.style.background = KC[s.k2 || s.k] || "#0a84ff";
         d.dataset.sid = s.id; d.setAttribute("aria-label", (c.name || "Person") + " · " + (KN[s.rk || s.k2 || s.k] || s.k) + " part " + (+c.a + a).toFixed(2) + " s");
-        d._seg = { c: c, s: s }; wireSeg(d); b.appendChild(d);
+        d._seg = { c: c, s: s }; wireSeg(d); b.appendChild(d); d.title = KN[s.rk || s.k2 || s.k] || s.k;
+        // v108: the part's action name under its strip (Walk / Jump / …)
+        var lb = document.createElement("span"); lb.className = "mm7sl"; lb.textContent = KN[s.rk || s.k2 || s.k] || s.k; lb.style.left = d.style.left; lb.style.maxWidth = d.style.width; b.appendChild(lb);
       });
     });
     segSig = k;
@@ -471,12 +474,28 @@
 
   /* ---------- wiring into vid2anim (import: up to 30 fps + smoothing + parts) and charAt (lipsync) ---------- */
   // vid2anim.js calls these (its open() / movesOnto() use its own local fromFrames / apply)
-  function onAnalysis(an) {
-    an.tracks.forEach(function (tr) { up(tr, 30); smoothTrack(tr, 7); });
+  function onAnalysis(an, opt) {
+    var v8 = window.MM108 && !(opt && opt.v107);
+    an.tracks.forEach(function (tr) {
+      up(tr, 30); smoothTrack(tr, 7);
+      // v108: Strong by default (window-9 pass on top), the Normal poses kept for the parts editor (c.v2src), foot lock + actions
+      if (v8) { var m = tr.mocap, j0 = tr.jit.before; tr.dNorm = m.d.slice(); if (window.MM108.ST.strong) { m.d = sgPass(m.d, 51, m.n, 9); m.sm = 9; } tr.jit = { before: j0, normal: tr.jit.after, after: +jitter(m.d, 51, m.n).toFixed(5) }; window.MM108.onTrack(tr); }
+    });
     if (an.tracks[0]) { an.fps = an.tracks[0].mocap.fps; an.n = an.tracks[0].mocap.n; an.jit = an.tracks.map(function (t) { return t.jit; }); }
     return an;
   }
-  function onMade(made) { (made || []).forEach(function (c) { delete c.v2src; c.segs = derive(c); c.v2sm = 5; }); setTimeout(function () { drawSegs(true); }, 50); return made; }
+  function onMade(made, an) {
+    (made || []).forEach(function (c, i) {
+      delete c.v2src; var tr = an && an.tracks && an.tracks[an.tracks.length === 1 ? 0 : i];
+      // v108: parts = the detected actions (walk / run / jump / sit / wave / dance / punch / kick), Strong smoothing, the
+      // parts editor bakes from the Normal poses (+ Strong again), so editing never smooths twice
+      if (window.MM108 && tr && tr.dNorm && tr.dNorm.length === c.mocap.d.length) {
+        var P8 = window.MM108.partsOf(c); c.segs = P8.length ? P8 : derive(c); c.v2sm = window.MM108.ST.strong ? 9 : 5;
+        snapSrc(c); c.v2src.d = tr.dNorm.slice();
+      } else { c.segs = derive(c); c.v2sm = 5; }
+    });
+    setTimeout(function () { drawSegs(true); }, 50); return made;
+  }
   function wrapV2A() { return !!window.MMV2A; }
   function wrapCharAt() {
     if (typeof window.charAt !== "function" || window.charAt.__v107) return;

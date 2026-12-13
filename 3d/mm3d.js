@@ -520,7 +520,7 @@ function dress(it, c) {
   var o = c.o || {}, sig = JSON.stringify(o) + "|" + (c.op == null ? 1 : c.op); if (sig === it.look) return; it.look = sig;
   var fem = it.key === "f", old = o.type === "oldman" || o.type === "oldwoman";
   var skin = hexC(o.skin, "#e8b98f"), top = hexC(o.topCol, "#1e88e5"), bot = hexC(o.botCol, "#fafafa");
-  var shoe = o.shoes === "formal" ? hexC("#2a1d15") : o.shoes === "sandals" ? hexC("#7a4a2a") : hexC("#eeeeee");
+  var shoe = o.shoeCol ? hexC(o.shoeCol, "#eeeeee") : o.shoes === "formal" ? hexC("#2a1d15") : o.shoes === "sandals" ? hexC("#7a4a2a") : hexC("#eeeeee"); // v108: detected shoe colour
   var T = o.top || "tshirt", Bt = o.bottom || "pants", long = T === "shirt" || T === "kurta" || T === "saree";
   var G = [[skin, 0], [top, 1], [top, 1], [top, long ? 1 : 0], [skin, 0], [bot, 1], [bot, Bt === "pants" || Bt === "dhoti" ? 1 : 0], [shoe, o.shoes === "sandals" ? 0.55 : 1]];
   if (T === "dress" || T === "saree") { G[5] = [top, 1]; G[6] = [top, T === "saree" ? 1 : 0]; G[3] = [top, T === "saree" ? 0 : 0]; }
@@ -622,6 +622,32 @@ ACT["Stand up"] = ACT.Stand; ACT["Hit reaction"] = ACT.Hit;
 var APPROX = ["Wave/Hi", "Clap", "Point", "Think", "Shake hands", "Laugh", "Cry", "Surprised", "Shy", "Celebrate", "Kick", "Angry stomp", "Scared", "Pick up", "Dodge", "Jump", "Fly"];
 
 function clipDur(g, n) { var c = CLIPS[g][n]; return c ? c.duration : 1; }
+/* v108: a step made by Video → Animation (vid2anim + v108.js: s.v2a = walk / run / jump / …) plays the library clip TIMED TO THE
+   VIDEO: Walk / Run follow the person's own steps (s.sync = left-foot strikes, local seconds: the clip's left strike lands on
+   each), Jump goes crouch → air → land at the video's take-off / landing (s.tk / s.ld) with NO library lift (the height is
+   the video's, c.root.y). Pure function of time. */
+var V2A_PH = { Walk_Loop: 0, Jog_Fwd_Loop: 0 }; // clip time of the left foot strike (measured, see v108 notes)
+function v2aSample(g, s, act, u, rate, D) {
+  var ex = { lift: 0, seat: 0 };
+  if (act === "Jump" && s.tk != null && s.ld != null) {
+    var tk = +s.tk, ld = +s.ld, cn;
+    if (u < tk - 0.28) cn = ["Idle_Loop", u % clipDur(g, "Idle_Loop")];
+    else if (u < tk) cn = ["Jump_Start", u - (tk - 0.28)];
+    else if (u < ld) cn = ["Jump_Loop", (u - tk) % clipDur(g, "Jump_Loop")];
+    else cn = ["Jump_Land", u - ld + 0.1];
+    return { list: [[cn[0], Math.max(0, Math.min(cn[1], clipDur(g, cn[0]) - 1e-4))]], ex: ex };
+  }
+  if ((act === "Walk" || act === "Run") && s.sync && s.sync.length) {
+    var clip = act === "Walk" ? "Walk_Loop" : "Jog_Fwd_Loop", cyc = clipDur(g, clip), st = s.sync, ph = V2A_PH[clip] || 0, n = st.length, T;
+    var per = n > 1 ? Math.max(0.4, (st[n - 1] - st[0]) / (n - 1)) : (act === "Walk" ? 1.1 : 0.7);
+    if (u <= st[0]) T = ph - (st[0] - u) / per * cyc;
+    else if (u >= st[n - 1]) T = ph + (n - 1) * cyc + (u - st[n - 1]) / per * cyc;
+    else { for (var j = 0; j < n - 1; j++) if (u < st[j + 1]) { T = ph + j * cyc + (u - st[j]) / Math.max(0.2, st[j + 1] - st[j]) * cyc; break; } }
+    T = ((T % cyc) + cyc) % cyc;
+    return { list: [[clip, Math.min(T, cyc - 1e-4)]], ex: ex };
+  }
+  return sample(g, act, u, rate, D);
+}
 // which clip(s) and times for action name at local time u (seconds); returns [[clip, time, weight]], extra
 function sample(g, name, u, rate, D) {
   var A = ACT[name] || ACT.Idle, s = A.seq, i, d, tot = 0, ex = { lift: 0, seat: 0 }, MP = window.MMPOW;
@@ -867,7 +893,7 @@ function pose(it, c, t, W, H) {
   var o = c.o || {}, r = window.charAt(c, t, W, H), pz = r.pz, pp = r.pp || {}, lt = t - c.a, sp = stepAt(c, lt), s = sp.s || { act: "Idle", from: 0 };
   var g = it.key, rate = o.type === "oldman" || o.type === "oldwoman" ? 0.85 : 1, act = s.act || "Idle", u = lt - s.from;
   var D = (s.to != null ? s.to : c.b - c.a) - (s.from || 0);
-  var cur = sample(g, act, u, rate, D), list = [], fade = 0.25, w = 1, prev = null;
+  var cur = s.v2a ? v2aSample(g, s, act, u, rate, D) : sample(g, act, u, rate, D), list = [], fade = 0.25, w = 1, prev = null;
   if (sp.p && u < fade && sp.p.act !== act) { w = u / fade; w = w * w * (3 - 2 * w); prev = sample(g, sp.p.act, sp.p.to - sp.p.from + u, rate, sp.p.to - sp.p.from); }
   cur.list.forEach(function (x) { list.push([x[0], x[1], w]); });
   if (prev) prev.list.forEach(function (x) { list.push([x[0], x[1], 1 - w]); });
@@ -1043,12 +1069,13 @@ function mocapLayer(it, c, lt) {
   var hm = mid(23, 24, MC_B[1]), sm = mid(11, 12, MC_B[2]), em = mid(7, 8, MC_B[3]);
   aim(it, "spine_01", "neck_01", MC_B[4].copy(sm).sub(hm), w);
   aim(it, "neck_01", "Head", MC_B[5].copy(em).sub(sm), w * 0.8);
+  var wl = w * (window.MM108 ? window.MM108.legsAt(M, u) : 1); // v108: walk / run / jump legs partly the clean library cycle (timed to the video)
   [["l", 11, 13, 15, 23, 25, 27, 31], ["r", 12, 14, 16, 24, 26, 28, 32]].forEach(function (s) {
     aim(it, "upperarm_" + s[0], "lowerarm_" + s[0], dv(s[1], s[2]).clone(), w);
     aim(it, "lowerarm_" + s[0], "hand_" + s[0], dv(s[2], s[3]).clone(), w);
-    aim(it, "thigh_" + s[0], "calf_" + s[0], dv(s[4], s[5]).clone(), w);
-    aim(it, "calf_" + s[0], "foot_" + s[0], dv(s[5], s[6]).clone(), w);
-    aim(it, "foot_" + s[0], "ball_" + s[0], dv(s[6], s[7]).clone(), w * 0.7);
+    aim(it, "thigh_" + s[0], "calf_" + s[0], dv(s[4], s[5]).clone(), wl);
+    aim(it, "calf_" + s[0], "foot_" + s[0], dv(s[5], s[6]).clone(), wl);
+    aim(it, "foot_" + s[0], "ball_" + s[0], dv(s[6], s[7]).clone(), wl * 0.7);
   });
 }
 /* ---------- v57 powers: squash & stretch, jumps, superhero flying (pure functions of timeline time) ---------- */
