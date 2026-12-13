@@ -8,3 +8,4 @@ Setup once: `pip install playwright && python3 -m playwright install chromium` (
 Pass = RESULT values make sense and "ERRORS/WARN: 0". Look at the screenshot.
 - Main editor HQ export (v79): `python3 studio/tests/run.py index.html studio/tests/t12_hqexport.js shot.png` – 3D scene + dialogue + music, frame-by-frame MP4 at 1080p: frames = duration×30, audio track starts where the music does, export panel, Stop, Baseline-only H.264 fallback, no-WebCodecs → old recorder.
 - v97 always-landscape / splash / cache-first sw / no auto reload: `MM_MOBILE=1 python3 studio/tests/run.py index.html studio/tests/t30_v97.js shot.png 915 412` (and `412 915`, `1280 720`); uses `window.__offline(on)` from run.py.
+- v111 Free vs Pro paywall: `MM_FREE=1 MM_MOBILE=1 MM_UA=android python3 studio/tests/run.py index.html studio/tests/t45_v111.js shot.png 915 412` (and `412 915`). Note: since v111 run.py / run2.py start every test as a test-mode Pro user; `MM_FREE=1` starts as a free user.

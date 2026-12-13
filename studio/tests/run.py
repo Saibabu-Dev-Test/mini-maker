@@ -13,6 +13,10 @@ try:
     mob = __import__("os").environ.get("MM_MOBILE")=="1"  # v88: MM_MOBILE=1 = phone emulation (isMobile, DPR 2.625, meta viewport, overlay scrollbars)
     ua = {"user_agent":"Mozilla/5.0 (Linux; Android 14; RMX5116) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"} if __import__("os").environ.get("MM_UA")=="android" else {}
     ctx = b.new_context(viewport={"width":w,"height":h}, has_touch=True, accept_downloads=True, **ua, **({"is_mobile":True,"device_scale_factor":2.625} if mob else {}))
+    # v111: Free vs Pro. Every test starts as a TEST-MODE Pro user (pay.js test mode: UPI_ID empty), so the older tests reach
+    # the Pro options without the pay sheet; MM_FREE=1 starts as a free user (t45_v111 and later paywall tests)
+    if __import__("os").environ.get("MM_FREE")!="1":
+      ctx.add_init_script("try{if(!localStorage.getItem('mm-v111-init')){localStorage.setItem('mm-v111-init','1');localStorage.setItem('mm-unlock2-test',JSON.stringify({pro:{test:1,exp:Date.now()+30*864e5},vids:{}}));}}catch(e){}")
     pg = ctx.new_page(); pg.set_default_timeout(to)
     pg.on("console", lambda m: (errs.append("console."+m.type+": "+m.text) if m.type in ("error","warning") else logs.append(m.text)))
     pg.on("pageerror", lambda e: errs.append("pageerror: "+str(e)))

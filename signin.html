@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mini Maker · Sign in with Google</title>
+<style>
+  body { margin: 0; font: 15px/1.45 system-ui, Roboto, sans-serif; background: #111; color: #eee; display: flex; justify-content: center; }
+  main { max-width: 520px; width: 100%; padding: 22px 18px; }
+  h1 { font-size: 20px; margin: 0 0 6px; }
+  .card { background: #fff; color: #111; border-radius: 16px; padding: 16px; margin-top: 14px; }
+  textarea { width: 100%; box-sizing: border-box; min-height: 110px; font: 11px monospace; border-radius: 10px; border: 1px solid #ccc; padding: 8px; }
+  button { font: 600 14px system-ui; border: 0; border-radius: 14px; padding: 10px 16px; background: #ffd60a; color: #000; margin-top: 10px; }
+  .muted { color: #555; font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Mini Maker · Sign in with Google</h1>
+  <p>For the Mini Maker Android app: Google does not allow sign-in inside apps, so sign in here, then copy the sign-in code back into the app.</p>
+  <div class="card">
+    <div id="gsi"></div>
+    <div id="done" hidden>
+      <p>Signed in as <b id="who"></b></p>
+      <p class="muted">1. Copy the sign-in code. 2. Go back to the Mini Maker app. 3. Paste it under "Paste the sign-in code" and tap Use. The code works for 1 hour. Never send this code to anyone.</p>
+      <textarea id="tok" readonly></textarea>
+      <button type="button" id="cp">Copy sign-in code</button>
+    </div>
+  </div>
+</main>
+<script src="pay.js"></script>
+<script>
+  (function () {
+    var P = window.MMPay, g = document.getElementById("gsi");
+    function b64(s) { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; return decodeURIComponent(escape(atob(s))); }
+    P.signInUI(g, function (tok) {
+      if (!tok) return;
+      var c = {}; try { c = JSON.parse(b64(tok.split(".")[1])); } catch (e) {}
+      document.getElementById("who").textContent = c.email || "";
+      document.getElementById("tok").value = tok; document.getElementById("done").hidden = false; g.hidden = true;
+    });
+    document.getElementById("cp").onclick = function () {
+      var t = document.getElementById("tok"); t.select();
+      (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).catch(function () { document.execCommand("copy"); }).then(function () { document.getElementById("cp").textContent = "Copied ✓"; });
+    };
+  })();
+</script>
+</body>
+</html>

@@ -373,7 +373,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v110</p>
+        <p class="x-note" id="appver">Mini Maker v111</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -765,7 +765,8 @@ fade out last 3 seconds
           <div class="x-row x-row--tight">
             <label class="x-lab">Size
               <select id="res">
-                                <option value="1080" selected>1080p</option>
+                                <option value="720">720p</option>
+                <option value="1080" selected>1080p</option>
                 <option value="1440">1440p (2K)</option>
                 <option value="2160">4K (3840×2160)</option>
               </select>
@@ -817,6 +818,7 @@ fade out last 3 seconds
     <script src="powers.js"></script>
     <script src="floorsit.js"></script>
     <script src="pay.js"></script>
+    <script src="paywall.js"></script>
     <script>
       (function () {
         var $ = function (id) { return document.getElementById(id); };
@@ -2568,6 +2570,7 @@ fade out last 3 seconds
           S.draft = draft; draftLast = -1;
           render(exCtx, ex.width, ex.height, S.trimA);
           if (draft) draftMark(exCtx, ex.width, ex.height);
+          if (window.MMPay) window.MMPay.mark(exCtx, ex.width, ex.height); // v111: free export = small "Made with Mini Maker" mark
           var stream = ex.captureStream(draft ? 15 : 30);
           if (audio() && dest) { var at = dest.stream.getAudioTracks()[0]; if (at) stream.addTrack(at); }
           var bits = draft ? 1.2e6 : h >= 2160 ? 35e6 : h >= 1080 ? 12e6 : 6e6;
@@ -2865,6 +2868,7 @@ fade out last 3 seconds
               return hqSeek(t).then(function () {
                 S.time = t;
                 render(exCtx, W, H, t);
+                if (window.MMPay) window.MMPay.mark(exCtx, W, H); // v111
                 var vf = new VideoFrame(ex, { timestamp: Math.round(i * 1e6 / HQ_FPS), duration: Math.round(1e6 / HQ_FPS) });
                 enc.encode(vf, { keyFrame: i % (HQ_FPS * 2) === 0 }); vf.close();
                 if (encErr) throw encErr;
@@ -2953,6 +2957,7 @@ fade out last 3 seconds
                   draftLast = now;
                   render(exCtx, ex.width, ex.height, Math.min(S.time, S.trimB));
                   if (S.draft) draftMark(exCtx, ex.width, ex.height);
+                  if (window.MMPay) window.MMPay.mark(exCtx, ex.width, ex.height); // v111
                   pctx.imageSmoothingQuality = "high"; pctx.drawImage(ex, 0, 0, ex.width, ex.height, 0, 0, preview.width, preview.height);
                 }
               } else render(pctx, preview.width, preview.height, S.time);
@@ -3419,8 +3424,8 @@ fade out last 3 seconds
         var SHS = [["height", "Height"], ["weight", "Weight"], ["belly", "Belly"], ["muscle", "Muscle"], ["shoulders", "Shoulders"], ["hips", "Hips"], ["head", "Head size"]];
         var OFS = [["", "None"], ["military", "Military"], ["police", "Police"], ["doctor", "Doctor"], ["chef", "Chef"], ["suit", "Suit"]];
         var OF2D = { military: ["#5b6b35", "#5b6b35"], police: ["#c2a46e", "#c2a46e"], doctor: ["#f5f7f8", "#5c8fc7"], chef: ["#fafafa", "#222222"], suit: ["#1f2937", "#1f2937"] };
-        function payOk(item) { return !window.MMPay || window.MMPay.has(item); }
-        function lockTxt(item) { if (!window.MMPay || window.MMPay.has(item)) return " ✓"; return " 🔒 ₹" + window.MMPay.CFG.ITEMS[item].price; }
+        function payOk(item) { return !window.MMPay || window.MMPay.has("pro"); } // v111: one plan, Pro
+        function lockTxt(item) { if (!window.MMPay || window.MMPay.has("pro")) return " ✓ Pro"; return " 🔒 Pro"; }
         var o = {}, tgt = "topCol", editIdx = -1;
         function reset() { o = JSON.parse(JSON.stringify(DEF)); TG.forEach(function (g) { g[1].forEach(function (t) { o[t[0]] = false; }); }); }
         function btn(attrs, txt, bg) { return '<button class="x-btn x-btn--small" type="button" ' + attrs + (bg ? ' style="width:36px;padding:0;background:' + bg + '" aria-label="' + bg + '"' : "") + ">" + txt + "</button>"; }
@@ -3460,7 +3465,7 @@ fade out last 3 seconds
         $("popts").addEventListener("input", function (e) {
           var tx = e.target.closest("input[data-hktxt]"); if (tx) { o[tx.dataset.hktxt] = tx.value.slice(0, 2); if (o.emblem !== "letter") o.emblem = "letter"; if (!o.suit) heroOn("suit", "hero"); sync(); return; }
           var r = e.target.closest("input[data-shs]"); if (!r) return;
-          if (!payOk("shapes")) { r.value = (o.shape && o.shape[r.dataset.shs]) || 0; window.MMPay.need("shapes", function () { sync(); }); return; }
+          if (!payOk("shapes")) { r.value = (o.shape && o.shape[r.dataset.shs]) || 0; window.MMPay.need("pro", function () { sync(); }); return; }
           o.shape = o.shape || {}; o.shape[r.dataset.shs] = +r.value; o.shapePreset = o.shapePreset || "normal"; sync();
         });
         function sync() {
@@ -3483,7 +3488,7 @@ fade out last 3 seconds
           if (b.dataset.hk) { heroOn(b.dataset.hk, b.dataset.hv); if ((b.dataset.hk === "suitCol" || b.dataset.hk === "suitAcc" || b.dataset.hk === "emblem" || b.dataset.hk === "embCol") && !o.suit) heroOn("suit", "hero"); if (b.dataset.hk === "capeCol" && !o.cape) heroOn("cape", "on"); if (b.dataset.hk === "maskCol" && !o.mask) heroOn("mask", "eye"); sync(); return; }
           if (b.dataset.sp) {
             var sp = b.dataset.sp, doSp = function () { o.shapePreset = sp; o.shape = {}; sync(); };
-            if (sp === "normal" || payOk("shapes")) doSp(); else window.MMPay.need("shapes", doSp);
+            if (sp === "normal" || payOk("shapes")) doSp(); else window.MMPay.need("pro", doSp);
             return;
           }
           if (b.dataset.of != null) {
@@ -3492,7 +3497,7 @@ fade out last 3 seconds
               if (OF2D[of]) { o.top = "shirt"; o.bottom = "pants"; o.shoes = "formal"; o.topCol = OF2D[of][0]; o.botCol = OF2D[of][1]; }
               sync();
             };
-            if (!of || payOk("outfits")) doOf(); else window.MMPay.need("outfits", doOf);
+            if (!of || payOk("outfits")) doOf(); else window.MMPay.need("pro", doOf);
             return;
           }
           if (b.dataset.k) o[b.dataset.k] = b.dataset.v;
@@ -9929,34 +9934,7 @@ document.addEventListener("visibilitychange",function(){if(document.visibilitySt
 window.MMupd={changed:0,offer:offer};
 var go=function(){navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(function(r){reg=r;}).catch(function(){});};
 if(document.readyState==="complete")setTimeout(go,0);else window.addEventListener("load",function(){setTimeout(go,0);});})();}var mmDP;/* v99: the Install chip is small (26 px, like the Reload chip), turned with the app while the phone is upright (it was a big upright 38 px button over the turned editor), stays under the 3D Studio / Pro overlays, one chip only, gone once installed */window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();mmDP=e;if(document.getElementById("mminst"))return;var b=document.createElement("button");b.id="mminst";b.type="button";b.textContent="⬇ Install app";b.setAttribute("aria-label","Install Mini Maker as an app");b.style.cssText="position:fixed;right:8px;bottom:40px;z-index:9000;background:#fff;color:#000;border:0;border-radius:12px;padding:3px 10px;min-height:26px;font:700 11px system-ui;opacity:.92";b.onclick=function(){var d=mmDP;if(!d){b.remove();return;}mmDP=null;try{d.prompt();}catch(er){}Promise.resolve(d.userChoice).finally(function(){b.remove();});};document.body.appendChild(b);});window.addEventListener("appinstalled",function(){mmDP=null;var b=document.getElementById("mminst");if(b)b.remove();});</script><script>(function(){var b=document.getElementById("appshare");if(!b)return;var u="https://saibabu-dev-test.github.io/mini-maker/";b.addEventListener("click",function(){if(navigator.share){navigator.share({title:"Mini Maker",text:"Mini Maker animation app",url:u}).catch(function(){});}else if(navigator.clipboard){navigator.clipboard.writeText(u).then(function(){alert("Link copied");});}else{prompt("Copy link",u);}});})();</script><script>
-/* v49 paid export + advanced-model check (pay.js). Runs before the Render button's own handler. */
-(function () {
-  var P = window.MMPay; if (!P) return;
-  function S() { return window.HS && window.HS.S; }
-  function dur() { var s = S(); return s ? Math.max(0, (+s.trimB || 0) - (+s.trimA || 0)) : 0; }
-  function adv() {
-    var need = {}; (window.chars || []).forEach(function (c) { var o = c && c.o || {}; if (o.outfit) need.outfits = 1; if ((o.shapePreset && o.shapePreset !== "normal") || (o.shape && Object.keys(o.shape).some(function (k) { return +o.shape[k]; }))) need.shapes = 1; });
-    return Object.keys(need).filter(function (k) { return !P.has(k); });
-  }
-  function label() {
-    var el = document.getElementById("exprice"); if (!el) return; var d = dur();
-    el.textContent = P.isOwner() ? "Owner: export free" : "Export price ₹" + P.exportPrice(d) + " (" + P.fmtDur(d) + ")" + (P.isTest() ? " · test mode" : "");
-  }
-  setInterval(label, 1000); P.ready.then(label); P.onChange(label);
-  var pass = false;
-  document.addEventListener("click", function (e) {
-    var t = e.target.closest && e.target.closest("#exowner"); if (t) { P.ownerPanel(); return; }
-    var b = e.target.closest && e.target.closest("#render"); if (!b || pass) return;
-    var s = S(); if (!s || !s.kind) return; // let the normal handler show its message
-    e.stopImmediatePropagation(); e.preventDefault();
-    var go = function () { pass = true; try { b.click(); } finally { pass = false; } };
-    var items = adv();
-    (function next() {
-      if (items.length) { var it = items.shift(); P.need(it, next); return; }
-      P.needExport(dur(), go);
-    })();
-  }, true);
-})();
+/* v111: Free vs Pro export rules live in paywall.js (720p free with the mark; 1080p+ / Pro body shapes / outfits need Pro) */
 </script>
 <script>
   /* v55: every voice can be muted or turned down: Mute all voices + Voice volume (saved with the project, used by the export) */

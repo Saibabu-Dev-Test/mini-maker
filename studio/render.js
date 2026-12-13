@@ -12,7 +12,30 @@ const R = ST.renderer;
 
 const RES = { 1080: [1920, 1080], 1440: [2560, 1440], 2160: [3840, 2160] };
 const RS = ST.rset = { res: 1080, fps: 30, mb: 0, shutter: 0.5, from: null, to: null, ao: true, cam: '', fmt: 'mp4', tiles: 'auto' };
-ST.on('save', P => { P.rset = Object.assign({}, RS); });
+ST.on('save', P => { P.rset = Object.assign({}, RS); P.renders = RENDERS.slice(-50); });
+/* v111: 3D Studio is free to use and render; DOWNLOADING a rendered video needs Pro or a ₹99 unlock for that one video
+   (MMPay.needVideo). Each render gets a stable video id = hash of the scene + render settings, kept with the render and
+   in the project (P.renders), so the same video downloads again without paying again (also after re-rendering it). */
+const RENDERS = [];
+ST.on('load', P => { RENDERS.length = 0; (P.renders || []).forEach(r => RENDERS.push(r)); });
+const PAY = () => { try { if (window.parent && window.parent !== window && window.parent.MMPay) return window.parent.MMPay; } catch (e) {} return window.MMPay || null; };
+async function videoId(opt, W, H, fps, a, b) {
+  const P = JSON.parse(JSON.stringify(ST.serialize()));
+  ['time', 'sel', 'rset', 'renders', 'name'].forEach(k => { delete P[k]; });
+  const cams = ST.objects().some(o => o.isPerspectiveCamera); if (cams) delete P.view; // the view only matters with no scene camera
+  const key = JSON.stringify({ P, W, H, fps, a: Math.round(a * 1000), b: Math.round(b * 1000), mb: +opt.mb || 0, sh: +opt.shutter || 0, ao: !!opt.ao, cam: opt.cam || '', fmt: opt.fmt });
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key)));
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = '';
+  for (let i = 0; i < 10; i++) s += A[h[i] % 32];
+  return s;
+}
+// ⬇ Download of a rendered video: free for Pro / owner / a video already unlocked, else the ₹99 pay sheet first
+ST.downloadRender = function (r) {
+  if (!r || !r.blob) return;
+  const pay = PAY(), go = () => ST.download(r.blob, r.name);
+  if (!r.vid || !/^video\//.test(r.blob.type || '') || !pay) return go();
+  pay.needVideo(r.vid, ok => { if (ok) go(); });
+};
 ST.on('load', P => { Object.assign(RS, { res: 1080, fps: 30, mb: 0, shutter: 0.5, from: null, to: null, ao: true, cam: '', fmt: 'mp4', tiles: 'auto' }, P.rset || {}); });
 
 // v77: High profile first, then Main and Baseline (many phone encoders only take Baseline / Main)
@@ -53,7 +76,7 @@ function drawFrame(cam, W, H, out, tile) {
   }
   cam.clearViewOffset(); L.ao.on = aoKeep;
 }
-let cancel = false, lastBlob = null, lastName = '';
+let cancel = false, lastBlob = null, lastName = '', lastVid = '';
 const RETRY = {};
 // v77: when the phone's MP4 encoder fails part way, render again as WebM (MediaRecorder) instead of failing
 ST.renderVideo = async function (opt) {
@@ -72,6 +95,8 @@ async function renderOnce(opt) {
   if (opt.fmt === 'mp4' && !useWC && window.VideoEncoder) { // 4K / 1440p encoder check with fallback
     for (const r of [1440, 1080]) { if (RES[r][1] < H && await encOK(RES[r][0], RES[r][1], fps)) { ST.toast('This phone cannot encode ' + opt.res + 'p MP4 · rendering ' + r + 'p', 5000); [W, H] = RES[r]; useWC = true; break; } }
   }
+  let vid = '';
+  if (opt.fmt !== 'png') { try { vid = await videoId(opt, W, H, fps, a, b); } catch (e) { vid = ''; } }
   cancel = false; ST.rendering = true; ST.playing = false;
   const keepT = ST.time, keepPR = R.getPixelRatio(), keepSel = ST.sel, keepMode = ST.mode;
   if (ST.mode !== 'object') ST.setMode('object');
@@ -122,9 +147,11 @@ async function renderOnce(opt) {
     if (enc) { await enc.flush(); enc.close(); muxer.finalize(); blob = new Blob([muxer.target.buffer], { type: 'video/mp4' }); name += '.mp4'; }
     else if (rec) { await new Promise(r => { rec.onstop = r; rec.stop(); }); blob = new Blob(chunks, { type: fallbackMime || 'video/webm' }); name += /mp4/.test(fallbackMime) ? '.mp4' : '.webm'; }
     else if (opt.fmt === 'png') { blob = pngs[0]; name += '.png'; }
-    lastBlob = blob; lastName = name;
+    if (!blob) vid = '';
+    if (vid && !RENDERS.some(x => x.vid === vid)) { RENDERS.push({ vid, name, w: W, h: H, frames: N, at: Date.now() }); try { ST.saveDraft && ST.saveDraft(); } catch (e) {} }
+    lastBlob = blob; lastName = name; lastVid = vid;
     ST.toast('Rendered ' + N + ' frame' + (N > 1 ? 's' : '') + ' in ' + Math.round((performance.now() - t0) / 1000) + ' s', 4000);
-    return { blob, name, w: W, h: H, frames: N, encoder: enc ? 'webcodecs-h264' : rec ? 'mediarecorder' : 'png' };
+    return { blob, name, w: W, h: H, frames: N, vid, encoder: enc ? 'webcodecs-h264' : rec ? 'mediarecorder' : 'png' };
   } catch (e) {
     if (enc && !cancel && window.MediaRecorder) { console.warn('mp4 encoder', e); try { enc.close(); } catch (e2) {} return RETRY; }
     console.warn(e); ST.toast('Render failed: ' + (e.message || e), 6000); return null;
@@ -184,14 +211,19 @@ ST.addTab('render', 'Render', function (p) {
   ST.ui.select(b, 'File', [['mp4', 'MP4 video (H.264)'], ['webm', 'WebM video']], () => RS.fmt, v => { RS.fmt = v; });
   b.append(el('p', { class: 'muted', text: 'Uses the Look tab: tone mapping, bloom, depth of field, AO, grade, LUT, grain, letterbox. Big frames are drawn in tiles on phones. It is not real time: 4K takes a while – keep the screen on.' }));
   ST.ui.btns(b, [['🎬 Render video', async () => { const r = await ST.renderVideo(); if (r) { ST.refresh(); showDone(r); } }], ['🖼 Render still (PNG)', () => ST.renderStill()]]);
-  if (lastBlob) ST.ui.btns(b, [['⬇ Download ' + lastName, () => ST.download(lastBlob, lastName)], ['➡ Send to video timeline', () => sendClip(lastBlob, lastName)]]);
+  if (lastBlob) ST.ui.btns(b, [[dlLabel(lastVid) + ' ' + lastName, () => ST.downloadRender({ blob: lastBlob, name: lastName, vid: lastVid })], ['➡ Send to video timeline', () => sendClip(lastBlob, lastName)]]);
+  if (lastVid) b.append(el('p', { class: 'muted', text: 'Video id ' + lastVid + ' · ' + dlNote(lastVid) }));
   const s = ST.ui.sec(p, 'Use in Mini Maker');
   s.append(el('p', { class: 'muted', text: 'Send to story scenes: the model (GLB) stands in the 3D sets of your story video (all scenes, or only one kind of set) and is in the MP4 export. Lights, cameras and effects stay here.' }));
   ST.ui.btns(s, [['🎬 Send whole scene', () => ST.sendToScene(false)], ['🎬 Send selected', () => { if (!ST.sel) return ST.toast('Select an object first'); ST.sendToScene(true); }]]);
 }, 70);
+function dlFree(vid) { const p = PAY(); return !p || !vid || p.hasVideo(vid); }
+function dlLabel(vid) { return dlFree(vid) ? '⬇ Download' : '⬇ Download 🔒 ₹' + ((PAY().CFG.ITEMS.video || {}).price || 99); }
+function dlNote(vid) { return dlFree(vid) ? 'download is free' : 'rendering is free; downloading this video is ₹' + ((PAY().CFG.ITEMS.video || {}).price || 99) + ' once (Pro members free)'; }
 function showDone(r) {
   ST.modal('Render ready', (box, close) => {
     box.append(el('p', { text: r.w + '×' + r.h + ' · ' + r.frames + ' frames · ' + (r.blob.size / 1e6).toFixed(1) + ' MB' + (r.encoder === 'mediarecorder' ? ' · WebM (this browser has no MP4 encoder)' : '') }));
-    ST.ui.btns(box, [['⬇ Download', () => ST.download(r.blob, r.name)], ['➡ Send to video timeline', () => { close(); sendClip(r.blob, r.name); }]]);
+    if (r.vid) box.append(el('p', { class: 'muted', text: 'Video id ' + r.vid + ' · ' + dlNote(r.vid) }));
+    ST.ui.btns(box, [[dlLabel(r.vid), () => ST.downloadRender(r)], ['➡ Send to video timeline', () => { close(); sendClip(r.blob, r.name); }]]);
   });
 }
