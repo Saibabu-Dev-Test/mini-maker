@@ -124,7 +124,7 @@
     var L = shots(), s = L.filter(function (x) { return x.id === id; })[0], cv = $("mmtkpeek"); if (!s || !cv) return Promise.resolve(false);
     snapBase(L); st.peekId = id;
     var tok = ++peekTok, h = H(), S = h.S, ck0 = JSON.parse(JSON.stringify((S.v3 && S.v3.ck) || {})), ob0 = (window.objs || []).slice();
-    var t = s.a + Math.min(1.2, (s.b - s.a) * 0.6), x = cv.getContext("2d");
+    var t = s.a + Math.min(1.2, (s.b - s.a) * 0.6), x = cv.getContext("2d", { willReadFrequently: true });
     var cap = $("mmtkpcap"); if (cap) cap.textContent = "Shot " + s.n + " · " + (options(s).filter(function (o) { return o.k === (st.picks[id] || "now"); })[0] || {}).label + " · at " + mmss(t);
     applyTo(L, st.picks);
     var put = function () { if (S.v3) S.v3.ck = ck0; window.objs.length = 0; ob0.forEach(function (o) { window.objs.push(o); }); try { window.HS3D && window.HS3D.mod && window.HS3D.mod() && window.HS3D.mod().invalidate(); } catch (e) {} };
