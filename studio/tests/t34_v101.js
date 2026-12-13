@@ -115,6 +115,8 @@ ok('undoRestores', rv2.kf.s[0][1]===1.2 || rv2.kf.x[1][1]!==42);
 // Delete removes every channel's key at that time
 MMKeys.refresh(); await sleep(100); const rv3=chars.find(x=>x.name==='Ravi'), k3=MMKeys.list().filter(k=>k.ref===rv3);
 MMKeys.open(MMKeys.of(rv3), k3[k3.length-1].t); await sleep(100); $('mmkpop').querySelector('[data-mk="del"]').click(); await sleep(200);
+// v102: the key diamonds are redrawn on the next animation frame; on a loaded test machine that can take >200 ms, so wait for it (up to 2 s)
+for(let w=0; w<20 && MMKeys.list().filter(k=>k.ref===rv3).length!==1; w++) await sleep(100);
 ok('deleteKey', !$('mmkpop') && (rv3.kf.x||[]).length===1 && !rv3.kf.s && MMKeys.list().filter(k=>k.ref===rv3).length===1);
 // turned: a phone held upright draws the sheet turned with the app
 if(innerWidth>innerHeight && window.__vp){ await __vp(412,915); await sleep(900); MMTakes.open(); await sleep(400);

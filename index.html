@@ -373,7 +373,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v101</p>
+        <p class="x-note" id="appver">Mini Maker v102</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -2510,8 +2510,11 @@ fade out last 3 seconds
           for (var i = 0; i < c.length; i++) if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(c[i])) return c[i];
           return "";
         }
+        // v102: Android app (WebView) keeps rendering in the background through a foreground service: window.MMBg exists only there
+        function mmBg(k, p) { try { var B = window.MMBg; if (B && typeof B[k] === "function") B[k](p); } catch (e) {} }
         function progress(p) {
           p = clamp(p, 0, 1);
+          mmBg("progress", p);
           $("prog").style.width = (p * 100).toFixed(1) + "%";
           $("pct").textContent = Math.round(p * 100) + "%";
         }
@@ -2598,6 +2601,7 @@ fade out last 3 seconds
             toast(blob.size ? (draft ? "Draft ready (480p, low quality)" : "Export ready") : "Recording empty — export failed");
             try { if (window.HSexport) window.HSexport.show(blob, fname, false, { dur: recDur, err: recErr, chunks: chunks.length }); } catch (e) {}
             try { if ($("rdyh")) $("rdyh").textContent = draft ? "Your DRAFT is ready (480p, low quality)" : "Your video is ready"; } catch (e) {}
+            mmBg("stop");
           };
           $("dlrow").innerHTML = "";
           $("render").disabled = true; $("renderdraft").disabled = true; $("stop").disabled = false;
@@ -2606,6 +2610,7 @@ fade out last 3 seconds
           stopPreview();
           seek(S.trimA);
           rec.start(250);
+          mmBg("start");
           setPlaying(true);
           toast((draft ? "Rendering DRAFT " : "Rendering ") + ex.width + "×" + ex.height);
         }
@@ -2813,10 +2818,12 @@ fade out last 3 seconds
           try { if (document.fonts && document.fonts.load) window.HSlangFonts && window.HSlangFonts(); } catch (e) {}
           $("dlrow").innerHTML = ""; $("render").disabled = true; $("renderdraft").disabled = true; $("stop").disabled = false;
           progress(0); $("pct").textContent = "Preparing…";
+          mmBg("start");
           S.hq = true; S.draft = false;
           toast("Rendering " + W + "×" + H + " frame by frame (best quality)");
           var chunks = [], enc = null, encErr = null, t0 = performance.now(), audioUsed = false;
           function cleanup() {
+            mmBg("stop");
             S.hq = false; S.audioPass = false; exCtx = null; ex = null; hqRun = null;
             $("render").disabled = false; $("renderdraft").disabled = false; $("stop").disabled = true;
             try { if (enc && enc.state !== "closed") enc.close(); } catch (e) {}
@@ -2870,7 +2877,7 @@ fade out last 3 seconds
             var fname = "MiniMaker-" + dn.getFullYear() + p2(dn.getMonth() + 1) + p2(dn.getDate()) + "-" + p2(dn.getHours()) + p2(dn.getMinutes()) + ".mp4";
             var meta = { w: W, h: H, frames: run.frames, audio: audioUsed, secs: (performance.now() - t0) / 1000 };
             window.HSlastHQ = { blob: blob, name: fname, codec: codec, audio: audioUsed, frames: run.frames, w: W, h: H, secs: meta.secs };
-            cleanup(); $("pct").textContent = "100%";
+            mmBg("progress", 1); cleanup(); $("pct").textContent = "100%";
             hqDone(blob, fname, meta);
           }).catch(function (e) {
             var wasCancel = run.cancel;

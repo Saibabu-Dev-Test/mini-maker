@@ -1,0 +1,56 @@
+plugins { id "com.android.application" }
+
+// Signing comes from the environment (GitHub Actions secrets); nothing secret lives in the repo.
+def ksFile = System.getenv("MM_KEYSTORE_FILE")
+def hasKey = ksFile != null && new File(ksFile).exists() && System.getenv("MM_KEYSTORE_PASSWORD")
+
+android {
+    namespace "com.minimaker.app"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.minimaker.app"
+        minSdk 24
+        targetSdk 35
+        versionCode((System.getenv("MM_VERSION_CODE") ?: "102") as int)
+        versionName(System.getenv("MM_VERSION_NAME") ?: "102")
+    }
+
+    signingConfigs {
+        if (hasKey) {
+            release {
+                storeFile file(ksFile)
+                storeType "pkcs12"
+                storePassword System.getenv("MM_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("MM_KEY_ALIAS") ?: "minimaker"
+                keyPassword System.getenv("MM_KEY_PASSWORD") ?: System.getenv("MM_KEYSTORE_PASSWORD")
+                enableV1Signing true
+                enableV2Signing true
+                enableV3Signing true
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (hasKey) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    androidResources {
+        // big web assets (models, wasm, fonts) are stored as-is so they open fast
+        noCompress += ["wasm", "glb", "task", "tflite", "bin", "mp4", "png", "jpg", "woff2"]
+    }
+
+    lint { abortOnError false; checkReleaseBuilds false }
+}
+
+dependencies {
+    implementation "androidx.webkit:webkit:1.12.1"
+}
