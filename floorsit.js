@@ -21,7 +21,7 @@
   var LABEL = { cross: "Cross-legged", hug: "Hug knees", kneel: "Kneel", side: "Side sit" };
   // hip joint above the surface when seated, in standing heights (2D rig) / metres for a 1.78 m person (3D rig)
   var OFF2D = { cross: 0.055, hug: 0.055, kneel: 0.2, side: 0.06 };
-  var OFF3D = { cross: 0.11, hug: 0.11, kneel: 0.33, side: 0.12 };
+  var OFF3D = { cross: 0.11, hug: 0.11, kneel: 0.16, side: 0.12 };
   var EASE = 0.5;
   // 2D object tops: [height of the top, half width of the top] in object units (hu, see HSseats.unit)
   var TOPS = { table: [4.35, 3.1], dtable: [4.35, 4.7], bed: [3.0, 5.7], counter: [5.0, 6.2], chair: [2.6, 1.4], sofa: [2.7, 5.5], bench: [2.75, 4.6] };

@@ -879,12 +879,12 @@ function pose(it, c, t, W, H) {
 // leg directions in the character's own space (+x = its left, +y up, +z forward), [thigh→knee, knee→ankle, ankle→ball] per side (left, right = x mirrored)
 var FLEG = {
   cross: [[0.78, -0.1, 0.62], [-0.86, -0.05, 0.3], [-0.55, 0.05, 0.6]],
-  hug: [[0.14, 0.55, 0.82], [0.04, -0.97, 0.16], [0.02, -0.2, 0.98]],
+  hug: [[0.14, 0.74, 0.66], [0.04, -0.84, -0.54], [0.02, -0.25, 0.97]],
   kneel: [[0.1, -0.12, 1], [0.04, -0.14, -1], [0, 0.05, -1]],
   side: null // both legs to the person's right, see below
 };
 var FSIDE = { l: [[-0.32, -0.1, 0.94], [-0.82, -0.05, -0.55], [-0.6, 0, -0.8]], r: [[-0.55, -0.1, 0.83], [-0.62, -0.06, -0.78], [-0.4, 0, -0.9]] };
-var FOFF = { cross: 0.11, hug: 0.11, kneel: 0.33, side: 0.12 }; // pelvis bone above the surface for a 1.78 m person (= MMFLOOR.OFF3D)
+var FOFF = { cross: 0.11, hug: 0.11, kneel: 0.16, side: 0.12 }; // pelvis bone above the surface for a 1.78 m person (= MMFLOOR.OFF3D)
 var _fr = new THREE.Raycaster(), _fo = new THREE.Vector3(), _fd = new THREE.Vector3(0, -1, 0);
 // height of the set piece right under (x, z): sofa seat, coffee table, park bench, a Studio model…; 0 = the ground
 function floorAt(x, z, top) {

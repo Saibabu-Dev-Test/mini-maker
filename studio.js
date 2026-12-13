@@ -45,6 +45,11 @@
     ".mm-st-keys{position:absolute;left:8px;right:8px;top:0;height:10px;pointer-events:none}",
     ".mm-st-keys s{position:absolute;top:1px;width:8px;height:8px;margin-left:-4px;background:#ffd60a;transform:rotate(45deg);border:1px solid #000}",
     ".mm-st-play .x-time{font-size:12px;white-space:nowrap}",
+    // v103 (owner: "when the Pro version is opened, the timeline does not show for editing"): the editor's own timeline
+    // (#tlbox: bars, ◆ keys, trim, drag, toolbar) is parked under the play row while the studio is open
+    ".mm-st-tl{flex:none;height:34vh;height:34dvh;min-height:96px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:0 8px;background:#0b0b0d;-webkit-overflow-scrolling:touch}",
+    ".mm-st-tl > .x-tlbox{margin:0}",
+    ".mm-st-tl .x-tlbar{position:sticky;top:0;z-index:8;background:#1c1c1e}",
     ".mm-st-tools{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 8px 12px;-webkit-overflow-scrolling:touch}",
     ".mm-st .mm-pro-panel{border-radius:12px}",
     ".mm-st .mm-pro-panel > .mm-pro-row:first-child{display:none}", // old "Pro tools · target" header: the studio's top bar shows it
@@ -52,12 +57,12 @@
     ".mm-st .mm-pro-tabs{position:sticky;top:0;z-index:2;background:#1c1c1e;padding-bottom:4px}",
     ".mm-st-help{margin:0;font-size:13px;line-height:1.35;color:#fff;background:#2c2c2e;border-left:3px solid #ffd60a;border-radius:8px;padding:6px 8px}",
     // phone held sideways: preview left, tools right
-    "@media (orientation:landscape) and (max-height:600px){.mm-st{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-rows:auto auto 1fr}.mm-st[hidden]{display:none}.mm-st-top{grid-column:1 / span 2}.mm-st-view{grid-column:1;grid-row:2}.mm-st-view #stage{height:calc(100dvh - 120px)}.mm-st-play{grid-column:1;grid-row:3;align-self:start}.mm-st-tools{grid-column:2;grid-row:2 / span 2;padding-top:4px}}",
+    "@media (orientation:landscape) and (max-height:600px){.mm-st{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr)}.mm-st[hidden]{display:none}.mm-st-top{grid-column:1 / span 2}.mm-st-view{grid-column:1;grid-row:2}.mm-st-view #stage{height:calc((100dvh - 84px) * 0.5)}.mm-st-play{grid-column:1;grid-row:3;align-self:start}.mm-st-tl{grid-column:1;grid-row:4;height:auto;min-height:0}.mm-st-tools{grid-column:2;grid-row:2 / span 3;padding-top:4px}}",
     // v98: the app is always landscape (v97); while the phone is upright the editor is drawn turned (body.x-rot, index.html
     // .x-rot .x-app). The Pro studio sits outside .x-app, so it showed upright (portrait) over the turned editor. Turn it the
     // same way (same box + transform, so HS.lpt / lrect touch maths on the stage stay right) with the side-by-side layout.
-    "body.x-rot .mm-st:not([hidden]){inset:auto;top:0;left:0;width:100vh;width:100dvh;height:100vw;transform-origin:top left;transform:rotate(90deg) translateY(-100%);display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-rows:auto auto 1fr}",
-    "body.x-rot .mm-st-top{grid-column:1 / span 2}body.x-rot .mm-st-view{grid-column:1;grid-row:2}body.x-rot .mm-st-view #stage{height:calc(100vw - 120px)}body.x-rot .mm-st-play{grid-column:1;grid-row:3;align-self:start}body.x-rot .mm-st-tools{grid-column:2;grid-row:2 / span 2;padding-top:4px}",
+    "body.x-rot .mm-st:not([hidden]){inset:auto;top:0;left:0;width:100vh;width:100dvh;height:100vw;transform-origin:top left;transform:rotate(90deg) translateY(-100%);display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr)}",
+    "body.x-rot .mm-st-top{grid-column:1 / span 2}body.x-rot .mm-st-view{grid-column:1;grid-row:2}body.x-rot .mm-st-view #stage{height:calc((100vw - 84px) * 0.5)}body.x-rot .mm-st-play{grid-column:1;grid-row:3;align-self:start}body.x-rot .mm-st-tl{grid-column:1;grid-row:4;height:auto;min-height:0}body.x-rot .mm-st-tools{grid-column:2;grid-row:2 / span 3;padding-top:4px}",
     "body.x-rot .mm-st input[type=range]{touch-action:none}"
   ].join("\n");
   document.head.appendChild(css);
@@ -75,6 +80,7 @@
     '<div class="mm-st-play"><button class="x-btn x-btn--icon" type="button" id="mmstplay" aria-label="Play or pause">▶</button>' +
     '<div class="mm-st-sc"><div class="mm-st-keys" id="mmstkeys" aria-hidden="true"></div><input type="range" id="mmstscrub" min="0" max="0" step="0.01" value="0" aria-label="Studio scrubber" /></div>' +
     '<span class="x-time" id="mmsttime">0:00</span></div>' +
+    '<div class="mm-st-tl" id="mmsttl" aria-label="Timeline"></div>' +
     '<div class="mm-st-tools" id="mmsttools"></div>';
   document.body.appendChild(st);
 
@@ -92,7 +98,7 @@
   }
   function unpark(el, key) { if (el && homes[key] && homes[key].parentNode) homes[key].parentNode.insertBefore(el, homes[key]); }
   function fmt(t) { t = Math.max(0, t || 0); var m = Math.floor(t / 60), s = t - m * 60; return m + ":" + (s < 10 ? "0" : "") + s.toFixed(1); }
-  function resize() { setTimeout(function () { try { window.dispatchEvent(new Event("resize")); H().drawNow(); } catch (e) {} }, 30); }
+  function resize() { setTimeout(function () { try { window.dispatchEvent(new Event("resize")); H().drawNow(); H().layoutTL(); if (window.HSlayers) window.HSlayers.draw(); } catch (e) {} }, 30); }
 
   /* ---------- Work on ---------- */
   function objName(o) { return (P.names[o.type]) || (window.HSobjects && window.HSobjects.names && window.HSobjects.names[o.type]) || o.type; }
@@ -215,6 +221,8 @@
     open = true; st.hidden = false; document.body.classList.add("mm-studio");
     urHook(true);
     park($("stage"), "stage", $("mmstview"));
+    try { if (window.HSplaceTL) window.HSplaceTL(); } catch (e) {} // v103: toolbars back inside #tlbox (the v96 landscape moved them out)
+    park($("tlbox"), "tl", $("mmsttl"));
     park(P.panel, "panel", $("mmsttools"));
     camMode = !!(want && want.cam);
     if (want && want.ref) try { window.HSlayers.select(want.kind, want.ref, true); } catch (e) {}
@@ -233,7 +241,8 @@
     if (pushed) { pushed = false; try { history.back(); } catch (e) {} }
     open = false; st.hidden = true; document.body.classList.remove("mm-studio");
     try { if (H().S.playing) H().setPlaying(false); } catch (e) {}
-    unpark($("stage"), "stage"); unpark(P.panel, "panel");
+    unpark($("stage"), "stage"); unpark($("tlbox"), "tl"); unpark(P.panel, "panel");
+    try { if (window.HSplaceTL) window.HSplaceTL(); } catch (e) {}
     P.setWho("layer"); P.on(false); camMode = false;
     Array.prototype.forEach.call(P.panel.querySelectorAll("[data-pt]"), function (b) { b.hidden = false; });
     if (raf) { cancelAnimationFrame(raf); raf = 0; }

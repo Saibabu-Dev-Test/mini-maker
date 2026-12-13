@@ -45,7 +45,7 @@ for(const a of M.NAMES){
   const U=r.pz.U, h2=hip2d(r), surf2=r.pz.fy-(r.pp.surf||0)*U, err2=(h2-(surf2-M.OFF2D[sty]*U))/U*178; // cm on a 1.78 m person
   const res={fl:p.fl, pelvis:p.pelvis[1], hipErrCm:hipErr==null?null:+(hipErr*100).toFixed(2), kneeL:+kl.toFixed(1), kneeR:+kr.toFixed(1), lowCm:+((low(p)-(p.fl?p.fl.surf:0))*100).toFixed(2), seat:p.seat, pp2d:r.pp.fsit, hip2dErrCm:+err2.toFixed(2)};
   o.styles[a]=res;
-  const good=!!p.fl && p.fl.st===sty && p.fl.e===1 && Math.abs(p.fl.surf)<0.01 && Math.abs(hipErr)<=0.03 && kl>90 && kr>90 && low(p)>=p.fl.surf-0.005 && !p.seat && p.pelvis[1]<o.standPelvis-0.3;
+  const good=!!p.fl && p.fl.st===sty && p.fl.e===1 && Math.abs(p.fl.surf)<0.01 && Math.abs(hipErr)<=0.03 && kl>90 && kr>90 && low(p)>=p.fl.surf-0.005 && low(p)<=p.fl.surf+0.12 && !p.seat && p.pelvis[1]<o.standPelvis-0.3;
   if(!good) allOk=false;
   if(!(r.pp.fsit===sty && r.pp.fse===1 && Math.abs(err2)<=3)) all2d=false;
 }

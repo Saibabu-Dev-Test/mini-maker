@@ -2452,6 +2452,7 @@ fade out last 3 seconds
         function placeTL() {
           var tb = $("tlbox"), sk = document.querySelector(".x-sticky"); if (!tb || !sk) return false;
           if (!placeTL.home) { placeTL.home = tb.parentNode; placeTL.next = tb.nextElementSibling; }
+          if (tb.closest && tb.closest("#mmstudio")) { if (window.HSv96place) window.HSv96place(false); return false; } // v103: the Pro studio has the timeline (studio.js)
           var want = document.body.classList.contains("x-land") && !document.body.classList.contains("mm-pro");
           // v98: the v96 pop-up play bar / ⛶ belong to the editor's video only; while the Pro studio has the stage parked in
           // its own view (studio.js park), the play row stays in the editor (Pro has its own play row)
