@@ -246,8 +246,12 @@
     var isHair = function (c) { return lum(c) < hl && c[0] >= c[2] - 8 && !isSkin(c); };
     var sideH = medC(all("hairSide").filter(isHair)); if (sideH && (!hairC || lum(sideH) < lum(hairC))) hairC = [0, 1, 2].map(function (k) { return Math.round(sideH[k] * 0.7 + (hairC ? hairC[k] : sideH[k]) * 0.3); });
     var cloth = function (k, f) { return medC(all(k, f).filter(function (c) { return !isSkin(c) && !isHair(c); })); };
-    var up = cloth("up", function (r) { return r.ok; }), band = cloth("band", function (r) { return r.ok; });
-    var slL = cloth("upArmL", function (r) { return r.armV[0] > 0.5; }), slR = cloth("upArmR", function (r) { return r.armV[1] > 0.5; });
+    // v114: top / band / sleeve colours from the LIT cloth, white-balance aware (owner's clip: the light blue hoodie came out
+    // grey: the median took the shaded side; a phone video in a green field also has a colour cast)
+    var wb = wbGains(all("up").concat(all("upArmL"), all("upArmR"), all("band"), all("shoe")).filter(function (c) { return !isSkin(c); }));
+    var clothL = function (k, f) { return litC(all(k, f).filter(function (c) { return !isSkin(c) && !isHair(c); }), wb); };
+    var up = clothL("up", function (r) { return r.ok; }), band = clothL("band", function (r) { return r.ok; });
+    var slL = clothL("upArmL", function (r) { return r.armV[0] > 0.5; }), slR = clothL("upArmR", function (r) { return r.armV[1] > 0.5; });
     var foL = medC(all("foreL", function (r) { return r.armV[0] > 0.5; })), foR = medC(all("foreR", function (r) { return r.armV[1] > 0.5; }));
     var neck = cloth("neck");
     // a hood rim round the neck in the lower band's colour (a colour-block hoodie: the hood matches the band) / its own colour
@@ -276,6 +280,7 @@
       hood: hoodN >= 0.05 || !!(neck && up && cd(neck, up) > 45 && !isSkin(neck) && !isHair(neck)), hoodCol: hoodN >= 0.05 && band ? hex(band) : neck ? hex(neck) : null, hoodN: +hoodN.toFixed(2),
       sun: sun, lensCol: lens ? hex(lens) : null, pantsCol: pants ? hex(pants) : null, loose: loose, cargo: loose && !jeans, legW: +med(lw).toFixed(2),
       shoeCol: shoe ? hex(whiteUp(shoe)) : null, white: !!shoe && lum(shoe) > 160 && sat(shoe) < 0.25,
+      wb: wb ? wb.map(function (v) { return +v.toFixed(3); }) : null,
       dbg: { hs: hs.map(function (v) { return +v.toFixed(2); }), hw: hw.map(function (v) { return +v.toFixed(2); }), gl: gl }
     };
     // sleeves: long when the forearm is not skin; each side its own colour when they differ
@@ -284,6 +289,29 @@
     o.twoSleeves = !!(slL && slR && cd(slL, slR) > 60);
     o.blocks = !!(o.twoSleeves || o.bandCol || (slL && up && cd(slL, up) > 60) || (slR && up && cd(slR, up) > 60));
     return o;
+  }
+  // v114: white balance from the bright near-neutral cloth of the person (a white sleeve, white sneakers): per-channel gains
+  // that make them neutral (0.85 … 1.18); not enough neutral pixels = no correction
+  function wbGains(px) {
+    var nb = px.filter(function (c) { return lum(c) > 150 && sat(c) < 0.2; }); if (nb.length < 16) return null;
+    nb.sort(function (a, b) { return lum(b) - lum(a); }); nb = nb.slice(0, Math.max(16, Math.floor(nb.length * 0.6)));
+    var m = [0, 0, 0]; nb.forEach(function (c) { m[0] += c[0]; m[1] += c[1]; m[2] += c[2]; }); m = m.map(function (v) { return v / nb.length; });
+    var g = (m[0] + m[1] + m[2]) / 3; return m.map(function (v) { return clamp(g / Math.max(1, v), 0.85, 1.18); });
+  }
+  // v114: cloth colour of the lit side: pixels in the upper half of the brightness (shade dropped, specular top 3 % dropped);
+  // the colour itself from the most coloured 40 % of them (shade greys a pastel colour, the lit side keeps it) at the lit
+  // brightness; a cloth that is grey / white / black everywhere stays neutral
+  function litC(arr, wb) {
+    if (!arr || !arr.length) return null;
+    var a = wb ? arr.map(function (c) { return [clamp(c[0] * wb[0], 0, 255), clamp(c[1] * wb[1], 0, 255), clamp(c[2] * wb[2], 0, 255)]; }) : arr.slice();
+    if (a.length < 6) return medC(a);
+    var L = a.map(lum).sort(function (x, y) { return x - y; }), lo = L[Math.floor(L.length * 0.5)], hi = L[Math.min(L.length - 1, Math.floor(L.length * 0.97))];
+    var lit = a.filter(function (c) { var l = lum(c); return l >= lo && l <= hi; }); if (lit.length < 4) lit = a;
+    var base = medC(lit), chr = function (c) { return Math.max(c[0], c[1], c[2]) - Math.min(c[0], c[1], c[2]); };
+    var byC = lit.slice().sort(function (x, y) { return chr(y) - chr(x); }).slice(0, Math.max(3, Math.ceil(lit.length * 0.4)));
+    var col = medC(byC); if (!col || chr(col) < 16 || sat(col) < 0.1) return base;
+    var k = Math.max(lum(base), lum(col)) / Math.max(1, lum(col));
+    return col.map(function (v) { return clamp(v * k, 0, 255); });
   }
   // the look from MM108 / MM110 + v113 parts
   function fixLook(tr, L) {
@@ -406,5 +434,5 @@
   function boot() { wrapAnalysis(); wrapPrep(); if (!wrapLook()) setTimeout(boot, 200); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
   window.addEventListener("load", boot);
-  window.MM113 = { ST: ST, probe: probe, plan: plan, upright: upright, danceOf: danceOf, postTrack: postTrack, readSample: readSample, lookFrom: lookFrom, fixLook: fixLook, toO: toO, extras: extras, fid: fid, boot: boot };
+  window.MM113 = { litC: litC, wbGains: wbGains, ST: ST, probe: probe, plan: plan, upright: upright, danceOf: danceOf, postTrack: postTrack, readSample: readSample, lookFrom: lookFrom, fixLook: fixLook, toO: toO, extras: extras, fid: fid, boot: boot };
 })();

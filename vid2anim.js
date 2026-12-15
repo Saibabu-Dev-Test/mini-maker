@@ -144,7 +144,9 @@
       // v113: one whole-body person (dance / sport) = fine moves: read at 30 fps (faces every 4th, hands every 6th read frame)
       if (x.P) { st.probe = x.P; if (x.P.refused != null) st.refused = x.P.refused; }
       if (x.plan) { st.plan = x.plan; st.model = lmModel; if (x.plan.cpu && lmDg === "CPU") st.switch = st.switch || "probe: GPU " + Math.round(x.P && x.P.msRead || 0) + " ms/read → CPU"; }
-      if (x.P && x.P.q && !opt.fps && window.MM113 && window.MM113.ST.fine) { q13 = { fps: window.__v113Fps || window.MM113.ST.fps }; fps = q13.fps; fEvery = 6; hEvery = 10; st.fps = fps; st.q = 1;
+      // v114: EVERY video gets the fine-move read (not only one whole-body upright dancer): any person the probe found, turned
+      // or not, several people, waist-up; no probe (test reader) = fine too. The full pose model still needs one whole body.
+      if ((x.P ? (x.P.q || x.P.q14) : !!window.MM114) && !opt.fps && window.MM113 && window.MM113.ST.fine) { q13 = { fps: window.__v113Fps || window.MM113.ST.fps }; fps = q13.fps; fEvery = 6; hEvery = 10; st.fps = fps; st.q = 1;
         // the probe already timed this same reader (CPU): a slow one starts at the lower rate (no 10 frames at 30 fps first)
         if (!window.__v113Fps && x.P.dg === lmDg && x.P.msRead > 0) { var pf0 = x.P.msRead * 1.7; if (pf0 > 90) fps = 15; else if (pf0 > 55) fps = 20; if (fps !== q13.fps) { st.fps = fps; st.fpsDown = "probe " + x.P.msRead + " ms/read → " + fps + " fps"; q13.early = 1; } }
         if (fps < 30) { fEvery = 8; hEvery = 15; } }
@@ -232,9 +234,16 @@
       var ts = stamp(L); return { fn: function (el, ms) { var r = L.detectForVideo(el, ts(ms)), out = []; if (r && r.landmarks) for (var i = 0; i < r.landmarks.length; i++) if (r.worldLandmarks && r.worldLandmarks[i]) out.push({ img: r.landmarks[i], world: r.worldLandmarks[i] }); return out; } };
     }, function (e) { throw new Error("Couldn't load the pose reader: " + ((e && e.message) || e)); });
     var rot = opt.rot != null ? +opt.rot || 0 : 0, bcv = document.createElement("canvas");
-    return Promise.all([det, wait(v, "loadedmetadata"), fdet]).then(function (x) { var px = [[x[0]]]; return probeRot(v, px, opt, cpu, maxSec).then(function (r) { rot = r; if (px.D2) x[0] = px.D2; return x; }); }).then(function (x) {
-      FD = x[2]; var big = function () { return rot ? window.MM109.drawRot(v, rot, bcv, 960) : v; }; var fstep = fps > 15 ? 2 : 1, lastF = -1, lk = {};
-      var D = x[0], dur = Math.min(maxSec, isFinite(v.duration) && v.duration > 0 ? v.duration : maxSec), n = Math.max(1, Math.floor(dur * fps)), frames = [], i = 0, last = -1;
+    // v114: the fallback seek reader reads fingers too (it had no hand reader) and gets the same fine-move read as the play way
+    var wantH = window.MM109 && !window.__v109NoHands && !opt.legacy && (opt.handDetector || (!opt.detector && window.MMFACE)), HD = null;
+    var hdet = !wantH ? Promise.resolve(null) : opt.handDetector ? Promise.resolve({ detect: opt.handDetector, done: function () {} }) : window.MM109.handReader().catch(function () { return null; });
+    var P14 = null, q14 = false;
+    return Promise.all([det, wait(v, "loadedmetadata"), fdet, hdet]).then(function (x) { var px = [[x[0]]]; return probeRot(v, px, opt, cpu, maxSec).then(function (r) { rot = r; if (px.D2) x[0] = px.D2; P14 = px.P || null; return x; }); }).then(function (x) {
+      FD = x[2]; HD = x[3]; var big = function () { return rot ? window.MM109.drawRot(v, rot, bcv, 960) : v; };
+      q14 = !!(window.MM114 && window.MM113 && window.MM113.ST.fine && !opt.legacy && !opt.fps && (!opt.detector || opt.probe || opt.fine14) && (P14 ? (P14.q || P14.q14) : true));
+      if (q14) fps = window.MM114.seekFps(P14);
+      var fstep = fps > 15 ? 2 : 1, hstep = fps > 20 ? 4 : 3, lastF = -1, lk = {};
+      var D = x[0], dur = Math.min(maxSec, isFinite(v.duration) && v.duration > 0 ? v.duration : maxSec), n = Math.max(1, Math.floor(dur * fps)), frames = [], i = 0, last = -1, hN = 0;
       var aspect = v.videoWidth > 0 && v.videoHeight > 0 ? v.videoWidth / v.videoHeight : 16 / 9; if (rot === 90 || rot === 270) aspect = 1 / aspect;
       onp(0, n);
       function next() {
@@ -248,12 +257,15 @@
           ps = ps.slice(0, MAXP);
           if (window.MM108 && ps.length) { try { window.MM108.grab(lk, rot ? big() : v, t, ps); } catch (e) {} } // v108: look samples
           if (FD && ps.length && i % fstep === 0) { var fs = null; try { var fm = Math.max(lastF + 1, ms); lastF = fm; fs = FD.detect(rot ? big() : v, fm, ps); } catch (e) { fs = null; } if (fs) ps.forEach(function (p, j) { var b = fs[j]; if (b && b.nose) b = nearFace(p, fs); if (b) p.face = b; }); }
+          if (HD && ps.length && i % hstep === 1) { var hs = null; try { hs = HD.detect(rot ? big() : v, ps); } catch (e) { hs = null; } if (hs) ps.forEach(function (p, j) { if (hs[j]) p.hands = hs[j]; }); hN++; } // v114: fingers in the seek way too
           frames.push(ps); i++; onp(i, n, eta(T0, i / n, 1));
           return next();
         });
       }
-      return next().then(function () { frames.fps = fps; frames.aspect = aspect; frames.dur = +(n / fps).toFixed(2); frames.name = (file && file.name) || "video"; frames.mode = opt.legacy ? "legacy" : "seek"; frames.rot = rot; frames.rotSet = opt.rot != null; window.__v2aStat = { mode: frames.mode, fps: fps, secs: +((performance.now() - T0) / 1000).toFixed(2), dg: lmDg }; return frames; });
-    }).finally(function () { if (own) lmDone(); if (FD) FD.done(); if (typeof file !== "string") URL.revokeObjectURL(url); v.removeAttribute("src"); try { v.load(); } catch (e) {} });
+      return next().then(function () { frames.fps = fps; frames.aspect = aspect; frames.dur = +(n / fps).toFixed(2); frames.name = (file && file.name) || "video"; frames.mode = opt.legacy ? "legacy" : "seek"; frames.rot = rot; frames.rotSet = opt.rot != null && !(P14 && P14.refused != null); window.__v2aStat = { mode: frames.mode, fps: fps, secs: +((performance.now() - T0) / 1000).toFixed(2), dg: lmDg, q: q14 ? 1 : 0, hands: hN, probe: P14 };
+        if (q14) { frames.q113 = 1; frames.model = lmModel; if (P14 && P14.up) frames.up113 = 1; if (P14 && P14.refused != null) frames.rotRefused = P14.refused; } // v114: the same smooth path as the play way
+        return frames; });
+    }).finally(function () { if (own) lmDone(); if (FD) FD.done(); if (HD) HD.done(); if (typeof file !== "string") URL.revokeObjectURL(url); v.removeAttribute("src"); try { v.load(); } catch (e) {} });
   }
 
   /* ---------- One Euro filter (Casiez et al. 2012): little lag on fast moves, little jitter when still ---------- */
@@ -561,6 +573,7 @@
     if (!made || !made.length) return; var h = H(); try { h.editStart(); } catch (e) {}
     var ids = {}; made.forEach(function (c) { ids[c.uid] = 1; var k = (window.chars || []).indexOf(c); if (k >= 0) window.chars.splice(k, 1); });
     if (window.objs) for (var i = window.objs.length - 1; i >= 0; i--) if (window.objs[i] && ids[window.objs[i].v2a]) window.objs.splice(i, 1);
+    if (window.MM114) window.MM114.dropSound(ids); // v114: the video's own sound track goes with the people it came with
     try { h.recompute(); h.drawTimeline(); } catch (e) {} try { if (window.HSpeople) { window.HSpeople.list(); window.HSpeople.refresh(); } } catch (e) {}
     try { if (window.HSlayers) window.HSlayers.draw(); } catch (e) {} try { if (window.HS3D) window.HS3D.sync(); } catch (e) {} try { h.drawNow(); } catch (e) {}
     try { window.HSundo && window.HSundo.later && window.HSundo.later(); } catch (e) {}
@@ -573,7 +586,8 @@
     sheet = document.createElement("div"); sheet.className = "x-v2a x-scsheet"; sheet.id = "mmv2a"; sheet.setAttribute("role", "dialog"); sheet.setAttribute("aria-label", "Video to Animation");
     sheet.innerHTML = '<div class="x-v2a__box x-scsheet__box"><h3>🎞 Video → Animation</h3><p id="v2ast">Reading the video on your phone · nothing is uploaded · 0 %</p><div class="x-v2a__bar"><i id="v2abar"></i></div>' +
       '<div id="v2ares"></div><div class="x-v2a__row"><button class="x-btn x-btn--small" type="button" id="v2ax">Cancel</button>' +
-      (window.MM109 ? '<button class="x-btn x-btn--small" type="button" id="v2arot" title="Read the video turned 90° more (for a video filmed sideways)">' + rotLabel(o2.rot) + "</button>" : "") + "</div></div>";
+      (window.MM109 ? '<button class="x-btn x-btn--small" type="button" id="v2arot" title="Read the video turned 90° more (for a video filmed sideways)">' + rotLabel(o2.rot) + "</button>" : "") +
+      (window.MM114 ? window.MM114.soundBox() : "") + "</div></div>";
     app.appendChild(sheet);
     sheet.querySelector("#v2ax").addEventListener("click", close);
     var sig = { cancel: false }; job = sig;
@@ -587,13 +601,18 @@
       open(file, { rot: next, at: at });
     });
     var pass = "";
+    // v114: the video's own sound (music, dialogue, voice) is read while the moves are read; it goes on the timeline with the people
+    var snd = window.MM114 ? window.MM114.decode(file) : Promise.resolve(null);
+    if (window.MM114) window.MM114.wireBox(sheet, function () { return mine; }, snd);
     return detect(file, { rot: o2.rot, fps: window.__v2aFps || 0, maxSec: window.__v2aMax || 30, signal: sig, detector: window.__v2aDet, faceDetector: window.__v2aFaceDet, onRetry: function () { pass = " · 2nd try (CPU)"; }, onProgress: function (i, n, et) { if (!sheet || sig.cancel) return; var pc = Math.round(i / n * 100); $("v2ast").textContent = "Reading the video on your phone · nothing is uploaded · frame " + i + " / " + n + " · " + pc + " %" + (et != null && pc < 100 ? " · ~" + Math.ceil(et) + " s left" : "") + pass; $("v2abar").style.width = pc + "%"; } })
       .then(function (fr) { if (sig.cancel) throw new Error("cancelled"); if (window.__v113Keep) window.__v113Raw = fr; return fromFrames(fr, fr.fps, { aspect: fr.aspect, name: fr.name }); })
       .then(function (an) { // v108: who / age / dress per person (free on-device models, offline → colours only)
         if (sig.cancel || !sheet || !window.MM108 || window.__v108NoLook) return [an, null];
         return window.MM108.looks(an, function (t) { if (sheet && $("v2ast")) $("v2ast").textContent = t; }).then(function (L) { return [an, L]; }, function () { return [an, null]; });
       })
+      .then(function (x) { return snd.then(function (b) { if (x) x.snd = b; return x; }, function () { return x; }); })
       .then(function (x) { var an = x && x[0]; if (!an || sig.cancel || !sheet) return null; job = null; var made = apply(an, at, x[1]); mine = made;
+        if (window.MM114) window.MM114.putSound(x.snd, an, at, made, file);
         if (an.rotAll != null) { effRot = an.rotAll; var b2 = $("v2arot"); if (b2) b2.textContent = an.rotRefused != null ? "↻ Rotate video · 0° (video is upright)" : rotLabel(an.rotAll, !an.rotSet); }
         result(made, an); return made; })
       .catch(function (er) { if (!sheet || /cancelled/.test(er && er.message)) return null; var m = (er && er.message) || "Couldn't read the video"; $("v2ast").textContent = "⚠ " + m + (/No person/.test(m) ? " / video lo person kanipinchaledu · full body, manchi light tho film cheyyandi" : " / video chadavaledu"); $("v2ast").className = "x-mmf__err"; $("v2abar").style.width = "0"; $("v2ax").textContent = "Close"; job = null;

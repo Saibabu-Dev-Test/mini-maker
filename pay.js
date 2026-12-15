@@ -5,10 +5,13 @@
    (MMPay.needVideo(videoId, cb)). The same video id downloads again for free (the unlock is a code signed for the
    buyer's Gmail + that video id, kept on the phone); Pro members download every video free.
    v111 prices (owner, 2026-12-14): Pro ₹99 / 30 days, one 3D Studio video download ₹99.
+   v114 (owner-approved, 2026-12-16): a vertical 9:16 Reels / Shorts video download: the first 5 are free per user (counted
+   per Gmail AND per device on this phone; the same video id again never uses a count), then ₹10 per video id (item
+   reel:<VIDEO ID>, same codes / pay flow); Pro downloads free. The ₹99 prices above are unchanged.
    No server: the buyer signs in with Google, pays the exact amount by UPI and sends the UPI transaction ID (UTR) to the
    owner. The owner checks the UTR in his bank app and makes an unlock code in the Owner panel. A code is an ECDSA
    P-256 signature (owner's private key, kept only on the owner's phone, never in this repo) over
-     MM2|<buyer gmail, lower case>|<item: pro | vid:<VIDEO ID>>|<expiry ms, 0 = never>|<up to 3 device ids>
+     MM2|<buyer gmail, lower case>|<item: pro | vid:<VIDEO ID> | reel:<VIDEO ID>>|<expiry ms, 0 = never>|<up to 3 device ids>
    so nobody can make a fake code, and a code only works for that Gmail (signed in), on those devices, until the expiry.
    Owner gets everything free: Google sign-in with OWNER_EMAIL, or the owner key imported on his phone.
    TEST MODE: while UPI_ID is empty, the pay sheet shows "Test mode: unlock free" so everything can be tested. */
@@ -23,7 +26,8 @@
     PUB: { kty: "EC", crv: "P-256", x: "Fn1x1YPsr9tFn2UxbDUF-pAZILR1kEYmOIkCSb5SGCM", y: "qo6-vbuz1O05eEFN5k-WlH45nTAsHR5GIO7rB8ywtDY" },
     ITEMS: {
       pro: { name: "Mini Maker Pro · 1 month", price: 99, days: 30 },
-      video: { name: "Download this 3D Studio video", price: 99 }
+      video: { name: "Download this 3D Studio video", price: 99 },
+      reel: { name: "Download this Reels / Shorts video", price: 10, free: 5 } // v114 (owner, 2026-12-16): 9:16 vertical, 5 free per user, then ₹10 a video
     },
     MAX_DEVICES: 3
   };
@@ -48,7 +52,7 @@
     if (up || dn || rep || /^0+/.test(u) && u.replace(/^0+/, "").length < 6) return "That UTR doesn't look real. Copy the 12-digit UTR / UPI transaction ID from your UPI app's payment details";
     return "";
   }
-  function priceOf(item) { return item === "pro" ? CFG.ITEMS.pro.price : /^vid:/.test(item || "") ? CFG.ITEMS.video.price : 0; }
+  function priceOf(item) { return item === "pro" ? CFG.ITEMS.pro.price : /^vid:/.test(item || "") ? CFG.ITEMS.video.price : /^reel:/.test(item || "") ? CFG.ITEMS.reel.price : 0; }
   function isMail(s) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s); }
   // a clock that does not go back: the newest time this phone has seen (setting the phone's date back keeps Pro ended)
   var tOff = 0;
@@ -164,10 +168,15 @@
 
   /* ---------- unlocks ---------- */
   // stored: { pro: code | {test, exp}, vids: { VID: code | {test} } }; only codes that check out count (ver)
-  var ver = { proExp: 0, vids: {} }, wasPro = null;
-  function store() { var o = get(KEY(), {}); if (!o || typeof o !== "object") o = {}; if (!o.vids) o.vids = {}; return o; }
+  var ver = { proExp: 0, vids: {}, reels: {} }, wasPro = null;
+  function store() { var o = get(KEY(), {}); if (!o || typeof o !== "object") o = {}; if (!o.vids) o.vids = {}; if (!o.reels) o.reels = {}; return o; }
   function reverify() {
-    var o = store(), v = { proExp: 0, vids: {} }, jobs = [];
+    var o = store(), v = { proExp: 0, vids: {}, reels: {} }, jobs = [];
+    Object.keys(o.reels).forEach(function (id) { // v114: ₹10 Reels downloads
+      var c = o.reels[id];
+      if (test() && c && c.test) v.reels[id] = 1;
+      else if (typeof c === "string") jobs.push(check(c, "reel:" + id).then(function (r) { if (r.ok) v.reels[id] = 1; }));
+    });
     if (o.pro) {
       if (test() && o.pro.test) { v.proExp = +o.pro.exp || 0; if (v.proExp <= now()) v.ended = v.proExp; }
       else if (typeof o.pro === "string") jobs.push(check(o.pro, "pro").then(function (r) { if (r.ok) v.proExp = r.exp; else if (r.exp && r.exp <= now() && /ended/.test(r.why || "")) v.ended = r.exp; }));
@@ -185,18 +194,19 @@
     if (owner) return true;
     if (!item || item === "pro" || item === "shapes" || item === "outfits" || item === "all") return isPro();
     if (/^vid:/.test(item)) return isPro() || !!ver.vids[item.slice(4)];
+    if (/^reel:/.test(item)) return isPro() || !!(ver.reels && ver.reels[item.slice(5)]);
     return false;
   }
   function hasVideo(id) { return has("vid:" + id); }
   function grantCode(r) {
     var o = store();
-    if (r.item === "pro") o.pro = r.code; else if (/^vid:/.test(r.item)) o.vids[r.item.slice(4)] = r.code;
+    if (r.item === "pro") o.pro = r.code; else if (/^vid:/.test(r.item)) o.vids[r.item.slice(4)] = r.code; else if (/^reel:/.test(r.item)) o.reels[r.item.slice(5)] = r.code;
     put(KEY(), o); return reverify().then(fire);
   }
   function grantTest(item) {
     if (!test()) return Promise.resolve();
     var o = store();
-    if (item === "pro") o.pro = { test: 1, exp: now() + CFG.ITEMS.pro.days * DAY }; else if (/^vid:/.test(item)) o.vids[item.slice(4)] = { test: 1 };
+    if (item === "pro") o.pro = { test: 1, exp: now() + CFG.ITEMS.pro.days * DAY }; else if (/^vid:/.test(item)) o.vids[item.slice(4)] = { test: 1 }; else if (/^reel:/.test(item)) o.reels[item.slice(5)] = { test: 1 };
     put(KEY(), o); return reverify().then(fire);
   }
   var subs = [];
@@ -322,7 +332,7 @@
   function log() { var L = get("mm-owner-log", []); return Array.isArray(L) ? L : []; }
   function parseReq(t) {
     var g = function (re) { var m = re.exec(t); return m ? m[1].trim() : ""; };
-    return { amount: +g(/Amount:\s*₹?\s*(\d+(?:\.\d+)?)/i) || 0, gmail: lc(g(/Gmail:\s*(\S+@\S+)/i)), item: g(/Item:\s*((?:pro|vid:[A-Z0-9]+))\b/i), utr: g(/UTR\)?:\s*(\d{12})/i) || g(/\b(\d{12})\b/), dev: g(/Device:\s*([A-Z0-9]{8})/), devs: g(/Devices on this Gmail:\s*([A-Z0-9, ]+)/) };
+    return { amount: +g(/Amount:\s*₹?\s*(\d+(?:\.\d+)?)/i) || 0, gmail: lc(g(/Gmail:\s*(\S+@\S+)/i)), item: g(/Item:\s*((?:pro|vid:[A-Z0-9]+|reel:[A-Z0-9]+))\b/i), utr: g(/UTR\)?:\s*(\d{12})/i) || g(/\b(\d{12})\b/), dev: g(/Device:\s*([A-Z0-9]{8})/), devs: g(/Devices on this Gmail:\s*([A-Z0-9, ]+)/) };
   }
   function csv() {
     var q = function (v) { v = String(v == null ? "" : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
@@ -345,7 +355,7 @@
     var gmail = lc(f.gmail), item = f.item, utr = String(f.utr || "").trim(), want = String(f.devs || "").toUpperCase().split(/[\s,]+/).filter(Boolean);
     if (!owner) return Promise.reject(new Error("Owner only"));
     if (!isMail(gmail)) return Promise.reject(new Error("Enter the buyer's Gmail"));
-    if (!/^(pro|vid:[A-Z0-9]{6,16})$/.test(item)) return Promise.reject(new Error("Item is 'pro' or a video id"));
+    if (!/^(pro|vid:[A-Z0-9]{6,16}|reel:[A-Z0-9]{6,16})$/.test(item)) return Promise.reject(new Error("Item is 'pro', a video id or a Reels video id"));
     if (!/^\d{12}$/.test(utr)) return Promise.reject(new Error("UTR is 12 digits"));
     if (utrWhy(utr)) return Promise.reject(new Error("That UTR doesn't look real (made-up pattern). Not unlocked."));
     var dup = log().filter(function (r) { return r.utr === utr; })[0];
@@ -353,8 +363,9 @@
     if (!want.length || want.some(function (d) { return !/^[A-Z0-9]{8}$/.test(d); })) return Promise.reject(new Error("Device is 8 letters / numbers (from the request)"));
     if (!f.checked) return Promise.reject(new Error("Check the UTR and the exact amount in your bank app first, then tick the box"));
     var amt = +String(f.amount == null ? "" : f.amount).replace(/[₹,\s]/g, ""), need = priceOf(item);
-    if (!(amt > 0)) return Promise.reject(new Error("Enter the amount you received in your bank app (₹" + need + " for " + (item === "pro" ? "Pro" : "this video") + ")"));
-    if (amt !== need) return Promise.reject(new Error("Wrong amount: ₹" + amt + " received, " + (item === "pro" ? "Pro" : "a video download") + " is ₹" + need + ". Not unlocked."));
+    var what = item === "pro" ? "Pro" : /^reel:/.test(item) ? "a Reels video download" : "a video download";
+    if (!(amt > 0)) return Promise.reject(new Error("Enter the amount you received in your bank app (₹" + need + " for " + (item === "pro" ? "Pro" : /^reel:/.test(item) ? "this Reels video" : "this video") + ")"));
+    if (amt !== need) return Promise.reject(new Error("Wrong amount: ₹" + amt + " received, " + what + " is ₹" + need + ". Not unlocked."));
     var dv = devsFor(gmail, want, f.replace); if (dv.err) return Promise.reject(new Error(dv.err));
     var t = now(), exp = item === "pro" ? t + CFG.ITEMS.pro.days * DAY : 0;
     return sign(gmail, item, exp, dv.devs).then(function (code) {
@@ -373,7 +384,7 @@
       var L = log();
       h += P('<span style="color:#2e7d32">Owner (' + esc(ownerHow) + "): all features and downloads are free on this device.</span>", "0");
       h += P("<b>Make an unlock code</b>") + '<textarea id="mmreq" placeholder="Paste the customer\'s request here (fills the boxes)" style="width:100%;box-sizing:border-box;margin-top:6px;min-height:58px;border-radius:10px;border:1px solid #ccc;font:12px system-ui;padding:8px;color:#111;background:#fff"></textarea>';
-      h += row(inp("mmgm", "Buyer Gmail")) + row('<select id="mmitem" style="padding:8px;border-radius:10px;border:1px solid #ccc;font:inherit;color:#111;background:#fff"><option value="pro">Pro ₹' + CFG.ITEMS.pro.price + " · 30 days</option><option value=\"vid\">3D video download ₹" + CFG.ITEMS.video.price + "</option></select>" + inp("mmvid", "Video id (for a 3D video)"));
+      h += row(inp("mmgm", "Buyer Gmail")) + row('<select id="mmitem" style="padding:8px;border-radius:10px;border:1px solid #ccc;font:inherit;color:#111;background:#fff"><option value="pro">Pro ₹' + CFG.ITEMS.pro.price + " · 30 days</option><option value=\"vid\">3D video download ₹" + CFG.ITEMS.video.price + "</option><option value=\"reel\">Reels / Shorts download ₹" + CFG.ITEMS.reel.price + "</option></select>" + inp("mmvid", "Video id (3D / Reels video)"));
       h += row(inp("mmutr2", "UTR (12 digits)", "", ' inputmode="numeric" maxlength="12"') + inp("mmdev", "Device(s), e.g. AB12CD34"));
       h += row(inp("mmamt", "Amount in your bank app (₹)", "", ' inputmode="decimal" maxlength="7"')) + '<p id="mmamtw" style="margin:4px 0 0;font-size:12px;color:#b00020"></p>';
       h += '<p id="mmrem" style="margin:8px 0 0;padding:8px 10px;background:#ffe9e9;border-radius:10px;font-size:13px;color:#8b0000"><b>Check this UTR in your bank app first. Never unlock from a screenshot.</b></p>';
@@ -397,16 +408,16 @@
     if ($("mmout2")) $("mmout2").onclick = function () { signOut(); };
     if ($("mmreq")) $("mmreq").addEventListener("input", function () {
       var r = parseReq(this.value); if (r.gmail) $("mmgm").value = r.gmail;
-      if (r.item) { if (/^vid:/i.test(r.item)) { $("mmitem").value = "vid"; $("mmvid").value = r.item.slice(4).toUpperCase(); } else $("mmitem").value = "pro"; }
+      if (r.item) { if (/^vid:/i.test(r.item)) { $("mmitem").value = "vid"; $("mmvid").value = r.item.slice(4).toUpperCase(); } else if (/^reel:/i.test(r.item)) { $("mmitem").value = "reel"; $("mmvid").value = r.item.slice(5).toUpperCase(); } else $("mmitem").value = "pro"; }
       if (r.utr) $("mmutr2").value = r.utr; var dd = r.devs || r.dev; if (dd) $("mmdev").value = dd;
       // the amount box is NOT filled from the request: the owner types what his bank shows. A request that names another
       // amount than the price is flagged here.
-      var it = r.item ? (/^vid:/i.test(r.item) ? "vid:x" : "pro") : "", pr = priceOf(it), uw = r.utr ? utrWhy(r.utr) : "";
-      $("mmamtw").textContent = (it && r.amount && r.amount !== pr ? "⚠ The request says ₹" + r.amount + " but " + (it === "pro" ? "Pro" : "a video download") + " is ₹" + pr + ". " : "") + (uw && /look real/.test(uw) ? "⚠ This UTR looks made up." : "");
+      var it = r.item ? (/^vid:/i.test(r.item) ? "vid:x" : /^reel:/i.test(r.item) ? "reel:x" : "pro") : "", pr = priceOf(it), uw = r.utr ? utrWhy(r.utr) : "";
+      $("mmamtw").textContent = (it && r.amount && r.amount !== pr ? "⚠ The request says ₹" + r.amount + " but " + (it === "pro" ? "Pro" : it === "reel:x" ? "a Reels video download" : "a video download") + " is ₹" + pr + ". " : "") + (uw && /look real/.test(uw) ? "⚠ This UTR looks made up." : "");
     });
-    if (back && $("mmgm")) { var me = buyer(); if (me) $("mmgm").value = me.email; $("mmdev").value = devList().join(", "); if (/^vid:/.test(back.item || "")) { $("mmitem").value = "vid"; $("mmvid").value = back.item.slice(4); } }
+    if (back && $("mmgm")) { var me = buyer(); if (me) $("mmgm").value = me.email; $("mmdev").value = devList().join(", "); if (/^vid:/.test(back.item || "")) { $("mmitem").value = "vid"; $("mmvid").value = back.item.slice(4); } else if (/^reel:/.test(back.item || "")) { $("mmitem").value = "reel"; $("mmvid").value = back.item.slice(5); } }
     if ($("mmgen")) $("mmgen").onclick = function () {
-      var it = $("mmitem").value === "vid" ? "vid:" + $("mmvid").value.trim().toUpperCase() : "pro";
+      var iv = $("mmitem").value, it = iv === "vid" || iv === "reel" ? iv + ":" + $("mmvid").value.trim().toUpperCase() : "pro";
       issue({ gmail: $("mmgm").value, item: it, utr: $("mmutr2").value, amount: $("mmamt").value, devs: $("mmdev").value, checked: $("mmchk").checked, replace: $("mmrepl").checked })
         .then(function (r) { $("mmout").value = r.code; note("Code made" + (r.exp ? " · Pro until " + fmtDate(r.exp) : "") + " · devices " + r.devs.join(", ")); var lg = $("mmlog"); if (lg) { var L2 = log(); lg.innerHTML = L2.slice(-8).reverse().map(function (x) { return esc(x.date + " · " + x.gmail + " · " + x.item + " · UTR " + x.utr + " · until " + (x.exp ? isoDay(x.exp) : "never") + " · " + (x.devs || []).join(" ")); }).join("<br>"); } })
         .catch(function (e) { note(e.message || "Couldn't make the code"); });
@@ -421,6 +432,7 @@
   function need(item, cb) {
     if (item === "shapes" || item === "outfits" || item === "all" || !item) item = "pro";
     if (/^vid:/.test(item)) return needVideo(item.slice(4), cb);
+    if (/^reel:/.test(item)) return needReel(item.slice(5), cb);
     ready.then(function () {
       if (has(item)) return cb && cb(true);
       var I = CFG.ITEMS.pro;
@@ -436,6 +448,27 @@
       open({ item: "vid:" + id, title: I.name, amount: I.price, sub: "Video " + id + " · rendering is free, this unlocks downloading this video (again any time). Pro members (₹" + CFG.ITEMS.pro.price + " / month) download every video free.", done: function (ok) { if (ok && cb) cb(true); } });
     });
   }
+  /* v114: Reels / Shorts (9:16) downloads: 5 free per user, then ₹10 per video id. The free uses are kept on this phone per
+     Gmail AND per device (signing in with another Gmail on the same phone does not start a new 5); a video id used once
+     (free or paid) downloads again free. No server: like the other unlocks, this lives on the phone. */
+  function reelWho() { var me = buyer(); return { g: me ? "g:" + lc(me.email) : "", d: "d:" + dev() }; }
+  function reelLog() { var L = get(test() ? "mm-reels-free-test" : "mm-reels-free", {}); return L && typeof L === "object" ? L : {}; }
+  function reelUsed(id) { var L = reelLog(), w = reelWho(); return (L[w.d] || []).indexOf(id) >= 0 || (!!w.g && (L[w.g] || []).indexOf(id) >= 0); }
+  function reelFreeLeft() { var L = reelLog(), w = reelWho(), n = Math.max((L[w.d] || []).length, w.g ? (L[w.g] || []).length : 0); return Math.max(0, CFG.ITEMS.reel.free - n); }
+  function reelUse(id) { var L = reelLog(), w = reelWho(); [w.d, w.g].forEach(function (k) { if (!k) return; var a = L[k] || (L[k] = []); if (a.indexOf(id) < 0) a.push(id); }); put(test() ? "mm-reels-free-test" : "mm-reels-free", L); }
+  // can this Reels video be downloaded now? → "pro" | "paid" | "again" (used before) | "free" (uses one of the 5) | "" (needs ₹10)
+  function reelState(id) { id = String(id || "").toUpperCase(); if (isPro() || owner) return "pro"; if (has("reel:" + id)) return "paid"; if (reelUsed(id)) return "again"; return reelFreeLeft() > 0 ? "free" : ""; }
+  function needReel(id, cb) {
+    id = String(id || "").toUpperCase();
+    ready.then(function () {
+      if (!id) { note("This video has no id"); return; }
+      var st = reelState(id);
+      if (st === "free") { reelUse(id); note("Free Reels download · " + reelFreeLeft() + " of " + CFG.ITEMS.reel.free + " free left"); return cb && cb(true); }
+      if (st) return cb && cb(true);
+      var I = CFG.ITEMS.reel;
+      open({ item: "reel:" + id, title: I.name, amount: I.price, sub: "Reels / Shorts video " + id + " · your " + I.free + " free Reels downloads are used · this unlocks downloading this video (again any time). Pro members (₹" + CFG.ITEMS.pro.price + " / month) download every video free.", done: function (ok) { if (ok && cb) cb(true); } });
+    });
+  }
   function ownerPanel() { ready.then(function () { open({ mode: "owner" }); }); }
   // test hooks, only in test mode (UPI_ID empty): a test owner key pair, a moved clock
   var T = {
@@ -445,7 +478,7 @@
     reown: function () { if (!test()) return false; return checkOwnerKey().then(function (k) { owner = !!k; ownerHow = k ? "owner key" : ""; return reverify(); }).then(fire); },
     reverify: reverify, parse: parse, msg: msg
   };
-  window.MMPay = { CFG: CFG, ready: ready, has: has, hasVideo: hasVideo, isPro: isPro, proUntil: proUntil, need: need, needVideo: needVideo, mark: mark,
+  window.MMPay = { CFG: CFG, ready: ready, has: has, hasVideo: hasVideo, isPro: isPro, proUntil: proUntil, need: need, needVideo: needVideo, needReel: needReel, reelState: reelState, reelFreeLeft: reelFreeLeft, mark: mark,
     isOwner: function () { return owner; }, isTest: test, device: dev, devices: devList, buyer: buyer, signOut: signOut, signInUI: signInUI, useToken: useToken, inApp: inApp,
     utrWhy: utrWhy, priceOf: priceOf, ownerPanel: ownerPanel, onChange: function (f) { subs.push(f); }, check: check, issue: issue, log: log, csv: csv, fmtDate: fmtDate, now: now, isOpen: isOpen, close: close, _t: T };
 })();

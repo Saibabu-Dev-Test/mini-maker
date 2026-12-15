@@ -3,7 +3,10 @@
    length, 720p export with a small "Made with Mini Maker" mark, 3D Studio (use + render).
    Pro (MMPay "pro", ₹99 / 30 days): every option below. Locked options stay where they are with a 🔒; a tap opens the
    pay sheet (MMPay.need("pro", cb)); after unlocking the tap goes through. The owner and Pro members see no locks.
-   How: one capture listener on window (before every other handler) for taps, slider drags and picker changes. */
+   How: one capture listener on window (before every other handler) for taps, slider drags and picker changes.
+   v114 (owner, 2026-12-16): a vertical 9:16 Reels / Shorts export (file name MiniMaker-REEL-<VIDEO ID>-…): its download /
+   share / open buttons are the "reel" rule: the first 5 Reels downloads are free per user, then ₹10 per video id
+   (MMPay.needReel); the same video id again is free; Pro / owner download free. 720p free with the mark, 1080p+ = Pro as before. */
 (function () {
   var P = window.MMPay; if (!P) return;
   function scenes() { try { return window.MMScript.state().scenes.length; } catch (e) { return 0; } }
@@ -25,8 +28,17 @@
     ["#scup, #scpaste, [data-dk=file], [data-dk=filego]", "Full-movie script"],
     ["[data-pk=next]", "Full-movie script (more than " + FREE_SCENES + " scenes)", "tap", function () { return scenes() >= FREE_SCENES; }],
     ["#scall", "Full-movie script (more than " + FREE_SCENES + " scenes)", "tap", function () { return scenes() > FREE_SCENES; }],
-    ["#res", "1080p / 4K export without the mark", "pick", function (v) { return +v > 720; }]
+    ["#res", "1080p / 4K export without the mark", "pick", function (v) { return +v > 720; }],
+    ["#rdydl, #rdydl2, #rdysh, #rdyop, #dlrow a, #dlrow button, #svlist button", "Reels / Shorts download (5 free, then ₹10 a video)", "reel", function (el) { return !!reelIdOf(el); }]
   ];
+  // v114: the Reels video id of a download / share button (from the export's file name), or "" for any other video
+  function reelIdOf(el) {
+    if (!el || !el.closest) return ""; var nm = "";
+    if (el.closest("#rdy")) { var r = document.getElementById("rdyn"); nm = r ? r.textContent : ""; }
+    else if (el.closest("#dlrow")) { var a = el.closest("#dlrow").querySelector("a[download]"); nm = a ? a.getAttribute("download") : ""; }
+    else if (el.closest("#svlist")) { if (!/^(Download|Share)/.test((el.textContent || "").trim())) return ""; var li = el.closest("li"), sp = li && li.querySelector(".x-sv__name"); nm = sp ? sp.textContent : ""; }
+    var m = /MiniMaker-REEL-([A-Z0-9]{6,16})-/.exec(nm || ""); return m ? m[1] : "";
+  }
   var SEL = RULES.map(function (r) { return r[0]; }).join(", ");
   function pro() { return P.has("pro"); }
   function ruleOf(t) {
@@ -35,7 +47,7 @@
     return null;
   }
   var pass = false, last = null;
-  function locked(m) { if (!m || pass || pro()) return false; var r = m.r; if ((r[2] || "tap") === "pick") return false; return !r[3] || r[3](); }
+  function locked(m) { if (!m || pass || pro()) return false; var r = m.r; if ((r[2] || "tap") === "pick" || r[2] === "reel") return false; return !r[3] || r[3](); }
   function stop(e) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); }
   function ask(m, replay) {
     if (P.isOpen && P.isOpen()) return;
@@ -77,6 +89,16 @@
   }
   function free(el) { var r = ruleOf(el); for (var i = 0; i < el.options.length; i++) if (!r.r[3](el.options[i].value)) return el.options[i].value; return el.value; }
   window.addEventListener("input", onPick, true); window.addEventListener("change", onPick, true);
+  // v114: Reels / Shorts downloads (the "reel" rule): 5 free, then ₹10 per video id, the same id again free, Pro free
+  var reelPass = false;
+  window.addEventListener("click", function (e) {
+    if (reelPass || pass) return;
+    var m = ruleOf(e.target); if (!m || m.r[2] !== "reel") return;
+    var id = reelIdOf(m.el); if (!id || !P.reelState) return;
+    var st = P.reelState(id); if (st === "pro" || st === "paid" || st === "again") return;
+    stop(e); last = { feature: m.r[1], at: Date.now(), reel: id, state: st };
+    var el = m.el; P.needReel(id, function () { reelPass = true; try { el.click(); } finally { reelPass = false; } badges(); });
+  }, true);
 
   /* ---------- 🔒 badges ---------- */
   var css = document.createElement("style"); css.id = "mm-v111";
@@ -99,6 +121,7 @@
       var m = ruleOf(el); if (!m || m.el !== el) return;
       var r = m.r, kind = r[2] || "tap";
       if (kind === "pick") { Array.prototype.forEach.call(el.options, function (o) { if (o.dataset.mmT == null) o.dataset.mmT = o.textContent; var lk = r[3](o.value), t = o.dataset.mmT + (lk ? " 🔒 Pro" : ""); if (o.textContent !== t) o.textContent = t; }); return; }
+      if (kind === "reel") return; // v114: no lock badge (the first 5 are free; the price shows on the Export tab)
       if (r[3] && !r[3]()) return;
       var b = badgeOf(el); if (b) want.add(b);
     });
@@ -117,6 +140,8 @@
     if (res && !pro() && +res.value > 720) { pass = true; try { res.value = "720"; res.dataset.mmPrev = "720"; res.dispatchEvent(new Event("change", { bubbles: true })); } finally { pass = false; } }
     var el = document.getElementById("exprice"); if (!el) return;
     var u = P.proUntil(), t = P.isOwner() ? "Owner: everything free" : u ? "Pro until " + P.fmtDate(u) + " · up to 4K, no mark" : "Free: 720p with a small \"Made with Mini Maker\" mark · Pro ₹" + P.CFG.ITEMS.pro.price + " / month: up to 4K, no mark" + (P.isTest() ? " · test mode" : "");
+    var fr = window.HS && HS.frame ? HS.frame() : "";
+    if (fr === "9:16" && !pro() && P.reelFreeLeft) t += " · Reels / Shorts (9:16) downloads: " + P.CFG.ITEMS.reel.free + " free, then ₹" + P.CFG.ITEMS.reel.price + " a video · " + P.reelFreeLeft() + " free left";
     if (el.textContent !== t) el.textContent = t;
     var dn = document.getElementById("draftnote"); if (dn && !pro() && dn.textContent.indexOf("mark") < 0) dn.textContent = dn.textContent.replace(/ · to check/, " · with the mark · to check");
   }

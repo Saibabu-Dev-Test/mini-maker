@@ -373,7 +373,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v113</p>
+        <p class="x-note" id="appver">Mini Maker v114</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -772,6 +772,16 @@ fade out last 3 seconds
               </select>
             </label>
             <span class="x-time" id="exsize">1920×1080</span>
+          </div>
+          <div class="x-row x-row--tight">
+            <label class="x-lab">Frame
+              <select id="exframe" aria-label="Video frame for export">
+                <option value="16:9">16:9 Wide (YouTube)</option>
+                <option value="9:16">9:16 Vertical (Reels / Shorts)</option>
+                <option value="1:1">1:1 Square</option>
+                <option value="other" hidden>Other (Edit tab)</option>
+              </select>
+            </label>
           </div>
           <div class="x-row x-row--tight"><span class="x-time" id="exprice"></span><button class="x-btn x-btn--small" type="button" id="exowner">Owner</button></div>
           <div class="x-row x-row--tight">
@@ -2600,7 +2610,7 @@ fade out last 3 seconds
             if (lastDlUrl) { try { URL.revokeObjectURL(lastDlUrl); } catch (e) {} } // v61: don't keep every old export in memory
             a.href = lastDlUrl = URL.createObjectURL(blob);
             var dn = new Date(), p2 = function (n) { return (n < 10 ? "0" : "") + n; };
-            var fname = "MiniMaker-" + (draft ? "DRAFT-" : "") + dn.getFullYear() + p2(dn.getMonth() + 1) + p2(dn.getDate()) + "-" + p2(dn.getHours()) + p2(dn.getMinutes()) + "." + ext;
+            var fname = "MiniMaker-" + (draft ? "DRAFT-" : (window.MM114 ? window.MM114.reelTag(exportSize(h)) : "")) + dn.getFullYear() + p2(dn.getMonth() + 1) + p2(dn.getDate()) + "-" + p2(dn.getHours()) + p2(dn.getMinutes()) + "." + ext;
             a.download = fname;
             a.textContent = "Download " + (draft ? "DRAFT " : "") + ext.toUpperCase() + " · " + (blob.size / 1048576).toFixed(1) + " MB";
             var row = $("dlrow"); row.innerHTML = ""; row.appendChild(a);
@@ -2904,7 +2914,7 @@ fade out last 3 seconds
           }).then(function (blob) {
             if (run.cancel || !blob) { cleanup(); progress(0); $("pct").textContent = "Stopped"; toast("Export stopped"); return; }
             var dn = new Date(), p2 = function (n) { return (n < 10 ? "0" : "") + n; };
-            var fname = "MiniMaker-" + dn.getFullYear() + p2(dn.getMonth() + 1) + p2(dn.getDate()) + "-" + p2(dn.getHours()) + p2(dn.getMinutes()) + ".mp4";
+            var fname = "MiniMaker-" + (window.MM114 ? window.MM114.reelTag([W, H]) : "") + dn.getFullYear() + p2(dn.getMonth() + 1) + p2(dn.getDate()) + "-" + p2(dn.getHours()) + p2(dn.getMinutes()) + ".mp4";
             var meta = { w: W, h: H, frames: run.frames, audio: audioUsed, secs: (performance.now() - t0) / 1000 };
             window.HSlastHQ = { blob: blob, name: fname, codec: codec, audio: audioUsed, frames: run.frames, w: W, h: H, secs: meta.secs };
             mmBg("progress", 1); cleanup(); $("pct").textContent = "100%";
@@ -3265,7 +3275,15 @@ fade out last 3 seconds
         for (i = 0; i < 2; i++) {
           if (sit) { var SJ = sitJ(i); ctx.save(); ctx.translate(SJ[2] - feet[i], SJ[3] - ankle); } else { ctx.save(); ctx.translate(J[i].ax, J[i].ay); ctx.rotate(J[i].fa); ctx.translate(-feet[i], -ankle); }
           var fx = feet[i] + (i ? 1 : -1) * legW * 0.2, fy = y - h * 0.018;
-          if (o.shoes === "sneakers") { ell(fx, fy, legW * 0.95, h * 0.022, 0, o.shoeCol || "#f5f5f5"); ln(fx - legW * 0.8, y - h * 0.002, fx + legW * 0.8, y - h * 0.002, h * 0.008, "#e53935"); }
+          if (o.shoes === "sneakers") { // v114: a real sneaker shape (sole, toe box, ankle collar, toe cap, laces), not a flat oval
+            var sc = o.shoeCol || "#f5f5f5", sh0 = h * 0.012, sx0 = fx - legW * 0.95, sx1 = fx + legW * 1.25, top0 = fy - h * 0.028;
+            ctx.save(); ctx.fillStyle = sc; ctx.strokeStyle = "rgba(0,0,0,0.35)"; ctx.lineWidth = Math.max(0.6, h * 0.0025);
+            ctx.beginPath(); ctx.moveTo(sx0, y - sh0); ctx.lineTo(sx0, top0 + h * 0.004); ctx.quadraticCurveTo(sx0 + legW * 0.1, top0 - h * 0.006, fx - legW * 0.1, top0);
+            ctx.quadraticCurveTo(fx + legW * 0.35, top0 + h * 0.01, fx + legW * 0.7, y - sh0 - h * 0.012); ctx.quadraticCurveTo(sx1, y - sh0 - h * 0.01, sx1, y - sh0); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = "#fafafa"; ctx.beginPath(); ctx.moveTo(sx0 - legW * 0.05, y - sh0); ctx.lineTo(sx1 + legW * 0.06, y - sh0); ctx.quadraticCurveTo(sx1 + legW * 0.1, y, sx1 - legW * 0.1, y); ctx.lineTo(sx0, y); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.strokeStyle = "rgba(120,120,130,0.8)"; ctx.beginPath(); ctx.moveTo(fx + legW * 0.75, y - sh0 - h * 0.011); ctx.quadraticCurveTo(sx1 - legW * 0.1, y - sh0 - h * 0.011, sx1, y - sh0); ctx.stroke(); // toe cap
+            ctx.lineWidth = Math.max(0.6, h * 0.003); for (var lc = 0; lc < 3; lc++) { var lx = fx - legW * 0.15 + lc * legW * 0.3; ctx.beginPath(); ctx.moveTo(lx - legW * 0.12, top0 + h * 0.003 + lc * h * 0.004); ctx.lineTo(lx + legW * 0.12, top0 + h * 0.005 + lc * h * 0.004); ctx.stroke(); } // laces
+            ctx.restore(); }
           if (o.shoes === "sandals") { ell(fx, fy, legW * 0.85, h * 0.015, 0, skin); ln(fx - legW * 0.9, y - h * 0.002, fx + legW * 0.9, y - h * 0.002, h * 0.007, "#6d4c41"); ln(fx - legW * 0.4, fy - h * 0.012, fx + legW * 0.4, fy, h * 0.006, "#6d4c41"); }
           if (o.shoes === "boots") poly([fx - legW * 0.8, fy - h * 0.075, fx + legW * 0.7, fy - h * 0.075, fx + legW * 1.3, y, fx - legW * 0.85, y], o.suitAcc || "#c62828");
           if (o.shoes === "formal") { poly([fx - legW * 0.7, fy - h * 0.02, fx + legW * 0.5, fy - h * 0.02, fx + legW * 1.3, y, fx - legW * 0.7, y], "#111"); circ(fx + legW * 0.2, fy - h * 0.008, h * 0.005, "rgba(255,255,255,0.7)"); }
@@ -9307,7 +9325,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
     var go = v.requestFullscreen || v.webkitRequestFullscreen || v.webkitEnterFullscreen;
     try {
       var r = go && go.call(v);
-      var lock = function () { try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(function () {}); } catch (e) {} };
+      var lock = function () { try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock(v.videoHeight > v.videoWidth ? "portrait" : "landscape").catch(function () {}); } catch (e) {} }; // v114: a 9:16 Reels video plays full screen upright
       if (r && r.then) r.then(lock).catch(function () { say("Full screen not allowed here"); }); else lock();
       try { v.currentTime = 0; v.play().catch(function () {}); } catch (e) {}
     } catch (e) { say("Full screen not supported"); }
@@ -10022,6 +10040,7 @@ if(document.readyState==="complete")setTimeout(go,0);else window.addEventListene
 <script src="v109.js"></script>
 <script src="v110.js"></script>
 <script src="v113.js"></script>
+<script src="v114.js"></script>
 <script>
 /* 3D Studio: full-screen 3D creation space in studio/ (its own page, shown in an overlay frame) */
 (function () {

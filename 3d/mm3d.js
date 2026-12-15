@@ -272,7 +272,7 @@ function make(c) {
   var it = { rest: rest, key: key, holder: holder, root: root, bones: bones, mats: mats, meshes: meshes, mixer: new THREE.AnimationMixer(root), acts: {}, on: {}, seat: seat, h: B.h, look: "", geo: B.geo };
   root.updateMatrixWorld(true);
   it.restInv = {}; it.restPos = {}; it.rootInv = root.matrixWorld.clone().invert();
-  ["Head", "spine_03", "lowerarm_l", "pelvis", "thigh_l", "thigh_r"].forEach(function (n) { if (bones[n]) it.restInv[n] = bones[n].matrixWorld.clone().invert(); });
+  ["Head", "spine_03", "lowerarm_l", "pelvis", "thigh_l", "thigh_r", "foot_l", "foot_r"].forEach(function (n) { if (bones[n]) it.restInv[n] = bones[n].matrixWorld.clone().invert(); }); // v114: + feet (3D sneakers)
   ["upperarm_l", "upperarm_r", "thigh_l", "thigh_r"].forEach(function (n) { if (bones[n]) it.restPos[n] = bones[n].position.clone(); });
   var gi = B.geo; if (gi) it.mats.body.forEach(function (m) { m.userData.U.uGeo.value.set(gi.gy0, gi.gyH, gi.m2g, 0); });
   it.acc = accessories(it);
@@ -298,7 +298,7 @@ function accessories(it) {
   if (!g) return A;
   var hb = g.head, eb = g.eyes, tb = g.torso, hw = hb.max.x - hb.min.x, hd = hb.max.z - hb.min.z, cx = (hb.min.x + hb.max.x) / 2, cz = (hb.min.z + hb.max.z) / 2, top = hb.max.y;
   var r = hw * 0.56, M2 = function (c, rough, met) { return new THREE.MeshStandardMaterial({ color: c, roughness: rough == null ? 0.7 : rough, metalness: met || 0 }); };
-  function part(name, bone, build) { var o = new THREE.Group(); o.matrixAutoUpdate = false; o.userData.bone = bone; build(o); o.traverse(function (x) { if (x.isMesh) x.castShadow = true; }); o.visible = false; grp.add(o); A.parts[name] = o; return o; }
+  function part(name, bone, build) { var o = new THREE.Group(); o.matrixAutoUpdate = false; o.userData.bone = bone; build(o); o.traverse(function (x) { if (x.isMesh) { x.castShadow = true; x.frustumCulled = false; } }); o.visible = false; grp.add(o); A.parts[name] = o; return o; } // v114: bone-carried parts are never culled (their bind-pose bounds are not where the bone takes them)
   function mesh(o, geo, mat, x, y, z) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); o.add(m); return m; }
   // v56 face: eyes (whites, pupils, upper + lower lids that blink), brows, mouth (lip-sync + shapes), tears, blush.
   // Built in the Head bone's bind space and carried by the Head bone; driven only by timeline time t (preview = export).
@@ -483,6 +483,29 @@ function accessories(it) {
       var tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.024 - 0.002 * (k % 3), 7, false); mesh(o, tube, m, 0, 0, 0);
     });
   });
+  // v114: real 3D sneakers (the body's feet alone looked like bare feet / legs): sole + toe box + ankle collar + toe cap +
+  // laces + heel tab, built round the foot / ball bones in the bind pose and carried by the foot bone
+  ["l", "r"].forEach(function (sd) {
+    part("shoe_" + sd, "foot_" + sd, function (o) {
+      var fb = it.bones["foot_" + sd], bb = it.bones["ball_" + sd]; if (!fb || !bb) return;
+      var A0 = new THREE.Vector3(), B0 = new THREE.Vector3(); fb.getWorldPosition(A0); bb.getWorldPosition(B0);
+      var y0 = g.bodyBox.min.y, dx = B0.x - A0.x, dz = B0.z - A0.z, dl = Math.hypot(dx, dz) || 0.1; dx /= dl; dz /= dl;
+      var Hh = g.bodyBox.max.y - g.bodyBox.min.y, k = Hh / 1.75; // shoe sizes in metres for a 1.75 m body
+      var toe = new THREE.Vector3(B0.x + dx * 0.075 * k, y0, B0.z + dz * 0.075 * k), heel = new THREE.Vector3(A0.x - dx * 0.055 * k, y0, A0.z - dz * 0.055 * k);
+      var L = toe.distanceTo(heel), W = 0.112 * k, C = toe.clone().add(heel).multiplyScalar(0.5), yaw = Math.atan2(dx, dz), ank = Math.max(0.06 * k, A0.y - y0);
+      var up = M2("#eeeeee", 0.55), sole = M2("#fafafa", 0.8), edge = M2("#9e9e9e", 0.85), lace = M2("#ffffff", 0.6);
+      A["shoeUp_" + sd] = up; A["shoeSole_" + sd] = sole; A["shoeLace_" + sd] = lace; A["shoeEdge_" + sd] = edge;
+      var grp = new THREE.Group(); grp.position.copy(C); grp.rotation.y = yaw; o.add(grp); // shoe space: +z = toes, y up from the floor
+      var sm = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 28), sole); sm.scale.set(W / 2 + 0.006 * k, 0.03 * k, L / 2 + 0.008 * k); sm.position.set(0, 0.012 * k, 0); grp.add(sm);
+      var em = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 28), edge); em.scale.set(W / 2 + 0.0075 * k, 0.006 * k, L / 2 + 0.0095 * k); em.position.set(0, 0.002 * k, 0); grp.add(em);
+      var tb2 = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), up); tb2.scale.set(W / 2, 0.062 * k, L / 2); tb2.position.set(0, 0.026 * k, 0); grp.add(tb2);
+      var hz = -L / 2 + 0.06 * k, ch = ank + 0.03 * k - 0.026 * k;
+      var col = new THREE.Mesh(new THREE.CylinderGeometry(0.047 * k, 0.056 * k, ch, 20), up); col.position.set(0, 0.026 * k + ch / 2, hz); grp.add(col);
+      var cap = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), sole); cap.scale.set(W / 2 + 0.002 * k, 0.034 * k, L * 0.2); cap.position.set(0, 0.024 * k, L / 2 - L * 0.2 + 0.004 * k); grp.add(cap);
+      for (var li = 0; li < 4; li++) { var u = li / 3, z = L * 0.22 - u * L * 0.32, yy = 0.026 * k + 0.062 * k * Math.sqrt(Math.max(0, 1 - Math.pow(z / (L / 2), 2))) + 0.002 * k + u * 0.02 * k; var lm = new THREE.Mesh(new THREE.BoxGeometry(W * 0.42, 0.005 * k, 0.008 * k), lace); lm.position.set(0, yy, z); grp.add(lm); }
+      var tab = new THREE.Mesh(new THREE.BoxGeometry(0.03 * k, 0.03 * k, 0.012 * k), edge); tab.position.set(0, 0.026 * k + ch - 0.006 * k, hz - 0.05 * k); grp.add(tab);
+    });
+  });
   part("tie", "spine_03", function (o) {
     var m = M2("#b71c1c", 0.6), x = (tb.min.x + tb.max.x) / 2;
     var t = mesh(o, new THREE.BoxGeometry(0.055, 0.28, 0.012), m, x, tb.max.y - 0.2, tb.max.z + 0.004); t.rotation.x = -0.12;
@@ -635,6 +658,11 @@ function dress(it, c) {
     if (P.print) { P.print.visible = !!o.print && T === "shirt" && !OF && !HS0; if (it.acc.printMat) it.acc.printMat.color.copy(hexC(o.printCol, "#111111")); if (it.acc.printMesh && o.printX != null) it.acc.printMesh.position.x = it.acc.printX0 + Math.max(-0.3, Math.min(0.3, o.printX - 0.5)) * 0.25; }
     if (P.hood) { P.hood.visible = !!o.hood && !OF && !HS0 && T !== "dress" && T !== "saree"; if (it.acc.hoodMat) it.acc.hoodMat.color.copy(clothOff(hexC(o.hoodCol || o.bandCol || o.topCol, "#f4a6b8"), skin)); if (it.acc.hoodStr) it.acc.hoodStr.color.copy(hexC(o.hoodStrCol || o.hoodCol || "#ffffff", "#ffffff")).lerp(new THREE.Color(1, 1, 1), 0.4); }
     ["l", "r"].forEach(function (sd) { var pk = P["pocket_" + sd]; if (pk) { pk.visible = !!o.cargo && Bt === "pants" && !OF && !HS0; var pm = it.acc["pocketMat_" + sd]; if (pm) pm.color.copy(bot).multiplyScalar(0.82); } });
+    // v114: 3D sneakers (sneakers only: not sandals / formal shoes, not under a hero suit's boots or an outfit's shoes)
+    ["l", "r"].forEach(function (sd) { var sp = P["shoe_" + sd]; if (!sp) return; var on = (o.shoes || "sneakers") === "sneakers" && !OF && !HS0 && !window.__v114NoShoes; sp.visible = on; if (!on) return;
+      var sc2 = hexC(o.shoeCol, "#eeeeee"), wh = (sc2.r + sc2.g + sc2.b) / 3 > 0.7;
+      if (it.acc["shoeUp_" + sd]) it.acc["shoeUp_" + sd].color.copy(sc2); if (it.acc["shoeSole_" + sd]) it.acc["shoeSole_" + sd].color.copy(wh ? new THREE.Color(0.97, 0.97, 0.97) : new THREE.Color(0.93, 0.93, 0.93));
+      if (it.acc["shoeLace_" + sd]) it.acc["shoeLace_" + sd].color.copy(wh ? new THREE.Color(0.86, 0.86, 0.88) : new THREE.Color(1, 1, 1)); if (it.acc["shoeEdge_" + sd]) it.acc["shoeEdge_" + sd].color.copy(wh ? new THREE.Color(0.55, 0.57, 0.6) : sc2.clone().multiplyScalar(0.6)); });
     if (P.waves) { P.waves.visible = !!o.hairWavy && (o.hair === "long") && !FM; if (it.acc.waveMat) it.acc.waveMat.color.copy(hc).multiplyScalar(0.9); }
     if (P.cap) P.cap.visible = !!o.cap && !hat;
     if (P.helmet) P.helmet.visible = hat === "helmet";
@@ -868,6 +896,95 @@ function setCam(aspect) {
   var tx = +c.track || 0, ay = +c.aim || 0, rl = (+c.roll || 0) * Math.PI / 180;
   cam.position.set(Math.sin(yaw) * Math.cos(pit) * d + tx * Math.cos(yaw), ty + Math.sin(pit) * d + h + ay * 0.5, Math.cos(yaw) * Math.cos(pit) * d - tx * Math.sin(yaw));
   cam.lookAt(tx * Math.cos(yaw), ty + ay, -tx * Math.sin(yaw)); if (rl) cam.rotateZ(rl); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  if (AF.on && Math.abs(AF.asp - aspect) < 1e-3) { // v114: auto framing (whole bodies in the picture)
+    _afR.set(1, 0, 0).applyQuaternion(cam.quaternion); _afU.set(0, 1, 0).applyQuaternion(cam.quaternion); cam.getWorldDirection(_afF);
+    cam.position.addScaledVector(_afR, AF.px).addScaledVector(_afU, AF.py).addScaledVector(_afF, -AF.dz); cam.updateMatrixWorld();
+  }
+}
+/* ---------- v114: auto framing · no body part is ever cut (owner: "hands or any part cut avtundi") ----------
+   Before a frame is drawn (set + people use the SAME camera) the people are posed at times around t (every 0.1 s, 1 s back
+   to 1.2 s ahead, cached) and their bones (fingertips, toes, the top of the head, + a margin for the mesh) are put in one
+   box per time; boxes further from t count less. The camera slides / steps back the LEAST needed so the box fits inside
+   92 % of the frame (any frame: 16:9, 9:16, 1:1 …), averaged over ± 0.4 s (smooth, no jitter, it starts moving before an
+   arm goes up) and then checked against t's own box (never cut). Nothing out of the frame = the camera stays exactly where the user put it. Pure function of t (preview =
+   export). S.v3.autoFrame === false turns it off; a walking-across part (travel) is not followed. */
+var AF = { on: false, t: -1, asp: 0, px: 0, py: 0, dz: 0, sig: "" }, _afR = new THREE.Vector3(), _afU = new THREE.Vector3(), _afF = new THREE.Vector3(), _afP = new THREE.Vector3();
+var AFC = new Map(), AFS = new Map(), AFsig = "", AF_SAFE = 0.92, AF_STEP = 0.1, AF_BACK = 1.0, AF_AHEAD = 1.2, AF_FULL = 0.5;
+var AF_PTS = ["Head", "neck_01", "spine_03", "pelvis", "hand_l", "hand_r", "lowerarm_l", "lowerarm_r", "upperarm_l", "upperarm_r", "thigh_l", "thigh_r", "calf_l", "calf_r", "foot_l", "foot_r", "ball_l", "ball_r", "ball_leaf_l", "ball_leaf_r",
+  "middle_04_leaf_l", "middle_04_leaf_r", "index_04_leaf_l", "index_04_leaf_r", "thumb_04_leaf_l", "thumb_04_leaf_r", "pinky_04_leaf_l", "pinky_04_leaf_r"];
+function afOff() { var S0 = window.HS && window.HS.S; return window.__v114NoFrame || !S0 || (S0.v3 && S0.v3.autoFrame === false); }
+// the world box of everyone on screen at time t (null = nobody to keep in)
+function afBox(W, H, t) {
+  var cs = window.chars || [], box = null;
+  setRef(W / H);
+  cs.forEach(function (c) {
+    if (!c || !c.o || !(t >= c.a && t <= c.b)) return;
+    var r = null; try { r = window.charAt(c, t, W, H); } catch (e) { return; } if (r && r.pp && r.pp.travel && !c.mocap) return; // walking across: let them walk out
+    var it = inst(c); dress(it, c); pose(it, c, t, W, H); it.holder.updateMatrixWorld(true);
+    var sz = it.h * it.holder.scale.y, m = sz * 0.07; // mesh thickness / hair / hand beyond the bone points
+    AF_PTS.forEach(function (n) { var b = it.bones[n]; if (!b) return; b.getWorldPosition(_afP); if (!isFinite(_afP.x + _afP.y + _afP.z)) return;
+      var mm = n === "Head" ? sz * 0.13 : m;
+      if (!box) box = [_afP.x - mm, _afP.y - mm, _afP.z - mm, _afP.x + mm, _afP.y + mm, _afP.z + mm];
+      else { box[0] = Math.min(box[0], _afP.x - mm); box[1] = Math.min(box[1], _afP.y - mm); box[2] = Math.min(box[2], _afP.z - mm); box[3] = Math.max(box[3], _afP.x + mm); box[4] = Math.max(box[4], _afP.y + mm); box[5] = Math.max(box[5], _afP.z + mm); } });
+    if (it.sv) it.bl.forEach(function (b, i) { b.quaternion.fromArray(it.sv, i * 7); b.position.fromArray(it.sv, i * 7 + 4); });
+  });
+  if (box) box[1] = Math.max(box[1], -0.02); // the floor (feet go no lower)
+  return box;
+}
+function afSig(W, H) { var cs = window.chars || [], s = (W / H).toFixed(4); try { s += JSON.stringify(cs, sigRep); } catch (e) { s += Math.random(); } return s; }
+function autoFrame(W, H, t) {
+  if (afOff()) { AF.on = false; AF.t = -1; return; }
+  var ps = afSig(W, H), sg = ps + "#" + JSON.stringify(camNow());
+  if (AF.t === t && AF.sig === sg) return;
+  if (ps !== AFsig) { AFsig = ps; var keep = AFS.get(ps); if (!keep) { if (AFS.size >= 3) AFS.delete(AFS.keys().next().value); keep = new Map(); AFS.set(ps, keep); } AFC = keep; } // people / frame changed: their own cached boxes (the People preview's copy keeps its own)
+  AF.on = false; AF.t = t; AF.asp = W / H; AF.sig = sg;
+  var now = afBox(W, H, t); if (!now) return;
+  // one box per time on the 0.1 s grid (cached); the box "around" a time = those within 1 s back / 1.2 s ahead, pulled toward
+  // that time's own box the further they are (weight 1 within 0.5 s, then a cosine taper) — a repeated move (arms up every
+  // 1-2 s) keeps the camera out instead of breathing in between
+  function gbox(tg) { if (tg < 0) return null; tg = +tg.toFixed(3); var bx = AFC.get(tg); if (bx === undefined) { bx = afBox(W, H, tg); if (AFC.size > 1500) AFC.clear(); AFC.set(tg, bx); } return bx; }
+  function winBox(tc, own) {
+    var base = own || gbox(Math.round(tc / AF_STEP) * AF_STEP); if (!base) return null; var B = base.slice();
+    for (var gi = Math.ceil((tc - AF_BACK) / AF_STEP); gi <= Math.floor((tc + AF_AHEAD) / AF_STEP); gi++) {
+      var tg = gi * AF_STEP, d = tg - tc, edge = d < 0 ? AF_BACK : AF_AHEAD, ad = Math.abs(d), w = ad <= AF_FULL ? 1 : 0.5 + 0.5 * Math.cos(Math.PI * Math.min(1, (ad - AF_FULL) / (edge - AF_FULL)));
+      if (!(w > 0.001)) continue; var bx = gbox(tg); if (!bx) continue;
+      for (var k = 0; k < 6; k++) { var v = base[k] + (bx[k] - base[k]) * w; B[k] = k < 3 ? Math.min(B[k], v) : Math.max(B[k], v); }
+    }
+    return B;
+  }
+  // base camera (no auto)
+  AF.on = false; setCam(W / H);
+  var T = Math.tan(cam.fov * Math.PI / 360), asp = W / H, cp = cam.position.clone();
+  _afR.set(1, 0, 0).applyQuaternion(cam.quaternion); _afU.set(0, 1, 0).applyQuaternion(cam.quaternion); cam.getWorldDirection(_afF);
+  var minCamY = 0.12 - cp.y; // the camera never goes under the floor
+  function corners(B) { var pts = []; for (var i = 0; i < 8; i++) { _afP.set(i & 1 ? B[3] : B[0], i & 2 ? B[4] : B[1], i & 4 ? B[5] : B[2]).sub(cp); pts.push([_afP.dot(_afR), _afP.dot(_afU), _afP.dot(_afF)]); } return pts; }
+  function iv(pts, dz) { // allowed pan per axis for this step back; null = does not fit
+    var x0 = -1e9, x1 = 1e9, y0 = -1e9, y1 = 1e9;
+    for (var j = 0; j < pts.length; j++) { var p = pts[j], z = p[2] + dz; if (z < 0.4) return null; var hx = AF_SAFE * z * T * asp, hy = AF_SAFE * z * T; x0 = Math.max(x0, p[0] - hx); x1 = Math.min(x1, p[0] + hx); y0 = Math.max(y0, p[1] - hy); y1 = Math.min(y1, p[1] + hy); }
+    if (_afU.y > 0.2) y0 = Math.max(y0, minCamY / _afU.y);
+    return x0 > x1 || y0 > y1 ? null : [x0, x1, y0, y1];
+  }
+  function least(pts, dz0) { // the least step back (≥ dz0) that fits
+    if (iv(pts, dz0)) return dz0; var lo = dz0, hi = dz0 + 2; while (!iv(pts, hi) && hi < 80) hi = dz0 + (hi - dz0) * 2; for (var k2 = 0; k2 < 22; k2++) { var md = (lo + hi) / 2; if (iv(pts, md)) hi = md; else lo = md; } return hi;
+  }
+  function need(B) { var pts = corners(B), dz = least(pts, 0), I = iv(pts, dz); return I ? [Math.min(Math.max(0, I[0]), I[1]), Math.min(Math.max(0, I[2]), I[3]), dz] : null; }
+  // the camera at t = a Gaussian mean of what nearby times need (± 0.4 s) … then made to fit t's own box for sure
+  var acc = [0, 0, 0], ws = 0;
+  for (var q = -4; q <= 4; q++) { var tq = t + q * AF_STEP, Bq = q === 0 ? winBox(t, now) : winBox(tq); if (!Bq) continue; var nq = need(Bq); if (!nq) continue; var wq = Math.exp(-q * q / 8); acc[0] += nq[0] * wq; acc[1] += nq[1] * wq; acc[2] += nq[2] * wq; ws += wq; }
+  if (!(ws > 0)) return;
+  var px = acc[0] / ws, py = acc[1] / ws, dz = acc[2] / ws, P0 = corners(winBox(t, now));
+  dz = least(P0, dz); var I0 = iv(P0, dz); if (!I0) return;
+  px = Math.min(Math.max(px, I0[0]), I0[1]); py = Math.min(Math.max(py, I0[2]), I0[3]);
+  if (Math.abs(px) < 1e-4 && Math.abs(py) < 1e-4 && dz < 1e-4) return; // all in: the user's camera as it is
+  AF.on = true; AF.px = +px.toFixed(4); AF.py = +py.toFixed(4); AF.dz = +dz.toFixed(4);
+  if (window.__v114AF) window.__v114AF.push([+t.toFixed(3), AF.px, AF.py, AF.dz]);
+}
+// tests: how many bone points of the people fall outside the drawn frame (after everything moved them)
+function cutProbe() {
+  var st = window.__mm3dCutStat || (window.__mm3dCutStat = { frames: 0, cutFrames: 0, worst: 0, pts: 0 }), bad = 0, worst = 0;
+  INST.forEach(function (it) { if (!it.holder.visible) return; var sz = it.h * it.holder.scale.y;
+    AF_PTS.forEach(function (n) { var b = it.bones[n]; if (!b) return; b.getWorldPosition(_afP); if (n === "Head") _afP.y += sz * 0.1; _afP.project(cam); st.pts++; var o = Math.max(Math.abs(_afP.x), Math.abs(_afP.y)); if (o > worst) worst = o; if (o > 1 || _afP.z > 1 || _afP.z < -1) bad++; }); });
+  st.frames++; if (bad) st.cutFrames++; st.worst = Math.max(st.worst, +worst.toFixed(3)); st.last = +worst.toFixed(3);
 }
 
 /* ---------- environments (built from simple geometry) ---------- */
@@ -954,7 +1071,7 @@ function addModel(file, name) {
 }
 var envCv = document.createElement("canvas"), envCx = envCv.getContext("2d");
 function envDraw(W, H, kind, bg, z) {
-  var k = [kind, bg, W, H, Math.round(capFor(H, z)), JSON.stringify(camNow()), proLights(envScene), umPlace(kind)].join("|");
+  var k = [kind, bg, W, H, Math.round(capFor(H, z)), JSON.stringify(camNow()), proLights(envScene), umPlace(kind), AF.on ? [AF.px, AF.py, AF.dz].join(",") : ""].join("|");
   if (k === envKey) return envCv;
   if (kind + bg !== envKey.split("|").slice(0, 2).join("")) buildEnv(kind, bg);
   envKey = k;
@@ -1406,6 +1523,7 @@ function frame(ctx, W, H, t) {
   // and (v84) for the same people and camera
   if (t === lastT && Math.abs(asp - lastAsp) < 1e-3 && now - lastAt < 40 && cv.width === w && cv.height === h && sig === lastSig) return;
   var live = new Set(), cx = 0, cz = 0, n = 0;
+  try { autoFrame(W, H, t); } catch (e) { AF.on = false; } // v114 (also when no set is drawn)
   setRef(asp);
   cs.forEach(function (c) {
     if (!c || !c.o) return; var it = inst(c); live.add(c); it.seen = now; it.anc = null;
@@ -1427,6 +1545,7 @@ function frame(ctx, W, H, t) {
   setCam(asp);
   // v84: powers (jumps, flying, lifts) stay inside the frame (Sky jump is the one that leaves on purpose); then where each person is on screen
   cs.forEach(function (c) { var it = c && INST.get(c); if (it && it.holder.visible) { inFrame(it); anchors(it, t); } });
+  if (window.__mm3dCutProbe) cutProbe();
   proLights(charScene);
   FXL = []; cs.forEach(function (c) { var it = INST.get(c); if (it && it.holder.visible) collectFx(it); });
   R.render(charScene, cam);
@@ -1530,6 +1649,7 @@ function bg(ctx, W, H, t, clip) {
 }
 function set(ctx, W, H, t, clip) {
   var k = useSet(clip); if (!k) return false;
+  try { autoFrame(W, H, t); } catch (e) { AF.on = false; } // v114: the set and the people get the same (auto-framed) camera
   var c = envDraw(W, H, k, clip.bg || "white", zoomOf(ctx));
   ctx.save(); ctx.globalAlpha = clip.op == null ? 1 : Math.max(0, Math.min(1, +clip.op)); ctx.drawImage(c, 0, 0, c.width, c.height, 0, 0, W, H); ctx.restore();
   return true;
@@ -1544,8 +1664,11 @@ function probe(c) {
   var f = function (n) { var b = it.bones[n]; return b ? b.getWorldPosition(new THREE.Vector3()).toArray().map(function (v) { return +v.toFixed(3); }) : null; };
   var FP = it.acc && it.acc.parts && it.acc.parts.face, fc = null; // v100: face state for tests
   if (FP && FP.userData.eyes) { var FE = FP.userData.eyes[0], FM = FP.userData.mouth; fc = { brow: +(FE.brow.position.y - FE.by0).toFixed(5), browRot: +FE.brow.rotation.z.toFixed(4), lid: +FE.up.rotation.x.toFixed(4), open: FM.open.visible ? +FM.open.scale.y.toFixed(5) : 0, arc: +(FM.arc.rotation.z === 0 ? -FM.arc.scale.y : FM.arc.scale.y).toFixed(5), teeth: FM.teeth.visible }; }
-  return { ball_l: f("ball_l"), ball_r: f("ball_r"), head: f("Head"), hand_r: f("hand_r"), hand_l: f("hand_l"), spine: f("spine_03"), pelvis: f("pelvis"), thigh_l: f("thigh_l"), thigh_r: f("thigh_r"), calf_l: f("calf_l"), calf_r: f("calf_r"), foot_l: f("foot_l"), foot_r: f("foot_r"), fl: it.fl || null, v109head: it.v109head || null, v109hand: it.v109hand || null, tip_l: f("index_03_l"), tip_r: f("index_03_r"), thumb_l: f("thumb_01_l"), thumb_r: f("thumb_01_r"), seat: !!it.seat.visible, yaw: +it.holder.rotation.y.toFixed(3), acts: Object.keys(it.on), face: fc };
+  var SP = it.acc && it.acc.parts, sh = null; // v114: 3D sneakers for tests (visible, and where their carrier puts the shoe centre)
+  if (SP && SP.shoe_l) { placeAcc(it); var sc = function (k) { var o = SP[k]; if (!o || !o.children[0]) return null; var v = new THREE.Vector3(); o.children[0].getWorldPosition(v); return v.toArray().map(function (x) { return +x.toFixed(3); }); }; sh = { vis: SP.shoe_l.visible && SP.shoe_r.visible, l: sc("shoe_l"), r: sc("shoe_r"), meshes: SP.shoe_l.children[0] ? SP.shoe_l.children[0].children.length : 0, culled: (function () { var n = 0; it.acc.group.traverse(function (x) { if (x.isMesh && x.frustumCulled) n++; }); return n; })() }; }
+  return { shoe: sh, ball_l: f("ball_l"), ball_r: f("ball_r"), head: f("Head"), hand_r: f("hand_r"), hand_l: f("hand_l"), spine: f("spine_03"), pelvis: f("pelvis"), thigh_l: f("thigh_l"), thigh_r: f("thigh_r"), calf_l: f("calf_l"), calf_r: f("calf_r"), foot_l: f("foot_l"), foot_r: f("foot_r"), fl: it.fl || null, v109head: it.v109head || null, v109hand: it.v109hand || null, tip_l: f("index_03_l"), tip_r: f("index_03_r"), thumb_l: f("thumb_01_l"), thumb_r: f("thumb_01_r"), seat: !!it.seat.visible, yaw: +it.holder.rotation.y.toFixed(3), acts: Object.keys(it.on), face: fc };
 }
 // v105: tests reach the live context (WEBGL_lose_context) through this
 function glCtx() { return R.getContext(); }
-export { glLost, glCtx, rootAt, init, chars, prep, anchor, bg, set, invalidate, info, probe, pending, ACT, SHAPE_PRESETS, OUTFITS, addModel, floorAt };
+function afInfo() { return { on: AF.on, t: AF.t, px: AF.px, py: AF.py, dz: AF.dz, cache: AFC.size }; } // v114: auto framing state (tests)
+export { afInfo, glLost, glCtx, rootAt, init, chars, prep, anchor, bg, set, invalidate, info, probe, pending, ACT, SHAPE_PRESETS, OUTFITS, addModel, floorAt };
