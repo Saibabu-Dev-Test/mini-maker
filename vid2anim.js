@@ -33,9 +33,11 @@
     if (lmP) return lmP;
     var B = base() + "lib/mediapipe/";
     try { if (window.MMPose && window.MMPose.hush) window.MMPose.hush(); } catch (e) {} // quiets the runtime log lines (v105: without loading a 2nd GPU pose reader)
-    lmP = import(B + "vision_bundle.mjs").then(function (V) {
-      return V.FilesetResolver.forVisionTasks(B + "wasm").then(function (fs) {
-        var mk = function (dg) { return V.PoseLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: B + "pose_landmarker_lite.task", delegate: dg }, runningMode: "VIDEO", numPoses: MAXP, minPoseDetectionConfidence: 0.4, minPosePresenceConfidence: 0.4, minTrackingConfidence: 0.4 }); };
+    // v112: one shared loader (mpload.js: checked bundle, fresh network copy, jsDelivr / Google fallbacks)
+    lmP = window.MMMP.vision().then(function (X) {
+      var V = X.V, fs = X.fs;
+      return X.model("pose_landmarker_lite.task").then(function (MU) {
+        var mk = function (dg) { return V.PoseLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: MU, delegate: dg }, runningMode: "VIDEO", numPoses: MAXP, minPoseDetectionConfidence: 0.4, minPosePresenceConfidence: 0.4, minTrackingConfidence: 0.4 }); };
         // v106: some Android GPUs open the GPU reader but then find nobody; detect() then reads again on the CPU
         if (cpu) { lmDg = "CPU"; return mk("CPU"); }
         return mk("GPU").then(function (L) { lmDg = "GPU"; return L; }, function () { lmDg = "CPU"; return mk("CPU"); });
@@ -562,7 +564,10 @@
       .then(function (x) { var an = x && x[0]; if (!an || sig.cancel || !sheet) return null; job = null; var made = apply(an, at, x[1]); mine = made;
         if (an.rotAll != null) { effRot = an.rotAll; var b2 = $("v2arot"); if (b2) b2.textContent = rotLabel(an.rotAll, !an.rotSet); }
         result(made, an); return made; })
-      .catch(function (er) { if (!sheet || /cancelled/.test(er && er.message)) return null; var m = (er && er.message) || "Couldn't read the video"; $("v2ast").textContent = "⚠ " + m + (/No person/.test(m) ? " / video lo person kanipinchaledu · full body, manchi light tho film cheyyandi" : " / video chadavaledu"); $("v2ast").className = "x-mmf__err"; $("v2abar").style.width = "0"; $("v2ax").textContent = "Close"; job = null; return null; });
+      .catch(function (er) { if (!sheet || /cancelled/.test(er && er.message)) return null; var m = (er && er.message) || "Couldn't read the video"; $("v2ast").textContent = "⚠ " + m + (/No person/.test(m) ? " / video lo person kanipinchaledu · full body, manchi light tho film cheyyandi" : " / video chadavaledu"); $("v2ast").className = "x-mmf__err"; $("v2abar").style.width = "0"; $("v2ax").textContent = "Close"; job = null;
+        // v112: the readers did not load (no internet / a bad download) → Retry (the loader tries again: fresh network copy, then jsDelivr)
+        if (/pose reader|reader files/.test(m) && !$("v2aretry")) { var row = $("v2ax").parentNode, rt = document.createElement("button"); rt.type = "button"; rt.className = "x-btn x-btn--small x-btn--go"; rt.id = "v2aretry"; rt.textContent = "↻ Retry / malli try"; rt.addEventListener("click", function () { if (window.MMMP) window.MMMP.reset(); release(); sig.cancel = true; unmake(mine); mine = null; open(file, { rot: o2.rot, at: at }); }); row.insertBefore(rt, row.firstChild); }
+        return null; });
   }
   function result(made, an) {
     var acts = []; made.forEach(function (c) { (c.acts2 || []).forEach(function (m) { acts.push(c.name + " · " + (KN[m.kind] || m.kind) + " " + (+c.a + m.t).toFixed(1) + " s"); }); });
@@ -657,7 +662,9 @@
 
   /* ---------- buttons: + Add, 🤖 Director, the character box ---------- */
   function picker(label, id, cls) { return '<label class="x-btn ' + (cls || "x-btn--small") + ' x-file" id="' + id + '">' + label + '<input type="file" accept="video/*" hidden /></label>'; }
-  function wire(el) { if (!el || el._v2a) return; el._v2a = 1; var inp = el.querySelector("input"); inp.addEventListener("change", function (e) { var f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) open(f); }); }
+  // v112: a new version is waiting ("New version · Reload") → save + reload into it before a video is read (no old + new mix)
+  function wire(el) { if (!el || el._v2a) return; el._v2a = 1; var inp = el.querySelector("input");
+    el.addEventListener("click", function (e) { if (e.target === inp) return; if (window.MMMP && window.MMMP.updateWaiting()) { e.preventDefault(); e.stopPropagation(); window.MMMP.updateNow(); } }); inp.addEventListener("change", function (e) { var f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) open(f); }); }
   function mount() {
     var B = "🎞 Video → Animation";
     var add = $("blank"); if (add && !$("v2aadd")) { add.insertAdjacentHTML("afterend", picker(B, "v2aadd", add.className.indexOf("x-btn--small") >= 0 ? "x-btn--small" : "")); wire($("v2aadd")); }

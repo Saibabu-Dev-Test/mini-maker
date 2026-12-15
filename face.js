@@ -39,15 +39,15 @@
     if (visP) return visP;
     var B = base() + "lib/mediapipe/";
     try { if (window.MMPose && window.MMPose.hush) window.MMPose.hush(); } catch (e) {}
-    visP = import(B + "vision_bundle.mjs").then(function (V) { return V.FilesetResolver.forVisionTasks(B + "wasm").then(function (fs) { return { V: V, fs: fs, B: B }; }); });
+    visP = window.MMMP.vision(); // v112: one shared loader (mpload.js) → { V, fs, B, model(name) }
     visP.catch(function () { visP = null; });
     return visP;
   }
   function mkFace(mode, n) {
-    return vision().then(function (X) { return X.V.FaceLandmarker.createFromOptions(X.fs, { baseOptions: { modelAssetPath: X.B + "face_landmarker.task", delegate: "CPU" }, runningMode: mode, numFaces: n, outputFaceBlendshapes: true, minFaceDetectionConfidence: 0.4, minFacePresenceConfidence: 0.4, minTrackingConfidence: 0.4 }); });
+    return vision().then(function (X) { return X.model("face_landmarker.task").then(function (MU) { return X.V.FaceLandmarker.createFromOptions(X.fs, { baseOptions: { modelAssetPath: MU, delegate: "CPU" }, runningMode: mode, numFaces: n, outputFaceBlendshapes: true, minFaceDetectionConfidence: 0.4, minFacePresenceConfidence: 0.4, minTrackingConfidence: 0.4 }); }); });
   }
   function mkPose() {
-    return vision().then(function (X) { return X.V.PoseLandmarker.createFromOptions(X.fs, { baseOptions: { modelAssetPath: X.B + "pose_landmarker_lite.task", delegate: "CPU" }, runningMode: "IMAGE", numPoses: 1, minPoseDetectionConfidence: 0.3, minPosePresenceConfidence: 0.3 }); });
+    return vision().then(function (X) { return X.model("pose_landmarker_lite.task").then(function (MU) { return X.V.PoseLandmarker.createFromOptions(X.fs, { baseOptions: { modelAssetPath: MU, delegate: "CPU" }, runningMode: "IMAGE", numPoses: 1, minPoseDetectionConfidence: 0.3, minPosePresenceConfidence: 0.3 }); }); });
   }
   // blendshapes → the few values the characters use
   function bsOf(cats) {

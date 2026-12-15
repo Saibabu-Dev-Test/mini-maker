@@ -365,8 +365,8 @@
   function mpBase() { var s = document.querySelector('script[src*="vid2anim.js"]'); return (s ? s.src.replace(/vid2anim\.js.*$/, "") : "./") + "lib/mediapipe/"; }
   function segmenter() {
     if (segP) return segP; var B = mpBase();
-    segP = import(B + "vision_bundle.mjs").then(function (V) {
-      return V.FilesetResolver.forVisionTasks(B + "wasm").then(function (fs) {
+    segP = window.MMMP.vision().then(function (X) { // v112: one shared loader (mpload.js)
+      var V = X.V, fs = X.fs; return Promise.resolve().then(function () {
         return V.ImageSegmenter.createFromOptions(fs, { baseOptions: { modelAssetPath: window.__mmSegUrl || SEG_URL, delegate: "CPU" }, runningMode: "IMAGE", outputCategoryMask: true, outputConfidenceMasks: false });
       });
     });

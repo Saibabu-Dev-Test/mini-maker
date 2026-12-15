@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><title>v112 MediaPipe loader probe</title>
+<!-- v112 test page (t46): a fresh page = a fresh module map; loads mpload.js and reads one photo with the pose reader -->
+<script src="../../../mpload.js"></script>
+<script>
+// the MediaPipe runtime's own info / warning lines (the app hides them the same way in pose.js / face.js)
+(function () { var re = /^[IW]\d{4} \d\d:\d\d:\d\d\.\d+ +\d+ [\w.\-]+:\d+\]/; ["warn", "info", "log"].forEach(function (k) { var f = console[k]; console[k] = function (m) { if (typeof m === "string" && re.test(m)) return; return f.apply(console, arguments); }; }); var fe = console.error; console.error = function (m) { if (typeof m === "string" && /^INFO: /.test(m)) return; return fe.apply(console, arguments); }; })();
+window.probe = function (opt) {
+  opt = opt || {}; if (opt.cdn) window.__mmMpCdn = opt.cdn; if (opt.models) window.__mmMpModels = opt.models;
+  var t0 = performance.now();
+  return MMMP.vision().then(function (X) {
+    return X.model("pose_landmarker_lite.task").then(function (MU) {
+      return X.V.PoseLandmarker.createFromOptions(X.fs, { baseOptions: { modelAssetPath: MU, delegate: "CPU" }, runningMode: "IMAGE", numPoses: 1 });
+    }).then(function (L) {
+      return new Promise(function (ok, no) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = no; im.src = "person.jpg"; }).then(function (im) {
+        var r = L.detect(im); L.close();
+        return { ok: true, people: (r.landmarks || []).length, stat: JSON.parse(JSON.stringify(MMMP.stat)), ms: Math.round(performance.now() - t0) };
+      });
+    });
+  }, function (e) { return { ok: false, err: String(e && e.message || e), stat: JSON.parse(JSON.stringify(MMMP.stat)) }; });
+};
+</script>

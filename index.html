@@ -373,7 +373,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v111</p>
+        <p class="x-note" id="appver">Mini Maker v112</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -7026,6 +7026,7 @@ fade out last 3 seconds
         setInterval(save, 10000);
         document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") save(); });
         window.addEventListener("pagehide", save);
+        window.MMsaveNow = function () { lastKey = null; return Promise.resolve(save()); }; // v112: save now (before an update reload)
         function showRestore() { var b = $("pjrestore"); if (b && hasDraft) b.hidden = false; }
 
         /* a restored clip gets its trims and transform once it has loaded */
@@ -10009,6 +10010,7 @@ if(document.readyState==="complete")setTimeout(go,0);else window.addEventListene
 <script src="director.js"></script>
 <script src="takes.js"></script>
 <script src="tlkeys.js"></script>
+<script src="mpload.js"></script>
 <script src="pose.js"></script>
 <script src="face.js"></script>
 <script src="vid2anim.js"></script>

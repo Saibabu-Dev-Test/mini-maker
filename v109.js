@@ -272,7 +272,7 @@
   function handReader() {
     hBusy++; clearTimeout(hT);
     if (!hP) { hP = (window.MMFACE && window.MMFACE.vision ? window.MMFACE.vision() : Promise.reject(new Error("no vision"))).then(function (X) {
-      return X.V.HandLandmarker.createFromOptions(X.fs, { baseOptions: { modelAssetPath: X.B + "hand_landmarker.task", delegate: "CPU" }, runningMode: "IMAGE", numHands: 1, minHandDetectionConfidence: 0.35, minHandPresenceConfidence: 0.35 }); });
+      return (X.model ? X.model("hand_landmarker.task") : Promise.resolve(X.B + "hand_landmarker.task")).then(function (MU) { return X.V.HandLandmarker.createFromOptions(X.fs, { baseOptions: { modelAssetPath: MU, delegate: "CPU" }, runningMode: "IMAGE", numHands: 1, minHandDetectionConfidence: 0.35, minHandPresenceConfidence: 0.35 }); }); });
       hP.catch(function () { hP = null; }); }
     var cv = document.createElement("canvas"); cv.width = cv.height = 160; var cx = cv.getContext("2d", { willReadFrequently: true });
     return hP.then(function (HL) {

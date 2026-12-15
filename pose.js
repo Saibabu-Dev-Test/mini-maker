@@ -24,9 +24,11 @@
     if (lmP) return lmP;
     hush();
     var B = base() + "lib/mediapipe/";
-    lmP = import(B + "vision_bundle.mjs").then(function (V) {
-      return V.FilesetResolver.forVisionTasks(B + "wasm").then(function (fs) {
-        var mk = function (dg) { return V.PoseLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: B + "pose_landmarker_lite.task", delegate: dg }, runningMode: "VIDEO", numPoses: 1, minPoseDetectionConfidence: 0.4, minPosePresenceConfidence: 0.4, minTrackingConfidence: 0.4 }); };
+    // v112: one shared loader (mpload.js)
+    lmP = window.MMMP.vision().then(function (X) {
+      var V = X.V, fs = X.fs;
+      return X.model("pose_landmarker_lite.task").then(function (MU) {
+        var mk = function (dg) { return V.PoseLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: MU, delegate: dg }, runningMode: "VIDEO", numPoses: 1, minPoseDetectionConfidence: 0.4, minPosePresenceConfidence: 0.4, minTrackingConfidence: 0.4 }); };
         return mk("GPU").catch(function () { return mk("CPU"); });
       });
     });

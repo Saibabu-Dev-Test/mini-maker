@@ -1,7 +1,7 @@
 import sys, subprocess, time, json
 from playwright.sync_api import sync_playwright
 # usage: st.py <url-path> <js-file|-> <shot.png|-> [w h] [timeout_ms]
-srv = subprocess.Popen([sys.executable, "-m", "http.server", "8766"], cwd=__import__("os").path.abspath(__import__("os").path.join(__import__("os").path.dirname(__file__),"..","..")), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+srv = subprocess.Popen([sys.executable, __import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)),"srv.py"), "8766"], cwd=__import__("os").path.abspath(__import__("os").path.join(__import__("os").path.dirname(__file__),"..","..")), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 time.sleep(1)
 errs=[]; logs=[]
 path=sys.argv[1]; js=sys.argv[2]; shot=sys.argv[3]
