@@ -375,7 +375,7 @@
     var cd8 = M8.card; M8.card = function (made) {
       var h = cd8.apply(this, arguments); if (!h) return h; css();
       var list = (made || []).filter(function (c) { return c.v2look || c.v2acts; }), k = 0;
-      h = h.replace(/<span data-m8line>[^<]*<\/span>/g, function (m) { var c = list[k++]; return c ? "<span data-m8line>" + esc(lineOf(c)) + "</span>" : m; });
+      h = h.replace(/<span data-m8line>[^<]*<\/span>/g, function (m) { var c = list[k++]; return c ? "<span data-m8line>" + esc((window.MM110 && window.MM110.lineOf || lineOf)(c)) + "</span>" : m; });
       k = 0; h = h.replace(/<div class="mm8ed" hidden>/g, function (m) { var c = list[k++]; return c ? m + '<div class="mm10ed" style="grid-column:1/-1">' + editorHtml(c.o || {}) + "</div>" : m; });
       return h;
     };
@@ -383,7 +383,7 @@
       var r = wc.apply(this, arguments); root = root || document; if (!root.querySelectorAll) return r;
       Array.prototype.forEach.call(root.querySelectorAll(".mm8p"), function (bx) {
         var c = made[+bx.dataset.m8]; if (!c) return; var ln = bx.querySelector("[data-m8line]");
-        var upd = function () { if (ln) ln.textContent = lineOf(c); };
+        var upd = function () { if (ln) ln.textContent = (window.MM110 && window.MM110.lineOf || lineOf)(c); };
         Array.prototype.forEach.call(bx.querySelectorAll("[data-m8k]"), function (el) { el.addEventListener(el.type === "color" ? "input" : "change", function () { setTimeout(upd, 0); }); });
         var ed = bx.querySelector(".mm10ed"); if (ed) wireEditor(ed, function () { try { window.HS.editStart(); } catch (e) {} c.o = JSON.parse(JSON.stringify(c.o || {})); return c.o; }, function () { refreshChar(); upd(); });
       });

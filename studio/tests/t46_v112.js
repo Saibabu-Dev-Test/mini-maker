@@ -22,8 +22,8 @@ try{
 await ctl('empty=&q=1&swtag=');
 for(let i=0;i<60 && !navigator.serviceWorker.controller;i++) await sleep(250);
 ok('swControls', !!navigator.serviceWorker.controller);
-ok('appV112', /v112/.test(($('appver')||{}).textContent||''));
-ok('swV112', await fetch('sw.js').then(r=>r.text()).then(t=>/const C='mm-v112'/.test(t) && /mm-mp-0\.10\.21/.test(t)));
+ok('appV112', /v11[2-9]/.test(($('appver')||{}).textContent||'')); // v113: ≥ v112 on purpose
+ok('swV112', await fetch('sw.js').then(r=>r.text()).then(t=>/const C='mm-v11[2-9]'/.test(t) && /mm-mp-0\.10\.21/.test(t)));
 ok('loaderShared', !!window.MMMP && typeof MMMP.vision==='function' && document.querySelectorAll('script[src*="mpload.js"]').length===1);
 
 // ---- A: upgrade from a poisoned v111 state
@@ -33,10 +33,11 @@ await (await caches.open('mm-v111')).put(new URL(BUN,location.href).href, emptyR
 await (await caches.open('mm-v111')).put(new URL('script.js',location.href).href, emptyR('text/javascript'));
 await (await caches.open('mm-mp-0.10.21')).put(new URL(BUN,location.href).href, emptyR('text/javascript'));
 o.before=await caches.keys();
+const CUR=(await fetch('sw.js').then(r=>r.text())).match(/const C='(mm-v\d+)'/)[1];
 window.__mmStay=1; await ctl('swtag=u'); // the next "release" of the worker (cache name mm-u-v112)
 await reg.update(); for(let i=0;i<120 && (await caches.keys()).includes('mm-v111');i++) await sleep(250);
 o.after=await caches.keys();
-ok('upgradeDropsOldCache', !o.after.includes('mm-v111') && !o.after.includes('mm-v112') && o.after.includes('mm-u-v112') && o.after.includes('mm-mp-0.10.21'));
+ok('upgradeDropsOldCache', !o.after.includes('mm-v111') && !o.after.includes(CUR) && o.after.includes('mm-u-'+CUR.slice(3)) && o.after.includes('mm-mp-0.10.21'));
 const sb=await fetch(BUN).then(r=>r.text()); o.bundleViaSw=sb.length;
 ok('emptyCachedEntryNotServed', sb.length>100000 && /FilesetResolver/.test(sb));
 for(let i=0;i<40 && !(await mpCache()).some(x=>x.f==='vision_bundle.mjs'&&x.size>100000);i++) await sleep(100);

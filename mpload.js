@@ -16,10 +16,11 @@
    window.MMMP for the readers + tests; test hooks: __mmMpCdn (bundle + wasm fallback base), __mmMpModels (model base). */
 (function () {
   "use strict";
-  var VER = "0.10.21", APPV = "112";
+  var VER = "0.10.21", APPV = "113";
   var CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@" + VER + "/";
   var GM = {
     "pose_landmarker_lite.task": "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+    "pose_landmarker_full.task": "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task", // v113: full-body moves (dance) are read with the full model
     "face_landmarker.task": "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
     "hand_landmarker.task": "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
   };

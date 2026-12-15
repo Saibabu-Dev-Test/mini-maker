@@ -36,6 +36,11 @@ try:
       out = pg.evaluate(open(js).read())
       print("RESULT:", json.dumps(out, indent=1)[:8000])
       # v106: frames the test kept in window.__shots = { name: dataURL } are saved next to the screenshot (shot_name.png)
+      # v113: a test can leave a big text result in window.__dump; MM_DUMP=<path> saves it whole (RESULT is cut at 8000 chars)
+      dp = __import__("os").environ.get("MM_DUMP")
+      if dp:
+        dd = pg.evaluate("typeof window.__dump==='string' ? window.__dump : (window.__dump ? JSON.stringify(window.__dump) : '')")
+        if dd: open(dp, "w").write(dd)
       sh = pg.evaluate("window.__shots ? Object.keys(window.__shots) : []")
       for k in sh:
         d = pg.evaluate("window.__shots[%s]" % json.dumps(k))
