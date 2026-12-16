@@ -481,7 +481,8 @@
   function mountUi() {
     var exr = document.getElementById("exframe"); if (exr && !document.getElementById("v115ex")) {
       var row = exr.closest(".x-row"), d = document.createElement("div"); d.className = "x-row x-row--tight"; d.id = "v115exrow";
-      d.innerHTML = '<label class="x-lab">Video <select id="v115ex" aria-label="What to export"><option value="anim">Animation only</option><option value="split">Original + Animation (side by side)</option><option value="both">Both (2 files)</option></select></label><span class="x-time" id="v115exnote"></span>';
+      d.style.maxWidth = "100%"; // stays inside the Export panel on a narrow phone (t45 exportNoteFits): label + select shrink, the note wraps
+      d.innerHTML = '<label class="x-lab" style="max-width:100%;min-width:0;box-sizing:border-box">Video <select id="v115ex" aria-label="What to export" style="min-width:0;max-width:100%;flex:1 1 auto;text-overflow:ellipsis"><option value="anim">Animation only</option><option value="split">Original + Animation (side by side)</option><option value="both">Both (2 files)</option></select></label><span class="x-time" id="v115exnote" style="white-space:normal;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere"></span>';
       row.parentNode.insertBefore(d, row.nextSibling);
       var s = document.getElementById("v115ex"); try { var sv = localStorage.getItem(ST.splitKey); if (sv) s.value = sv; } catch (e) {}
       s.addEventListener("change", function () { try { localStorage.setItem(ST.splitKey, s.value); } catch (e) {} uiSync(); say(s.value === "anim" ? "Export: animation only" : s.value === "split" ? "Export: original video + animation in one file" : "Export: 2 files (animation + side by side)"); });

@@ -2,7 +2,7 @@
 // v114 · owner 2026-12-16: "all videos ki ilage smooth ga undali, with music or music track, any dialogues or voice kuda
 // thisukovali. animation videos lo appudappudu hands or any part cut avtundi, ala kakunda undali" + 9:16 Reels / Shorts
 // export + ₹10 Reels rule (5 free per user). Checks:
-//  A version (v114 label, sw mm-v114 caches v114.js)
+//  A version (v114+ label, sw mm-v114+ caches v114.js)
 //  B look: a light blue hoodie half in shade + a colour cast → light blue (v113 median: grey); a grey top stays grey
 //  C 3D sneakers (shoe parts at the feet, never culled; hidden under a hero suit) + 2D sneaker shape
 //  D nothing cut: a wide-armed jumping mocap person near the edge of a 9:16 frame → 0 frames with a bone point outside
@@ -26,7 +26,7 @@ const lightBlue=c=>{ const q=hsl(c); return q.h>=190&&q.h<255&&q.s>=(q.l>0.55?0.
 try{
 MMScript.state().voice=false; const H=HS;
 const sw=await (await fetch('sw.js')).text();
-ok('version', /Mini Maker v114/.test($('appver').textContent) && /mm-v114/.test(sw) && /v114\.js/.test(sw) && !!window.MM114);
+ok('version', /Mini Maker v11[4-9]/.test($('appver').textContent) && /mm-v11[4-9]/.test(sw) && /v114\.js/.test(sw) && !!window.MM114);   // v114 or later (v115 keeps v114.js)
 await HSdrafts.fresh(); await sleep(300);
 // ---------- B: lit cloth colour ----------
 { let seed=7; const rnd=()=>{ seed=(seed*16807)%2147483647; return seed/2147483647; };
