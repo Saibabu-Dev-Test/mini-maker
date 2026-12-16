@@ -29,7 +29,7 @@
     ["[data-pk=next]", "Full-movie script (more than " + FREE_SCENES + " scenes)", "tap", function () { return scenes() >= FREE_SCENES; }],
     ["#scall", "Full-movie script (more than " + FREE_SCENES + " scenes)", "tap", function () { return scenes() > FREE_SCENES; }],
     ["#res", "1080p / 4K export without the mark", "pick", function (v) { return +v > 720; }],
-    ["#rdydl, #rdydl2, #rdysh, #rdyop, #dlrow a, #dlrow button, #svlist button", "Reels / Shorts download (5 free, then ₹10 a video)", "reel", function (el) { return !!reelIdOf(el); }]
+    ["#rdydl, #rdydl2, #rdysh, #rdyop, #rdyboth, #dlrow a, #dlrow button, #svlist button", "Reels / Shorts download (5 free, then ₹10 a video)", "reel", function (el) { return !!reelIdOf(el); }]
   ];
   // v114: the Reels video id of a download / share button (from the export's file name), or "" for any other video
   function reelIdOf(el) {

@@ -373,7 +373,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v114</p>
+        <p class="x-note" id="appver">Mini Maker v115</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -1153,7 +1153,12 @@ fade out last 3 seconds
         /* ---------- full frame ---------- */
         // v86: a layer hidden from its track header (ref.hid) is left out of the frame: preview, 3D and export all read
         // window.chars / window.objs while a frame draws, so they are taken out for the frame and put back right after
+        // v115: the original video beside the animation (Side by side view / export): MM115 draws the split frame round renderCore
         function render(ctx, W, H, t) {
+          if (window.MM115) { var sr = window.MM115.wrapRender(ctx, W, H, t, renderCore); if (sr !== undefined) return sr === true ? undefined : sr; }
+          return renderCore(ctx, W, H, t);
+        }
+        function renderCore(ctx, W, H, t) {
           var out = [];
           [window.chars, window.objs].forEach(function (A) { if (!A) return; for (var i = A.length - 1; i >= 0; i--) if (A[i] && A[i].hid) out.push([A, i, A.splice(i, 1)[0]]); });
           if (!out.length) return render0(ctx, W, H, t);
@@ -1191,6 +1196,7 @@ fade out last 3 seconds
             if (chr.kf && window.MM107) cs = window.MM107.pose2d(chr, t, cs) || cs; // v107: 🦴 body pose keys on top
             if (window.MM110 && window.MM110.still(chr)) cs.pp = window.MM110.pose2d(chr.o, cs.pp); // v110: the photo's still pose (hand in pocket)
             ctx.save();
+            if (chr.mocap && window.MM115) { var f2d = window.MM115.frame2d(chr, cs, W, H, t); if (f2d) { ctx.translate(f2d.cx + f2d.sx, f2d.fy); ctx.scale(f2d.s, f2d.s); ctx.translate(-f2d.cx, -f2d.fy); } } // v115: 2D auto framing (hands / head never cut)
             ctx.globalAlpha = (chr.op == null ? 1 : clamp(+chr.op, 0, 1)) * (cs.ko == null ? 1 : clamp(+cs.ko, 0, 1));
             if (cs.kr) { var kpy = cs.pz.fy - cs.pz.U * 0.5; ctx.translate(cs.pz.cx, kpy); ctx.rotate(cs.kr * Math.PI / 180); ctx.translate(-cs.pz.cx, -kpy); }
             if (cs.kq && Math.abs(cs.kq - 1) > 1e-3) { ctx.translate(cs.pz.cx, cs.pz.fy); ctx.scale(1 / Math.sqrt(cs.kq), cs.kq); ctx.translate(-cs.pz.cx, -cs.pz.fy); } // v71 squash & stretch key
@@ -2628,8 +2634,10 @@ fade out last 3 seconds
             $("render").disabled = false; $("renderdraft").disabled = false; $("stop").disabled = true;
             progress(1);
             toast(blob.size ? (draft ? "Draft ready (480p, low quality)" : "Export ready") : "Recording empty — export failed");
+            if (window.MM115 && !draft && window.MM115.exMode() === "split") { fname = window.MM115.splitName(fname); a.download = fname; } // v115
             try { if (window.HSexport) window.HSexport.show(blob, fname, false, { dur: recDur, err: recErr, chunks: chunks.length }); } catch (e) {}
             try { if ($("rdyh")) $("rdyh").textContent = draft ? "Your DRAFT is ready (480p, low quality)" : "Your video is ready"; } catch (e) {}
+            try { if (window.MM115) window.MM115.recDone(blob, fname); } catch (e) {}
             mmBg("stop");
           };
           $("dlrow").innerHTML = "";
@@ -2639,12 +2647,14 @@ fade out last 3 seconds
           stopPreview();
           seek(S.trimA);
           rec.start(250);
+          if (window.MM115 && !draft) { var at2 = audio() && dest ? dest.stream.getAudioTracks()[0] : null; window.MM115.recStart(ex, at2, mime, opts, 30); } // v115: "Both" = a 2nd recorder for the side-by-side file
           mmBg("start");
           setPlaying(true);
           toast((draft ? "Rendering DRAFT " : "Rendering ") + ex.width + "×" + ex.height);
         }
         function finishRecording() {
           setPlaying(false);
+          if (window.MM115) window.MM115.recStop();
           if (rec && rec.state !== "inactive") rec.stop();
         }
         $("stop").addEventListener("click", finishRecording);
@@ -2861,38 +2871,47 @@ fade out last 3 seconds
           S.hq = true; S.draft = false;
           toast("Rendering " + W + "×" + H + " frame by frame (best quality)");
           var chunks = [], enc = null, encErr = null, t0 = performance.now(), audioUsed = false;
+          // v115: "Video" choice: anim = the animation, split = original video + animation in one file, both = 2 files (a 2nd encoder)
+          var xm = window.MM115 ? window.MM115.exMode() : "anim", ex2 = null, ex2Ctx = null, enc2 = null, chunks2 = [];
+          run.mode = xm;
+          if (xm === "both") { ex2 = document.createElement("canvas"); ex2.width = W; ex2.height = H; ex2Ctx = ex2.getContext("2d"); if (!ex2Ctx) xm = run.mode = "anim"; else { ex2Ctx.imageSmoothingEnabled = true; ex2Ctx.imageSmoothingQuality = "high"; } }
           function cleanup() {
             mmBg("stop");
             S.hq = false; S.audioPass = false; exCtx = null; ex = null; hqRun = null;
             $("render").disabled = false; $("renderdraft").disabled = false; $("stop").disabled = true;
             try { if (enc && enc.state !== "closed") enc.close(); } catch (e) {}
-            chunks = null; seek(Math.min(keepT, S.duration));
+            try { if (enc2 && enc2.state !== "closed") enc2.close(); } catch (e) {}
+            chunks = null; chunks2 = null; ex2 = ex2Ctx = null; seek(Math.min(keepT, S.duration));
           }
           (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(hq3D).then(function () {
             enc = new VideoEncoder({ output: function (c, m) { chunks.push([c, m]); }, error: function (e) { encErr = e; } });
             enc.configure({ codec: codec, width: W, height: H, bitrate: hqBits(W, H), framerate: HQ_FPS, latencyMode: "quality", hardwareAcceleration: "no-preference" });
+            if (xm === "both") { enc2 = new VideoEncoder({ output: function (c, m) { chunks2.push([c, m]); }, error: function (e) { encErr = e; } }); enc2.configure({ codec: codec, width: W, height: H, bitrate: hqBits(W, H), framerate: HQ_FPS, latencyMode: "quality", hardwareAcceleration: "no-preference" }); }
             var i = 0;
             return (function frame() {
               if (run.cancel || i >= N) return;
               var t = Math.min(a + i / HQ_FPS, b);
-              return hqSeek(t).then(function () {
+              return hqSeek(t).then(function () { return window.MM115 && xm !== "anim" ? window.MM115.prep(t) : null; }).then(function () {
                 S.time = t;
-                render(exCtx, W, H, t);
+                if (xm === "split") window.MM115.renderSplit(exCtx, W, H, t, renderCore);
+                else if (window.MM115) window.MM115.renderAnim(exCtx, W, H, t, renderCore);
+                else render(exCtx, W, H, t);
                 if (window.MMPay) window.MMPay.mark(exCtx, W, H); // v111
                 var vf = new VideoFrame(ex, { timestamp: Math.round(i * 1e6 / HQ_FPS), duration: Math.round(1e6 / HQ_FPS) });
                 enc.encode(vf, { keyFrame: i % (HQ_FPS * 2) === 0 }); vf.close();
+                if (enc2) { window.MM115.renderSplit(ex2Ctx, W, H, t, renderCore); if (window.MMPay) window.MMPay.mark(ex2Ctx, W, H); var vf2 = new VideoFrame(ex2, { timestamp: Math.round(i * 1e6 / HQ_FPS), duration: Math.round(1e6 / HQ_FPS) }); enc2.encode(vf2, { keyFrame: i % (HQ_FPS * 2) === 0 }); vf2.close(); }
                 if (encErr) throw encErr;
                 if (i % 3 === 0) { pctx.imageSmoothingQuality = "high"; pctx.drawImage(ex, 0, 0, W, H, 0, 0, preview.width, preview.height); }
                 i++; run.frames = i;
                 var el = (performance.now() - t0) / 1000, left = el / i * (N - i);
                 progress((hqHasAudio() ? 0.85 : 1) * i / N);
                 $("pct").textContent = "Frame " + i + "/" + N + " · ~" + Math.ceil(left) + " s left";
-                return (function drain() { return enc.encodeQueueSize > 3 ? hqSleep(4).then(drain) : hqSleep(0); })();
+                return (function drain() { return enc.encodeQueueSize > 3 || (enc2 && enc2.encodeQueueSize > 3) ? hqSleep(4).then(drain) : hqSleep(0); })();
               }).then(frame);
             })();
           }).then(function () {
             if (run.cancel) return null;
-            return enc.flush().then(function () { enc.close(); if (encErr) throw encErr; });
+            return enc.flush().then(function () { enc.close(); if (encErr) throw encErr; return enc2 ? enc2.flush().then(function () { enc2.close(); if (encErr) throw encErr; }) : null; });
           }).then(function () {
             if (run.cancel) return null;
             return hqHasAudio() ? hqAudio(a, b, run) : null;
@@ -2901,24 +2920,31 @@ fade out last 3 seconds
             var useAu = au && au.peak > 1e-4 ? au : null;
             return (useAu ? hqAudioCodec(useAu.sr) : Promise.resolve(null)).then(function (ac) {
               return hqMux().then(function (M) {
-                var o = { target: new M.ArrayBufferTarget(), video: { codec: /^vp09/.test(codec) ? "vp9" : "avc", width: W, height: H, frameRate: HQ_FPS }, fastStart: "in-memory", firstTimestampBehavior: "offset" };
-                if (ac) o.audio = { codec: ac.mux, numberOfChannels: 2, sampleRate: ac.sr };
-                var mux = new M.Muxer(o);
-                chunks.forEach(function (x) { mux.addVideoChunk(x[0], x[1]); }); chunks.length = 0;
-                return (ac ? hqEncAudio(mux, ac, useAu).then(function () { audioUsed = ac.mux; }, function (e) { if (window.console) console.log("HQ audio encode skipped:", e && e.message); }) : Promise.resolve()).then(function () {
-                  // (an audio track already added cannot be removed; on an audio encode error the MP4 keeps what was written)
-                  mux.finalize(); return new Blob([mux.target.buffer], { type: "video/mp4" });
-                });
+                // v115: one MP4 per video track list (the 2nd = the side-by-side file of "Both", same sound)
+                function one(list) {
+                  var o = { target: new M.ArrayBufferTarget(), video: { codec: /^vp09/.test(codec) ? "vp9" : "avc", width: W, height: H, frameRate: HQ_FPS }, fastStart: "in-memory", firstTimestampBehavior: "offset" };
+                  if (ac) o.audio = { codec: ac.mux, numberOfChannels: 2, sampleRate: ac.sr };
+                  var mux = new M.Muxer(o);
+                  list.forEach(function (x) { mux.addVideoChunk(x[0], x[1]); }); list.length = 0;
+                  return (ac ? hqEncAudio(mux, ac, useAu).then(function () { audioUsed = ac.mux; }, function (e) { if (window.console) console.log("HQ audio encode skipped:", e && e.message); }) : Promise.resolve()).then(function () {
+                    // (an audio track already added cannot be removed; on an audio encode error the MP4 keeps what was written)
+                    mux.finalize(); return new Blob([mux.target.buffer], { type: "video/mp4" });
+                  });
+                }
+                return one(chunks).then(function (b1) { if (!enc2) return b1; return one(chunks2).then(function (b2) { run.blob2 = b2; return b1; }); });
               });
             });
           }).then(function (blob) {
             if (run.cancel || !blob) { cleanup(); progress(0); $("pct").textContent = "Stopped"; toast("Export stopped"); return; }
             var dn = new Date(), p2 = function (n) { return (n < 10 ? "0" : "") + n; };
             var fname = "MiniMaker-" + (window.MM114 ? window.MM114.reelTag([W, H]) : "") + dn.getFullYear() + p2(dn.getMonth() + 1) + p2(dn.getDate()) + "-" + p2(dn.getHours()) + p2(dn.getMinutes()) + ".mp4";
-            var meta = { w: W, h: H, frames: run.frames, audio: audioUsed, secs: (performance.now() - t0) / 1000 };
-            window.HSlastHQ = { blob: blob, name: fname, codec: codec, audio: audioUsed, frames: run.frames, w: W, h: H, secs: meta.secs };
+            if (xm === "split") fname = window.MM115.splitName(fname); // v115: MiniMaker-[REEL-<id>-]SPLIT-…
+            var meta = { w: W, h: H, frames: run.frames, audio: audioUsed, secs: (performance.now() - t0) / 1000, mode: xm };
+            var b2 = run.blob2 || null, n2 = b2 ? window.MM115.splitName(fname) : null;
+            window.HSlastHQ = { blob: blob, name: fname, codec: codec, audio: audioUsed, frames: run.frames, w: W, h: H, secs: meta.secs, mode: xm, blob2: b2, name2: n2 };
             mmBg("progress", 1); cleanup(); $("pct").textContent = "100%";
             hqDone(blob, fname, meta);
+            if (b2) { try { window.MM115.pair(blob, fname, b2, n2); } catch (e) {} }
           }).catch(function (e) {
             var wasCancel = run.cancel;
             cleanup();
@@ -2968,6 +2994,7 @@ fade out last 3 seconds
                   render(exCtx, ex.width, ex.height, Math.min(S.time, S.trimB));
                   if (S.draft) draftMark(exCtx, ex.width, ex.height);
                   if (window.MMPay) window.MMPay.mark(exCtx, ex.width, ex.height); // v111
+                  if (window.MM115 && !S.draft) window.MM115.recTick(Math.min(S.time, S.trimB), renderCore); // v115: the side-by-side file of "Both"
                   pctx.imageSmoothingQuality = "high"; pctx.drawImage(ex, 0, 0, ex.width, ex.height, 0, 0, preview.width, preview.height);
                 }
               } else render(pctx, preview.width, preview.height, S.time);
@@ -3291,7 +3318,7 @@ fade out last 3 seconds
         }
         ctx.save(); ctx.translate(x, hip); if (P.bend) ctx.rotate(P.bend * (side ? 1 : 0.08)); ctx.transform(1, 0, old ? -0.2 : 0, 1, 0, 0); ctx.translate(-x, -hip);
         var hx = x, hy = top + R;
-        if (o.hair === "long") poly([hx - R * 1.1, hy - R * 0.3, hx + R * 1.1, hy - R * 0.3, hx + R * 1.15, sy + rem * 0.12, hx - R * 1.15, sy + rem * 0.12], hair);
+        if (o.hair === "long" && !(P.hair115 && !back && window.MM115 && window.MM115.hair2d(ctx, P.hair115, hx, hy, R, sy, rem, hair, h))) poly([hx - R * 1.1, hy - R * 0.3, hx + R * 1.1, hy - R * 0.3, hx + R * 1.15, sy + rem * 0.12, hx - R * 1.15, sy + rem * 0.12], hair); // v115: moving strands
         var pt = side ? -1 : 1;
         if (o.hair === "ponytail" && !back) { ell(hx + pt * R * 1.05, hy + R * 0.25, R * 0.32, R * 0.75, -0.3 * pt, hair); circ(hx + pt * R * 0.9, hy - R * 0.3, R * 0.15, tc); }
         var longS = o.top === "shirt" || o.top === "kurta" || o.top === "suit";
@@ -10041,6 +10068,7 @@ if(document.readyState==="complete")setTimeout(go,0);else window.addEventListene
 <script src="v110.js"></script>
 <script src="v113.js"></script>
 <script src="v114.js"></script>
+<script src="v115.js"></script>
 <script>
 /* 3D Studio: full-screen 3D creation space in studio/ (its own page, shown in an overlay frame) */
 (function () {

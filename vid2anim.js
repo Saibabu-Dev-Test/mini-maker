@@ -130,6 +130,23 @@
     }, function () { return opt.rot != null ? +opt.rot || 0 : 0; });
   }
   function eta(t0, done, all) { var el = (performance.now() - t0) / 1000; return done > 0.02 ? Math.max(0, el / done * (all - done)) : null; }
+  // v115: two read frames' poses blended at u (0..1), people paired by their hip centre; face / hands from the nearer frame
+  function blendPs(A, B, u) {
+    if (!A || !B || !A.length || A.length !== B.length) return null; u = Math.max(0, Math.min(1, u));
+    var used = {}, out = [];
+    for (var i = 0; i < A.length; i++) {
+      var a = A[i], best = -1, bd = 1e9; if (!a || !a.img || !a.world) return null;
+      for (var k = 0; k < B.length; k++) { if (used[k] || !B[k] || !B[k].img) continue; var d = Math.hypot(a.img[23].x + a.img[24].x - B[k].img[23].x - B[k].img[24].x, a.img[23].y + a.img[24].y - B[k].img[23].y - B[k].img[24].y); if (d < bd) { bd = d; best = k; } }
+      if (best < 0 || bd > 0.3) return null; used[best] = 1; var b = B[best], n = u < 0.5 ? a : b;
+      var ha = [a.world[23].x - a.world[24].x, a.world[23].z - a.world[24].z], hb = [b.world[23].x - b.world[24].x, b.world[23].z - b.world[24].z]; // a left / right flip between the two reads: no blend
+      if (ha[0] * hb[0] + ha[1] * hb[1] < 0.3 * Math.hypot(ha[0], ha[1]) * Math.hypot(hb[0], hb[1])) return null;
+      var L = function (P, Q) { return P.map(function (p, j) { var q = Q[j] || p; return { x: p.x + (q.x - p.x) * u, y: p.y + (q.y - p.y) * u, z: (p.z || 0) + ((q.z || 0) - (p.z || 0)) * u, visibility: Math.min(p.visibility == null ? 1 : p.visibility, q.visibility == null ? 1 : q.visibility) }; }); };
+      var o = { img: L(a.img, b.img), world: L(a.world, b.world) }; for (var kk in n) if (kk !== "img" && kk !== "world") o[kk] = n[kk];
+      if (!o._ls && (a._ls || b._ls)) o._ls = a._ls || b._ls; // the look / face crops taken with either read frame stay with the person
+      out.push(o);
+    }
+    return out;
+  }
   function detectPlay(file, opt, cpu) {
     var fps = Math.min(30, opt.fps || ANA_FPS), maxSec = opt.maxSec || 30, onp = opt.onProgress || function () {}, sig = opt.signal || {};
     var v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto"; v.crossOrigin = "anonymous"; v.defaultMuted = true;
@@ -213,7 +230,10 @@
         var frames = [], j = 0;
         for (var i = 0; i < n; i++) {
           var tt = i / fps; while (j < smp.length - 1 && Math.abs(smp[j + 1].t - tt) <= Math.abs(smp[j].t - tt)) j++;
-          frames.push(Math.abs(smp[j].t - tt) <= 1.5 / fps ? smp[j].ps : []);
+          // v115: between two read frames the pose is blended at the grid time (the nearest frame held twice = a step in the moves)
+          var near = Math.abs(smp[j].t - tt) <= 1.5 / fps ? smp[j].ps : [], lo = smp[j].t <= tt ? j : j - 1, hi = lo + 1;
+          if (window.MM115 && lo >= 0 && hi < smp.length && smp[hi].t - smp[lo].t > 1e-4 && smp[hi].t - smp[lo].t <= 2.6 / fps) { var bl = blendPs(smp[lo].ps, smp[hi].ps, (tt - smp[lo].t) / (smp[hi].t - smp[lo].t)); if (bl) near = bl; }
+          frames.push(near);
         }
         onp(n, n, 0);
         frames.fps = fps; frames.aspect = aspect; frames.dur = +(n / fps).toFixed(2); frames.name = (file && file.name) || "video"; frames.mode = "play"; frames.rot = rot; frames.rotSet = opt.rot != null && st.refused == null;
@@ -435,7 +455,7 @@
     var T = track(frames, fps);
     if (!T.length) throw new Error("No person found in the video · film the whole body, good light, up to 4 people");
     if (M9) T = M9.pick(T, fps, aspect); // v109: people cut by the picture's edge are dropped when a clearer person is there
-    var tracks = T.map(function (tr) { var a = analyse(tr, fps, aspect, opt); if (M9) { a.legsVis = M9.legsVis(tr, tr.first, a.n); a.v109 = tr.v109; } return a; });
+    var tracks = T.map(function (tr) { var a = analyse(tr, fps, aspect, opt); if (M9) { a.legsVis = M9.legsVis(tr, tr.first, a.n); a.v109 = tr.v109; } try { Object.defineProperty(a, "_raw", { value: { f: tr.f, first: tr.first, last: tr.last, fps: fps }, enumerable: false, configurable: true }); } catch (e) {} return a; }); // v115: the person's own read frames (airborne height from the picture)
     var an = { v: 1, fps: fps, n: frames.length, dur: +(frames.length / fps).toFixed(2), aspect: aspect, tracks: tracks, name: frames.name || opt.name || "video" };
     if (M9) { an.rot = frames.rot || 0; an.rotAll = ((frames.rot || 0) + (frames.v109rot || 0)) % 360; an.autoRot = frames.v109rot || 0; an.dropped = T.dropped || 0; an.main = Math.max(0, T.indexOf(T.mainTrack)); an.rotSet = !!frames.rotSet; if (frames.rotRefused != null) an.rotRefused = frames.rotRefused; }
     if (opt.q113) { an.q113 = 1; an.model = frames.model; }
@@ -613,6 +633,7 @@
       .then(function (x) { return snd.then(function (b) { if (x) x.snd = b; return x; }, function () { return x; }); })
       .then(function (x) { var an = x && x[0]; if (!an || sig.cancel || !sheet) return null; job = null; var made = apply(an, at, x[1]); mine = made;
         if (window.MM114) window.MM114.putSound(x.snd, an, at, made, file);
+        if (window.MM115) window.MM115.putSource(file, an, at, made); // v115: the original video beside the animation (Side by side)
         if (an.rotAll != null) { effRot = an.rotAll; var b2 = $("v2arot"); if (b2) b2.textContent = an.rotRefused != null ? "↻ Rotate video · 0° (video is upright)" : rotLabel(an.rotAll, !an.rotSet); }
         result(made, an); return made; })
       .catch(function (er) { if (!sheet || /cancelled/.test(er && er.message)) return null; var m = (er && er.message) || "Couldn't read the video"; $("v2ast").textContent = "⚠ " + m + (/No person/.test(m) ? " / video lo person kanipinchaledu · full body, manchi light tho film cheyyandi" : " / video chadavaledu"); $("v2ast").className = "x-mmf__err"; $("v2abar").style.width = "0"; $("v2ax").textContent = "Close"; job = null;

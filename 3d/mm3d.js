@@ -274,6 +274,8 @@ function make(c) {
   it.restInv = {}; it.restPos = {}; it.rootInv = root.matrixWorld.clone().invert();
   ["Head", "spine_03", "lowerarm_l", "pelvis", "thigh_l", "thigh_r", "foot_l", "foot_r"].forEach(function (n) { if (bones[n]) it.restInv[n] = bones[n].matrixWorld.clone().invert(); }); // v114: + feet (3D sneakers)
   ["upperarm_l", "upperarm_r", "thigh_l", "thigh_r"].forEach(function (n) { if (bones[n]) it.restPos[n] = bones[n].position.clone(); });
+  // v115: how high the foot / ball bones sit above the floor standing (model units): video people keep the lowest foot there
+  try { var gy0 = B.geo && B.geo.bodyBox ? B.geo.bodyBox.min.y : 0, lw = Infinity, tv = new THREE.Vector3(); ["foot_l", "foot_r", "ball_l", "ball_r"].forEach(function (n) { if (bones[n]) lw = Math.min(lw, bones[n].getWorldPosition(tv).y); }); it.restLow = isFinite(lw) ? lw - gy0 : null; } catch (e) { it.restLow = null; }
   var gi = B.geo; if (gi) it.mats.body.forEach(function (m) { m.userData.U.uGeo.value.set(gi.gy0, gi.gyH, gi.m2g, 0); });
   it.acc = accessories(it);
   return it;
@@ -483,6 +485,17 @@ function accessories(it) {
       var tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.024 - 0.002 * (k % 3), 7, false); mesh(o, tube, m, 0, 0, 0);
     });
   });
+  // v115: long hair that moves: 13 strand tubes (flattened, tapering) whose points MM115.hair3d writes every frame from the
+  // character's hair track (spring chains on the head, simulated from the video moves); built round the head centre in the
+  // bind pose, carried by the Head bone
+  part("hairsim", "Head", function (o) {
+    if (!window.MM115) return; var M5 = window.MM115, S = M5.STR.length, NV = S * M5.SMP * M5.RAD;
+    var geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(NV * 3), 3)); geo.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(NV * 3), 3)); geo.setIndex(M5.hairIndex(S));
+    geo.attributes.position.setUsage(THREE.DynamicDrawUsage); geo.attributes.normal.setUsage(THREE.DynamicDrawUsage);
+    var m = new THREE.MeshStandardMaterial({ color: 0x2b1d16, roughness: 0.7, side: THREE.DoubleSide }); A.hairsimMat = m;
+    var ms = new THREE.Mesh(geo, m); ms.frustumCulled = false; o.add(ms);
+    var Hh = g.bodyBox.max.y - g.bodyBox.min.y; A.hairsim = { geo: geo, mesh: ms, c0: [cx, (hb.min.y + hb.max.y) / 2 - (hb.max.y - hb.min.y) * 0.05, cz], k: Hh / 1.7 };
+  });
   // v114: real 3D sneakers (the body's feet alone looked like bare feet / legs): sole + toe box + ankle collar + toe cap +
   // laces + heel tab, built round the foot / ball bones in the bind pose and carried by the foot bone
   ["l", "r"].forEach(function (sd) {
@@ -619,7 +632,8 @@ function dress(it, c) {
   // metres pushed out (+) or in (-) per region: head, torso, upper arm, lower arm | hand, hips+thigh, calf, foot
   var IA = [0, 0.055 * fat + 0.016 * thin + 0.008 * mu, 0.016 * fat + 0.007 * thin + 0.02 * mu, 0.01 * fat + 0.005 * thin + 0.011 * mu];
   var IB = [0, 0.045 * fat + 0.013 * thin + 0.012 * mu, 0.013 * fat + 0.006 * thin + 0.009 * mu, 0];
-  if (o.pantsFit === "loose" && !OF && !HS0 && (Bt === "pants")) { IB[1] += 0.022; IB[2] += 0.026; } // v113: loose (cargo) pants
+  if (o.pantsFit === "loose" && !OF && !HS0 && (Bt === "pants")) { IB[1] += 0.034; IB[2] += 0.042; } // v113: loose (cargo) pants · v115: baggier (she wears wide cargo pants)
+  if (o.topKind === "hoodie" && !OF && !HS0) { IA[1] += 0.022; IA[2] += 0.014; IA[3] += 0.012; } // v115: an oversized hoodie (body + sleeves)
   var sl2 = !OF && !HS0 && o.sleeveL && o.sleeveR && T !== "dress" && T !== "saree", bd2 = !OF && !HS0 && !!o.bandCol && T !== "dress" && T !== "saree";
   var op = c.op == null ? 1 : Math.max(0, Math.min(1, +c.op));
   it.mats.body.forEach(function (m) {
@@ -663,7 +677,9 @@ function dress(it, c) {
       var sc2 = hexC(o.shoeCol, "#eeeeee"), wh = (sc2.r + sc2.g + sc2.b) / 3 > 0.7;
       if (it.acc["shoeUp_" + sd]) it.acc["shoeUp_" + sd].color.copy(sc2); if (it.acc["shoeSole_" + sd]) it.acc["shoeSole_" + sd].color.copy(wh ? new THREE.Color(0.97, 0.97, 0.97) : new THREE.Color(0.93, 0.93, 0.93));
       if (it.acc["shoeLace_" + sd]) it.acc["shoeLace_" + sd].color.copy(wh ? new THREE.Color(0.86, 0.86, 0.88) : new THREE.Color(1, 1, 1)); if (it.acc["shoeEdge_" + sd]) it.acc["shoeEdge_" + sd].color.copy(wh ? new THREE.Color(0.55, 0.57, 0.6) : sc2.clone().multiplyScalar(0.6)); });
-    if (P.waves) { P.waves.visible = !!o.hairWavy && (o.hair === "long") && !FM; if (it.acc.waveMat) it.acc.waveMat.color.copy(hc).multiplyScalar(0.9); }
+    var HSIM = !!(P.hairsim && window.MM115 && window.MM115.hairOn(c)); // v115: moving hair strands for a video person with long hair
+    if (P.hairsim) { P.hairsim.visible = HSIM; if (it.acc.hairsimMat) it.acc.hairsimMat.color.copy(hc).multiplyScalar(0.92); }
+    if (P.waves) { P.waves.visible = !!o.hairWavy && (o.hair === "long") && !FM && !HSIM; if (it.acc.waveMat) it.acc.waveMat.color.copy(hc).multiplyScalar(0.9); }
     if (P.cap) P.cap.visible = !!o.cap && !hat;
     if (P.helmet) P.helmet.visible = hat === "helmet";
     if (P.police) P.police.visible = hat === "police";
@@ -1156,7 +1172,8 @@ function pose(it, c, t, W, H) {
   var FL = pp.fsit && pp.fse > 0 ? pp : null; it.fl = null;
   if (FL && !cur.proc) floorArms(it, FL.fsit, FL.fse);
   bodyLayer(it, c, lt);
-  mocapLayer(it, c, lt); // v83: moves copied from a video (pose.js)
+  it.v115mc = 0; mocapLayer(it, c, lt); // v83: moves copied from a video (pose.js)
+  if (it.v115mc > 0 && it.restLow != null && !FL && !ex.seat && !ex.jp && !ex.fp && !window.__v115NoGround) groundMocap(it, RT, it.v115mc); // v115: the lowest foot on the floor (knee bends lower the body), up only on a real hop
   var HF = pp.fc; if (HF && HF.hy != null && c.mocap) { // v109: head turn / nod / tilt from the video's face (on top of the body's neck aim)
     it.v109head = [+(HF.hy * 0.75).toFixed(3), +(HF.hp * 0.45).toFixed(3), +(-HF.hr * 0.8).toFixed(3)];
     turn(it, "Head", Y, Math.max(-0.9, Math.min(0.9, HF.hy * 0.75))); turn(it, "Head", X, Math.max(-0.5, Math.min(0.5, HF.hp * 0.45))); turn(it, "Head", Z, Math.max(-0.6, Math.min(0.6, -HF.hr * 0.8)));
@@ -1166,6 +1183,7 @@ function pose(it, c, t, W, H) {
   if (c.kf && window.MM107) window.MM107.pose3d(it, c, lt, turn, X, Y, Z); // v107: 🦴 body pose keys (head, arms, legs, lean)
   faceAnim(it, c, pp, t);
   photoAnim(it, c, pp, t);
+  if (window.MM115 && it.acc && it.acc.hairsim) { try { window.MM115.hair3d(it, c, lt); } catch (e) {} } // v115: hair strands swing with the head
   if (FL) floorLayer(it, FL.fsit, FL.fse, FL.surf, P, size);
   // seat under the hips while sitting
   if (ex.seat) {
@@ -1265,17 +1283,21 @@ var MC_A = [], MC_B = []; for (var mci = 0; mci < 17; mci++) { MC_A.push(new THR
 function rootAt(c, lt, hgt) {
   var R = c.root, M = c.mocap; if (!R || !(R.n > 0) || !(R.fps > 0) || !R.x) return null;
   var u = lt - (M && M.a ? +M.a : 0); if (u < 0) u = 0;
-  var f = Math.min(R.n - 1, u * R.fps), i = Math.floor(f), j = Math.min(R.n - 1, i + 1), a = f - i, k = (hgt || 1.78) / 1.7;
-  var L = function (A) { return A ? ((+A[i] || 0) + ((+A[j] || 0) - (+A[i] || 0)) * a) * k : 0; };
-  return [L(R.x), L(R.z), L(R.y)];
+  var f = Math.min(R.n - 1, u * R.fps), i = Math.floor(f), j = Math.min(R.n - 1, i + 1), a = f - i, k = (hgt || 1.78) / 1.7, i0 = Math.max(0, i - 1), j1 = Math.min(R.n - 1, j + 1);
+  // v115: Catmull-Rom between the frames (smooth speed through each frame; the straight lines made small steps at 60 fps)
+  var L = function (A) { if (!A) return 0; var p0 = +A[i0] || 0, p1 = +A[i] || 0, p2 = +A[j] || 0, p3 = +A[j1] || 0; return crm(p0, p1, p2, p3, a) * k; };
+  var y = L(R.y); return [L(R.x), L(R.z), y > 0 ? y : 0];
 }
+function crm(p0, p1, p2, p3, a) { var a2 = a * a; return 0.5 * (2 * p1 + (p2 - p0) * a + (2 * p0 - 5 * p1 + 4 * p2 - p3) * a2 + (3 * p1 - p0 - 3 * p2 + p3) * a2 * a); }
 function mocapLayer(it, c, lt) {
   var M = c.mocap; if (!M || !M.d || !(M.n > 0) || !(M.fps > 0)) return;
   var u = lt - (+M.a || 0), D = M.n / M.fps; if (u < 0 || u > D) return;
   var fin = (+M.a || 0) > 0.01 ? u / 0.2 : 1, fout = lt >= (c.b - c.a) - 0.25 ? 1 : (D - u) / 0.2; // ease in/out of the clip pose, no fade at the character's own start/end
   var w = Math.min(1, fin, fout) * (M.w == null ? 1 : +M.w); if (!(w > 0)) return;
-  var f = Math.min(M.n - 1, u * M.fps), i = Math.floor(f), j = Math.min(M.n - 1, i + 1), a = f - i, d = M.d;
-  for (var k = 0; k < 17; k++) { var p = (i * 17 + k) * 3, q = (j * 17 + k) * 3; MC_A[k].set(d[p] + (d[q] - d[p]) * a, -(d[p + 1] + (d[q + 1] - d[p + 1]) * a), -(d[p + 2] + (d[q + 2] - d[p + 2]) * a)); }
+  var f = Math.min(M.n - 1, u * M.fps), i = Math.floor(f), j = Math.min(M.n - 1, i + 1), a = f - i, d = M.d, i0 = Math.max(0, i - 1), j1 = Math.min(M.n - 1, j + 1);
+  // v115: Catmull-Rom through the frames (was straight lines: the speed jumped at every frame = small steps on a 60 Hz screen)
+  for (var k = 0; k < 17; k++) { var p0 = (i0 * 17 + k) * 3, p = (i * 17 + k) * 3, q = (j * 17 + k) * 3, q1 = (j1 * 17 + k) * 3; MC_A[k].set(crm(d[p0], d[p], d[q], d[q1], a), -crm(d[p0 + 1], d[p + 1], d[q + 1], d[q1 + 1], a), -crm(d[p0 + 2], d[p + 2], d[q + 2], d[q1 + 2], a)); }
+  it.v115mc = w;
   var P = function (n) { return MC_A[MC_I[n]]; }, dv = function (x, y) { return MC_B[0].copy(P(y)).sub(P(x)); }, mid = function (x, y, o) { return o.copy(P(x)).add(P(y)).multiplyScalar(0.5); };
   // hips: turn the body to the recorded hip line (left hip − right hip points to the character's left, +x)
   var L = dv(24, 23), yaw = Math.atan2(-L.z, L.x); if (isFinite(yaw)) turn(it, "pelvis", Y, yaw * w);
@@ -1290,6 +1312,15 @@ function mocapLayer(it, c, lt) {
     aim(it, "calf_" + s[0], "foot_" + s[0], dv(s[5], s[6]).clone(), wl);
     aim(it, "foot_" + s[0], "ball_" + s[0], dv(s[6], s[7]).clone(), wl * 0.7);
   });
+}
+// v115: video people stand on their feet: the lowest foot / ball bone at its standing height (+ the hop height from the video);
+// the hips were fixed, so a knee bend lifted the feet off the floor (floating) and a hop never left the ground
+function groundMocap(it, RT, w) {
+  it.holder.updateMatrixWorld(true);
+  var low = Infinity, v = new THREE.Vector3(); ["foot_l", "foot_r", "ball_l", "ball_r"].forEach(function (n) { var b = it.bones[n]; if (b) low = Math.min(low, b.getWorldPosition(v).y); });
+  if (!isFinite(low)) return;
+  var want = (RT && RT[2] > 0 ? RT[2] : 0) + it.restLow * it.holder.scale.y, dy = (want - low) * Math.min(1, w);
+  it.holder.position.y += dy; it.holder.updateMatrixWorld(true); it.v115g = [+low.toFixed(4), +want.toFixed(4)];
 }
 /* ---------- v57 powers: squash & stretch, jumps, superhero flying (pure functions of timeline time) ---------- */
 function resetScales(it) {
