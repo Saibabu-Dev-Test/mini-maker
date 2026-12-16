@@ -97,9 +97,9 @@
           var info = tr.v115 = {};
           if (tr.mocap && tr.mocap.d) info.jit = smoothMocap(tr.mocap);
           var R = tr.root, raw = tr._raw;
-          // where she stands: zero-phase 3 Hz (the foot-pivot path shook the whole body a little every frame)
+          // where she stands: zero-phase 6 Hz (only the foot-pivot path's frame-to-frame shake goes; 3 Hz made the planted foot slide)
           if (R && R.x && R.n > 8) { var ax = R.x.map(Number), az = R.z.map(Number), j0 = 0, j1 = 0; for (var q2 = 2; q2 < R.n; q2++) j0 += Math.abs(ax[q2] - 2 * ax[q2 - 1] + ax[q2 - 2]) + Math.abs(az[q2] - 2 * az[q2 - 1] + az[q2 - 2]);
-            ax = bw(ax, 3, R.fps || 30); az = bw(az, 3, R.fps || 30); for (q2 = 0; q2 < R.n; q2++) { R.x[q2] = r3(ax[q2]); R.z[q2] = r3(az[q2]); } for (q2 = 2; q2 < R.n; q2++) j1 += Math.abs(R.x[q2] - 2 * R.x[q2 - 1] + R.x[q2 - 2]) + Math.abs(R.z[q2] - 2 * R.z[q2 - 1] + R.z[q2 - 2]); info.rootJit = [r3(j0 / R.n * 1000), r3(j1 / R.n * 1000)]; }
+            ax = bw(ax, 6, R.fps || 30); az = bw(az, 6, R.fps || 30); for (q2 = 0; q2 < R.n; q2++) { R.x[q2] = r3(ax[q2]); R.z[q2] = r3(az[q2]); } for (q2 = 2; q2 < R.n; q2++) j1 += Math.abs(R.x[q2] - 2 * R.x[q2 - 1] + R.x[q2 - 2]) + Math.abs(R.z[q2] - 2 * R.z[q2 - 1] + R.z[q2 - 2]); info.rootJit = [r3(j0 / R.n * 1000), r3(j1 / R.n * 1000)]; }
           if (R && R.y && raw && an.q113) {
             var A = airFrom(raw, R.fps || 30, R.n, 0);
             if (A) { info.air = A.segs; info.airBase = A.base; var top = 0; for (var i = 0; i < R.n; i++) { R.y[i] = r3(Math.max(+R.y[i] || 0, A.y[i] || 0)); top = Math.max(top, R.y[i]); } info.airTop = r3(top);
@@ -207,6 +207,8 @@
     // shoulders: a ball on each (the hair at the side of the neck slides over them)
     if (B.sL) [B.sL, B.sR].forEach(function (S0) { var d2 = sub(p, S0), l3 = Math.hypot(d2[0], d2[1], d2[2]); if (l3 < 0.075) p = add(S0, mul(d2, 0.075 / Math.max(1e-6, l3))); });
     var q = sub(p, B.hm), y = dot(q, B.tu); if (y > -0.05 && y < B.tl - 0.1) { var x = dot(q, B.te), z = dot(q, B.tf), e = (x / 0.19) * (x / 0.19) + (z / 0.13) * (z / 0.13); if (e < 1) { var zb = 0.13 * Math.sqrt(Math.max(0, 1 - (x / 0.19) * (x / 0.19))), z2 = z > zb * 0.5 ? zb : -zb; p = add(p, mul(B.tf, (z2 - z) * 0.6)); } } // onto the back (or the chest): never flung sideways
+    // hair flies out and swings, it does not stand up over the head: no point above the top of the head
+    var top = B.c[1] + 0.09; if (p[1] > top) p = [p[0], top, p[2]];
     return p;
   }
   function hairTrack(c) {

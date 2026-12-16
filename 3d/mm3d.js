@@ -632,7 +632,7 @@ function dress(it, c) {
   // metres pushed out (+) or in (-) per region: head, torso, upper arm, lower arm | hand, hips+thigh, calf, foot
   var IA = [0, 0.055 * fat + 0.016 * thin + 0.008 * mu, 0.016 * fat + 0.007 * thin + 0.02 * mu, 0.01 * fat + 0.005 * thin + 0.011 * mu];
   var IB = [0, 0.045 * fat + 0.013 * thin + 0.012 * mu, 0.013 * fat + 0.006 * thin + 0.009 * mu, 0];
-  if (o.pantsFit === "loose" && !OF && !HS0 && (Bt === "pants")) { IB[1] += 0.034; IB[2] += 0.042; } // v113: loose (cargo) pants · v115: baggier (she wears wide cargo pants)
+  if (o.pantsFit === "loose" && !OF && !HS0 && (Bt === "pants")) { IB[1] += 0.046; IB[2] += 0.058; } // v113: loose (cargo) pants · v115: baggier (she wears wide cargo pants)
   if (o.topKind === "hoodie" && !OF && !HS0) { IA[1] += 0.022; IA[2] += 0.014; IA[3] += 0.012; } // v115: an oversized hoodie (body + sleeves)
   var sl2 = !OF && !HS0 && o.sleeveL && o.sleeveR && T !== "dress" && T !== "saree", bd2 = !OF && !HS0 && !!o.bandCol && T !== "dress" && T !== "saree";
   var op = c.op == null ? 1 : Math.max(0, Math.min(1, +c.op));
