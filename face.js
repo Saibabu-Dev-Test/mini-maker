@@ -70,6 +70,8 @@
     return { hy: clamp(0.5 + ((n[0] - l[0]) / w - 0.5), 0, 1), hp: clamp(n[1] / ch[1], 0, 1), hr: ((0.5 + a / (2 * Math.PI)) % 1 + 1) % 1 };
   }
   var vfP = null, vfBusy = 0, vfT = 0;
+  // v116: Cancel closes the video face reader at once (only when no read is using it)
+  function vfRelease() { if (vfBusy) return false; clearTimeout(vfT); var p = vfP; vfP = null; if (p) p.then(function (F2) { try { F2.close(); } catch (e) {} }, function () {}); return !!p; }
   function videoFaces() {
     vfBusy++; clearTimeout(vfT);
     if (!vfP) { vfP = mkFace("IMAGE", 1); vfP.catch(function () { vfP = null; }); }
@@ -93,7 +95,7 @@
           });
           return out;
         },
-        done: function () { vfBusy = Math.max(0, vfBusy - 1); clearTimeout(vfT); if (!vfBusy) vfT = setTimeout(function () { if (vfBusy) return; var p = vfP; vfP = null; if (p) p.then(function (F2) { try { F2.close(); } catch (e) {} }, function () {}); }, window.__mmLmIdle != null ? +window.__mmLmIdle : 15000); }
+        done: function () { vfBusy = Math.max(0, vfBusy - 1); clearTimeout(vfT); if (!vfBusy) vfT = setTimeout(function () { if (vfBusy) return; var p = vfP; vfP = null; if (p) p.then(function (F2) { try { F2.close(); } catch (e) {} }, function () {}); }, window.MM116 ? window.MM116.keepMs("CPU") : window.__mmLmIdle != null ? +window.__mmLmIdle : 15000); } // v116: CPU reader kept 90 s for the next video
       };
     }, function (e) { vfBusy = Math.max(0, vfBusy - 1); throw e; });
   }
@@ -423,6 +425,6 @@
     });
   }
 
-  window.MMFACE = { vision: vision, headOf: headOf, L: L, fromPhoto: fromPhoto, paint: paint, state: state, key: key, draw2d: draw2d, img: img, ready: ready, whenAll: whenAll, fcapAt: fcapAt, emosOf: emosOf, bsOf: bsOf, videoFaces: videoFaces,
+  window.MMFACE = { vision: vision, headOf: headOf, L: L, fromPhoto: fromPhoto, paint: paint, state: state, key: key, draw2d: draw2d, img: img, ready: ready, whenAll: whenAll, fcapAt: fcapAt, emosOf: emosOf, bsOf: bsOf, vfRelease: vfRelease, videoFaces: videoFaces,
     ask: ask, photoSheet: photoSheet, addToScene: addToScene, saveCast: saveCast, lookOf: lookOf, castList: castList, close: closeSheet, isOpen: function () { return !!sheet; }, refresh: refresh };
 })();

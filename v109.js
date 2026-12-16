@@ -269,6 +269,7 @@
   // the service worker on first use). Each person's hand is cut out around the pose wrist (big frame) and read on its own
   // (IMAGE mode, 1 hand, CPU), every HAND_EVERY-th analysed frame; between reads the curl is interpolated.
   var HAND_EVERY = 3, hP = null, hBusy = 0, hT = 0;
+  function handRelease() { if (hBusy) return false; clearTimeout(hT); var p = hP; hP = null; if (p) p.then(function (H2) { try { H2.close(); } catch (e) {} }, function () {}); return !!p; } // v116: Cancel
   function handReader() {
     hBusy++; clearTimeout(hT);
     if (!hP) { hP = (window.MMFACE && window.MMFACE.vision ? window.MMFACE.vision() : Promise.reject(new Error("no vision"))).then(function (X) {
@@ -295,7 +296,7 @@
             return o;
           });
         },
-        done: function () { hBusy = Math.max(0, hBusy - 1); clearTimeout(hT); if (!hBusy) hT = setTimeout(function () { if (hBusy) return; var p = hP; hP = null; if (p) p.then(function (H2) { try { H2.close(); } catch (e) {} }, function () {}); }, window.__mmLmIdle != null ? +window.__mmLmIdle : 15000); }
+        done: function () { hBusy = Math.max(0, hBusy - 1); clearTimeout(hT); if (!hBusy) hT = setTimeout(function () { if (hBusy) return; var p = hP; hP = null; if (p) p.then(function (H2) { try { H2.close(); } catch (e) {} }, function () {}); }, window.MM116 ? window.MM116.keepMs("CPU") : window.__mmLmIdle != null ? +window.__mmLmIdle : 15000); } // v116: kept 90 s
       };
     }, function (e) { hBusy = Math.max(0, hBusy - 1); throw e; });
   }
@@ -337,5 +338,5 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { setTimeout(install, 0); }); else setTimeout(install, 0);
 
-  window.MM109 = { HAND_EVERY: HAND_EVERY, handReader: handReader, curlOf: curlOf, hcapOf: hcapOf, hcapUp: hcapUp, hcAt: hcAt, head2d: head2d, ST: ST, drawRot: drawRot, probe: probe, prep: prep, pick: pick, trackStats: trackStats, legsVis: legsVis, seatedOf: seatedOf, upright: upright, angleOf: angleOf, turnPose: turnPose, turnSample: turnSample, pre: pre, post: post, rp: rp, rw: rw };
+  window.MM109 = { HAND_EVERY: HAND_EVERY, handReader: handReader, handRelease: handRelease, curlOf: curlOf, hcapOf: hcapOf, hcapUp: hcapUp, hcAt: hcAt, head2d: head2d, ST: ST, drawRot: drawRot, probe: probe, prep: prep, pick: pick, trackStats: trackStats, legsVis: legsVis, seatedOf: seatedOf, upright: upright, angleOf: angleOf, turnPose: turnPose, turnSample: turnSample, pre: pre, post: post, rp: rp, rw: rw };
 })();

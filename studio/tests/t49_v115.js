@@ -22,7 +22,7 @@ const hsl=(r,g,b)=>{ r/=255; g/=255; b/=255; const mx=Math.max(r,g,b), mn=Math.m
 try{
 MMScript.state().voice=false; const H=HS;
 const sw=await (await fetch('sw.js')).text();
-ok('version', /Mini Maker v115/.test($('appver').textContent) && /mm-v115/.test(sw) && /v115\.js/.test(sw) && !!window.MM115);
+ok('version', /Mini Maker v11[5-9]/.test($('appver').textContent) && /mm-v11[5-9]/.test(sw) && /v115\.js/.test(sw) && !!window.MM115);   // v115 or later (v116 keeps v115.js)
 // ---------- B: smoothing ----------
 { const fs=30, n=300, a=[], tru=[]; let seed=3; const rnd=()=>{ seed=(seed*16807)%2147483647; return seed/2147483647-0.5; };
   for(let i=0;i<n;i++){ const t=i/fs, v=0.3*Math.sin(2*Math.PI*2*t); tru.push(v); const held=0.3*Math.sin(2*Math.PI*2*Math.floor(t*15)/15); a.push(held+rnd()*0.03); }

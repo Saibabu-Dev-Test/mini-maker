@@ -31,6 +31,8 @@
   // reader is made again when the model changes
   function landmarker(cpu, model) {
     if (window.__v2aCpu) cpu = true; // test hook: CPU reader
+    // v116: a software GPU (or a GPU this phone already found slow) = the CPU reader at once (no slow GPU reader made, timed and thrown away)
+    if (!cpu && !lmP && window.MM116 && window.MM116.cpuFirst()) cpu = true;
     if (model && model !== lmModel) { release(); lmModel = model; }
     if (cpu && lmP && lmDg !== "CPU") { release(); }
     if (lmP) return lmP;
@@ -53,7 +55,7 @@
   // needs (Android then takes a context away). It is closed 15 s after the last video was read and made again when needed.
   var lmBusy = 0, lmRelT = 0;
   function lmUse() { lmBusy++; clearTimeout(lmRelT); }
-  function lmDone() { lmBusy = Math.max(0, lmBusy - 1); clearTimeout(lmRelT); if (!lmBusy) lmRelT = setTimeout(function () { if (!lmBusy) release(); }, window.__mmLmIdle != null ? +window.__mmLmIdle : 15000); }
+  function lmDone() { lmBusy = Math.max(0, lmBusy - 1); clearTimeout(lmRelT); if (!lmBusy) lmRelT = setTimeout(function () { if (!lmBusy) release(); }, window.MM116 ? window.MM116.keepMs(lmDg) : window.__mmLmIdle != null ? +window.__mmLmIdle : 15000); } // v116: a CPU reader is kept 90 s (reused by the next video), a GPU one 15 s
   function release() { var p = lmP; lmP = null; if (p) p.then(function (L) { try { L.close(); } catch (e) {} }, function () {}); return !!p; }
   function wait(el, ev, ms) { return new Promise(function (ok, no) { var t = setTimeout(function () { cl(); no(new Error("The video did not answer (" + ev + ")")); }, ms || 15000); function h() { cl(); ok(); } function e2() { cl(); no(new Error("This video can't be opened here · try an MP4")); } function cl() { clearTimeout(t); el.removeEventListener(ev, h); el.removeEventListener("error", e2); } el.addEventListener(ev, h); el.addEventListener("error", e2); }); }
 
@@ -124,7 +126,7 @@
       return seek(0).catch(function () {}).then(function () {
         if (opt.detector) return r.rot;
         var want = M13 ? M13.plan(r, lmDg, cpu, opt) : { cpu: cpu, model: lmModel };
-        x.plan = want;
+        x.plan = want; if (want.cpu && !cpu && lmDg === "GPU" && window.MM116) window.MM116.rememberSlow(r.msRead); // v116: next video goes straight to the CPU reader
         return landmarker(want.cpu, want.model).then(function (L) { x.D2 = mkFn(L); return r.rot; }, function () { return r.rot; });
       });
     }, function () { return opt.rot != null ? +opt.rot || 0 : 0; });
@@ -154,9 +156,11 @@
     lmUse(); var FD = null, HD = null, cv = document.createElement("canvas"), T0 = performance.now();
     var st = window.__v2aStat = { mode: "play", fps: fps, px: ANA_PX, rate: [], det: 0, n: 0 };
     var rot = opt.rot != null ? +opt.rot || 0 : 0, rcv = null, bcv = document.createElement("canvas");
-    var q13 = null, fEvery = 2, hEvery = window.MM109 ? window.MM109.HAND_EVERY : 3;
-    return Promise.all([readers(opt, cpu), wait(v, "loadedmetadata")]).then(function (x) { return probeRot(v, x, opt, cpu, maxSec).then(function (r) { rot = r; st.rot = rot; return x; }); }).then(function (x) {
-      var D = x[0][0]; FD = x[0][1]; HD = x[0][2]; st.dg = lmDg;
+    var q13 = null, fEvery = 2, hEvery = window.MM109 ? window.MM109.HAND_EVERY : 3, ons = opt.onStage || function () {};
+    ons("load");
+    return Promise.all([readers(opt, cpu), wait(v, "loadedmetadata")]).then(function (x) { if (sig.cancel) throw new Error("cancelled"); ons("probe"); return probeRot(v, x, opt, cpu, maxSec).then(function (r) { rot = r; st.rot = rot; return x; }); }).then(function (x) {
+      if (sig.cancel) throw new Error("cancelled"); // v116: Cancel during the load / probe stops here (no read started)
+      var D = x[0][0]; FD = x[0][1]; HD = x[0][2]; st.dg = lmDg; if (window.MM116) { st.v116 = window.MM116.stat().why || ""; }
       if (x.D2) D = x.D2;
       // v113: one whole-body person (dance / sport) = fine moves: read at 30 fps (faces every 4th, hands every 6th read frame)
       if (x.P) { st.probe = x.P; if (x.P.refused != null) st.refused = x.P.refused; }
@@ -210,7 +214,7 @@
             v.requestVideoFrameCallback(cb);
             // GPU first; a GPU reader slower than SLOW_GPU ms a frame after 3 frames (software GL, weak phone GPU) → the CPU reader
             if (k === 3 && !switched && lmDg === "GPU" && !opt.detector && pAvg > (window.__v2aSlowGpu || 120)) {
-              switched = true; stall = -80; st.switch = "GPU " + Math.round(pAvg) + " ms/frame → CPU"; last = -1;
+              switched = true; stall = -80; st.switch = "GPU " + Math.round(pAvg) + " ms/frame → CPU"; last = -1; if (window.MM116) window.MM116.rememberSlow(pAvg);
               // v108: the frames the GPU reader read are dropped and the CPU reader starts again from 0 s, so the two readers'
               // slightly different poses never meet in one take (v107 jumped there)
               smp.length = 0; k = 0; nextT = 0; lastF = -1; st.look = null; st.restart = 1;
@@ -257,8 +261,9 @@
     // v114: the fallback seek reader reads fingers too (it had no hand reader) and gets the same fine-move read as the play way
     var wantH = window.MM109 && !window.__v109NoHands && !opt.legacy && (opt.handDetector || (!opt.detector && window.MMFACE)), HD = null;
     var hdet = !wantH ? Promise.resolve(null) : opt.handDetector ? Promise.resolve({ detect: opt.handDetector, done: function () {} }) : window.MM109.handReader().catch(function () { return null; });
-    var P14 = null, q14 = false;
-    return Promise.all([det, wait(v, "loadedmetadata"), fdet, hdet]).then(function (x) { var px = [[x[0]]]; return probeRot(v, px, opt, cpu, maxSec).then(function (r) { rot = r; if (px.D2) x[0] = px.D2; P14 = px.P || null; return x; }); }).then(function (x) {
+    var P14 = null, q14 = false, ons = opt.onStage || function () {}; ons("load");
+    return Promise.all([det, wait(v, "loadedmetadata"), fdet, hdet]).then(function (x) { if (sig.cancel) throw new Error("cancelled"); ons("probe"); var px = [[x[0]]]; return probeRot(v, px, opt, cpu, maxSec).then(function (r) { rot = r; if (px.D2) x[0] = px.D2; P14 = px.P || null; return x; }); }).then(function (x) {
+      if (sig.cancel) throw new Error("cancelled");
       FD = x[2]; HD = x[3]; var big = function () { return rot ? window.MM109.drawRot(v, rot, bcv, 960) : v; };
       q14 = !!(window.MM114 && window.MM113 && window.MM113.ST.fine && !opt.legacy && !opt.fps && (!opt.detector || opt.probe || opt.fine14) && (P14 ? (P14.q || P14.q14) : true));
       if (q14) fps = window.MM114.seekFps(P14);
@@ -586,7 +591,18 @@
 
   /* ---------- the sheet: pick a video → progress → result → ✨ Add VFX ---------- */
   var sheet = null, job = null;
-  function close() { if (job) job.cancel = true; job = null; if (sheet) { sheet.remove(); sheet = null; } }
+  // v116: every job ends its busy mode once (done, error, Rotate, Cancel); Cancel (sig.hard) also closes the readers at once
+  function close() { var j = job; if (j) { j.cancel = true; if (j.end) j.end(); } job = null; if (sheet) { sheet.remove(); sheet = null; } }
+  function hardStop(sig) {
+    sig.hard = 1; close();
+    // the read loop sees sig.cancel within 0.1 s: the video is paused + emptied and the readers handed back; then they are closed
+    var tries = 0, iv = setInterval(function () {
+      if (lmBusy && ++tries < 50) return; clearInterval(iv);
+      if (!lmBusy) release(); try { if (window.MMFACE && window.MMFACE.vfRelease) window.MMFACE.vfRelease(); } catch (e) {} try { if (window.MM109 && window.MM109.handRelease) window.MM109.handRelease(); } catch (e) {}
+      window.__v116Stop = { at: Date.now(), lmBusy: lmBusy, reader: !!lmP };
+    }, 100);
+    say("Cancelled · video reading stopped / aapesam");
+  }
   // v109: ↻ Rotate video — the same video read again turned 90° more (Auto → 90° → 180° → 270° → 0°); the people it
   // made before are taken away first (one edit step)
   function unmake(made) {
@@ -609,34 +625,41 @@
       (window.MM109 ? '<button class="x-btn x-btn--small" type="button" id="v2arot" title="Read the video turned 90° more (for a video filmed sideways)">' + rotLabel(o2.rot) + "</button>" : "") +
       (window.MM114 ? window.MM114.soundBox() : "") + "</div></div>";
     app.appendChild(sheet);
-    sheet.querySelector("#v2ax").addEventListener("click", close);
     var sig = { cancel: false }; job = sig;
+    // v116: Cancel while reading = stop now (readers closed); after Done / an error the same button just closes the sheet
+    sheet.querySelector("#v2ax").addEventListener("click", function () { if (job === sig && !sig.cancel) hardStop(sig); else close(); });
+    var PG = window.MM116 ? window.MM116.prog(sheet) : null, bz = false;
+    if (window.MM116) { window.MM116.busy(true); bz = true; }
+    sig.end = function () { if (bz) { bz = false; window.MM116.busy(false); } };
+    window.__v116Job = { sig: sig, pg: PG, t0: performance.now() };
     var h = H(), at = h ? Math.max(0, Math.min(+h.S.time || 0, +h.S.duration || 0)) : 0;
     if (h && h.clips().length && at >= (+h.S.duration || 0) - 0.05) at = 0;
     if (o2.at != null) at = o2.at;
     var mine = null, effRot = o2.rot != null ? o2.rot : null, rb = $("v2arot");
     if (rb) rb.addEventListener("click", function () {
       var cur = effRot != null ? effRot : (window.__v2aStat && window.__v2aStat.rot) || 0, next = (cur + 90) % 360;
-      sig.cancel = true; unmake(mine); mine = null;
+      sig.cancel = true; if (sig.end) sig.end(); unmake(mine); mine = null;
       open(file, { rot: next, at: at });
     });
     var pass = "";
     // v114: the video's own sound (music, dialogue, voice) is read while the moves are read; it goes on the timeline with the people
     var snd = window.MM114 ? window.MM114.decode(file) : Promise.resolve(null);
     if (window.MM114) window.MM114.wireBox(sheet, function () { return mine; }, snd);
-    return detect(file, { rot: o2.rot, fps: window.__v2aFps || 0, maxSec: window.__v2aMax || 30, signal: sig, detector: window.__v2aDet, faceDetector: window.__v2aFaceDet, onRetry: function () { pass = " · 2nd try (CPU)"; }, onProgress: function (i, n, et) { if (!sheet || sig.cancel) return; var pc = Math.round(i / n * 100); $("v2ast").textContent = "Reading the video on your phone · nothing is uploaded · frame " + i + " / " + n + " · " + pc + " %" + (et != null && pc < 100 ? " · ~" + Math.ceil(et) + " s left" : "") + pass; $("v2abar").style.width = pc + "%"; } })
-      .then(function (fr) { if (sig.cancel) throw new Error("cancelled"); if (window.__v113Keep) window.__v113Raw = fr; return fromFrames(fr, fr.fps, { aspect: fr.aspect, name: fr.name }); })
+    return detect(file, { rot: o2.rot, fps: window.__v2aFps || 0, maxSec: window.__v2aMax || 30, signal: sig, detector: window.__v2aDet, faceDetector: window.__v2aFaceDet, onRetry: function () { pass = " · 2nd try (CPU)"; }, onStage: function (k) { if (PG && !sig.cancel) PG.stage(k); }, onProgress: function (i, n, et) { if (!sheet || sig.cancel) return; if (PG) PG.frame(i, n); var pc = Math.round(i / n * 100); $("v2ast").textContent = "Reading the video on your phone · nothing is uploaded · frame " + i + " / " + n + " · " + pc + " %" + (et != null && pc < 100 ? " · ~" + Math.ceil(et) + " s left" : "") + pass; if (!PG) $("v2abar").style.width = pc + "%"; } })
+      .then(function (fr) { if (sig.cancel) throw new Error("cancelled"); if (window.__v113Keep) window.__v113Raw = fr; if (PG) PG.stage("smooth"); return fromFrames(fr, fr.fps, { aspect: fr.aspect, name: fr.name }); })
       .then(function (an) { // v108: who / age / dress per person (free on-device models, offline → colours only)
         if (sig.cancel || !sheet || !window.MM108 || window.__v108NoLook) return [an, null];
+        if (PG) PG.stage("look");
         return window.MM108.looks(an, function (t) { if (sheet && $("v2ast")) $("v2ast").textContent = t; }).then(function (L) { return [an, L]; }, function () { return [an, null]; });
       })
       .then(function (x) { return snd.then(function (b) { if (x) x.snd = b; return x; }, function () { return x; }); })
-      .then(function (x) { var an = x && x[0]; if (!an || sig.cancel || !sheet) return null; job = null; var made = apply(an, at, x[1]); mine = made;
+      .then(function (x) { var an = x && x[0]; if (!an || sig.cancel || !sheet) return null; if (PG) PG.stage("place"); job = null; var made = apply(an, at, x[1]); mine = made;
         if (window.MM114) window.MM114.putSound(x.snd, an, at, made, file);
         if (window.MM115) window.MM115.putSource(file, an, at, made); // v115: the original video beside the animation (Side by side)
         if (an.rotAll != null) { effRot = an.rotAll; var b2 = $("v2arot"); if (b2) b2.textContent = an.rotRefused != null ? "↻ Rotate video · 0° (video is upright)" : rotLabel(an.rotAll, !an.rotSet); }
+        if (sig.end) sig.end(); if (PG) PG.done(); if (window.__v116Job && window.__v116Job.sig === sig) window.__v116Job.secs = +((performance.now() - window.__v116Job.t0) / 1000).toFixed(2);
         result(made, an); return made; })
-      .catch(function (er) { if (!sheet || /cancelled/.test(er && er.message)) return null; var m = (er && er.message) || "Couldn't read the video"; $("v2ast").textContent = "⚠ " + m + (/No person/.test(m) ? " / video lo person kanipinchaledu · full body, manchi light tho film cheyyandi" : " / video chadavaledu"); $("v2ast").className = "x-mmf__err"; $("v2abar").style.width = "0"; $("v2ax").textContent = "Close"; job = null;
+      .catch(function (er) { if (sig.end && (job === sig || !job || sig.cancel)) sig.end(); if (!sheet || /cancelled/.test(er && er.message)) return null; if (PG) PG.fail(); var m = (er && er.message) || "Couldn't read the video"; $("v2ast").textContent = "⚠ " + m + (/No person/.test(m) ? " / video lo person kanipinchaledu · full body, manchi light tho film cheyyandi" : " / video chadavaledu"); $("v2ast").className = "x-mmf__err"; $("v2abar").style.width = "0"; $("v2ax").textContent = "Close"; job = null;
         // v112: the readers did not load (no internet / a bad download) → Retry (the loader tries again: fresh network copy, then jsDelivr)
         if (/pose reader|reader files/.test(m) && !$("v2aretry")) { var row = $("v2ax").parentNode, rt = document.createElement("button"); rt.type = "button"; rt.className = "x-btn x-btn--small x-btn--go"; rt.id = "v2aretry"; rt.textContent = "↻ Retry / malli try"; rt.addEventListener("click", function () { if (window.MMMP) window.MMMP.reset(); release(); sig.cancel = true; unmake(mine); mine = null; open(file, { rot: o2.rot, at: at }); }); row.insertBefore(rt, row.firstChild); }
         return null; });
