@@ -126,12 +126,14 @@ function bodyMat(src) {
     uCamo: { value: new THREE.Vector4(0, 12, 0, 0) },
     // v113: colour-block tops (hoodie): left / right sleeve colours (a = on), a lower band (a = on) from the hem up to uBandY.x (torso)
     // and over the hips above uBandY.y
-    uSl: { value: new THREE.Vector4(1, 1, 1, 0) }, uSr: { value: new THREE.Vector4(1, 1, 1, 0) }, uBand: { value: new THREE.Vector4(1, 1, 1, 0) }, uBandY: { value: new THREE.Vector4(0.6, 0.5, 0, 0) } };
+    uSl: { value: new THREE.Vector4(1, 1, 1, 0) }, uSr: { value: new THREE.Vector4(1, 1, 1, 0) }, uBand: { value: new THREE.Vector4(1, 1, 1, 0) }, uBandY: { value: new THREE.Vector4(0.6, 0.5, 0, 0) },
+    // v117: the top's hem follows her hips (x / z sway m, twist rad, flare 0..1) + breathing chest swell (m)
+    uHem: { value: new THREE.Vector4(0, 0, 0, 0) }, uBr: { value: new THREE.Vector4(0, 0, 0, 0) } };
   m.userData.U = U;
   m.onBeforeCompile = function (sh) {
     Object.assign(sh.uniforms, U);
     // advanced body shapes: push the skin out/in along the normal per body region (before skinning, so it moves with the bones)
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 rgA; attribute vec4 rgB; attribute float rgS; varying vec4 vA; varying vec4 vB; varying vec3 vP; varying float vS; varying float vHy;\nuniform vec4 uInfA; uniform vec4 uInfB; uniform vec4 uShp; uniform vec4 uGeo;")
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 rgA; attribute vec4 rgB; attribute float rgS; varying vec4 vA; varying vec4 vB; varying vec3 vP; varying float vS; varying float vHy;\nuniform vec4 uInfA; uniform vec4 uInfB; uniform vec4 uShp; uniform vec4 uGeo; uniform vec4 uHem; uniform vec4 uBr;")
       .replace("#include <begin_vertex>", [
         "#include <begin_vertex>",
         "vA = rgA; vB = rgB; vP = position;",
@@ -141,7 +143,10 @@ function bodyMat(src) {
         "inf += uShp.x * tor * smoothstep(0.44, 0.53, hy) * (1.0 - smoothstep(0.62, 0.71, hy)) * max(nn.z, 0.0);",
         "inf += uShp.y * rgA.y * smoothstep(0.66, 0.71, hy) * (1.0 - smoothstep(0.77, 0.81, hy)) * max(nn.z, 0.0);",
         "inf += uShp.z * rgB.x * smoothstep(0.43, 0.48, hy) * (1.0 - smoothstep(0.54, 0.6, hy)) * abs(nn.x);",
-        "transformed += nn * inf * uGeo.z;"
+        "inf += uBr.x * rgA.y * smoothstep(0.62, 0.68, hy) * (1.0 - smoothstep(0.78, 0.83, hy)) * (0.35 + 0.65 * max(nn.z, 0.0));",
+        "transformed += nn * inf * uGeo.z;",
+        "float hemW = rgA.y * (1.0 - smoothstep(0.53, 0.645, hy));",
+        "if (hemW > 0.0) { vec2 hq = transformed.xz; float tw = uHem.z * hemW; float ct = cos(tw), st = sin(tw); transformed.x = hq.x * ct - hq.y * st; transformed.z = hq.x * st + hq.y * ct; transformed.xz += (uHem.xy * hemW + normalize(hq + vec2(1e-5)) * uHem.w * 0.035 * hemW) * uGeo.z; }"
       ].join("\n"));
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uSkin; uniform vec3 uRef; uniform vec4 uG[8]; uniform vec4 uEmo; uniform vec4 uCamo; uniform vec4 uSl; uniform vec4 uSr; uniform vec4 uBand; uniform vec4 uBandY; varying vec4 vA; varying vec4 vB; varying vec3 vP; varying float vS; varying float vHy;\n" +
         "float mmH(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }\n" +
@@ -274,6 +279,7 @@ function make(c) {
   it.restInv = {}; it.restPos = {}; it.rootInv = root.matrixWorld.clone().invert();
   ["Head", "spine_03", "lowerarm_l", "pelvis", "thigh_l", "thigh_r", "foot_l", "foot_r"].forEach(function (n) { if (bones[n]) it.restInv[n] = bones[n].matrixWorld.clone().invert(); }); // v114: + feet (3D sneakers)
   ["upperarm_l", "upperarm_r", "thigh_l", "thigh_r"].forEach(function (n) { if (bones[n]) it.restPos[n] = bones[n].position.clone(); });
+  it.bindW = {}; Object.keys(bones).forEach(function (n) { it.bindW[n] = bones[n].getWorldPosition(new THREE.Vector3()); }); // v117: bind-pose joint places (proportions, foot pitch)
   // v115: how high the foot / ball bones sit above the floor standing (model units): video people keep the lowest foot there
   try { var gy0 = B.geo && B.geo.bodyBox ? B.geo.bodyBox.min.y : 0, lw = Infinity, tv = new THREE.Vector3(); ["foot_l", "foot_r", "ball_l", "ball_r"].forEach(function (n) { if (bones[n]) lw = Math.min(lw, bones[n].getWorldPosition(tv).y); }); it.restLow = isFinite(lw) ? lw - gy0 : null; } catch (e) { it.restLow = null; }
   var gi = B.geo; if (gi) it.mats.body.forEach(function (m) { m.userData.U.uGeo.value.set(gi.gy0, gi.gyH, gi.m2g, 0); });
@@ -1151,6 +1157,7 @@ function pose(it, c, t, W, H) {
   it.holder.scale.y = sc * (1 + 0.1 * sh.height);
   ["upperarm_l", "upperarm_r"].forEach(function (n) { var b = it.bones[n], r0 = it.restPos[n]; if (b && r0) b.position.copy(r0).multiplyScalar(1 + 0.32 * sh.shoulders); });
   ["thigh_l", "thigh_r"].forEach(function (n) { var b = it.bones[n], r0 = it.restPos[n]; if (b && r0) b.position.copy(r0).multiplyScalar(1 + 0.18 * sh.hips + 0.08 * Math.max(0, sh.weight)); });
+  if (window.MM117) { try { window.MM117.pre3d(it, c, lt); } catch (e) {} } // v117: her own shoulder / hip widths + limb lengths (video people)
   resetScales(it);
   var size = hgt / 1.78; it.fxl = [];
   holderPowers(it, c, cur.ex, sc, size, yaw); it.ex = cur.ex;
@@ -1173,6 +1180,7 @@ function pose(it, c, t, W, H) {
   if (FL && !cur.proc) floorArms(it, FL.fsit, FL.fse);
   bodyLayer(it, c, lt);
   it.v115mc = 0; mocapLayer(it, c, lt); // v83: moves copied from a video (pose.js)
+  v117Layer(it, c, lt); // v117: her breathing, wrists, feet (before the ground contact) + the dress hem
   if (it.v115mc > 0 && it.restLow != null && !FL && !ex.seat && !ex.jp && !ex.fp && !window.__v115NoGround) groundMocap(it, RT, it.v115mc); // v115: the lowest foot on the floor (knee bends lower the body), up only on a real hop
   var HF = pp.fc; if (HF && HF.hy != null && c.mocap) { // v109: head turn / nod / tilt from the video's face (on top of the body's neck aim)
     it.v109head = [+(HF.hy * 0.75).toFixed(3), +(HF.hp * 0.45).toFixed(3), +(-HF.hr * 0.8).toFixed(3)];
@@ -1312,6 +1320,42 @@ function mocapLayer(it, c, lt) {
     aim(it, "calf_" + s[0], "foot_" + s[0], dv(s[5], s[6]).clone(), wl);
     aim(it, "foot_" + s[0], "ball_" + s[0], dv(s[6], s[7]).clone(), wl * 0.7);
   });
+}
+/* v117: her own breathing (chest swell + shoulders lift), wrist bend + roll, feet (toe heading / pitch, flat while planted) and
+   the top's hem (lags / twists / flares with her hips), from MM117.at (v117.js, read from her own video frames). Runs right
+   after mocapLayer, so the v115 ground contact sees the new feet. Pure function of time (preview == export). */
+var _v7 = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+function v117Layer(it, c, lt) {
+  var A = null, w = 0;
+  if (window.MM117 && c.mocap && c.v117 && it.v115mc > 0) { try { A = window.MM117.at(c, lt); } catch (e) { A = null; } w = A ? Math.min(1, it.v115mc) : 0; }
+  var amp = A ? A.amp : 0, hm = A && A.hem ? A.hem : null, br = A ? A.br * w : 0;
+  it.mats.body.forEach(function (m) { var U = m.userData.U; if (!U.uHem) return; if (hm && amp > 0) U.uHem.value.set(hm[0] * amp * w, hm[1] * amp * w, hm[2] * amp * w, hm[3] * amp * w); else U.uHem.value.set(0, 0, 0, 0); U.uBr.value.set(0.006 * br, 0, 0, 0); });
+  if (!A) { it.v117 = null; return; }
+  // breathing: shoulders rise, chest opens a little
+  turn(it, "clavicle_l", Z, 0.03 * br); turn(it, "clavicle_r", Z, -0.03 * br); turn(it, "spine_03", X, -0.008 * br);
+  var out = { br: +br.toFixed(3), roll: [0, 0], foot: [null, null] }, B = it.bones, hq = it.holder.quaternion;
+  // wrists: the hand bone aims along wrist → knuckles, then rolls so index − pinky matches the video
+  ["l", "r"].forEach(function (sd, i) {
+    var h = A.hand[i], hw = (A.hw && A.hw[i]) || 0; if (!h || !(hw > 0)) return;
+    var ww = w * hw; aim(it, "hand_" + sd, "middle_01_" + sd, V(h[0], h[1], h[2]), 0.85 * ww);
+    var hb = B["hand_" + sd], m1 = B["middle_01_" + sd], i1 = B["index_01_" + sd], p1 = B["pinky_01_" + sd]; if (!hb || !m1 || !i1 || !p1) return;
+    hb.updateWorldMatrix(true, true);
+    var hp = hb.getWorldPosition(_v7[0]), ax = m1.getWorldPosition(_v7[1]).sub(hp).normalize(), cur = i1.getWorldPosition(_v7[2]).sub(p1.getWorldPosition(_v7[3])), tg = _v7[4].set(h[3], h[4], h[5]).applyQuaternion(hq);
+    cur.addScaledVector(ax, -cur.dot(ax)); tg.addScaledVector(ax, -tg.dot(ax)); if (cur.lengthSq() < 1e-10 || tg.lengthSq() < 1e-10) return; cur.normalize(); tg.normalize();
+    var ang = Math.atan2(_v7[5].crossVectors(cur, tg).dot(ax), cur.dot(tg)); ang = Math.max(-1.2, Math.min(1.2, ang)) * 0.75 * ww;
+    bendW(hb, ax.clone(), ang); out.roll[i] = +ang.toFixed(3);
+  });
+  // feet: toe heading + pitch from heel → toe (flat while planted), toes flat on the floor when she is on her toes
+  var M = c.mocap, wl = w * (window.MM108 ? window.MM108.legsAt(M, lt - (+M.a || 0)) : 1), BW = it.bindW;
+  ["l", "r"].forEach(function (sd, i) {
+    var f = A.foot[i]; if (!f || !(wl > 0) || !BW || !BW["foot_" + sd] || !BW["ball_" + sd]) return;
+    var d = _v7[0].copy(BW["ball_" + sd]).sub(BW["foot_" + sd]), rp = Math.atan2(-d.y, Math.hypot(d.x, d.z)), hx = f[0], hz = f[2], p = Math.max(-0.9, Math.min(0.6, f[1]));
+    var hl = Math.hypot(hx, hz) || 1; hx /= hl; hz /= hl;
+    var e = p - rp; aim(it, "foot_" + sd, "ball_" + sd, V(hx * Math.cos(e), Math.sin(e), hz * Math.cos(e)), 0.9 * wl);
+    if (BW["ball_leaf_" + sd]) { var d2 = _v7[1].copy(BW["ball_leaf_" + sd]).sub(BW["ball_" + sd]), rp2 = Math.atan2(-d2.y, Math.hypot(d2.x, d2.z)), tp = p < -0.15 ? 0 : p, e2 = tp - rp2; aim(it, "ball_" + sd, "ball_leaf_" + sd, V(hx * Math.cos(e2), Math.sin(e2), hz * Math.cos(e2)), 0.9 * wl); }
+    out.foot[i] = [+hx.toFixed(3), +p.toFixed(3), +hz.toFixed(3), +(A.plant[i] || 0).toFixed(2)];
+  });
+  it.v117 = out;
 }
 // v115: video people stand on their feet: the lowest foot / ball bone at its standing height (+ the hop height from the video);
 // the hips were fixed, so a knee bend lifted the feet off the floor (floating) and a hop never left the ground

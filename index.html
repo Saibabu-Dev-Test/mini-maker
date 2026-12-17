@@ -373,7 +373,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v116</p>
+        <p class="x-note" id="appver">Mini Maker v117</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -3227,6 +3227,9 @@ fade out last 3 seconds
         var hd = h * (baby ? 0.34 : kid ? 0.2 : 0.14), R = hd / 2, rem = h - hd;
         var sw = h * (baby ? 0.26 : kid ? 0.2 : fem ? 0.2 : 0.24), hw = sw * (fem ? 0.5 : 0.42);
         var top = y - h, sy = top + hd + rem * 0.04, hip = sy + rem * (baby ? 0.36 : 0.38), knee = hip + (y - hip) * 0.5, ankle = y - h * 0.03;
+        // v117: a video person's own proportions (shoulder / hip width, leg length; the height is kept) + breathing (shoulders rise, chest wider)
+        var V7 = P.v117 || null; if (V7) { var br7 = V7.br || 0, lg7 = y - hip, tt7 = hip - sy, k7 = (lg7 + tt7) / (lg7 * (V7.leg || 1) + tt7); sw *= (V7.sw || 1) * (1 + 0.014 * br7); hw *= V7.hw || 1; hip = sy + tt7 * k7; knee = hip + (y - hip) * 0.5; sy -= br7 * h * 0.0035; }
+        var hm7 = V7 && V7.hem ? [V7.hem[0] * h, V7.hem[1]] : [0, 0]; // v117: the hem swings with her hips (dx in px, flare 0..1)
         var legW = sw * 0.32, armW = sw * 0.2, skin = o.skin, hair = old ? "#c8c8c8" : o.hairCol, tc = o.topCol, bc = o.botCol;
         var full = o.top === "saree" || o.top === "dress", i, s;
         var F = P.face || "front", side = F === "left" || F === "right", back = F === "back", tq = F === "tql" || F === "tqr", mir = F === "left" || F === "tql" ? -1 : 1;
@@ -3253,7 +3256,7 @@ fade out last 3 seconds
             var lt2 = P.gait ? th * 0.22 : th, ks = Math.sin(Math.min(kk, 1.6)), l1 = L1 * (1 - 0.22 * ks), l2 = L2 * Math.max(0.42, Math.cos(kk * 0.75)) * (P.gait ? 1 : 1);
             if (P.gait) l1 *= 1 - 0.1 * Math.max(0, -th) * 2;
             jj.kx = feet[i] - l1 * Math.sin(lt2) + (i ? 1 : -1) * legW * 0.45 * Math.sin(Math.min(kk, 1.2)); jj.ky = hip + l1 * Math.cos(lt2);
-            jj.ax = jj.kx - l2 * Math.sin(lt2) - (i ? 1 : -1) * legW * 0.3 * Math.sin(Math.min(kk, 1.2)); jj.ay = jj.ky + l2 * Math.cos(lt2); jj.fa = 0;
+            jj.ax = jj.kx - l2 * Math.sin(lt2) - (i ? 1 : -1) * legW * 0.3 * Math.sin(Math.min(kk, 1.2)); jj.ay = jj.ky + l2 * Math.cos(lt2); jj.fa = V7 && V7.fa ? Math.max(-0.6, Math.min(0.6, V7.fa[i] || 0)) : 0; // v117: her toe up / down (on her toes)
           }
           J.push(jj);
         }
@@ -3291,14 +3294,14 @@ fade out last 3 seconds
           if (dk) ctx.filter = "none";
         }
         if (!full) {
-          if (o.bottom === "skirt") poly([x - hw, hip, x + hw, hip, x + hw * 1.6, knee + h * 0.02, x - hw * 1.6, knee + h * 0.02], bc);
+          if (o.bottom === "skirt") poly([x - hw, hip, x + hw, hip, x + hm7[0] + hw * 1.6 * (1 + 0.3 * hm7[1]), knee + h * 0.02, x + hm7[0] - hw * 1.6 * (1 + 0.3 * hm7[1]), knee + h * 0.02], bc);
           if (o.bottom === "dhoti") {
             poly([x - hw * 0.3, hip, x + hw * 0.3, hip, x, knee + h * 0.04], "rgba(0,0,0,0.25)");
             ln(x, hip, x, knee + h * 0.03, 1.5, "rgba(0,0,0,0.4)");
           }
         }
-        if (o.top === "dress") poly([x - hw, hip - h * 0.02, x + hw, hip - h * 0.02, x + hw * 1.8, knee + h * 0.03, x - hw * 1.8, knee + h * 0.03], tc);
-        if (o.top === "saree") { poly([x - hw * 1.05, hip - h * 0.02, x + hw * 1.05, hip - h * 0.02, x + hw * 1.4, ankle, x - hw * 1.4, ankle], tc); ln(x - hw * 1.38, ankle - h * 0.015, x + hw * 1.38, ankle - h * 0.015, h * 0.02, "#d4a017"); }
+        if (o.top === "dress") poly([x - hw, hip - h * 0.02, x + hw, hip - h * 0.02, x + hm7[0] + hw * 1.8 * (1 + 0.3 * hm7[1]), knee + h * 0.03, x + hm7[0] - hw * 1.8 * (1 + 0.3 * hm7[1]), knee + h * 0.03], tc); // v117: + sway / flare
+        if (o.top === "saree") { poly([x - hw * 1.05, hip - h * 0.02, x + hw * 1.05, hip - h * 0.02, x + hm7[0] * 1.3 + hw * 1.4, ankle, x + hm7[0] * 1.3 - hw * 1.4, ankle], tc); ln(x - hw * 1.38, ankle - h * 0.015, x + hw * 1.38, ankle - h * 0.015, h * 0.02, "#d4a017"); }
         for (i = 0; i < 2; i++) {
           if (sit) { var SJ = sitJ(i); ctx.save(); ctx.translate(SJ[2] - feet[i], SJ[3] - ankle); } else { ctx.save(); ctx.translate(J[i].ax, J[i].ay); ctx.rotate(J[i].fa); ctx.translate(-feet[i], -ankle); }
           var fx = feet[i] + (i ? 1 : -1) * legW * 0.2, fy = y - h * 0.018;
@@ -3366,7 +3369,9 @@ fade out last 3 seconds
           else { ctx.lineTo(ex, ey2); ctx.lineTo(ex + (qx - ex) * (f - 0.5) * 2, ey2 + (qy - ey2) * (f - 0.5) * 2); }
           ctx.lineWidth = armW * 1.15; ctx.strokeStyle = scol; ctx.stroke();
           if (longS && o.sleeves === "rolled") { var rfx = ex + (qx - ex) * 0.36, rfy = ey2 + (qy - ey2) * 0.36, rux = (qx - ex), ruy = (qy - ey2), rl = Math.hypot(rux, ruy) || 1; ln(rfx - rux / rl * armW * 0.25, rfy - ruy / rl * armW * 0.25, rfx, rfy, armW * 1.35, scol); ln(rfx - rux / rl * armW * 0.05, rfy - ruy / rl * armW * 0.05, rfx, rfy, armW * 1.35, "rgba(0,0,0,0.18)"); }
-          var fl2 = Math.hypot(qx - ex, qy - ey2) || 1, ux = (qx - ex) / fl2, uy = (qy - ey2) / fl2, hx2 = qx + ux * armW * 0.3, hy2 = qy + uy * armW * 0.3;
+          var fl2 = Math.hypot(qx - ex, qy - ey2) || 1, ux = (qx - ex) / fl2, uy = (qy - ey2) / fl2;
+          if (V7 && V7.wr && !side) { var wa7 = (V7.wr[s < 0 ? 0 : 1] || 0) * (mir < 0 ? -1 : 1), c7 = Math.cos(wa7), s7 = Math.sin(wa7), ux7 = ux * c7 - uy * s7; uy = ux * s7 + uy * c7; ux = ux7; } // v117: her wrist bend
+          var hx2 = qx + ux * armW * 0.3, hy2 = qy + uy * armW * 0.3;
           circ(hx2, hy2, armW * 0.6, o.top === "suit" ? o.suitAcc || "#c62828" : skin);
           // v109: fingers from a video (P.hc = [left, right] curl 0 open … 1 fist): an open hand shows its fingers
           var hcv = P.hc ? P.hc[s < 0 ? 0 : 1] : null; if (hcv != null && hcv < 0.6 && o.top !== "suit") { var fl3 = armW * 0.85 * (1 - hcv / 0.6); for (var fi = -1.5; fi <= 1.5; fi++) { var sx3 = hx2 + ux * armW * 0.4 - uy * fi * armW * 0.22, sy3 = hy2 + uy * armW * 0.4 + ux * fi * armW * 0.22; ln(sx3, sy3, sx3 + ux * fl3, sy3 + uy * fl3, armW * 0.2, skin); } }
@@ -3381,7 +3386,8 @@ fade out last 3 seconds
         if (side) arm(-1, true);
         ln(x, hy + R * 0.8, x, sy + 2, sw * 0.22 / (side ? 0.55 : 1), hcol);
         var tb = o.top === "kurta" ? knee - (knee - hip) * 0.25 : hip + h * 0.01;
-        poly([x - sw / 2, sy, x + sw / 2, sy, x + hw * (o.top === "kurta" ? 1.25 : 1), tb, x - hw * (o.top === "kurta" ? 1.25 : 1), tb], tc);
+        var hx7 = hm7[0] * (o.top === "kurta" ? 1 : 0.6), hf7 = 1 + hm7[1] * (o.top === "kurta" ? 0.25 : 0.08); // v117: hem sway / flare
+        poly([x - sw / 2, sy, x + sw / 2, sy, x + hx7 + hw * hf7 * (o.top === "kurta" ? 1.25 : 1), tb, x + hx7 - hw * hf7 * (o.top === "kurta" ? 1.25 : 1), tb], tc);
         if (o.bandCol && o.top !== "dress" && o.top !== "saree") { var by0 = sy + (tb - sy) * 0.66, bwx = sw / 2 + (hw - sw / 2) * 0.66; poly([x - bwx, by0, x + bwx, by0, x + hw * 1.04, tb + h * 0.012, x - hw * 1.04, tb + h * 0.012], o.bandCol); } // v113: colour-block lower band
         if (o.hood && !back && o.top !== "dress" && o.top !== "saree") { ell(x, sy + h * 0.004, sw * 0.22, h * 0.014, 0, o.hoodCol || o.bandCol || tc); ln(x - sw * 0.06, sy + h * 0.01, x - sw * 0.07, sy + (hip - sy) * 0.42, h * 0.004, "#ffffff"); ln(x + sw * 0.06, sy + h * 0.01, x + sw * 0.07, sy + (hip - sy) * 0.42, h * 0.004, "#ffffff"); } // v113: hood rim + drawstrings
         if (back) {
@@ -10070,6 +10076,7 @@ if(document.readyState==="complete")setTimeout(go,0);else window.addEventListene
 <script src="v114.js"></script>
 <script src="v115.js"></script>
 <script src="v116.js"></script>
+<script src="v117.js"></script>
 <script>
 /* 3D Studio: full-screen 3D creation space in studio/ (its own page, shown in an overlay frame) */
 (function () {
