@@ -236,7 +236,7 @@
     M5.putSource = function (file, an, at2, made) {
       var r = ps.apply(this, arguments);
       // v117: the original video beside the animation is the DEFAULT after every conversion
-      try { if (made && made.some(function (c) { return c.vsrc; })) { made.forEach(function (c) { if (c.vsrc) c.vsrc.view = 1; }); M5.setView(true); } } catch (e) {}
+      try { if (!window.__v117Legacy && made && made.some(function (c) { return c.vsrc; })) { made.forEach(function (c) { if (c.vsrc) c.vsrc.view = 1; }); M5.setView(true); } } catch (e) {}
       return r;
     };
     M5.__v117 = 1;
@@ -281,7 +281,7 @@
     try { window.MM115.uiSync(); } catch (e) {}
   }
   function onClick(e) {
-    if (PASS || !ST.ask || window.__v117NoAsk) return;
+    if (PASS || !ST.ask || window.__v117NoAsk || window.__v117Legacy) return;
     var b = e.target && e.target.closest && e.target.closest("#render, #renderdraft"); if (!b || b.disabled) return;
     var h = H(); if (!h || !h.S || !h.S.kind || h.S.recording) return;
     if (!hasSrc()) return;

@@ -17,6 +17,14 @@ try:
     # the Pro options without the pay sheet; MM_FREE=1 starts as a free user (t45_v111 and later paywall tests)
     if __import__("os").environ.get("MM_FREE")!="1":
       ctx.add_init_script("try{if(!localStorage.getItem('mm-v111-init')){localStorage.setItem('mm-v111-init','1');localStorage.setItem('mm-unlock2-test',JSON.stringify({pro:{test:1,exp:Date.now()+30*864e5},vids:{}}));}}catch(e){}")
+    # v117: Side by side starts ON after Video → Animation and Render asks "Both together / Only animation" in a popup.
+    # Tests written before v117 (t0 … t50) expect the old start (view off, no popup): they run with window.__v117Legacy = 1
+    # (MM_LEGACY=0 / 1 forces it off / on for any test). t51+ test the new behaviour.
+    import re as _re, os as _os
+    _m = _re.match(r"t(\d+)", _os.path.basename(js)) if js != '-' else None
+    _leg = _os.environ.get("MM_LEGACY")
+    if (_leg == "1") or (_leg != "0" and _m and int(_m.group(1)) < 51):
+      ctx.add_init_script("window.__v117Legacy=1;")
     pg = ctx.new_page(); pg.set_default_timeout(to)
     pg.on("console", lambda m: (errs.append("console."+m.type+": "+m.text) if m.type in ("error","warning") else logs.append(m.text)))
     pg.on("pageerror", lambda e: errs.append("pageerror: "+str(e)))
