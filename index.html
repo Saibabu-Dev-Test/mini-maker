@@ -373,7 +373,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v117</p>
+        <p class="x-note" id="appver">Mini Maker v118</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -2959,7 +2959,9 @@ fade out last 3 seconds
         /* ---------- loop ---------- */
         var last = performance.now();
         function tick(now) {
-          var dt = Math.min(0.1, (now - last) / 1000);
+          // v118: the play clock follows the wall clock (a slow frame on a phone used to slow the whole animation down: every
+          // frame over 100 ms lost time, and the sound / original video ran ahead of it); 2 s cap = a hidden tab / a stall
+          var dt = Math.min(window.__v118Dt || 2, (now - last) / 1000);
           last = now;
           if (now - durT > 400) { durT = now; durSync(); }
           if (S.kind && S.playing && free) {
@@ -10077,6 +10079,7 @@ if(document.readyState==="complete")setTimeout(go,0);else window.addEventListene
 <script src="v115.js"></script>
 <script src="v116.js"></script>
 <script src="v117.js"></script>
+<script src="v118.js"></script>
 <script>
 /* 3D Studio: full-screen 3D creation space in studio/ (its own page, shown in an overlay frame) */
 (function () {

@@ -154,6 +154,7 @@
     var v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto"; v.crossOrigin = "anonymous"; v.defaultMuted = true;
     var url = typeof file === "string" ? file : URL.createObjectURL(file); v.src = url;
     lmUse(); var FD = null, HD = null, cv = document.createElement("canvas"), T0 = performance.now();
+    var PXG = !opt.detector && window.MM118 && window.MM118.grabber ? window.MM118.grabber(file) : null; // v118: a light copy of every frame for the side-by-side preview
     var st = window.__v2aStat = { mode: "play", fps: fps, px: ANA_PX, rate: [], det: 0, n: 0 };
     var rot = opt.rot != null ? +opt.rot || 0 : 0, rcv = null, bcv = document.createElement("canvas");
     var q13 = null, fEvery = 2, hEvery = window.MM109 ? window.MM109.HAND_EVERY : 3, ons = opt.onStage || function () {};
@@ -190,6 +191,7 @@
           if (t + Math.min(0.5 / fps, srcDt * 0.55) >= nextT) {
             // the video waits while this frame is read (pause = no frame is skipped; play again = the next frames decode in order, no seek)
             try { v.pause(); } catch (e) {}
+            if (PXG) { try { PXG(v, t); } catch (e) {} } // v118: the read frame (the video waits here anyway: no frame is lost)
             var ms = Math.max(last + 1, Math.round(t * 1000)), a0 = performance.now(); last = ms;
             var ps = []; try { ps = D.fn(small(v, cv, rot), ms) || []; } catch (e) { ps = []; }
             ps = ps.slice(0, MAXP);
@@ -245,13 +247,14 @@
         st.secs = +((performance.now() - T0) / 1000).toFixed(2); st.samples = smp.length;
         return frames;
       });
-    }).finally(function () { lmDone(); if (FD) FD.done(); if (HD) HD.done(); if (typeof file !== "string") URL.revokeObjectURL(url); v.removeAttribute("src"); try { v.load(); } catch (e) {} });
+    }).finally(function () { if (PXG) PXG.done(); lmDone(); if (FD) FD.done(); if (HD) HD.done(); if (typeof file !== "string") URL.revokeObjectURL(url); v.removeAttribute("src"); try { v.load(); } catch (e) {} });
   }
   function detectSeek(file, opt, cpu) {
     var fps = Math.min(30, opt.fps || (opt.legacy ? 30 : ANA_FPS)), maxSec = opt.maxSec || 30, onp = opt.onProgress || function () {}, sig = opt.signal || {};
     var v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto"; v.crossOrigin = "anonymous";
     var url = typeof file === "string" ? file : URL.createObjectURL(file); v.src = url;
     var own = !opt.detector; if (own) lmUse(); var scv = document.createElement("canvas"), T0 = performance.now();
+    var PXG = !opt.detector && window.MM118 && window.MM118.grabber ? window.MM118.grabber(file) : null; // v118: the light copy (read frames only here)
     var wantF = opt.faces !== false && (opt.faceDetector || (!opt.detector && window.MMFACE)), FD = null;
     var fdet = !wantF ? Promise.resolve(null) : opt.faceDetector ? Promise.resolve({ detect: opt.faceDetector, done: function () {} }) : window.MMFACE.videoFaces().catch(function () { return null; }); // no face reader → moves only
     var det = opt.detector ? Promise.resolve({ fn: opt.detector }) : landmarker(cpu).then(function (L) {
@@ -277,6 +280,7 @@
         var t = Math.min(dur - 0.001, i / fps);
         v.currentTime = t;
         return wait(v, "seeked").then(function () {
+          if (PXG) { try { PXG(v, t); } catch (e) {} }
           var ms = Math.max(last + 1, Math.round(t * 1000)); last = ms; // VIDEO mode needs rising timestamps
           var ps = []; try { ps = D.fn(rot ? small(v, scv, rot) : opt.legacy || opt.detector ? v : small(v, scv), ms) || []; } catch (e) { ps = []; }
           ps = ps.slice(0, MAXP);
@@ -290,7 +294,7 @@
       return next().then(function () { frames.fps = fps; frames.aspect = aspect; frames.dur = +(n / fps).toFixed(2); frames.name = (file && file.name) || "video"; frames.mode = opt.legacy ? "legacy" : "seek"; frames.rot = rot; frames.rotSet = opt.rot != null && !(P14 && P14.refused != null); window.__v2aStat = { mode: frames.mode, fps: fps, secs: +((performance.now() - T0) / 1000).toFixed(2), dg: lmDg, q: q14 ? 1 : 0, hands: hN, probe: P14 };
         if (q14) { frames.q113 = 1; frames.model = lmModel; if (P14 && P14.up) frames.up113 = 1; if (P14 && P14.refused != null) frames.rotRefused = P14.refused; } // v114: the same smooth path as the play way
         return frames; });
-    }).finally(function () { if (own) lmDone(); if (FD) FD.done(); if (HD) HD.done(); if (typeof file !== "string") URL.revokeObjectURL(url); v.removeAttribute("src"); try { v.load(); } catch (e) {} });
+    }).finally(function () { if (PXG) PXG.done(); if (own) lmDone(); if (FD) FD.done(); if (HD) HD.done(); if (typeof file !== "string") URL.revokeObjectURL(url); v.removeAttribute("src"); try { v.load(); } catch (e) {} });
   }
 
   /* ---------- One Euro filter (Casiez et al. 2012): little lag on fast moves, little jitter when still ---------- */

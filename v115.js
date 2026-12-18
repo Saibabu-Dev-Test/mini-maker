@@ -151,8 +151,10 @@
 
   /* ================= 4. hair with secondary motion (spring chains on the head, deterministic per character) ================= */
   // strand anchors round the back / sides of the head (head-local metres: x = her left, y = up, z = forward)
-  var STR = []; [92, -92, 108, -108, 124, -124, 140, -140, 156, -156, 172, -172, 116, -116, 148, -148].forEach(function (a, i) {
-    var r = a * Math.PI / 180, lo = i >= 12; STR.push({ ax: Math.sin(r) * 0.093, ay: lo ? -0.03 : 0.03, az: Math.cos(r) * 0.09 - 0.01, ox: Math.sin(r), oz: Math.cos(r), L: Math.abs(a) < 100 ? 0.37 : 0.42, ph: i * 1.7 });
+  // v118: 24 strands (was 16) in two rings, the back ones longer (her hair reaches below the shoulder blades): with the wider
+  // ribbons in hair3d they overlap into one full, wavy mass instead of separate thin cords
+  var STR = []; [88, -88, 102, -102, 116, -116, 130, -130, 144, -144, 158, -158, 172, -172, 180, 96, -96, 123, -123, 151, -151, 166, -166, 180].forEach(function (a, i) {
+    var r = a * Math.PI / 180, lo = i >= 15; STR.push({ ax: Math.sin(r) * 0.093, ay: lo ? -0.035 : 0.03, az: Math.cos(r) * 0.09 - 0.01, ox: Math.sin(r), oz: Math.cos(r), L: Math.abs(a) < 100 ? 0.38 : Math.abs(a) < 140 ? 0.43 : 0.47, ph: i * 1.7 });
   });
   var NK = 4, CACHE = new Map();
   function v3(a, b, c) { return [a, b, c]; }
@@ -215,7 +217,7 @@
     var m = c && c.mocap; if (!m || !m.d || !(m.n > 2) || !(m.fps > 0)) return null;
     var key = hairKey(c), hit = CACHE.get(c.uid); if (hit && hit.key === key) return hit;
     var c0 = c; c = driver(c0);
-    var n = m.n, fps = m.fps, S = STR.length, dt = 1 / (fps * ST.sub), g = [0, -9.81, 0], damp = 4.2, KS = [0, 160, 70, 30, 12];
+    var n = m.n, fps = m.fps, S = STR.length, dt = 1 / (fps * ST.sub), g = [0, -9.81, 0], damp = 6.0, KS = [0, 190, 85, 36, 14]; // v118: more damping (no stiff spikes standing out sideways), the spin still throws it out
     var loc = new Float32Array(n * S * (NK + 1) * 3), wld = new Float32Array(n * S * (NK + 1) * 3);
     var B0 = bodyAt(c, 0), P = [], Q = [], s, k, it, i;
     for (s = 0; s < S; s++) { P.push([]); Q.push([]); for (k = 0; k <= NK; k++) { var w = toW(B0, restL(STR[s], k)); P[s].push(w); Q[s].push(w.slice()); } }
@@ -255,27 +257,37 @@
   // 3D: fill the hair-strand tubes (mm3d part "hairsim", built in the bind pose, carried by the Head bone)
   var RAD = 6, SMP = 12;
   function cr(p0, p1, p2, p3, t) { var t2 = t * t, t3 = t2 * t; return [0, 1, 2].map(function (k) { return 0.5 * (2 * p1[k] + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3); }); }
+  // v118: no garbage per frame (the old version made ~400 small arrays a frame = GC pauses on a phone): scratch buffers,
+  // wider + flatter ribbons (the strands overlap into a full mass), deeper waves
+  var HB = { ch: new Float64Array(5 * 3), pts: new Float64Array(SMP * 3) };
   function hair3d(it, c, lt) {
     var A = it && it.acc, HS2 = A && A.hairsim, part = A && A.parts && A.parts.hairsim; if (!HS2 || !part) return;
     var on = hairOn(c) && part.visible; if (!on) return;
     var T = hairTrack(c); if (!T) { part.visible = false; return; }
-    var pos = HS2.geo.attributes.position.array, nor = HS2.geo.attributes.normal.array, k0 = HS2.k, C0 = HS2.c0, v = 0;
+    var pos = HS2.geo.attributes.position.array, nor = HS2.geo.attributes.normal.array, k0 = HS2.k, C0 = HS2.c0, v = 0, K = T.K, ch = HB.ch, pts = HB.pts;
+    if (ch.length < K * 3) ch = HB.ch = new Float64Array(K * 3);
+    var f = clamp((lt - T.a) * T.fps, 0, T.n - 1), fi = Math.floor(f), fj = Math.min(T.n - 1, fi + 1), fa = f - fi, L = T.loc;
     it.v115hair = it.v115hair || {}; var tipSum = 0;
     for (var s = 0; s < T.S; s++) {
-      var ch = hairAt(T, lt, s, false), st = STR[s], pts = [];
+      for (var k = 0; k < K; k++) { var o = ((fi * T.S + s) * K + k) * 3, q2 = ((fj * T.S + s) * K + k) * 3; ch[k * 3] = L[o] + (L[q2] - L[o]) * fa; ch[k * 3 + 1] = L[o + 1] + (L[q2 + 1] - L[o + 1]) * fa; ch[k * 3 + 2] = L[o + 2] + (L[q2 + 2] - L[o + 2]) * fa; }
+      var st = STR[s];
       for (var q = 0; q < SMP; q++) {
-        var u = q / (SMP - 1), f = u * (T.K - 1), i = Math.min(T.K - 2, Math.floor(f)), a = f - i;
-        var p = cr(ch[Math.max(0, i - 1)], ch[i], ch[i + 1], ch[Math.min(T.K - 1, i + 2)], a);
-        var wv = Math.sin(u * Math.PI * 3.2 + st.ph) * 0.014 * (0.25 + u); p[0] += st.oz * wv; p[2] -= st.ox * wv; // waves across the strand
-        pts.push(p);
+        var u = q / (SMP - 1), fu = u * (K - 1), i = Math.min(K - 2, Math.floor(fu)), a = fu - i, i0 = Math.max(0, i - 1) * 3, i1 = i * 3, i2 = (i + 1) * 3, i3 = Math.min(K - 1, i + 2) * 3, a2 = a * a, a3 = a2 * a;
+        for (var d = 0; d < 3; d++) { var p0 = ch[i0 + d], p1 = ch[i1 + d], p2 = ch[i2 + d], p3 = ch[i3 + d]; pts[q * 3 + d] = 0.5 * (2 * p1 + (-p0 + p2) * a + (2 * p0 - 5 * p1 + 4 * p2 - p3) * a2 + (-p0 + 3 * p1 - 3 * p2 + p3) * a3); }
+        var wv = Math.sin(u * Math.PI * 3.4 + st.ph) * 0.02 * (0.2 + u); pts[q * 3] += st.oz * wv; pts[q * 3 + 2] -= st.ox * wv; // waves across the strand
       }
-      var tp = pts[SMP - 1]; tipSum += Math.hypot(tp[0], tp[2]);
+      var tx0 = pts[(SMP - 1) * 3], tz0 = pts[(SMP - 1) * 3 + 2]; tipSum += Math.hypot(tx0, tz0);
       for (q = 0; q < SMP; q++) {
-        var P0 = pts[Math.max(0, q - 1)], P1 = pts[Math.min(SMP - 1, q + 1)], tg = nrm(sub(P1, P0)), ref = Math.abs(tg[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], nx = nrm(crs(tg, ref)), ny = crs(tg, nx);
-        var r = 0.026 * (1 - 0.5 * q / (SMP - 1)), flat = 1.9;
-        for (var rr = 0; rr < RAD; rr++) { var an = rr / RAD * Math.PI * 2, cx = Math.cos(an), sy = Math.sin(an), dn = [nx[0] * cx * flat + ny[0] * sy, nx[1] * cx * flat + ny[1] * sy, nx[2] * cx * flat + ny[2] * sy], pp = pts[q];
-          pos[v] = C0[0] + (pp[0] + dn[0] * r) * k0; pos[v + 1] = C0[1] + (pp[1] + dn[1] * r) * k0; pos[v + 2] = C0[2] + (pp[2] + dn[2] * r) * k0;
-          var dl = Math.hypot(dn[0], dn[1], dn[2]) || 1; nor[v] = dn[0] / dl; nor[v + 1] = dn[1] / dl; nor[v + 2] = dn[2] / dl; v += 3; }
+        var a0 = Math.max(0, q - 1) * 3, b0 = Math.min(SMP - 1, q + 1) * 3, tgx = pts[b0] - pts[a0], tgy = pts[b0 + 1] - pts[a0 + 1], tgz = pts[b0 + 2] - pts[a0 + 2], tl = Math.hypot(tgx, tgy, tgz) || 1; tgx /= tl; tgy /= tl; tgz /= tl;
+        // ribbon side = across the strand, round the head (outward x tangent), so the flat side faces out from the head
+        var nx = tgy * st.oz, ny = tgz * st.ox - tgx * st.oz, nz = -tgy * st.ox, nl = Math.hypot(nx, ny, nz);
+        if (nl < 0.25) { var rx = Math.abs(tgy) > 0.9 ? 1 : 0, ry = 1 - rx; nx = -tgz * ry; ny = tgz * rx; nz = tgx * ry - tgy * rx; nl = Math.hypot(nx, ny, nz) || 1; } // strand flying straight out: any side
+        nx /= nl; ny /= nl; nz /= nl;
+        var bx = tgy * nz - tgz * ny, by = tgz * nx - tgx * nz, bz = tgx * ny - tgy * nx;
+        var r = 0.032 * (1 - 0.45 * q / (SMP - 1)), flat = 2.5, px = pts[q * 3], py = pts[q * 3 + 1], pz = pts[q * 3 + 2];
+        for (var rr = 0; rr < RAD; rr++) { var an = rr / RAD * Math.PI * 2, cx = Math.cos(an), sy = Math.sin(an), dx = nx * cx * flat + bx * sy, dy = ny * cx * flat + by * sy, dz = nz * cx * flat + bz * sy;
+          pos[v] = C0[0] + (px + dx * r) * k0; pos[v + 1] = C0[1] + (py + dy * r) * k0; pos[v + 2] = C0[2] + (pz + dz * r) * k0;
+          var dl = Math.hypot(dx, dy, dz) || 1; nor[v] = dx / dl; nor[v + 1] = dy / dl; nor[v + 2] = dz / dl; v += 3; }
       }
     }
     HS2.geo.attributes.position.needsUpdate = true; HS2.geo.attributes.normal.needsUpdate = true;
@@ -375,6 +387,7 @@
   function vtime(c, t) { var V = c && c.vsrc; return V ? Math.max(0, (+V.t0 || 0) + (t - c.a)) : 0; }
   // keep the preview video at the timeline time (plays along while the timeline plays, exact frame while paused)
   function sync(V, vt, playing) {
+    if (window.MM118 && window.MM118.sync) return window.MM118.sync(V, vt, playing); // v118: playbackRate nudges, seek only on a big drift / scrub
     var el = V.el; if (!V.ready || !isFinite(el.duration)) return;
     vt = Math.min(vt, el.duration - 0.02);
     if (playing) { if (el.paused) { try { el.currentTime = vt; } catch (e) {} var p = el.play(); if (p && p.catch) p.catch(function () {}); } else if (Math.abs(el.currentTime - vt) > 0.25) { try { el.currentTime = vt; } catch (e) {} } }
@@ -419,7 +432,20 @@
     return r;
   }
   function drawVideo(ctx, x, y, w, h, t) {
-    var c = srcAt(t), V = c ? vidFor(c.vsrc.id) : null, el = V && V.el, h0 = H();
+    // v118: the preview draws the light copy made while reading (by the timeline time: no seek, no drift); the HQ export and
+    // the old recorder draw the full-quality video as before
+    var c0 = srcAt(t), M8 = window.MM118, PXf = null;
+    if (c0 && M8 && M8.proxyFor && !exporting()) { var PX0 = M8.proxyFor(c0.vsrc.id); if (PX0) PXf = M8.proxyFrame(PX0, vtime(c0, t)); if (PX0 && VID[c0.vsrc.id] && !VID[c0.vsrc.id].el.paused) try { VID[c0.vsrc.id].el.pause(); } catch (e) {} }
+    if (PXf) {
+      var rot0 = c0.vsrc.rot || 0, sw0 = rot0 === 90 || rot0 === 270 ? PXf.h : PXf.w, sh0 = rot0 === 90 || rot0 === 270 ? PXf.w : PXf.h, kc0 = Math.max(w / sw0, h / sh0), kf0 = Math.min(w / sw0, h / sh0);
+      ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+      M8.backdrop(ctx, PXf.img, rot0, x + w / 2, y + h / 2, sw0 * kc0, sh0 * kc0);
+      ctx.imageSmoothingEnabled = true; blit(ctx, PXf.img, rot0, x + w / 2, y + h / 2, sw0 * kf0, sh0 * kf0);
+      ctx.restore(); window.__v115VidT = PXf.t; window.__v118Px = 1; if (M8.drift) M8.drift(PXf.t, vtime(c0, t)); return;
+    }
+    if (c0 && M8 && M8.proxyFor && !exporting() && M8.proxyFor(c0.vsrc.id)) { ctx.save(); ctx.fillStyle = "#1c1c1e"; ctx.fillRect(x, y, w, h); ctx.restore(); window.__v118Px = 1; return; } // v118: the copy's first picture is still decoding
+    window.__v118Px = 0;
+    var c = c0, V = c ? vidFor(c.vsrc.id) : null, el = V && V.el, h0 = H();
     if (V && !exporting()) sync(V, vtime(c, t), !!(h0 && h0.S.playing));
     else if (V && h0 && h0.S.recording && !h0.S.hq) sync(V, vtime(c, t), true);
     ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
@@ -427,11 +453,12 @@
       var iw = el.videoWidth, ih = el.videoHeight, rot = c.vsrc.rot || 0, sw = rot === 90 || rot === 270 ? ih : iw, sh = rot === 90 || rot === 270 ? iw : ih;
       // blurred, darkened fill behind (cover), then the whole picture (contain): nothing of the person is cut
       var kc = Math.max(w / sw, h / sh), kf = Math.min(w / sw, h / sh);
-      try { ctx.filter = "blur(" + Math.round(Math.max(4, Math.min(w, h) * 0.03)) + "px) brightness(0.55)"; } catch (e) {}
+      if (window.MM118 && window.MM118.backdrop) window.MM118.backdrop(ctx, el, rot, x + w / 2, y + h / 2, sw * kc, sh * kc); // v118: a cheap blur (tiny copy scaled up)
+      else { try { ctx.filter = "blur(" + Math.round(Math.max(4, Math.min(w, h) * 0.03)) + "px) brightness(0.55)"; } catch (e) {}
       blit(ctx, el, rot, x + w / 2, y + h / 2, sw * kc, sh * kc);
-      try { ctx.filter = "none"; } catch (e) {}
+      try { ctx.filter = "none"; } catch (e) {} }
       blit(ctx, el, rot, x + w / 2, y + h / 2, sw * kf, sh * kf);
-      window.__v115VidT = el.currentTime;
+      window.__v115VidT = el.currentTime; if (window.MM118 && window.MM118.drift) window.MM118.drift(el.currentTime, vtime(c, t));
     } else {
       ctx.fillStyle = "#1c1c1e"; ctx.fillRect(x, y, w, h); ctx.fillStyle = "rgba(255,255,255,0.7)"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.font = "600 " + Math.max(10, Math.round(Math.min(w, h) * 0.06)) + "px system-ui, sans-serif"; ctx.fillText(V && V.missing ? "Original video not on this phone" : "Original video…", x + w / 2, y + h / 2);

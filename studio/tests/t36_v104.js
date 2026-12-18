@@ -11,6 +11,9 @@ await HSdrafts.fresh(); await sleep(400);
 ok('loaded', !!window.MMV2A && !!$('v2aadd'));
 $('tab-director').click(); await sleep(300); ok('directorButton', !!$('v2adir') || !document.getElementById('dirtakes'));
 // ---------- mock frames ----------
+// v118: the mock picture points carry no arms (elbows / wrists sit at the hips) while its 3D points punch; v118 places the
+// limbs from the picture (MM118.ST.lift), so the mock part runs without the lift and the real clip (part B) with it
+if(window.MM118) MM118.ST.lift=0;
 const fps=30, N=90, P=(x,y,z)=>({x,y,z:z||0});
 function world(punch){ // metres, y down, x = the person's left
   const a=new Array(33).fill(0).map(()=>P(0,0,0));
@@ -81,6 +84,7 @@ const snap=HSproj.snapshot(); ok('draftKeeps', snap.chars.length===2 && snap.cha
 HSundo.undo(); await sleep(400); ok('undoVfx', objs.filter(x=>x.v2a).length===0 && chars.length===2);
 HSundo.undo(); await sleep(400); ok('undoImport', chars.length===0);
 // ---------- UI: the sheet from + Add with a real file, real model (2 people) ----------
+if(window.MM118) MM118.ST.lift=1;
 window.__v2aFps=6; window.__v2aMax=3;
 const rr=await fetch('studio/tests/_tmp_duo.webm'); if(!rr.ok){ o.real='skipped: put a short 2-person clip at studio/tests/_tmp_duo.webm'; o.fails=fails; return o; } const blob=await rr.blob(); const file=new File([blob],'duo.webm',{type:'video/webm'});
 const dtf=new DataTransfer(); dtf.items.add(file); const inp=$('v2aadd').querySelector('input'); inp.files=dtf.files; inp.dispatchEvent(new Event('change',{bubbles:true}));

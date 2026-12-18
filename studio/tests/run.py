@@ -38,6 +38,8 @@ try:
     pg.expose_function("__vp", lambda ww, hh: (cdp.send("Emulation.setDeviceMetricsOverride", {"width": int(ww), "height": int(hh), "deviceScaleFactor": 2.625 if mob else 1, "mobile": bool(mob), "screenOrientation": {"type": "landscapePrimary" if int(ww) > int(hh) else "portraitPrimary", "angle": 90 if int(ww) > int(hh) else 0}}), True)[1])
     # v97: await window.__offline(true|false) cuts / restores the network (service-worker cache test)
     pg.expose_function("__offline", lambda on: (ctx.set_offline(bool(on)), True)[1])
+    # v118: await window.__cpu(rate) slows the CPU like a phone (CDP Emulation.setCPUThrottlingRate, 1 = off)
+    pg.expose_function("__cpu", lambda r: (cdp.send("Emulation.setCPUThrottlingRate", {"rate": float(r)}), True)[1])
     pg.goto("http://localhost:8766/"+path); pg.wait_for_timeout(1500)
     if "studio" in path: pg.wait_for_function("window.ST && ST.ready", timeout=60000)
     if js!='-':

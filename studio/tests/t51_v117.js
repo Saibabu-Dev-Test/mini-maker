@@ -20,7 +20,7 @@ const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
 try{
 MMScript.state().voice=false; const H=HS;
 const sw=await (await fetch('sw.js')).text();
-ok('version', /Mini Maker v117/.test($('appver').textContent) && /mm-v117/.test(sw) && /v117\.js/.test(sw) && !!window.MM117 && MM115.ST.hairHeadHz===6);
+ok('version', /Mini Maker v11[7-9]/.test($('appver').textContent) && /mm-v11[7-9]/.test(sw) && /v117\.js/.test(sw) && !!window.MM117 && MM115.ST.hairHeadHz===6);
 // ---------- B: a known reading ----------
 { const fps=30, N=fps*18, tl=0.5, S={sh:0.78,hp:0.36,ua:0.6,fa:0.51,th:0.95,sn:0.81}, f={}, brTrue=[];
   for(let i=0;i<N;i++){ const t=i/fps, still=t<8, toes=t>=15, br=still?0.004*Math.sin(2*Math.PI*0.3*t):0; brTrue.push(br);

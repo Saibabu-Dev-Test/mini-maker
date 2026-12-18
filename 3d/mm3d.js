@@ -116,6 +116,18 @@ function addRegions(mesh) {
     S[i] += w * sd[bi]; // v113: + the person's own left (+) / right (−) side (left / right sleeve colours)
   }
   g.setAttribute("rgA", new THREE.BufferAttribute(A, 4)); g.setAttribute("rgB", new THREE.BufferAttribute(B, 4)); g.setAttribute("rgS", new THREE.BufferAttribute(S, 1));
+  // v118: the torso (waist → chest) and the left leg in the bind pose (geometry units): an oversized hoodie hangs as a box
+  // round the torso, wide cargo trousers as a straight tube round each leg (the curvy body shape no longer shows through)
+  try {
+    var P = g.getAttribute("position"), y0 = Infinity, y1 = -Infinity, j; for (j = 0; j < n; j++) { var yy = P.getY(j); if (yy < y0) y0 = yy; if (yy > y1) y1 = yy; }
+    var hh = Math.max(1e-6, y1 - y0), T = [1e9, -1e9, 1e9, -1e9], LL = [[0, 0, 0], [0, 0, 0]];
+    for (j = 0; j < n; j++) {
+      var hy = (P.getY(j) - y0) / hh, x = P.getX(j), z = P.getZ(j);
+      if (A[j * 4 + 1] > 0.6 && hy > 0.55 && hy < 0.72) { T[0] = Math.min(T[0], x); T[1] = Math.max(T[1], x); T[2] = Math.min(T[2], z); T[3] = Math.max(T[3], z); }
+      if (S[j] > 0.6) { if (B[j * 4 + 2] > 0.6 && hy > 0.1 && hy < 0.2) { LL[0][0] += x; LL[0][1] += z; LL[0][2]++; } if (B[j * 4 + 1] > 0.6 && hy > 0.38 && hy < 0.45) { LL[1][0] += x; LL[1][1] += z; LL[1][2]++; } }
+    }
+    if (T[1] > T[0] && LL[0][2] && LL[1][2]) g.userData.v118 = { box: [(T[0] + T[1]) / 2, (T[2] + T[3]) / 2, (T[1] - T[0]) / 2, (T[3] - T[2]) / 2], leg: [LL[0][0] / LL[0][2], LL[0][1] / LL[0][2], LL[1][0] / LL[1][2], LL[1][1] / LL[1][2]], ly: [0.15, 0.415] };
+  } catch (e) {}
 }
 // body material: skin re-tinted to the character's skin colour, clothes painted per region (keeps a little texture shading)
 function bodyMat(src) {
@@ -128,12 +140,24 @@ function bodyMat(src) {
     // and over the hips above uBandY.y
     uSl: { value: new THREE.Vector4(1, 1, 1, 0) }, uSr: { value: new THREE.Vector4(1, 1, 1, 0) }, uBand: { value: new THREE.Vector4(1, 1, 1, 0) }, uBandY: { value: new THREE.Vector4(0.6, 0.5, 0, 0) },
     // v117: the top's hem follows her hips (x / z sway m, twist rad, flare 0..1) + breathing chest swell (m)
-    uHem: { value: new THREE.Vector4(0, 0, 0, 0) }, uBr: { value: new THREE.Vector4(0, 0, 0, 0) } };
+    uHem: { value: new THREE.Vector4(0, 0, 0, 0) }, uBr: { value: new THREE.Vector4(0, 0, 0, 0) },
+    // v118: baggy clothes: uBag = (hoodie hem height 0..1, hoodie box on, how much a curve outside the box is pulled in, oversize),
+    // uBox = torso centre x / z + half width / depth, uLeg = left leg centre x / z low + high, uLeg2 = (trouser radius m, on, low, high)
+    uBag: { value: new THREE.Vector4(0.47, 0, 0, 1) }, uBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uLeg: { value: new THREE.Vector4(0, 0, 0, 0) }, uLeg2: { value: new THREE.Vector4(0.11, 0, 0.15, 0.415) } };
   m.userData.U = U;
   m.onBeforeCompile = function (sh) {
     Object.assign(sh.uniforms, U);
     // advanced body shapes: push the skin out/in along the normal per body region (before skinning, so it moves with the bones)
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 rgA; attribute vec4 rgB; attribute float rgS; varying vec4 vA; varying vec4 vB; varying vec3 vP; varying float vS; varying float vHy;\nuniform vec4 uInfA; uniform vec4 uInfB; uniform vec4 uShp; uniform vec4 uGeo; uniform vec4 uHem; uniform vec4 uBr;")
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 rgA; attribute vec4 rgB; attribute float rgS; varying vec4 vA; varying vec4 vB; varying vec3 vP; varying float vS; varying float vHy;\nuniform vec4 uInfA; uniform vec4 uInfB; uniform vec4 uShp; uniform vec4 uGeo; uniform vec4 uHem; uniform vec4 uBr; uniform vec4 uBag; uniform vec4 uBox; uniform vec4 uLeg; uniform vec4 uLeg2;")
+      // v118: the baggy clothes' light follows their new shape (the box / tubes), not the body's curves under them; tilted a little up (cloth hanging from the shoulders catches the sky light: a flat sideways normal made her light-blue hoodie read dark grey-blue)
+      .replace("#include <beginnormal_vertex>", [
+        "#include <beginnormal_vertex>",
+        "{ float hy8 = (position.y - uGeo.x) / uGeo.y;",
+        "  if (uBag.y > 0.0) { float w8 = (rgA.y + rgB.y) * smoothstep(uBag.x - 0.02, uBag.x + 0.005, hy8) * (1.0 - smoothstep(0.765, 0.815, hy8)); vec2 q8 = position.xz - uBox.xy;",
+        "    if (w8 > 0.0) { vec2 h8 = normalize(vec2(q8.x / (uBox.z * uBox.z), q8.y / (uBox.w * uBox.w)) + vec2(1e-5)); vec3 en = normalize(vec3(h8.x, 0.3 + max(objectNormal.y, 0.0) * 0.5, h8.y)); objectNormal = normalize(mix(objectNormal, en, 0.7 * w8 * uBag.y)); } }",
+        "  if (uLeg2.y > 0.0) { float l8 = (rgB.y + rgB.z) * (1.0 - smoothstep(uBag.x - 0.035, uBag.x + 0.005, hy8)) * smoothstep(0.03, 0.075, hy8) * smoothstep(0.3, 0.8, abs(rgS));",
+        "    if (l8 > 0.0) { float sd8 = rgS >= 0.0 ? 1.0 : -1.0; float f8 = clamp((hy8 - uLeg2.z) / max(1e-3, uLeg2.w - uLeg2.z), 0.0, 1.0); vec2 c8 = vec2(sd8 * mix(uLeg.x, uLeg.z, f8), mix(uLeg.y, uLeg.w, f8)); vec2 q8 = position.xz - c8; vec3 tn = normalize(vec3(q8.x, 0.0, q8.y) + vec3(0.0, 1e-4, 0.0)); objectNormal = normalize(mix(objectNormal, tn, 0.75 * l8 * uLeg2.y)); } } }"
+      ].join("\n"))
       .replace("#include <begin_vertex>", [
         "#include <begin_vertex>",
         "vA = rgA; vB = rgB; vP = position;",
@@ -145,7 +169,13 @@ function bodyMat(src) {
         "inf += uShp.z * rgB.x * smoothstep(0.43, 0.48, hy) * (1.0 - smoothstep(0.54, 0.6, hy)) * abs(nn.x);",
         "inf += uBr.x * rgA.y * smoothstep(0.62, 0.68, hy) * (1.0 - smoothstep(0.78, 0.83, hy)) * (0.35 + 0.65 * max(nn.z, 0.0));",
         "transformed += nn * inf * uGeo.z;",
-        "float hemW = rgA.y * (1.0 - smoothstep(0.53, 0.645, hy));",
+        // v118: oversized hoodie = the torso + hips above its hem pushed out to a box (an ellipse round the torso), curves outside it pulled in
+        "float hbW = 0.0; if (uBag.y > 0.0) { hbW = (rgA.y + rgB.y) * smoothstep(uBag.x - 0.02, uBag.x + 0.005, hy) * (1.0 - smoothstep(0.765, 0.815, hy));",
+        "  if (hbW > 0.0) { vec2 q = transformed.xz - uBox.xy; float e = length(q / uBox.zw); float k = e < 1.0 ? 1.0 : uBag.z; transformed.xz = uBox.xy + mix(q, q / max(e, 0.05), k * hbW * uBag.y); } }",
+        // v118: wide cargo trousers = each leg below the hem a straight tube round the leg's line (gathered just above the shoe)
+        "if (uLeg2.y > 0.0) { float lb = (rgB.y + rgB.z) * (1.0 - smoothstep(uBag.x - 0.035, uBag.x + 0.005, hy)) * smoothstep(0.03, 0.075, hy) * smoothstep(0.3, 0.8, abs(rgS));",
+        "  if (lb > 0.0) { float sd = rgS >= 0.0 ? 1.0 : -1.0; float f = clamp((hy - uLeg2.z) / max(1e-3, uLeg2.w - uLeg2.z), 0.0, 1.0); vec2 c = vec2(sd * mix(uLeg.x, uLeg.z, f), mix(uLeg.y, uLeg.w, f)); vec2 q = transformed.xz - c; float r = length(q), R = uLeg2.x * uGeo.z; float k = r < R ? 1.0 : 0.6; transformed.xz = c + mix(q, q * (R / max(r, 1e-5)), k * lb * uLeg2.y); } }",
+        "float hemW = max(rgA.y * (1.0 - smoothstep(0.53, 0.645, hy)), hbW * (1.0 - smoothstep(0.53, 0.645, hy)));",
         "if (hemW > 0.0) { vec2 hq = transformed.xz; float tw = uHem.z * hemW; float ct = cos(tw), st = sin(tw); transformed.x = hq.x * ct - hq.y * st; transformed.z = hq.x * st + hq.y * ct; transformed.xz += (uHem.xy * hemW + normalize(hq + vec2(1e-5)) * uHem.w * 0.035 * hemW) * uGeo.z; }"
       ].join("\n"));
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uSkin; uniform vec3 uRef; uniform vec4 uG[8]; uniform vec4 uEmo; uniform vec4 uCamo; uniform vec4 uSl; uniform vec4 uSr; uniform vec4 uBand; uniform vec4 uBandY; varying vec4 vA; varying vec4 vB; varying vec3 vP; varying float vS; varying float vHy;\n" +
@@ -266,7 +296,7 @@ function make(c) {
     if (x.isSkinnedMesh) {
       x.frustumCulled = false; x.castShadow = true; meshes.push(x);
       var nm = x.material.name || "";
-      if (x.geometry.getAttribute("rgA")) { x.material = bodyMat(x.material); mats.body.push(x.material); }
+      if (x.geometry.getAttribute("rgA")) { x.material = bodyMat(x.material); mats.body.push(x.material); var g8 = x.geometry.userData.v118; if (g8) { var U8 = x.material.userData.U; U8.uBox.value.fromArray(g8.box); U8.v118box = g8.box; U8.uLeg.value.fromArray(g8.leg); U8.uLeg2.value.z = g8.ly[0]; U8.uLeg2.value.w = g8.ly[1]; U8.v118 = 1; } }
       else if (/Hair/.test(nm)) { x.material = hairMat(x.material); mats.hair.push(x.material); }
       else x.material = x.material.clone();
     }
@@ -613,6 +643,8 @@ var OUTFITS = {
   chef: { top: "#fafafa", bot: "#222222", shoe: "#111111", long: 1, hat: "chef" },
   suit: { top: "#1f2937", bot: "#1f2937", shoe: "#2a1d15", long: 1, tie: 1 }
 };
+// v118: the baggy look's sizes (tests / tuning: window.MM3D118)
+var ST8 = window.MM3D118 = window.MM3D118 || { hem: 0.485, pull: 0.85, overX: 1.3, overZ: 1.2, legR: 0.112, band: 0.09 };
 function dress(it, c) {
   var o = c.o || {}, sig = JSON.stringify(o) + "|" + (c.op == null ? 1 : c.op); if (sig === it.look) return; it.look = sig;
   var fem = it.key === "f", old = o.type === "oldman" || o.type === "oldwoman";
@@ -638,8 +670,11 @@ function dress(it, c) {
   // metres pushed out (+) or in (-) per region: head, torso, upper arm, lower arm | hand, hips+thigh, calf, foot
   var IA = [0, 0.055 * fat + 0.016 * thin + 0.008 * mu, 0.016 * fat + 0.007 * thin + 0.02 * mu, 0.01 * fat + 0.005 * thin + 0.011 * mu];
   var IB = [0, 0.045 * fat + 0.013 * thin + 0.012 * mu, 0.013 * fat + 0.006 * thin + 0.009 * mu, 0];
-  if (o.pantsFit === "loose" && !OF && !HS0 && (Bt === "pants")) { IB[1] += 0.046; IB[2] += 0.058; } // v113: loose (cargo) pants · v115: baggier (she wears wide cargo pants)
-  if (o.topKind === "hoodie" && !OF && !HS0) { IA[1] += 0.022; IA[2] += 0.014; IA[3] += 0.012; } // v115: an oversized hoodie (body + sleeves)
+  // v118: baggy clothes as real shapes (a boxy oversized hoodie over the hips, straight wide trouser legs) instead of a
+  // swollen body; the v115 swelling stays for a body without the v118 measurements
+  var bagTop = o.topKind === "hoodie" && !OF && !HS0 && T !== "dress" && T !== "saree" && T !== "kurta", bagLeg = o.pantsFit === "loose" && !OF && !HS0 && Bt === "pants", has8 = it.mats.body.some(function (m) { return m.userData.U.v118; });
+  if (bagLeg) { if (has8) { IB[1] += 0.012; IB[2] += 0.03; } else { IB[1] += 0.046; IB[2] += 0.058; } } // v113: loose (cargo) pants · v115: baggier (she wears wide cargo pants)
+  if (bagTop) { if (has8) { IA[1] += 0.012; IA[2] += 0.024; IA[3] += 0.02; } else { IA[1] += 0.022; IA[2] += 0.014; IA[3] += 0.012; } } // v115: an oversized hoodie (body + sleeves) · v118: roomier sleeves
   var sl2 = !OF && !HS0 && o.sleeveL && o.sleeveR && T !== "dress" && T !== "saree", bd2 = !OF && !HS0 && !!o.bandCol && T !== "dress" && T !== "saree";
   var op = c.op == null ? 1 : Math.max(0, Math.min(1, +c.op));
   it.mats.body.forEach(function (m) {
@@ -650,6 +685,8 @@ function dress(it, c) {
     U.uCamo.value.set(OF && OF.camo && !HS0 ? 1 : 0, 12, 0, 0);
     var cL = hexC(o.sleeveL, "#ffffff"), cR = hexC(o.sleeveR, "#ffffff"), cB = clothOff(hexC(o.bandCol, "#ffffff"), skin);
     U.uSl.value.set(cL.r, cL.g, cL.b, sl2 ? 1 : 0); U.uSr.value.set(cR.r, cR.g, cR.b, sl2 ? 1 : 0); U.uBand.value.set(cB.r, cB.g, cB.b, bd2 ? 1 : 0); U.uBandY.value.set(0.64, 0.565, 0, 0);
+    var hem8 = ST8.hem; U.uBag.value.set(hem8, bagTop && U.v118 ? 1 : 0, ST8.pull, 1); if (U.v118box) U.uBox.value.set(U.v118box[0], U.v118box[1], U.v118box[2] * ST8.overX, U.v118box[3] * ST8.overZ); U.uLeg2.value.x = ST8.legR; U.uLeg2.value.y = bagLeg && U.v118 ? 1 : 0;
+    if (bagTop && U.v118) U.uBandY.value.set(hem8 + ST8.band, hem8, 0, 0); // the band sits at the bottom of the longer hoodie
     m.transparent = op < 1; m.opacity = op; m.depthWrite = op >= 1;
   });
   var hc = hexC(old ? "#c8c8c8" : o.hairCol, "#1b1b1b");
@@ -1588,7 +1625,10 @@ function faceAnim(it, c, pp, t) {
 // person at the same time), their settings and the camera. The old cache only checked time + size, so a frame drawn for
 // the preview could be reused for the main screen (a duplicate person) and the other way round.
 var lastSig = "";
-function sigRep(k, v) { if (k === "mocap") return v ? [v.n, v.a, v.w, v.fps] : v; if (k === "face" && v && typeof v === "object") return [v.id, window.MMFACE && window.MMFACE.ready(v) ? 1 : 0]; if (k === "fcap" && v) return [v.n, v.a, v.fps]; if (k === "el" || k === "thumb" || k === "buf") return undefined; return v; }
+// v118: a long array (a read move track, breathing / hem / root curves: tens of thousands of numbers) is stood for by its
+// length + a few samples; JSON of the whole people list was made 3x a frame (≈ 22 % of the phone's main thread while playing)
+function sigFp(v) { var n = v.length, f = function (x) { return x != null && typeof x === "object" ? JSON.stringify(x) : String(x); }; return "#" + n + ":" + f(v[0]) + ":" + f(v[n >> 2]) + ":" + f(v[n >> 1]) + ":" + f(v[(3 * n) >> 2]) + ":" + f(v[n - 1]); }
+function sigRep(k, v) { if (v && typeof v === "object" && (Array.isArray(v) || ArrayBuffer.isView(v)) && v.length > 48) return sigFp(v); if (k === "mocap") return v ? [v.n, v.a, v.w, v.fps] : v; if (k === "face" && v && typeof v === "object") return [v.id, window.MMFACE && window.MMFACE.ready(v) ? 1 : 0]; if (k === "fcap" && v) return [v.n, v.a, v.fps]; if (k === "el" || k === "thumb" || k === "buf") return undefined; return v; }
 function frameSig(cs, w, h) { var s = w + "x" + h; try { s += JSON.stringify(camNow()) + "|" + JSON.stringify(cs, sigRep); } catch (e) { s += Math.random(); } return s; }
 function frame(ctx, W, H, t) {
   var cs = window.chars || [], now = performance.now(), asp = W / H;
@@ -1741,7 +1781,10 @@ function probe(c) {
   if (FP && FP.userData.eyes) { var FE = FP.userData.eyes[0], FM = FP.userData.mouth; fc = { brow: +(FE.brow.position.y - FE.by0).toFixed(5), browRot: +FE.brow.rotation.z.toFixed(4), lid: +FE.up.rotation.x.toFixed(4), open: FM.open.visible ? +FM.open.scale.y.toFixed(5) : 0, arc: +(FM.arc.rotation.z === 0 ? -FM.arc.scale.y : FM.arc.scale.y).toFixed(5), teeth: FM.teeth.visible }; }
   var SP = it.acc && it.acc.parts, sh = null; // v114: 3D sneakers for tests (visible, and where their carrier puts the shoe centre)
   if (SP && SP.shoe_l) { placeAcc(it); var sc = function (k) { var o = SP[k]; if (!o || !o.children[0]) return null; var v = new THREE.Vector3(); o.children[0].getWorldPosition(v); return v.toArray().map(function (x) { return +x.toFixed(3); }); }; sh = { vis: SP.shoe_l.visible && SP.shoe_r.visible, l: sc("shoe_l"), r: sc("shoe_r"), meshes: SP.shoe_l.children[0] ? SP.shoe_l.children[0].children.length : 0, culled: (function () { var n = 0; it.acc.group.traverse(function (x) { if (x.isMesh && x.frustumCulled) n++; }); return n; })() }; }
-  return { shoe: sh, ball_l: f("ball_l"), ball_r: f("ball_r"), head: f("Head"), hand_r: f("hand_r"), hand_l: f("hand_l"), spine: f("spine_03"), pelvis: f("pelvis"), thigh_l: f("thigh_l"), thigh_r: f("thigh_r"), calf_l: f("calf_l"), calf_r: f("calf_r"), foot_l: f("foot_l"), foot_r: f("foot_r"), fl: it.fl || null, v109head: it.v109head || null, v109hand: it.v109hand || null, tip_l: f("index_03_l"), tip_r: f("index_03_r"), thumb_l: f("thumb_01_l"), thumb_r: f("thumb_01_r"), seat: !!it.seat.visible, yaw: +it.holder.rotation.y.toFixed(3), acts: Object.keys(it.on), face: fc, v117: it.v117 || null, v117k: it.v117k || null, clav_l: f("clavicle_l"), clav_r: f("clavicle_r"), up_l: f("upperarm_l"), up_r: f("upperarm_r"), mid_l: f("middle_01_l"), mid_r: f("middle_01_r"), hem: (function () { var U = it.mats.body[0] && it.mats.body[0].userData.U; return U && U.uHem ? U.uHem.value.toArray().map(function (v) { return +v.toFixed(4); }) : null; })(), br: (function () { var U = it.mats.body[0] && it.mats.body[0].userData.U; return U && U.uBr ? +U.uBr.value.x.toFixed(5) : null; })() };
+  // v118: where each limb joint lands on the picture (0..1 of the frame, y down) for the pose-accuracy test (t52_v118)
+  var scr = {}; ["upperarm_l", "upperarm_r", "lowerarm_l", "lowerarm_r", "hand_l", "hand_r", "middle_01_l", "middle_01_r", "thigh_l", "thigh_r", "calf_l", "calf_r", "foot_l", "foot_r", "ball_l", "ball_r", "pelvis", "spine_01", "neck_01", "Head"].forEach(function (n) { var b = it.bones[n]; if (!b) return; b.getWorldPosition(_a).project(cam); scr[n] = [+((_a.x + 1) / 2).toFixed(4), +((1 - _a.y) / 2).toFixed(4)]; });
+  var U8 = it.mats.body[0] && it.mats.body[0].userData.U, bag = U8 && U8.uBag ? { on: !!U8.v118, bag: U8.uBag.value.toArray(), box: U8.uBox.value.toArray().map(function (v) { return +v.toFixed(4); }), leg: U8.uLeg.value.toArray().map(function (v) { return +v.toFixed(4); }), leg2: U8.uLeg2.value.toArray(), geo: U8.uGeo.value.toArray() } : null;
+  return { scr: scr, bag: bag, shoe: sh, ball_l: f("ball_l"), ball_r: f("ball_r"), head: f("Head"), hand_r: f("hand_r"), hand_l: f("hand_l"), spine: f("spine_03"), pelvis: f("pelvis"), thigh_l: f("thigh_l"), thigh_r: f("thigh_r"), calf_l: f("calf_l"), calf_r: f("calf_r"), foot_l: f("foot_l"), foot_r: f("foot_r"), fl: it.fl || null, v109head: it.v109head || null, v109hand: it.v109hand || null, tip_l: f("index_03_l"), tip_r: f("index_03_r"), thumb_l: f("thumb_01_l"), thumb_r: f("thumb_01_r"), seat: !!it.seat.visible, yaw: +it.holder.rotation.y.toFixed(3), acts: Object.keys(it.on), face: fc, v117: it.v117 || null, v117k: it.v117k || null, clav_l: f("clavicle_l"), clav_r: f("clavicle_r"), up_l: f("upperarm_l"), up_r: f("upperarm_r"), mid_l: f("middle_01_l"), mid_r: f("middle_01_r"), hem: (function () { var U = it.mats.body[0] && it.mats.body[0].userData.U; return U && U.uHem ? U.uHem.value.toArray().map(function (v) { return +v.toFixed(4); }) : null; })(), br: (function () { var U = it.mats.body[0] && it.mats.body[0].userData.U; return U && U.uBr ? +U.uBr.value.x.toFixed(5) : null; })() };
 }
 // v105: tests reach the live context (WEBGL_lose_context) through this
 function glCtx() { return R.getContext(); }
