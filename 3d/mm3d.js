@@ -1146,8 +1146,8 @@ function envDraw(W, H, kind, bg, z) {
   envCx.clearRect(0, 0, w, h);
   if (kind !== "none") {
     envScene.fog = kind === "room" ? null : new THREE.Fog(new THREE.Color(st[1]), 25, 110);
-    R.setSize(w, h, false); setCam(W / H); R.shadowMap.enabled = false;
-    R.render(envScene, cam); envCx.drawImage(cv, 0, 0, w, h); R.shadowMap.enabled = true;
+    fitGL(w, h); setCam(W / H); R.shadowMap.enabled = false;
+    R.render(envScene, cam); envCx.drawImage(cv, 0, 0, w, h, 0, 0, w, h); R.shadowMap.enabled = true;
     lastT = -1; // the shared WebGL canvas now holds the set, not the people
     if (glLost()) envKey = ""; // v105: a set drawn while the context is lost is empty: draw it again next time
   }
@@ -1155,7 +1155,19 @@ function envDraw(W, H, kind, bg, z) {
 }
 
 /* ---------- per-frame ---------- */
-var lastT = -1, lastAt = 0, lastAsp = 0;
+var lastT = -1, lastAt = 0, lastAsp = 0, lastW = 0, lastH = 0;
+// v119: the WebGL picture is w x h in the TOP-LEFT of the shared canvas. During an HQ export the canvas keeps the biggest
+// size it needed and only the viewport changes: "2 separate files" draws the animation (full frame) and the side-by-side
+// half every frame, and resizing a 4K WebGL canvas twice a frame re-made its buffers each time (t53: ~1.9 s a frame headless).
+// Outside an export the canvas is exactly w x h as before.
+var GLFIT = { keep: 0, resizes: 0 };
+function fitGL(w, h) {
+  var S0 = window.HS && window.HS.S, keep = !!(S0 && S0.hq && !S0.draft) && window.__v119NoFit !== 1;
+  if (keep) { if (cv.width < w || cv.height < h) { R.setSize(Math.max(cv.width, w), Math.max(cv.height, h), false); GLFIT.resizes++; } GLFIT.keep++; }
+  else if (cv.width !== w || cv.height !== h) { R.setSize(w, h, false); GLFIT.resizes++; }
+  R.setViewport(0, cv.height - h, w, h);
+}
+window.MM3D119FIT = GLFIT;
 function stepAt(c, lt) {
   var st = window.charSteps ? window.charSteps(c) : [{ act: c.act || "Idle", from: 0, to: c.b - c.a }], i;
   for (i = 0; i < st.length; i++) if (lt >= st[i].from && lt < st[i].to) return { s: st[i], p: st[i - 1] || null };
@@ -1642,7 +1654,7 @@ function frame(ctx, W, H, t) {
   // export draws the same time right after the preview: reuse that frame
   // reuse a frame only when it was drawn for the same time AND the same pixel size (v61: the export used to reuse the small preview frame, which made 3D exports blurry)
   // and (v84) for the same people and camera
-  if (t === lastT && Math.abs(asp - lastAsp) < 1e-3 && now - lastAt < 40 && cv.width === w && cv.height === h && sig === lastSig) return;
+  if (t === lastT && Math.abs(asp - lastAsp) < 1e-3 && now - lastAt < 40 && lastW === w && lastH === h && sig === lastSig) return;
   var live = new Set(), cx = 0, cz = 0, n = 0;
   try { autoFrame(W, H, t); } catch (e) { AF.on = false; } // v114 (also when no set is drawn)
   setRef(asp);
@@ -1662,7 +1674,7 @@ function frame(ctx, W, H, t) {
   if (n) { cx /= n; cz /= n; }
   chL.sun.position.set(cx + 4, 9, cz + 6); chL.sun.target.position.set(cx, 0, cz); chL.sun.target.updateMatrixWorld();
   catcher.position.set(cx, 0.001, cz);
-  if (cv.width !== w || cv.height !== h) R.setSize(w, h, false);
+  fitGL(w, h);
   setCam(asp);
   // v84: powers (jumps, flying, lifts) stay inside the frame (Sky jump is the one that leaves on purpose); then where each person is on screen
   cs.forEach(function (c) { var it = c && INST.get(c); if (it && it.holder.visible) { inFrame(it); anchors(it, t); } });
@@ -1672,7 +1684,7 @@ function frame(ctx, W, H, t) {
   R.render(charScene, cam);
   if (window.__mm3dProbe) { window.__mm3dProbeLive = 1; cs.forEach(function (c) { var it = INST.get(c); if (it) { it.pr = null; it.pr = probe(c); } }); window.__mm3dProbeLive = 0; }
   INST.forEach(function (it) { if (it.sv) it.bl.forEach(function (b, i) { b.quaternion.fromArray(it.sv, i * 7); b.position.fromArray(it.sv, i * 7 + 4); }); });
-  lastT = t; lastAt = now; lastAsp = asp; lastSig = sig;
+  lastT = t; lastAt = now; lastAsp = asp; lastSig = sig; lastW = w; lastH = h;
   if (glLost()) { lastT = -1; lastSig = ""; } // v105: never reuse a frame drawn without a context
 }
 function chars(ctx, W, H, t) {
@@ -1680,7 +1692,7 @@ function chars(ctx, W, H, t) {
   cloudsFx(ctx, W, H, t);
   // v84: smooth (not blocky) scaling of the 3D frame up to the screen
   var q = ctx.imageSmoothingQuality; try { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high"; } catch (e) {}
-  ctx.drawImage(cv, 0, 0, cv.width, cv.height, 0, 0, W, H);
+  ctx.drawImage(cv, 0, 0, lastW || cv.width, lastH || cv.height, 0, 0, W, H); // v119: the picture is the top-left lastW x lastH
   try { ctx.imageSmoothingQuality = q; } catch (e) {}
   drawFx(ctx, W, H, t);
 }

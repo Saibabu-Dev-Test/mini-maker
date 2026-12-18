@@ -227,15 +227,18 @@
   }).then(function () { fire(); return owner; });
 
   /* ---------- free export mark ---------- */
-  // "Made with Mini Maker", small, bottom right, on every export of a non-Pro user (720p max)
+  // v119 (owner 2026-12-18 21:59 IST): "Mini Maker" in the MIDDLE of every frame of a non-Pro user's export (720p max),
+  // big enough to read on any frame shape (16:9 / 9:16 / 1:1, side by side too) but see-through: white letters ~45 %,
+  // a thin dark outline ~35 % so it reads on a bright sky as well as on a dark room. Pro exports have no mark.
   function mark(ctx, W, H) {
     if (isPro()) return false;
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
-    var fz = Math.max(10, Math.round(Math.min(W, H) * 0.034)), t = "Made with Mini Maker";
-    ctx.font = "700 " + fz + "px system-ui, Roboto, sans-serif"; ctx.textBaseline = "alphabetic";
-    var tw = ctx.measureText(t).width, pd = Math.round(fz * 0.45), x = W - tw - pd * 3, y = H - pd * 2;
-    ctx.globalAlpha = 0.55; ctx.fillStyle = "#000"; ctx.fillRect(x - pd, y - fz - pd * 0.4, tw + pd * 2, fz + pd * 1.3);
-    ctx.globalAlpha = 0.9; ctx.fillStyle = "#fff"; ctx.fillText(t, x, y); ctx.restore();
+    var t = "Mini Maker", fz = Math.max(14, Math.round(Math.min(W, H) * 0.12));
+    ctx.font = "800 " + fz + "px system-ui, Roboto, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    var tw = ctx.measureText(t).width; if (tw > W * 0.86) { fz = Math.max(12, Math.floor(fz * W * 0.86 / tw)); ctx.font = "800 " + fz + "px system-ui, Roboto, sans-serif"; }
+    ctx.lineJoin = "round"; ctx.lineWidth = Math.max(2, fz * 0.08);
+    ctx.globalAlpha = 0.35; ctx.strokeStyle = "#000"; ctx.strokeText(t, W / 2, H / 2);
+    ctx.globalAlpha = 0.45; ctx.fillStyle = "#fff"; ctx.fillText(t, W / 2, H / 2); ctx.restore();
     return true;
   }
 

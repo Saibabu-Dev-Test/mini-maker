@@ -1,6 +1,6 @@
 /* Mini Maker v111 · Free vs Pro: the ONE list of Pro options and the ONE gate (window.MMLock).
    Free: Easy mode readymade scenes, basic characters / outfits, basic moves, timeline, music / voice, editing of any
-   length, 720p export with a small "Made with Mini Maker" mark, 3D Studio (use + render).
+   length, 720p export with a "Mini Maker" mark in the middle (v119), 3D Studio (use + render).
    Pro (MMPay "pro", ₹99 / 30 days): every option below. Locked options stay where they are with a 🔒; a tap opens the
    pay sheet (MMPay.need("pro", cb)); after unlocking the tap goes through. The owner and Pro members see no locks.
    How: one capture listener on window (before every other handler) for taps, slider drags and picker changes.
@@ -139,7 +139,7 @@
   function exportTab() {
     if (res && !pro() && +res.value > 720) { pass = true; try { res.value = "720"; res.dataset.mmPrev = "720"; res.dispatchEvent(new Event("change", { bubbles: true })); } finally { pass = false; } }
     var el = document.getElementById("exprice"); if (!el) return;
-    var u = P.proUntil(), t = P.isOwner() ? "Owner: everything free" : u ? "Pro until " + P.fmtDate(u) + " · up to 4K, no mark" : "Free: 720p with a small \"Made with Mini Maker\" mark · Pro ₹" + P.CFG.ITEMS.pro.price + " / month: up to 4K, no mark" + (P.isTest() ? " · test mode" : "");
+    var u = P.proUntil(), t = P.isOwner() ? "Owner: everything free" : u ? "Pro until " + P.fmtDate(u) + " · up to 4K, no mark" : "Free: 720p with a \"Mini Maker\" mark in the middle · Pro ₹" + P.CFG.ITEMS.pro.price + " / month: up to 4K, no mark" + (P.isTest() ? " · test mode" : "");
     var fr = window.HS && HS.frame ? HS.frame() : "";
     if (fr === "9:16" && !pro() && P.reelFreeLeft) t += " · Reels / Shorts (9:16) downloads: " + P.CFG.ITEMS.reel.free + " free, then ₹" + P.CFG.ITEMS.reel.price + " a video · " + P.reelFreeLeft() + " free left";
     if (el.textContent !== t) el.textContent = t;

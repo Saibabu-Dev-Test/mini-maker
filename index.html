@@ -2586,7 +2586,7 @@ fade out last 3 seconds
           S.draft = draft; draftLast = -1;
           render(exCtx, ex.width, ex.height, S.trimA);
           if (draft) draftMark(exCtx, ex.width, ex.height);
-          if (window.MMPay) window.MMPay.mark(exCtx, ex.width, ex.height); // v111: free export = small "Made with Mini Maker" mark
+          if (window.MMPay) window.MMPay.mark(exCtx, ex.width, ex.height); // v111: free export mark (v119: "Mini Maker" in the middle)
           var stream = ex.captureStream(draft ? 15 : 30);
           if (audio() && dest) { var at = dest.stream.getAudioTracks()[0]; if (at) stream.addTrack(at); }
           var bits = draft ? 1.2e6 : h >= 2160 ? 35e6 : h >= 1080 ? 12e6 : 6e6;
@@ -2897,11 +2897,12 @@ fade out last 3 seconds
                 else if (window.MM115) window.MM115.renderAnim(exCtx, W, H, t, renderCore);
                 else render(exCtx, W, H, t);
                 if (window.MMPay) window.MMPay.mark(exCtx, W, H); // v111
-                var vf = new VideoFrame(ex, { timestamp: Math.round(i * 1e6 / HQ_FPS), duration: Math.round(1e6 / HQ_FPS) });
+                var vfI = { timestamp: Math.round(i * 1e6 / HQ_FPS), duration: Math.round(1e6 / HQ_FPS) }, M19 = window.MM119 && window.MM119.vframe ? window.MM119 : null; // v119: 4K / 1440p take the faster frame hand-off on this phone
+                var vf = M19 ? M19.vframe(ex, vfI, i, true) : new VideoFrame(ex, vfI);
                 enc.encode(vf, { keyFrame: i % (HQ_FPS * 2) === 0 }); vf.close();
-                if (enc2) { window.MM115.renderSplit(ex2Ctx, W, H, t, renderCore); if (window.MMPay) window.MMPay.mark(ex2Ctx, W, H); var vf2 = new VideoFrame(ex2, { timestamp: Math.round(i * 1e6 / HQ_FPS), duration: Math.round(1e6 / HQ_FPS) }); enc2.encode(vf2, { keyFrame: i % (HQ_FPS * 2) === 0 }); vf2.close(); }
+                if (enc2) { window.MM115.renderSplit(ex2Ctx, W, H, t, renderCore); if (window.MMPay) window.MMPay.mark(ex2Ctx, W, H); var vf2 = M19 ? M19.vframe(ex2, vfI, i, false) : new VideoFrame(ex2, vfI); enc2.encode(vf2, { keyFrame: i % (HQ_FPS * 2) === 0 }); vf2.close(); }
                 if (encErr) throw encErr;
-                if (i % 3 === 0) { pctx.imageSmoothingQuality = "high"; pctx.drawImage(ex, 0, 0, W, H, 0, 0, preview.width, preview.height); }
+                if (i % (W * H >= 2560 * 1440 ? 15 : 3) === 0) { pctx.imageSmoothingQuality = W * H >= 2560 * 1440 ? "low" : "high"; /* v119: a 4K / 1440p frame is shrunk for the small preview every 15th frame, not every 3rd */ pctx.drawImage(ex, 0, 0, W, H, 0, 0, preview.width, preview.height); }
                 i++; run.frames = i;
                 var el = (performance.now() - t0) / 1000, left = el / i * (N - i);
                 progress((hqHasAudio() ? 0.85 : 1) * i / N);

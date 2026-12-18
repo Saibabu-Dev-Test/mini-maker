@@ -20,7 +20,7 @@
    Everything else stays as v118 (preview == export, pure functions of the timeline time). */
 (function () {
   "use strict";
-  var ST = { on: true, turn: 1, feet: 1, hairDamp: 4.6, seq: 1, seqRate: 1.5, seqAhead: 24, seqMB: 96, seqWait: 2500, flipDeg: 100 };
+  var ST = { on: true, turn: 1, feet: 1, hairDamp: 4.6, seq: 1, vfPick: 1, seqRate: 1.5, seqWait: 2500, flipDeg: 100 };
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function r3(v) { return Math.round(v * 1000) / 1000; }
   function H() { return window.HS; }
@@ -117,47 +117,46 @@
   }
   function blobOf(id) { var M5 = window.MM115; return M5 && M5.idbGet ? M5.idbGet(id).then(function (r) { return r && (r.blob || r); }) : Promise.resolve(null); }
   function openSeq(id) {
-    var R = { id: id, el: document.createElement("video"), url: null, fr: [], bytes: 0, ready: false, dead: false, broken: false, lastVt: -1, head: -1, fd: 1 / 60, last: 0, wants: [], size: null, playing: false, rate: ST.seqRate, gaps: 0, pres: -1, step: 1 / 30 };
+    var R = { id: id, el: document.createElement("video"), url: null, fr: [], bytes: 0, ready: false, dead: false, broken: false, lastVt: -1, head: -1, fd: 1 / 60, last: 0, wants: [], size: null, playing: false, rate: ST.seqRate, gaps: 0, pres: -1, step: 1 / 30, cbOn: false, retries: 0 };
     var el = R.el; el.muted = true; el.defaultMuted = true; el.playsInline = true; el.preload = "auto"; el.setAttribute("playsinline", "");
     R.p = blobOf(id).then(function (b) {
       if (!b || R.dead) { R.broken = true; return; }
       R.url = URL.createObjectURL(b); el.src = R.url;
       return new Promise(function (ok) { var to = setTimeout(function () { R.broken = true; ok(); }, 8000); el.addEventListener("loadeddata", function () { clearTimeout(to); R.ready = true; ok(); }, { once: true }); el.addEventListener("error", function () { clearTimeout(to); R.broken = true; ok(); }, { once: true }); });
     });
-    // a frame the video shows: kept when an export frame of the coming grid can land on it (the latest frame at or before
-    // that time), drawn at the size the export draws it
+    // "pump": the hidden video plays ONLY while the export waits for a frame (the main thread is free then, so every frame the
+    // video shows is caught); it pauses as soon as the frame is there, so nothing is skipped while the export draws / encodes
     var cb = function (now, meta) {
-      if (R.dead) return; R.last = performance.now();
+      R.cbOn = false; if (R.dead) return; R.last = performance.now();
       var mt = meta && meta.mediaTime != null ? meta.mediaTime : el.currentTime, pf = meta && meta.presentedFrames;
-      if (R.pres >= 0 && pf != null && pf - R.pres > 1) R.gaps++; R.pres = pf != null ? pf : R.pres;
+      if (R.playing && R.pres >= 0 && pf != null && pf - R.pres > 1) R.gaps++; R.pres = pf != null ? pf : R.pres;
       if (R.head >= 0 && mt > R.head && mt - R.head < 0.2) R.fd = R.fd * 0.8 + (mt - R.head) * 0.2;
       xs.caught++;
-      var need = mt + R.fd + 0.003 >= R.lastVt && (function () { var k0 = Math.ceil((mt - 0.002 - R.lastVt) / R.step); for (var k = Math.max(0, k0); k < k0 + 3; k++) { var v = R.lastVt + k * R.step; if (v >= mt - 0.002 && v < mt + R.fd * 1.6 + 0.003) return true; if (v > mt + R.fd * 2) break; } return R.lastVt < 0; })();
-      if (mt > R.head) R.head = mt;
-      if (need) {
+      if ((R.lastVt < 0 || mt >= R.lastVt - R.fd * 1.5 - 0.003) && !R.fr.some(function (f) { return Math.abs(f.mt - mt) < 1e-4; })) {
         var sz = R.size, vw = el.videoWidth, vh = el.videoHeight, opt = sz && sz[0] < vw - 1 ? { resizeWidth: sz[0], resizeHeight: sz[1], resizeQuality: "high" } : undefined;
         var slot = { mt: mt, bm: null, w: opt ? sz[0] : vw, h: opt ? sz[1] : vh }; R.fr.push(slot); R.bytes += slot.w * slot.h * 4; xs.kept++;
         createImageBitmap(el, opt).then(function (bm) { if (R.dead) { bm.close(); return; } slot.bm = bm; R.kick(); }, function () { slot.bad = true; R.kick(); });
       }
-      if (el.ended || mt >= (el.duration || 0) - 0.005) { R.ended = true; R.kick(); return; }
-      flow(R); el.requestVideoFrameCallback(cb);
+      if (mt > R.head) R.head = mt;
+      if (el.ended || mt >= (el.duration || 0) - 0.005) { R.ended = true; R.kick(); }
+      flow(R);
     };
-    R.cb = cb; R.kick = function () { var w = R.wants.slice(); R.wants.length = 0; w.forEach(function (f) { f(); }); };
+    R.cb = cb; R.listen = function () { if (!R.cbOn && !R.dead) { R.cbOn = true; el.requestVideoFrameCallback(cb); } };
+    R.kick = function () { var w = R.wants.slice(); R.wants.length = 0; w.forEach(function (f) { f(); }); flow(R); };
     el.addEventListener("ended", function () { R.ended = true; R.kick(); });
-    R.iv = setInterval(function () { if (R.dead) return; if (R.playing && performance.now() - R.last > ST.seqWait) { R.broken = true; xs.broken++; R.kick(); } }, 250);
+    R.iv = setInterval(function () { if (R.dead || R.broken) return; if (R.playing && performance.now() - R.last > ST.seqWait) { R.broken = true; xs.broken++; try { el.pause(); } catch (e) {} R.playing = false; R.kick(); } }, 250);
     return R;
   }
-  function ahead(R) { var n = 0; R.fr.forEach(function (f) { if (f.mt > R.lastVt) n++; }); return n; }
-  function flow(R) { // pause when far enough ahead (count / memory), play again when the export needs more
-    var full = ahead(R) >= ST.seqAhead || R.bytes > ST.seqMB * 1048576;
-    if (full && R.playing) { try { R.el.pause(); } catch (e) {} R.playing = false; }
-    else if (!full && !R.playing && !R.ended && !R.broken && R.started) { R.playing = true; R.last = performance.now(); var p = R.el.play(); if (p && p.catch) p.catch(function () { R.broken = true; R.kick(); }); }
+  function flow(R) { // play while the export waits for a frame, pause otherwise (a pump stops at the first frame past the wanted time, so few frames are ever kept)
+    var go = R.wants.length > 0 && !R.ended && !R.broken && R.started;
+    if (!go && R.playing) { try { R.el.pause(); } catch (e) {} R.playing = false; }
+    else if (go && !R.playing) { R.playing = true; R.last = performance.now(); R.listen(); var p = R.el.play(); if (p && p.catch) p.catch(function () { R.broken = true; R.playing = false; R.kick(); }); }
   }
   function startAt(R, vt) {
-    R.fr.forEach(function (f) { try { f.bm && f.bm.close(); } catch (e) {} }); R.fr.length = 0; R.bytes = 0; R.head = -1; R.ended = false; R.pres = -1; R.started = true; xs.restarts++;
+    R.fr.forEach(function (f) { try { f.bm && f.bm.close(); } catch (e) {} }); R.fr.length = 0; R.bytes = 0; R.head = -1; R.ended = false; R.pres = -1; R.started = true; R.broken = false; xs.restarts++;
     var el = R.el; try { el.pause(); } catch (e) {} R.playing = false;
-    return new Promise(function (ok) { var done = false, fin = function () { if (done) return; done = true; el.removeEventListener("seeked", fin); ok(); }; el.addEventListener("seeked", fin); setTimeout(fin, 3000); try { el.currentTime = Math.max(0, vt - 0.03); } catch (e) { fin(); } })
-      .then(function () { try { el.playbackRate = R.rate; } catch (e) {} el.requestVideoFrameCallback(R.cb); R.last = performance.now(); flow(R); });
+    return new Promise(function (ok) { var done = false, fin = function () { if (done) return; done = true; el.removeEventListener("seeked", fin); ok(); }; el.addEventListener("seeked", fin); setTimeout(fin, 3000); R.listen(); try { el.currentTime = Math.max(0, vt - 0.03); } catch (e) { fin(); } })
+      .then(function () { try { el.playbackRate = R.rate; } catch (e) {} R.last = performance.now(); });
   }
   // the frame for video time vt: the latest caught frame at or before it, once a later one has come (or the video ended)
   function pick(R, vt) {
@@ -176,19 +175,21 @@
     var R = SEQ, t0 = performance.now();
     var fall = function () { CUR = null; xs.fallbacks++; return base(t); };
     return R.p.then(function () {
-      if (R.broken || !R.ready) return fall();
+      if (!R.ready) return fall();
+      if (R.broken) { if (R.retries >= 2) return fall(); R.retries++; R.started = false; } // a stalled reader starts again at this frame (twice at most)
       var dur = R.el.duration || 1e9; vt = Math.min(vt, dur - 0.02);
       if (R.lastVt >= 0 && vt > R.lastVt) R.step = clamp(vt - R.lastVt, 1 / 240, 0.5);
       var restart = !R.started || vt < R.lastVt - 0.0005 || vt > R.head + 1.0 || (R.head >= 0 && vt < R.fr.reduce(function (a, f) { return Math.min(a, f.mt); }, 1e9) - R.fd);
       R.lastVt = vt; prune(R);
       return (restart ? startAt(R, vt) : Promise.resolve()).then(function () {
-        return new Promise(function (ok) {
-          (function look() {
+        return new Promise(function (ok0) {
+          var done = false, ok = function (v) { if (!done) { done = true; clearTimeout(to); ok0(v); } }, to = setTimeout(function () { R.wants.length = 0; flow(R); ok(null); }, ST.seqWait * 3); // never hangs: the exact seek takes over
+          (function look() { if (done) return;
             if (R.dead || R.broken) return ok(null);
             var P = pick(R, vt);
             if (P.settled && P.f && P.f.bm) return ok(P.f);
             if (P.settled && (!P.f || P.f.bad)) return ok(null);
-            flow(R); R.wants.push(look);
+            R.wants.push(look); flow(R);
           })();
         });
       }).then(function (f) {
@@ -213,12 +214,41 @@
     var M5 = window.MM115; if (!M5 || !M5.prep || !M5.__v118) return false; if (M5.__v119) return true;
     var base = M5.prep; M5.prep = function (t) { var self = this; return prepSeq(t, function (tt) { return base.call(self, tt); }); }; M5.__v119 = 1;
     // the export ended (or stopped): the hidden reader goes
-    setInterval(function () { if (SEQ && !exporting()) { closeSeq(); CUR = null; } }, 500);
+    setInterval(function () { if (!exporting()) { if (SEQ) { closeSeq(); CUR = null; } VF.cpu = VF.cx = null; } }, 500);
     return true;
   }
   function exStat() { var o = {}; for (var k in xs) o[k] = xs[k]; o.errMean = xs.hits ? +(xs.errSum / xs.hits).toFixed(4) : null; o.errMax = +xs.errMax.toFixed(4); o.waitMs = Math.round(xs.waitMs); return o; }
   function exReset() { for (var k in xs) xs[k] = 0; }
 
+
+  /* ================= 4. fast 4K / 1440p export: the faster way to hand a frame to the encoder, chosen on this phone ================= */
+  // The export canvas goes to the encoder as a VideoFrame. Made straight from the canvas, the encoder converts the canvas's
+  // GPU picture itself; on some devices (the headless software GPU: ~2.5 s a 4K frame) that is far slower than reading the
+  // pixels once (getImageData) and giving the encoder plain RGBA. Which one is faster depends on the phone's GPU + encoder,
+  // so a big export (≥ 1440p) times both on its first frames (frames 1-4 straight, 5-8 RGBA, the frame period = everything
+  // the export does for one frame) and keeps the faster one for the rest. Smaller exports keep the straight way (as before).
+  var VF = { mode: "canvas", pick: null, per: { canvas: [], rgba: [] }, last: 0, n: 0, big: false, frames: { canvas: 0, rgba: 0 } };
+  function vfReset(big) { if (!big) { VF.cpu = VF.cx = null; } VF.mode = "canvas"; VF.pick = null; VF.per = { canvas: [], rgba: [] }; VF.last = 0; VF.n = 0; VF.big = !!big; VF.frames = { canvas: 0, rgba: 0 }; }
+  function meanA(a) { return a.length ? a.reduce(function (x, y) { return x + y; }, 0) / a.length : Infinity; }
+  // i = the export frame number, main = the first canvas of this frame (the 2nd file of "2 separate files" follows its choice)
+  function vframe(cv, init, i, main) {
+    if (main) {
+      if (i === 0) vfReset(cv.width * cv.height >= 2560 * 1440 && ST.on && ST.vfPick && window.__v119VfPick !== 0);
+      var now = performance.now();
+      if (VF.big && VF.pick == null && i > 0 && VF.last) { var w = i <= 4 ? "canvas" : i <= 8 ? "rgba" : null; if (w && i > 1 && i !== 5) VF.per[w].push(now - VF.last); }
+      VF.last = now;
+      if (VF.big && VF.pick == null) { if (i >= 4 && i < 8) VF.mode = "rgba"; else if (i >= 8) { VF.pick = meanA(VF.per.rgba) < meanA(VF.per.canvas) * 0.9 ? "rgba" : "canvas"; VF.mode = VF.pick; } }
+      if (window.__v119VfForce) VF.mode = window.__v119VfForce; // tests
+    }
+    if (VF.mode === "rgba") {
+      try { // one reused CPU canvas (willReadFrequently): the picture is read back once into it, then its pixels go out as RGBA
+        if (!VF.cpu || VF.cpu.width !== cv.width || VF.cpu.height !== cv.height) { VF.cpu = document.createElement("canvas"); VF.cpu.width = cv.width; VF.cpu.height = cv.height; VF.cx = VF.cpu.getContext("2d", { willReadFrequently: true }); }
+        VF.cx.clearRect(0, 0, cv.width, cv.height); VF.cx.drawImage(cv, 0, 0); var d = VF.cx.getImageData(0, 0, cv.width, cv.height); VF.frames.rgba++;
+        return new VideoFrame(d.data, { format: "RGBA", codedWidth: cv.width, codedHeight: cv.height, timestamp: init.timestamp, duration: init.duration }); } catch (e) { VF.mode = VF.pick = "canvas"; }
+    }
+    VF.frames.canvas++; return new VideoFrame(cv, init);
+  }
+  function vfStat() { return { mode: VF.mode, pick: VF.pick, big: VF.big, canvasMs: isFinite(meanA(VF.per.canvas)) ? Math.round(meanA(VF.per.canvas)) : null, rgbaMs: isFinite(meanA(VF.per.rgba)) ? Math.round(meanA(VF.per.rgba)) : null, frames: VF.frames }; }
 
   /* ================= 1. her look in 2D (index.html drawPerson) ================= */
   ST.pants2d = [0.98, 1.05, 1.22]; // half-widths (× the leg width) at the hip, the knee, the ankle: full, wide, a little wider down
@@ -248,6 +278,6 @@
 
   function boot() { var a = hook(), b = wrapPrep(), c = hairOn(); if (!a || !b || !c) setTimeout(boot, 200); }
   window.MM119 = { ST: ST, turnFix: turnFix, feetFix: feetFix, yawStat: yawStat, yawTrack: yawTrack, backView: backView, pairs: pairs, onMade: onMade,
-    stat: function () { return stat; }, leg2d: leg2d, hood2d: hood2d, exFrame: exFrame, exStat: exStat, exReset: exReset, closeSeq: closeSeq };
+    stat: function () { return stat; }, leg2d: leg2d, hood2d: hood2d, exFrame: exFrame, exStat: exStat, exReset: exReset, closeSeq: closeSeq, vframe: vframe, vfStat: vfStat };
   boot();
 })();
