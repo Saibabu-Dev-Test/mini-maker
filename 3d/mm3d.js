@@ -499,7 +499,7 @@ function accessories(it) {
   // opening facing up / forward), a thick rim round the neck and two PINK drawstrings hanging down the chest with tips
   part("hood", "spine_03", function (o) {
     var m = M2("#f4a6b8", 0.85), x = (tb.min.x + tb.max.x) / 2, tw = tb.max.x - tb.min.x, z0 = (tb.min.z + tb.max.z) / 2, ny = tb.max.y + 0.015, H9 = window.MM3D119 || {}; A.hoodMat = m; m.side = THREE.DoubleSide;
-    var hs = H9.hood || 1, shell = mesh(o, new THREE.SphereGeometry(1, 28, 16, Math.PI * 0.9, Math.PI * 1.2, 0, Math.PI * 0.6), m, x, ny + r * 0.42 * hs, Math.min(cz - r * 0.55, tb.min.z + 0.03)); shell.scale.set(r * 1.32 * hs, r * 1.15 * hs, r * 0.95 * hs); shell.rotation.x = -0.35; A.hoodShell = shell;
+    var hs = H9.hood || 1, shell = mesh(o, new THREE.SphereGeometry(1, 28, 16, Math.PI * 0.85, Math.PI * 1.3, 0, Math.PI * 0.62), m, x, ny + r * 0.3 * hs, Math.min(cz - r * 0.5, tb.min.z + 0.03)); shell.scale.set(r * 1.6 * hs, r * 1.2 * hs, r * 1.0 * hs); /* wider than long hair: the hood shows on both sides of the neck / over the shoulders */ shell.rotation.x = -0.35; A.hoodShell = shell;
     var back = mesh(o, new THREE.SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), m, x, ny - 0.02, tb.min.z + 0.005); back.scale.set(tw * 0.42, 0.16, 0.08); back.rotation.x = Math.PI * 0.62;
     var rim = mesh(o, new THREE.TorusGeometry(1, 0.3, 10, 32), m, x, ny + 0.005, z0 + 0.005); rim.scale.set(tw * 0.24, (tb.max.z - tb.min.z) * 0.52, 0.1); rim.rotation.x = Math.PI / 2;
     var sm = M2("#f06292", 0.6); A.hoodStr = sm; var tip = M2("#f8bbd0", 0.4); A.hoodTip = tip; var L9 = H9.strLen || 0.27;
@@ -650,7 +650,7 @@ var OUTFITS = {
 // v118: the baggy look's sizes (tests / tuning: window.MM3D118)
 var ST8 = window.MM3D118 = window.MM3D118 || { hem: 0.485, pull: 0.85, overX: 1.3, overZ: 1.2, legR: 0.112, band: 0.09 };
 // v119: full baggy wide cargo trousers (a wider leg that widens toward the ankle) + the big hood (window.MM3D119)
-var ST9 = window.MM3D119 = window.MM3D119 || { on: 1, legR: 0.13, flare: 0.22, hood: 1, strLen: 0.27 };
+var ST9 = window.MM3D119 = window.MM3D119 || { on: 1, legR: 0.13, flare: 0.22, hood: 1.15, strLen: 0.27 };
 function dress(it, c) {
   var o = c.o || {}, sig = JSON.stringify(o) + "|" + (c.op == null ? 1 : c.op); if (sig === it.look) return; it.look = sig;
   var fem = it.key === "f", old = o.type === "oldman" || o.type === "oldwoman";

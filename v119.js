@@ -291,12 +291,14 @@
     var cand = D.out.concat(D.cur ? [D.cur] : []), behind = !cand.length ? false : cand.every(function (f) { return f.timestamp > us; });
     // start (again) at the key frame before it: first frame, a jump back, or a jump far ahead (> 2 key frames away)
     var kf = si; while (kf > 0 && !T.key[kf]) kf--;
-    if (D.next === 0 || behind || si < D.lastSi || kf > D.next) {
+    // a jump back = an EARLIER presentation time than the last wanted frame (not a lower sample number: with B-frames the
+    // decode order is not the time order, and comparing sample numbers restarted the decoder every few frames, t53: 8 resets)
+    if (D.next === 0 || behind || (D.lastPts != null && T.pts[si] < D.lastPts - 5e-4) || kf > D.next) {
       if (D.next !== 0) ds.resets++;
       D.out.forEach(function (f) { try { f.close(); } catch (e) {} }); D.out.length = 0; if (D.cur) { try { D.cur.close(); } catch (e) {} D.cur = null; }
       try { D.dec.reset(); D.dec.configure(D.cfg); } catch (e) { mk(D); } D.next = kf; D.fed = D.got = 0;
     }
-    D.lastSi = si;
+    D.lastSi = si; D.lastPts = T.pts[si];
     return new Promise(function (ok) {
       var flushed = false;
       (function look() {
