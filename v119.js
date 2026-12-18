@@ -20,7 +20,7 @@
    Everything else stays as v118 (preview == export, pure functions of the timeline time). */
 (function () {
   "use strict";
-  var ST = { on: true, turn: 1, feet: 1, hairDamp: 4.6, seq: 1, vfPick: 1, seqRate: 1.5, seqWait: 2500, flipDeg: 100, backCost: 0.2, swCost: 3, dpGain: 8 };
+  var ST = { on: true, turn: 1, feet: 1, hairDamp: 4.6, seq: 1, vfPick: 1, seqRate: 1.5, seqWait: 2500, dec: 1, rvfc: 0, flipDeg: 100, backCost: 0.2, swCost: 3, dpGain: 8 };
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function r3(v) { return Math.round(v * 1000) / 1000; }
   function H() { return window.HS; }
@@ -171,7 +171,7 @@
       }
       if (mt > R.head) R.head = mt;
       if (el.ended || mt >= (el.duration || 0) - 0.005) { R.ended = true; R.kick(); }
-      flow(R);
+      flow(R); R.listen(); // keep listening (a callback is one-shot: without this the reader stopped after its first frame while playing)
     };
     R.cb = cb; R.listen = function () { if (!R.cbOn && !R.dead) { R.cbOn = true; el.requestVideoFrameCallback(cb); } };
     R.kick = function () { var w = R.wants.slice(); R.wants.length = 0; w.forEach(function (f) { f(); }); flow(R); };
@@ -197,12 +197,146 @@
     var settled = later || R.ended; return { f: best, settled: settled };
   }
   function prune(R) { var keep = []; R.fr.forEach(function (f) { if (f.mt < R.lastVt - 0.12) { if (f.bm) try { f.bm.close(); } catch (e) {} R.bytes -= f.w * f.h * 4; } else keep.push(f); }); R.fr = keep; }
+
+  /* ================= 3b. fast export, exact: the original's own frames decoded in order (MP4 / MOV, WebCodecs) ================= */
+  // A phone video (MP4 / MOV: H.264, HEVC, AV1, VP9) is read straight from the file: the sample table (moov) says where each
+  // frame's bytes are and when it is shown; the export's frames come in time order, so the decoder runs forward once from
+  // the key frame before the first exported frame and hands over exactly the frame the exact seek would show (the last
+  // frame shown at or before that time), each frame decoded ONCE. No video element, no seek, no frame skipped.
+  // Anything it cannot read (WebM, a rotated track, a fragmented MP4, a codec this phone cannot decode, a decode error)
+  // → the exact seek as before (v118), frame by frame.
+  function u32(b, o) { return b.getUint32(o); }
+  function u64(b, o) { return b.getUint32(o) * 4294967296 + b.getUint32(o + 4); }
+  function ty(b, o) { return String.fromCharCode(b.getUint8(o), b.getUint8(o + 1), b.getUint8(o + 2), b.getUint8(o + 3)); }
+  function kids(b, s, e, out) { out = out || {}; var p = s; while (p + 8 <= e) { var sz = u32(b, p), t = ty(b, p + 4), h = 8; if (sz === 1) { sz = u64(b, p + 8); h = 16; } else if (sz === 0) sz = e - p; if (sz < h || p + sz > e) break; (out[t] = out[t] || []).push({ s: p + h, e: p + sz, o: p }); p += sz; } return out; }
+  function one(b, box, path) { var cur = box; for (var i = 0; i < path.length; i++) { if (!cur) return null; var k = kids(b, cur.s, cur.e)[path[i]]; cur = k && k[0]; } return cur; }
+  function hex2(v) { return ("0" + v.toString(16)).slice(-2).toUpperCase(); }
+  function readMoov(blob) { // the moov box, wherever it is in the file (start or end), read alone
+    var pos = 0, size = blob.size;
+    function step() {
+      if (pos + 8 > size) return Promise.resolve(null);
+      return blob.slice(pos, Math.min(size, pos + 16)).arrayBuffer().then(function (ab) {
+        var b = new DataView(ab); if (ab.byteLength < 8) return null; var sz = u32(b, 0), t = ty(b, 4); if (sz === 1 && ab.byteLength >= 16) sz = u64(b, 8); else if (sz === 0) sz = size - pos;
+        if (sz < 8) return null;
+        if (t === "moov") { if (sz > 64e6) return null; return blob.slice(pos, pos + sz).arrayBuffer().then(function (m) { return new DataView(m); }); }
+        if (pos === 0 && t !== "ftyp") return null; // not an MP4 / MOV
+        pos += sz; return step();
+      });
+    }
+    return step();
+  }
+  function parseMoov(b) {
+    var top = { s: 8, e: b.byteLength }, K = kids(b, top.s, top.e), mvhd = (K.mvhd || [])[0], mts = 1000;
+    if (mvhd) mts = b.getUint8(mvhd.s) === 1 ? u32(b, mvhd.s + 20) : u32(b, mvhd.s + 12);
+    var trak = (K.trak || []).filter(function (t) { var h = one(b, t, ["mdia", "hdlr"]); return h && ty(b, h.s + 8) === "vide"; })[0]; if (!trak) return { err: "no video track" };
+    var tk = one(b, trak, ["tkhd"]); if (tk) { var v1 = b.getUint8(tk.s) === 1, mo = tk.s + 4 + (v1 ? 32 : 20) + 16; var m = [b.getInt32(mo), b.getInt32(mo + 4), b.getInt32(mo + 12), b.getInt32(mo + 16)]; if (!(m[0] === 65536 && m[1] === 0 && m[2] === 0 && m[3] === 65536)) return { err: "rotated track" }; }
+    var md = one(b, trak, ["mdia", "mdhd"]), ts = b.getUint8(md.s) === 1 ? u32(b, md.s + 20) : u32(b, md.s + 12);
+    var shift = 0, empty = 0, el = one(b, trak, ["edts", "elst"]);
+    if (el) { var ev = b.getUint8(el.s), n = u32(b, el.s + 4), p = el.s + 8; for (var i = 0; i < n; i++) { var dur = ev ? u64(b, p) : u32(b, p), mt = ev ? b.getInt32(p + 8) * 4294967296 + u32(b, p + 12) : b.getInt32(p + 4); p += ev ? 20 : 12; if (mt === -1) { empty += dur / mts; continue; } shift = mt; break; } }
+    var st = one(b, trak, ["mdia", "minf", "stbl"]); if (!st) return { err: "no sample table" }; var S = kids(b, st.s, st.e);
+    if (!S.stsd || !S.stsz && !S.stz2 || !(S.stco || S.co64) || !S.stts || !S.stsc) return { err: "fragmented / incomplete" };
+    var sd = S.stsd[0], en = { s: sd.s + 8 + 8, t: ty(b, sd.s + 12), e: sd.s + 8 + u32(b, sd.s + 8) }, cw = b.getUint16(en.s + 24), ch = b.getUint16(en.s + 26), ck = kids(b, en.s + 78, en.e), codec = null, desc = null, c4 = en.t;
+    var bytes = function (bx) { return new Uint8Array(b.buffer, b.byteOffset + bx.s, bx.e - bx.s).slice(); };
+    if ((c4 === "avc1" || c4 === "avc3") && ck.avcC) { desc = bytes(ck.avcC[0]); codec = c4 + "." + hex2(desc[1]) + hex2(desc[2]) + hex2(desc[3]); }
+    else if ((c4 === "hvc1" || c4 === "hev1") && ck.hvcC) { desc = bytes(ck.hvcC[0]); var x = desc[1], ps = ["", "A", "B", "C"][x >> 6], tier = (x >> 5) & 1 ? "H" : "L", pi = x & 31, cf = (desc[2] << 24 | desc[3] << 16 | desc[4] << 8 | desc[5]) >>> 0, rv = 0; for (var q = 0; q < 32; q++) if (cf & (1 << q)) rv |= 1 << (31 - q); var cons = []; for (q = 6; q < 12; q++) cons.push(desc[q]); while (cons.length && !cons[cons.length - 1]) cons.pop(); codec = c4 + "." + ps + pi + "." + (rv >>> 0).toString(16).toUpperCase() + "." + tier + desc[12] + (cons.length ? "." + cons.map(function (v) { return v.toString(16).toUpperCase(); }).join(".") : ""); }
+    else if (c4 === "av01" && ck.av1C) { desc = bytes(ck.av1C[0]); var a1 = desc[1], a2 = desc[2]; codec = "av01." + (a1 >> 5) + "." + ("0" + (a1 & 31)).slice(-2) + ((a2 >> 7) & 1 ? "H" : "M") + "." + ((a2 >> 6) & 1 ? ((a2 >> 5) & 1 ? "12" : "10") : "08"); }
+    else if (c4 === "vp09" && ck.vpcC) { var vp = bytes(ck.vpcC[0]); codec = "vp09." + ("0" + vp[4]).slice(-2) + "." + ("0" + vp[5]).slice(-2) + "." + ("0" + (vp[6] >> 4)).slice(-2); desc = null; }
+    if (!codec) return { err: "codec " + c4 };
+    // sample sizes, chunk offsets, sample → chunk, decode times, composition offsets, key frames
+    var sz = [], nS; if (S.stsz) { var z = S.stsz[0], fixed = u32(b, z.s + 4); nS = u32(b, z.s + 8); for (i = 0; i < nS; i++) sz.push(fixed || u32(b, z.s + 12 + i * 4)); } else return { err: "stz2" };
+    var co = []; if (S.stco) { var c0 = S.stco[0], nc = u32(b, c0.s + 4); for (i = 0; i < nc; i++) co.push(u32(b, c0.s + 8 + i * 4)); } else { var c1 = S.co64[0], nc1 = u32(b, c1.s + 4); for (i = 0; i < nc1; i++) co.push(u64(b, c1.s + 8 + i * 8)); }
+    var sc = S.stsc[0], nsc = u32(b, sc.s + 4), SC = []; for (i = 0; i < nsc; i++) SC.push([u32(b, sc.s + 8 + i * 12), u32(b, sc.s + 12 + i * 12)]);
+    var off = new Array(nS), si = 0; for (i = 0; i < SC.length && si < nS; i++) { var last = i + 1 < SC.length ? SC[i + 1][0] - 1 : co.length; for (var cI = SC[i][0]; cI <= last && si < nS; cI++) { var o0 = co[cI - 1]; for (var k = 0; k < SC[i][1] && si < nS; k++) { off[si] = o0; o0 += sz[si]; si++; } } }
+    var dts = new Array(nS), tt = S.stts[0], ntt = u32(b, tt.s + 4), d = 0; si = 0; for (i = 0; i < ntt; i++) { var cnt = u32(b, tt.s + 8 + i * 8), dl = u32(b, tt.s + 12 + i * 8); for (k = 0; k < cnt && si < nS; k++) { dts[si++] = d; d += dl; } } while (si < nS) dts[si++] = d;
+    var cts = dts.slice(); if (S.ctts) { var ct = S.ctts[0], cv = b.getUint8(ct.s), nct = u32(b, ct.s + 4); si = 0; for (i = 0; i < nct; i++) { var cn = u32(b, ct.s + 8 + i * 8), cf2 = cv ? b.getInt32(ct.s + 12 + i * 8) : u32(b, ct.s + 12 + i * 8); for (k = 0; k < cn && si < nS; k++) { cts[si] += cf2; si++; } } }
+    var key = new Array(nS); if (S.stss) { for (i = 0; i < nS; i++) key[i] = false; var ss = S.stss[0], nss = u32(b, ss.s + 4); for (i = 0; i < nss; i++) { var kk = u32(b, ss.s + 8 + i * 4) - 1; if (kk >= 0 && kk < nS) key[kk] = true; } } else for (i = 0; i < nS; i++) key[i] = true;
+    var pts = cts.map(function (v) { return (v - shift) / ts + empty; });
+    var byP = pts.map(function (p, i) { return i; }).sort(function (a, c) { return pts[a] - pts[c]; });
+    return { codec: codec, desc: desc, w: cw, h: ch, n: nS, off: off, size: sz, pts: pts, key: key, byP: byP, fps: nS > 1 ? +(nS / Math.max(1e-3, pts[byP[nS - 1]] - pts[byP[0]] + (dts[1] - dts[0]) / ts)).toFixed(2) : 30 };
+  }
+  var DEC = null, ds = { runs: 0, frames: 0, decoded: 0, resets: 0, fallbacks: 0, errMax: 0, waitMs: 0, err: null, codec: null, mode: null };
+  function closeDec() { var D = DEC; DEC = null; if (!D) return; D.dead = true; D.out.forEach(function (f) { try { f.close(); } catch (e) {} }); D.out.length = 0; if (D.cur) { try { D.cur.close(); } catch (e) {} D.cur = null; } try { if (D.dec && D.dec.state !== "closed") D.dec.close(); } catch (e) {} }
+  function openDec(id) {
+    var D = { id: id, ok: false, dead: false, out: [], cur: null, next: 0, bad: false, waiters: [], buf: null, bufAt: 0, fed: 0, got: 0, ahead: 4 };
+    D.p = blobOf(id).then(function (blob) {
+      if (!blob || typeof VideoDecoder !== "function" || typeof EncodedVideoChunk !== "function") throw new Error("no decoder");
+      D.blob = blob; return readMoov(blob);
+    }).then(function (mb) {
+      if (!mb) throw new Error("not mp4"); var T = parseMoov(mb); if (T.err) throw new Error(T.err); D.T = T; ds.codec = T.codec;
+      var cfg = { codec: T.codec, codedWidth: T.w, codedHeight: T.h, optimizeForLatency: true }; if (T.desc) cfg.description = T.desc;
+      return VideoDecoder.isConfigSupported(cfg).then(function (r) { if (!r || !r.supported) throw new Error("codec not supported: " + T.codec); D.cfg = cfg; mk(D); D.ok = true; });
+    }).catch(function (e) { D.bad = true; ds.err = String(e && e.message || e); });
+    return D;
+  }
+  function mk(D) {
+    try { if (D.dec && D.dec.state !== "closed") D.dec.close(); } catch (e) {}
+    D.dec = new VideoDecoder({ output: function (f) { if (D.dead) { f.close(); return; } D.out.push(f); D.got++; ds.decoded++; wake(D); }, error: function (e) { D.bad = true; ds.err = String(e && e.message || e); wake(D); } });
+    D.dec.configure(D.cfg);
+  }
+  function wake(D) { var w = D.waiters.slice(); D.waiters.length = 0; w.forEach(function (f) { f(); }); }
+  function sample(D, i) { // the bytes of sample i (read in ~4 MB slices of the file)
+    var T = D.T, o = T.off[i], n = T.size[i];
+    if (D.buf && o >= D.bufAt && o + n <= D.bufAt + D.buf.byteLength) return Promise.resolve(new Uint8Array(D.buf, o - D.bufAt, n));
+    var e = Math.min(D.blob.size, o + Math.max(n, 4 * 1048576)); return D.blob.slice(o, e).arrayBuffer().then(function (ab) { D.buf = ab; D.bufAt = o; return new Uint8Array(ab, 0, n); });
+  }
+  function feed(D) { // decode the next sample (decode order)
+    var i = D.next; if (i >= D.T.n) return Promise.resolve(false); D.next++;
+    return sample(D, i).then(function (data) { if (D.dead || D.bad) return false; D.fed++; D.dec.decode(new EncodedVideoChunk({ type: D.T.key[i] ? "key" : "delta", timestamp: Math.round(D.T.pts[i] * 1e6), data: data })); return true; });
+  }
+  // the frame shown at video time vt: the sample with the latest presentation time ≤ vt (what the exact seek shows)
+  function wantedIdx(T, vt) { var lo = 0, hi = T.n - 1, r = -1; while (lo <= hi) { var m = (lo + hi) >> 1; if (T.pts[T.byP[m]] <= vt + 5e-4) { r = m; lo = m + 1; } else hi = m - 1; } return T.byP[Math.max(0, r)]; }
+  function decAt(D, vt) {
+    var T = D.T, si = wantedIdx(T, vt), us = Math.round(T.pts[si] * 1e6);
+    if (D.cur && D.cur.timestamp === us) return Promise.resolve(D.cur);
+    var cand = D.out.concat(D.cur ? [D.cur] : []), behind = !cand.length ? false : cand.every(function (f) { return f.timestamp > us; });
+    // start (again) at the key frame before it: first frame, a jump back, or a jump far ahead (> 2 key frames away)
+    var kf = si; while (kf > 0 && !T.key[kf]) kf--;
+    if (D.next === 0 || behind || si < D.lastSi || kf > D.next) {
+      if (D.next !== 0) ds.resets++;
+      D.out.forEach(function (f) { try { f.close(); } catch (e) {} }); D.out.length = 0; if (D.cur) { try { D.cur.close(); } catch (e) {} D.cur = null; }
+      try { D.dec.reset(); D.dec.configure(D.cfg); } catch (e) { mk(D); } D.next = kf; D.fed = D.got = 0;
+    }
+    D.lastSi = si;
+    return new Promise(function (ok) {
+      var flushed = false;
+      (function look() {
+        if (D.dead || D.bad) return ok(null);
+        // drop frames before the wanted one, keep the wanted one
+        var hit = null; D.out = D.out.filter(function (f) { if (f.timestamp === us) { hit = f; return false; } if (f.timestamp < us) { try { f.close(); } catch (e) {} return false; } return true; });
+        if (hit) { if (D.cur) try { D.cur.close(); } catch (e) {} D.cur = hit; return ok(hit); }
+        if (D.out.length > 12) return ok(null); // the wanted frame never came out: the exact seek takes over
+        // feed only a few frames ahead of what came out (a decoder that is fed the whole file at once decodes all of it);
+        // a decoder that holds frames back for reordering gets one more sample after a short wait
+        var pend = D.fed - D.got;
+        if (D.dec.decodeQueueSize > 3 || pend >= D.ahead) { var w8 = false, tw = setTimeout(function () { if (w8) return; w8 = true; D.ahead = Math.min(16, D.ahead + 1); look(); }, 250); D.waiters.push(function () { if (w8) return; w8 = true; clearTimeout(tw); look(); }); return; }
+        if (D.next < T.n) { feed(D).then(function () { if (D.dec.decodeQueueSize > 0 || D.out.length) { /* an output may come */ } look(); }, function (e) { D.bad = true; ds.err = String(e && e.message || e); look(); }); return; }
+        if (!flushed) { flushed = true; D.dec.flush().then(look, function (e) { D.bad = true; ds.err = String(e && e.message || e); look(); }); return; }
+        ok(null);
+      })();
+    });
+  }
+
   var CUR = null; // {id, vt, bm, w, h, t} the frame the export draws now (MM115 drawVideo asks exFrame)
   function prepSeq(t, base) {
     var M5 = window.MM115; if (!M5 || !exporting() || !ST.on || !ST.seq || window.__v119Seq === 0 || !window.HTMLVideoElement || !HTMLVideoElement.prototype.requestVideoFrameCallback || typeof createImageBitmap !== "function") { CUR = null; return base(t); }
     var w = M5.exMode && M5.exMode(); if (w !== "split" && w !== "both") { CUR = null; return base(t); }
     var c = M5.srcAt(t); if (!c || !c.vsrc) { CUR = null; return base(t); }
-    var id = c.vsrc.id, vt = M5.vtime(c, t);
+    var id = c.vsrc.id, vt = M5.vtime(c, t), vt0 = vt; // vt0 = the time drawVideo asks exFrame for (vt may be clamped to the video's end)
+    if (ST.dec && typeof VideoDecoder === "function") { // 3b: the decoder (MP4 / MOV); anything else falls to the old ways below
+      if (!DEC || DEC.id !== id) { closeDec(); DEC = openDec(id); ds.runs++; }
+      var D = DEC, td = performance.now();
+      return D.p.then(function () {
+        if (D.ok && !D.bad && !D.dead) return decAt(D, Math.max(0, vt)).then(function (f) {
+          ds.waitMs += performance.now() - td;
+          if (!f || D.bad) { ds.fallbacks++; CUR = null; ds.mode = "dec+seek"; return base(t); }
+          var e = Math.abs(vt - f.timestamp / 1e6); if (e > ds.errMax) ds.errMax = e; ds.frames++; ds.mode = "dec";
+          CUR = { id: id, vt: vt0, img: f, w: f.displayWidth, h: f.displayHeight, t: f.timestamp / 1e6, vw: f.displayWidth, vh: f.displayHeight };
+        });
+        return ST.rvfc ? seqPath() : (ds.mode = "seek", CUR = null, base(t));
+      });
+    }
+    return ST.rvfc ? seqPath() : (CUR = null, base(t));
+    function seqPath() {
     if (!SEQ || SEQ.id !== id) { closeSeq(); SEQ = openSeq(id); xs.runs++; }
     var R = SEQ, t0 = performance.now();
     var fall = function () { CUR = null; xs.fallbacks++; return base(t); };
@@ -231,9 +365,10 @@
         if (!f || err > Math.max(R.fd * 1.5, 0.02)) return fall();
         xs.frames++; xs.hits++; xs.errSum += err; if (err > xs.errMax) xs.errMax = err; xs.rate = R.rate;
         if (R.gaps > 6 && R.rate > 1) { R.rate = 1; try { R.el.playbackRate = 1; } catch (e) {} } // a phone that skips frames at 1.5x: real time
-        CUR = { id: id, vt: vt, img: f.bm, w: f.w, h: f.h, t: f.mt, vw: R.el.videoWidth, vh: R.el.videoHeight };
+        CUR = { id: id, vt: vt0, img: f.bm, w: f.w, h: f.h, t: f.mt, vw: R.el.videoWidth, vh: R.el.videoHeight };
       });
     });
+    }
   }
   // MM115 drawVideo (export only): the caught frame for this export frame (null = draw the seeked <video> as before);
   // dw / dh = the size the picture is drawn at, the next caught frames are made that size
@@ -246,7 +381,7 @@
     var M5 = window.MM115; if (!M5 || !M5.prep || !M5.__v118) return false; if (M5.__v119) return true;
     var base = M5.prep; M5.prep = function (t) { var self = this; return prepSeq(t, function (tt) { return base.call(self, tt); }); }; M5.__v119 = 1;
     // the export ended (or stopped): the hidden reader goes
-    setInterval(function () { if (!exporting()) { if (SEQ) { closeSeq(); CUR = null; } VF.cpu = VF.cx = null; } }, 500);
+    setInterval(function () { if (!exporting()) { if (DEC) { closeDec(); CUR = null; } if (SEQ) { closeSeq(); CUR = null; } VF.cpu = VF.cx = null; } }, 500);
     return true;
   }
   function exStat() { var o = {}; for (var k in xs) o[k] = xs[k]; o.errMean = xs.hits ? +(xs.errSum / xs.hits).toFixed(4) : null; o.errMax = +xs.errMax.toFixed(4); o.waitMs = Math.round(xs.waitMs); return o; }
@@ -310,6 +445,6 @@
 
   function boot() { var a = hook(), b = wrapPrep(), c = hairOn(); if (!a || !b || !c) setTimeout(boot, 200); }
   window.MM119 = { ST: ST, turnFix: turnFix, feetFix: feetFix, yawStat: yawStat, yawTrack: yawTrack, backView: backView, pairs: pairs, onMade: onMade,
-    stat: function () { return stat; }, leg2d: leg2d, hood2d: hood2d, exFrame: exFrame, exStat: exStat, exReset: exReset, closeSeq: closeSeq, vframe: vframe, vfStat: vfStat };
+    stat: function () { return stat; }, leg2d: leg2d, hood2d: hood2d, exFrame: exFrame, exStat: exStat, exReset: exReset, closeSeq: closeSeq, decStat: function () { var o = {}; for (var k in ds) o[k] = ds[k]; o.errMax = +ds.errMax.toFixed(4); o.waitMs = Math.round(ds.waitMs); return o; }, decReset: function () { for (var k in ds) ds[k] = typeof ds[k] === "number" ? 0 : null; }, parseMoov: parseMoov, readMoov: readMoov, closeDec: closeDec, vframe: vframe, vfStat: vfStat };
   boot();
 })();
