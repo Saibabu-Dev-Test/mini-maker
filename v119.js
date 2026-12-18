@@ -20,7 +20,7 @@
    Everything else stays as v118 (preview == export, pure functions of the timeline time). */
 (function () {
   "use strict";
-  var ST = { on: true, turn: 1, feet: 1, hairDamp: 4.6, seq: 1, vfPick: 1, seqRate: 1.5, seqWait: 2500, flipDeg: 100 };
+  var ST = { on: true, turn: 1, feet: 1, hairDamp: 4.6, seq: 1, vfPick: 1, seqRate: 1.5, seqWait: 2500, flipDeg: 100, backCost: 0.2, swCost: 3, dpGain: 8 };
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function r3(v) { return Math.round(v * 1000) / 1000; }
   function H() { return window.HS; }
@@ -51,6 +51,31 @@
     for (k = 0; k < 17; k++) D[o + k * 3 + 2] = 2 * hz - D[o + k * 3 + 2];
     Q.P.forEach(function (p) { for (q = 0; q < 3; q++) { t = D[o + p[0] * 3 + q]; D[o + p[0] * 3 + q] = D[o + p[1] * 3 + q]; D[o + p[1] * 3 + q] = t; } });
   }
+  // 4 states per frame: (reading of this frame, reading of the frame before) · 0 = as read, 1 = back view (yaw → π − yaw)
+  function turnDP(D, n, fps, Q) {
+    if (n < 6) return null; var y0 = [], y1 = [], j, s, a, b, k = 30 / (fps || 30);
+    for (j = 0; j < n; j++) { var y = yawOf(D, j, Q); y0.push(y); y1.push(wrapA(Math.PI - y)); }
+    var Y = function (j, s) { return s ? y1[j] : y0[j]; }, lam = ST.backCost * Math.PI / 180 * k, sw = ST.swCost * Math.PI / 180, deg = 180 / Math.PI;
+    // cost[s1*2+s0]: s1 = this frame, s0 = the frame before
+    var cost = [0, lam + sw, lam + sw, 2 * lam], from = [];
+    for (j = 2; j < n; j++) {
+      var nc = [Infinity, Infinity, Infinity, Infinity], fr = [0, 0, 0, 0];
+      for (s = 0; s < 2; s++) for (a = 0; a < 2; a++) for (b = 0; b < 2; b++) { // s = frame j, a = j-1, b = j-2
+        var acc = Math.abs(wrapA(wrapA(Y(j, s) - Y(j - 1, a)) - wrapA(Y(j - 1, a) - Y(j - 2, b))));
+        var v = cost[a * 2 + b] + acc + (s ? lam : 0) + (s !== a ? sw : 0);
+        if (v < nc[s * 2 + a]) { nc[s * 2 + a] = v; fr[s * 2 + a] = b; }
+      }
+      cost = nc; from.push(fr);
+    }
+    var best = 0; for (s = 1; s < 4; s++) if (cost[s] < cost[best]) best = s;
+    // the path as read (all 0) for comparison: keep it unless the turn path is clearly steadier
+    var asRead = 0; for (j = 2; j < n; j++) asRead += Math.abs(wrapA(wrapA(y0[j] - y0[j - 1]) - wrapA(y0[j - 1] - y0[j - 2])));
+    var path = new Array(n), cs = best >> 1, ps = best & 1; path[n - 1] = cs; path[n - 2] = ps;
+    for (j = n - 1; j >= 2; j--) { var bb = from[j - 2][cs * 2 + ps]; path[j - 2] = bb; cs = ps; ps = bb; }
+    var flip = []; for (j = 0; j < n; j++) if (path[j]) flip.push(j);
+    if (!(asRead - cost[best] > ST.dpGain * Math.PI / 180)) flip = [];
+    return { flip: flip, asReadDeg: +(asRead * deg).toFixed(1), pathDeg: +(cost[best] * deg).toFixed(1) };
+  }
   function turnFix(c) {
     var M = c && c.mocap; if (!ST.on || !ST.turn || !M || !M.d || M.v119t || !(M.n > 4)) return null;
     var Q = pairs(); if (!Q || Q.L < 0 || Q.R < 0 || Q.SL < 0 || Q.SR < 0) return null;
@@ -64,9 +89,16 @@
       if (d > lim) { var yb = wrapA(Math.PI - y), db = Math.abs(wrapA(yb - prev)); if (db < d * 0.5 && db < lim) { backView(D, j, Q); y = yawOf(D, j, Q); fixed++; } }
       prev = y;
     }
+    // v119 (tested on a synthetic spin): a reader that reads the BACK view as the front gives the facing π − yaw (a mirror,
+    // not a 180° jump): in a spin the facing seems to turn to the side and come back instead of going round. Per frame
+    // there are 2 readings (as read / its back view, same picture); the one path through them with the steadiest turning
+    // (least |turn acceleration|) wins, a back view costing a little (the reader is usually right), so a twist to the
+    // side and back stays as read and a spin goes round. Mirroring keeps |acceleration| inside a stretch, so only the
+    // turn-arounds at the side decide.
+    var dp = turnDP(D, n, fps, Q); if (dp && dp.flip.length) { dp.flip.forEach(function (j) { backView(D, j, Q); }); fixed += dp.flip.length; }
     var after = yawStat(D, n, fps);
     if (fixed) { var out = new Array(D.length); for (i = 0; i < D.length; i++) out[i] = r3(D[i]); M.d = out; }
-    M.v119t = 1; return { fixed: fixed, before: before, after: after };
+    M.v119t = 1; return { fixed: fixed, before: before, after: after, dp: dp ? { flipped: dp.flip.length, asReadDeg: dp.asReadDeg, pathDeg: dp.pathDeg } : null };
   }
 
   /* ================= 2b. feet planted again on the v118 legs ================= */
