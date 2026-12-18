@@ -73,6 +73,9 @@ await ctl('empty=&q=1'); f=await frame(); o.D=await f.contentWindow.probe(); f.r
 ok('D_local', o.D.ok && o.D.stat.bundle==='local' && o.D.stat.wasm==='local' && o.D.people===1);
 // ---- E: every source empty → clear error (no TypeError)
 await ctl('empty='+[BUN,'__cdn/vision_bundle.mjs'].join(',')+'&q=1'); for(const n of await caches.keys()){ if(/^mm-mp/.test(n)) await caches.delete(n); }
+// v119: the jsDelivr stand-in /__cdn/ is SAME-origin here, so the app-shell worker may have kept B's good copy (cache-first:
+// whether it did depends on install timing; the real CDN is another site and never goes through the worker): drop it
+for(const n of await caches.keys()){ const c=await caches.open(n); for(const r of await c.keys()) if(/\/__cdn\//.test(r.url)) await c.delete(r); }
 f=await frame(); o.E=await f.contentWindow.probe({cdn:new URL('__cdn/',location.href).href}); f.remove();
 ok('E_clearError', !o.E.ok && /did not download.*Retry/.test(o.E.err) && !/forVisionTasks/.test(o.E.err));
 await ctl('empty=&q=1');
