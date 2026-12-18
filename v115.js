@@ -163,13 +163,13 @@
   function crs(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
   function nrm(a) { var l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
   function mj(m, i, k) { var b = (i * 17 + k) * 3; return [+m.d[b] || 0, -(+m.d[b + 1] || 0), -(+m.d[b + 2] || 0)]; } // y up, z toward the camera (like mm3d)
-  function hairKey(c) { var m = c.mocap; return m ? [c.uid, m.n, m.fps, m.a, m.d.length, m.d[51 * Math.floor(m.n / 2)], m.d[m.d.length - 1], c.root ? c.root.n : 0].join("|") : ""; }
+  function hairKey(c) { var m = c.mocap; return m ? [c.uid, m.n, m.fps, m.a, m.d.length, m.d[51 * Math.floor(m.n / 2)], m.d[m.d.length - 1], c.root ? c.root.n : 0, ST.hairHeadHz || 3.5].join("|") : ""; }
   // the head frame + the torso at mocap frame i, world metres (feet on the floor: the lowest foot at y = lift)
   // the hair is driven by the body's real motion, not by the reading's left-over shake: the joints it reads (head, shoulders,
   // hips, feet) and where she stands are low-passed first (3.5 Hz / 2.5 Hz, zero phase)
   function driver(c) {
     var m = c.mocap, R = c.root, n = m.n, fs = m.fps, d = new Float32Array(m.d.length), k, q, i, a;
-    for (k = 0; k < 17; k++) for (q = 0; q < 3; q++) { a = new Array(n); for (i = 0; i < n; i++) a[i] = +m.d[i * 51 + k * 3 + q] || 0; a = bw(a, 3.5, fs); for (i = 0; i < n; i++) d[i * 51 + k * 3 + q] = a[i]; }
+    for (k = 0; k < 17; k++) for (q = 0; q < 3; q++) { a = new Array(n); for (i = 0; i < n; i++) a[i] = +m.d[i * 51 + k * 3 + q] || 0; a = bw(a, k < 3 && ST.hairHeadHz ? ST.hairHeadHz : 3.5, fs); /* v117: head (nose / eyes) at ST.hairHeadHz = 6 Hz: quick head flicks reach the hair */ for (i = 0; i < n; i++) d[i * 51 + k * 3 + q] = a[i]; }
     var Rs = null; if (R && R.n) { Rs = { n: R.n, x: bw(R.x.map(Number), 2.5, R.fps || 30), z: bw(R.z.map(Number), 2.5, R.fps || 30), y: R.y.map(Number) }; }
     return { mocap: { d: d, n: n, fps: fs }, root: Rs };
   }
