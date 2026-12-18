@@ -427,7 +427,7 @@
     ctx.save(); ctx.fillStyle = col; ctx.strokeStyle = "rgba(0,0,0,0.12)"; ctx.lineWidth = Math.max(1, legW * 0.06);
     for (var k = 0; k < 2; k++) { var a = P[k], b = P[k + 1], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1e-6, nx = -dy / l, ny = dx / l;
       ctx.beginPath(); ctx.moveTo(a[0] + nx * a[2], a[1] + ny * a[2]); ctx.lineTo(b[0] + nx * b[2], b[1] + ny * b[2]); ctx.lineTo(b[0] - nx * b[2], b[1] - ny * b[2]); ctx.lineTo(a[0] - nx * a[2], a[1] - ny * a[2]); ctx.closePath(); ctx.fill();
-      ctx.beginPath(); ctx.arc(b[0], b[1], b[2], 0, Math.PI * 2); ctx.fill(); }
+      if (!k) { ctx.beginPath(); ctx.arc(b[0], b[1], b[2], 0, Math.PI * 2); ctx.fill(); } } // a round join at the knee only (a round cap at the ankle showed as dark half-discs under the shoes)
     // folds: a soft crease down the leg + the gathered hem over the shoe
     ctx.beginPath(); ctx.moveTo(P[1][0], P[1][1]); ctx.lineTo(P[2][0] + (P[2][0] - P[1][0]) * 0.02, P[2][1] - legW * 0.3); ctx.stroke();
     ctx.restore();
