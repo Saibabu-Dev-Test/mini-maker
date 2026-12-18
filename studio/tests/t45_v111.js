@@ -26,7 +26,7 @@ ok('locksShown', lk('#mmprobtn') && lk('#tlkey') && lk('[data-hxa="blast"]') && 
 ok('freeNotLocked', !lk('[data-pa="Walk"]') && !lk('[data-pem="Normal"]') && !lk('#render') && !lk('#renderdraft') && !lk('#addchar') && !lk('#blank') && !lk('#st3top') && !lk('[data-qa="Walk"]'));
 const res=$('res'); o.resOpts=[...res.options].map(x=>x.textContent);
 ok('res720', res.value==='720' && /^720p$/.test(res.options[0].textContent) && res.options.length===4 && [...res.options].slice(1).every(x=>/🔒 Pro/.test(x.textContent)));
-ok('exportNote', /Free: 720p/.test($('exprice').textContent) && /Made with Mini Maker/.test($('exprice').textContent));
+ok('exportNote', /Free: 720p/.test($('exprice').textContent) && /Mini Maker" mark in the middle/.test($('exprice').textContent)); // v119: centre mark
 // real finger tap on the locked Pro button: the pay sheet opens, Pro mode does NOT start
 const pb=$('mmprobtn'); await tapAt(pb);
 o.sheetTxt=sheetOpen()?$('mmpay').innerText.slice(0,160):'';
@@ -56,12 +56,12 @@ ok('resPickReverted', res.value==='720' && sheetOpen()); closeSheet(); await sle
   const at=n=>{ while(sc.length<n) sc.push(MMScript.empty()); while(sc.length>n) sc.pop(); return MMLock.isLocked(b); };
   const l1=at(1), l2=at(2), l3=at(3); at(Math.max(1,n0)); while(sc.length>n0) sc.pop(); b.remove();
   ok('scene4Locked', l1===false && l2===false && l3===true); }
-// free export mark: drawn for a free user, bottom right
+// free export mark: drawn for a free user, v119: "Mini Maker" in the MIDDLE (see-through), corners untouched
 { const c=document.createElement('canvas'); c.width=1280; c.height=720; const g=c.getContext('2d',{willReadFrequently:true}); g.fillStyle='#00f'; g.fillRect(0,0,1280,720);
-  const drew=P.mark(g,1280,720); const px=g.getImageData(1100,690,160,20).data; let ch=0; for(let i=0;i<px.length;i+=4) if(px[i]>40||px[i+2]<200) ch++;
+  const drew=P.mark(g,1280,720); const px=g.getImageData(440,300,400,120).data; let ch=0; for(let i=0;i<px.length;i+=4) if(px[i]>40||px[i+2]<200) ch++;
   const tl=g.getImageData(10,10,100,40).data; let ch2=0; for(let i=0;i<tl.length;i+=4) if(tl[i+2]<250) ch2++;
   window.__shots.mark=c.toDataURL('image/png'); ok('freeMark', drew===true && ch>200 && ch2===0); }
-// free Render = 720p HQ export, no pay sheet, the exported frames carry the mark (bottom right), the rest = the preview
+// free Render = 720p HQ export, no pay sheet, the exported frames carry the mark (v119: in the middle), the rest = the preview
 { $('tab-export').click(); await sleep(300); o.exW=[$('exprice').offsetWidth,$('panel-export').clientWidth]; ok('exportNoteFits', $('exprice').offsetWidth>0 && $('exprice').offsetWidth<=$('panel-export').clientWidth+1 && $('panel-export').scrollWidth<=$('panel-export').clientWidth+1); H.S.trimB=Math.min(H.S.trimB, H.S.trimA+0.5); window.HSlastHQ=null; $('render').click(); await sleep(300);
   ok('freeRenderNoSheet', !sheetOpen());
   for(let i=0;i<600 && !window.HSlastHQ;i++) await sleep(200);
@@ -72,7 +72,7 @@ ok('resPickReverted', res.value==='720' && sheetOpen()); closeSheet(); await sle
     const W=1280,Hh=720, a1=document.createElement('canvas'); a1.width=W; a1.height=Hh; const g1=a1.getContext('2d',{willReadFrequently:true}); g1.drawImage(ve,0,0,W,Hh);
     const a2=document.createElement('canvas'); a2.width=W; a2.height=Hh; const g2=a2.getContext('2d',{willReadFrequently:true}); H.S.hq=true; H.render(g2,W,Hh,H.S.trimA+0.2); H.S.hq=false;
     const d=(x,y,w,h)=>{ const p1=g1.getImageData(x,y,w,h).data, p2=g2.getImageData(x,y,w,h).data; let s2=0; for(let i=0;i<p1.length;i+=4) s2+=Math.abs(p1[i]-p2[i])+Math.abs(p1[i+1]-p2[i+1])+Math.abs(p1[i+2]-p2[i+2]); return s2/(p1.length/4); };
-    o.markDiff=+d(W-330,Hh-60,300,40).toFixed(1); o.otherDiff=+d(40,40,300,40).toFixed(1); window.__shots.freeExport=a1.toDataURL('image/png');
+    o.markDiff=+d(W/2-200,Hh/2-30,400,60).toFixed(1); o.otherDiff=+d(40,40,300,40).toFixed(1); window.__shots.freeExport=a1.toDataURL('image/png');
     markOK=o.markDiff>25 && o.otherDiff<12; }
   ok('freeExport720Mark', R.w===1280 && R.h===720 && !R.failed && markOK);
   $('rdyx')&&!$('rdy').hidden&&$('rdyx').click(); await sleep(200); }
