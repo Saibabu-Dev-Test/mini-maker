@@ -373,7 +373,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v118</p>
+        <p class="x-note" id="appver">Mini Maker v119</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -3288,7 +3288,8 @@ fade out last 3 seconds
             if (!side) { var KS = sitJ(i); circ(KS[0], KS[1], legW * (!full && (o.bottom === "pants" || o.bottom === "shorts" || o.bottom === "dhoti") ? 0.75 : 0.55), !full && o.bottom !== "skirt" ? bc : skin); }
           } else {
             leg(i, 0, legW, skin);
-            if (!full && o.bottom === "pants") leg(i, 0, legW * (o.pantsFit === "loose" ? 1.5 : 1.2), bc); // v113: loose (cargo) pants
+            if (!full && o.bottom === "pants" && o.pantsFit === "loose" && window.MM119 && window.MM119.leg2d) window.MM119.leg2d(ctx, feet[i], hip, J[i], legW, bc); // v119: full baggy wide cargo (wider toward the ankle)
+            else if (!full && o.bottom === "pants") leg(i, 0, legW * (o.pantsFit === "loose" ? 1.5 : 1.2), bc); // v113: loose (cargo) pants
             if (!full && o.bottom === "shorts") leg(i, 0, legW * 1.4, bc, true);
             if (!full && o.bottom === "dhoti") leg(i, (i ? 1 : -1) * legW * 0.3, legW * 2, bc, false, h * 0.05);
             if (!full && o.bottom === "pants" && o.cargo && !side) { var jc = J[i], pcx = feet[i] + (jc.kx - feet[i]) * 0.55 + (i ? 1 : -1) * legW * 0.42, pcy = hip + (jc.ky - hip) * 0.55; ctx.save(); ctx.fillStyle = "rgba(0,0,0,0.2)"; ctx.fillRect(pcx - legW * 0.3, pcy - legW * 0.45, legW * 0.6, legW * 0.9); ctx.fillRect(pcx - legW * 0.33, pcy - legW * 0.5, legW * 0.66, legW * 0.16); ctx.restore(); } // v113: cargo pocket
@@ -3391,7 +3392,8 @@ fade out last 3 seconds
         var hx7 = hm7[0] * (o.top === "kurta" ? 1 : 0.6), hf7 = 1 + hm7[1] * (o.top === "kurta" ? 0.25 : 0.08); // v117: hem sway / flare
         poly([x - sw / 2, sy, x + sw / 2, sy, x + hx7 + hw * hf7 * (o.top === "kurta" ? 1.25 : 1), tb, x + hx7 - hw * hf7 * (o.top === "kurta" ? 1.25 : 1), tb], tc);
         if (o.bandCol && o.top !== "dress" && o.top !== "saree") { var by0 = sy + (tb - sy) * 0.66, bwx = sw / 2 + (hw - sw / 2) * 0.66; poly([x - bwx, by0, x + bwx, by0, x + hw * 1.04, tb + h * 0.012, x - hw * 1.04, tb + h * 0.012], o.bandCol); } // v113: colour-block lower band
-        if (o.hood && !back && o.top !== "dress" && o.top !== "saree") { ell(x, sy + h * 0.004, sw * 0.22, h * 0.014, 0, o.hoodCol || o.bandCol || tc); ln(x - sw * 0.06, sy + h * 0.01, x - sw * 0.07, sy + (hip - sy) * 0.42, h * 0.004, "#ffffff"); ln(x + sw * 0.06, sy + h * 0.01, x + sw * 0.07, sy + (hip - sy) * 0.42, h * 0.004, "#ffffff"); } // v113: hood rim + drawstrings
+        if (o.hood && o.top !== "dress" && o.top !== "saree" && window.MM119 && window.MM119.hood2d) window.MM119.hood2d(ctx, { x: x, sy: sy, hip: hip, sw: sw, h: h, R: R, hx: hx, hy: hy, back: back, side: side, col: o.hoodCol || o.bandCol || tc, str: o.hoodStrCol || "#f06292" }); // v119: big hood behind the head + pink drawstrings
+        else if (o.hood && !back && o.top !== "dress" && o.top !== "saree") { ell(x, sy + h * 0.004, sw * 0.22, h * 0.014, 0, o.hoodCol || o.bandCol || tc); ln(x - sw * 0.06, sy + h * 0.01, x - sw * 0.07, sy + (hip - sy) * 0.42, h * 0.004, "#ffffff"); ln(x + sw * 0.06, sy + h * 0.01, x + sw * 0.07, sy + (hip - sy) * 0.42, h * 0.004, "#ffffff"); } // v113: hood rim + drawstrings
         if (back) {
           if (o.hair === "long") poly([hx - R * 1.1, hy - R * 0.3, hx + R * 1.1, hy - R * 0.3, hx + R * 1.15, sy + rem * 0.12, hx - R * 1.15, sy + rem * 0.12], hair);
           if (o.hair === "ponytail") { ell(hx, hy + R * 1.1, R * 0.3, R * 0.75, 0, hair); circ(hx, hy + R * 0.6, R * 0.15, tc); }
@@ -10080,6 +10082,7 @@ if(document.readyState==="complete")setTimeout(go,0);else window.addEventListene
 <script src="v116.js"></script>
 <script src="v117.js"></script>
 <script src="v118.js"></script>
+<script src="v119.js"></script>
 <script>
 /* 3D Studio: full-screen 3D creation space in studio/ (its own page, shown in an overlay frame) */
 (function () {

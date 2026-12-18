@@ -1,0 +1,253 @@
+/* Mini Maker v119 (window.MM119) · owner 2026-12-18 on his phone with his dance clip (Video → Animation of a woman dancing):
+   "big oversized hoodie with the hood + pink drawstrings, full baggy wide cargo pants" · "turns, legs and hair like the video" ·
+   "render is slow" · "the animation must play as smooth as the real video, render and download fast".
+   1 HER LOOK (3d/mm3d.js + index.html drawPerson, sizes in window.MM3D119 / MM119.ST): a big hood that stands up behind the
+     head (around the neck and the back of the head), PINK drawstrings hanging down the front with tips; the cargo trousers
+     are full wide straight tubes that get a little wider toward the ankle (no leg-hugging shape anywhere), 2D the same.
+   2 TURNS, FEET, HAIR (after v118's pose-for-pose lift, MM107.onMade):
+     · turn: a pose reader often reads a dancer seen from the BACK as seen from the front (a 180° flip of the facing for a few
+       frames in the middle of a spin). A flip is a facing jump far faster than any real spin; the frames inside it are read
+       again as the back view (depth mirrored + left / right swapped: the picture stays exactly the same), so the facing turns
+       on smoothly through the spin.
+     · feet: v118 placed the legs from the picture after v113 had planted the feet; v119 plants the standing foot again on
+       the new legs (the hips move by the planted foot, the long-term path stays the video's), so the foot does not slide.
+     · hair: a little less damping (follows the head through turns and stops with it, swings out further in spins).
+   3 FAST EXPORT: the HQ export of "Original + Animation" (side by side, 2 files) no longer seeks the original video for every
+     frame (a seek decodes from the last key frame: 5-15 frames of 1080p for each exported frame). The original plays once,
+     muted, through a hidden video; every frame it shows is caught (requestVideoFrameCallback), kept small (the size it is
+     drawn at) and handed to the export frame by frame in order; the hidden video pauses when it is far enough ahead. A frame
+     the reader could not catch (a phone that skipped it, the app in the background) falls back to the old exact seek.
+   Everything else stays as v118 (preview == export, pure functions of the timeline time). */
+(function () {
+  "use strict";
+  var ST = { on: true, turn: 1, feet: 1, hairDamp: 4.6, seq: 1, seqRate: 1.5, seqAhead: 24, seqMB: 96, seqWait: 2500, flipDeg: 100 };
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function r3(v) { return Math.round(v * 1000) / 1000; }
+  function H() { return window.HS; }
+  function med(a) { var s = a.filter(function (v) { return isFinite(v); }).sort(function (x, y) { return x - y; }); return s.length ? s[Math.floor(s.length / 2)] : NaN; }
+
+  /* ================= 2a. turns: a facing flip in a spin read again as the back view ================= */
+  // mocap.d: n frames × 17 points (MMV2A.KEYS order) × xyz, pose-reader axes (x right, y down, z away from the camera)
+  var PAIRS = null;
+  function pairs() {
+    if (PAIRS) return PAIRS; var K = window.MMV2A && window.MMV2A.KEYS; if (!K) return null;
+    var P = [], seen = {}; K.forEach(function (k, i) { var o = k === 0 ? -1 : (k % 2 === 1 ? k + 1 : k - 1); var j = K.indexOf(o); if (j >= 0 && !seen[i] && !seen[j] && i !== j) { P.push([i, j]); seen[i] = seen[j] = 1; } });
+    PAIRS = { P: P, L: K.indexOf(23), R: K.indexOf(24), SL: K.indexOf(11), SR: K.indexOf(12) }; return PAIRS;
+  }
+  function yawOf(D, j, Q) { // facing from the hip line + shoulder line (radians, 0 = facing the camera)
+    var g = function (k, q) { return D[(j * 17 + k) * 3 + q]; };
+    var hx = g(Q.L, 0) - g(Q.R, 0), hz = g(Q.L, 2) - g(Q.R, 2), sx = g(Q.SL, 0) - g(Q.SR, 0), sz = g(Q.SL, 2) - g(Q.SR, 2);
+    return Math.atan2(-(hz + sz), hx + sx);
+  }
+  function wrapA(a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
+  function yawTrack(D, n) { var Q = pairs(), y = []; if (!Q) return null; for (var j = 0; j < n; j++) y.push(yawOf(D, j, Q)); return y; }
+  // jumps per second faster than flipDeg in ONE frame at 30 fps (a real fast spin turns ~25-35° a frame)
+  function yawStat(D, n, fps) { var y = yawTrack(D, n); if (!y) return null; var jumps = 0, mx = 0, s2 = 0, k = 0, lim = ST.flipDeg * Math.PI / 180 * 30 / fps;
+    for (var j = 1; j < n; j++) { var d = Math.abs(wrapA(y[j] - y[j - 1])); if (d > lim) jumps++; if (d > mx) mx = d; if (j > 1) { var a = wrapA(y[j] - y[j - 1]) - wrapA(y[j - 1] - y[j - 2]); s2 += Math.abs(wrapA(a)); k++; } }
+    return { jumps: jumps, maxStepDeg: +(mx * 180 / Math.PI).toFixed(1), jerkDeg: k ? +(s2 / k * 180 / Math.PI).toFixed(2) : 0 }; }
+  // the back view of frame j: depth mirrored about the hips + left / right labels swapped (same picture)
+  function backView(D, j, Q) {
+    var o = j * 51, hz = (D[o + Q.L * 3 + 2] + D[o + Q.R * 3 + 2]) / 2, k, q, t;
+    for (k = 0; k < 17; k++) D[o + k * 3 + 2] = 2 * hz - D[o + k * 3 + 2];
+    Q.P.forEach(function (p) { for (q = 0; q < 3; q++) { t = D[o + p[0] * 3 + q]; D[o + p[0] * 3 + q] = D[o + p[1] * 3 + q]; D[o + p[1] * 3 + q] = t; } });
+  }
+  function turnFix(c) {
+    var M = c && c.mocap; if (!ST.on || !ST.turn || !M || !M.d || M.v119t || !(M.n > 4)) return null;
+    var Q = pairs(); if (!Q || Q.L < 0 || Q.R < 0 || Q.SL < 0 || Q.SR < 0) return null;
+    var n = M.n, fps = M.fps || 30, D = new Float64Array(M.d.length), i; for (i = 0; i < D.length; i++) D[i] = +M.d[i] || 0;
+    var before = yawStat(D, n, fps), lim = ST.flipDeg * Math.PI / 180 * 30 / fps, fixed = 0;
+    // walk the frames: a frame whose facing jumps (vs the last kept facing) by more than lim and whose back view is close to
+    // it is turned to its back view; the comparison uses the last frame as it is now (a flip lasts until it jumps back)
+    var prev = yawOf(D, 0, Q);
+    for (var j = 1; j < n; j++) {
+      var y = yawOf(D, j, Q), d = Math.abs(wrapA(y - prev));
+      if (d > lim) { var yb = wrapA(Math.PI - y), db = Math.abs(wrapA(yb - prev)); if (db < d * 0.5 && db < lim) { backView(D, j, Q); y = yawOf(D, j, Q); fixed++; } }
+      prev = y;
+    }
+    var after = yawStat(D, n, fps);
+    if (fixed) { var out = new Array(D.length); for (i = 0; i < D.length; i++) out[i] = r3(D[i]); M.d = out; }
+    M.v119t = 1; return { fixed: fixed, before: before, after: after };
+  }
+
+  /* ================= 2b. feet planted again on the v118 legs ================= */
+  function gaussL(a, sig, odd) { var n = a.length; if (n < 3 || !(sig > 0)) return a.slice(); var r = Math.max(1, Math.ceil(sig * 2.5)), w = [], S = 0, k, i; for (k = -r; k <= r; k++) { var g = Math.exp(-k * k / (2 * sig * sig)); w.push(g); S += g; }
+    var at = function (j) { if (j < 0) { j = Math.min(n - 1, -j); return odd ? 2 * a[0] - a[j] : a[0]; } if (j > n - 1) { j = Math.max(0, 2 * (n - 1) - j); return odd ? 2 * a[n - 1] - a[j] : a[n - 1]; } return a[j]; };
+    var out = new Array(n); for (i = 0; i < n; i++) { var acc = 0; for (k = -r; k <= r; k++) acc += w[k + r] * at(i + k); out[i] = acc / S; } return out; }
+  function mcp(m, i, k) { var o = (i * 17 + k) * 3; return [+m.d[o] || 0, +m.d[o + 1] || 0, +m.d[o + 2] || 0]; }
+  function feetFix(c) {
+    var m = c && c.mocap, R = c && c.root; if (!ST.on || !ST.feet || !m || !m.d || !R || !R.x || !R.z || m.v119f || !(m.n > 4) || !window.MM108 || !window.MM108.slide) return null;
+    var n = m.n, fps = m.fps || 30; if (R.x.length < n || R.z.length < n) return null;
+    var before = window.MM108.slide(m, R), x0 = R.x.slice(), z0 = R.z.slice();
+    var foot = function (i, s) { var a = mcp(m, i, 13 + s), t = mcp(m, i, 15 + s); return [(a[0] + t[0]) / 2, Math.max(a[1], t[1]), (a[2] + t[2]) / 2]; };
+    var air = function (i) { return (+R.y[i] || 0) > 0.03; };
+    var nx = [R.x[0]], nz = [R.z[0]], cur = foot(0, 0)[1] >= foot(0, 1)[1] ? 0 : 1;
+    for (var i = 1; i < n; i++) {
+      var L0 = foot(i, 0), R0 = foot(i, 1); if (cur === 0 && R0[1] > L0[1] + 0.02) cur = 1; else if (cur === 1 && L0[1] > R0[1] + 0.02) cur = 0;
+      if (R.y && (air(i) || air(i - 1))) { nx.push(nx[i - 1] + R.x[i] - R.x[i - 1]); nz.push(nz[i - 1] + R.z[i] - R.z[i - 1]); continue; }
+      var a = foot(i, cur), b = foot(i - 1, cur); nx.push(nx[i - 1] - (a[0] - b[0])); nz.push(nz[i - 1] + (a[2] - b[2]));
+    }
+    var sig = 2 * fps, dx = gaussL(R.x.map(function (v, i) { return v - nx[i]; }), sig, true), dz = gaussL(R.z.map(function (v, i) { return v - nz[i]; }), sig, true);
+    nx = gaussL(nx, 0.04 * fps); nz = gaussL(nz, 0.06 * fps);
+    for (i = 0; i < n; i++) { R.x[i] = r3(nx[i] + dx[i]); R.z[i] = r3(nz[i] + dz[i]); }
+    var after = window.MM108.slide(m, R);
+    if (!(after < before)) { R.x = x0; R.z = z0; after = before; } // never worse than v118
+    m.v119f = 1; return { before: +before.toFixed(4), after: +after.toFixed(4) };
+  }
+  var stat = { turn: null, feet: null, err: null };
+  function onMade(made, an) {
+    (made || []).forEach(function (c, i) {
+      var tr = an && an.tracks && an.tracks[i]; if (!tr || !tr._raw) return;
+      try { stat.turn = turnFix(c); } catch (e) { stat.err = String(e && e.message || e); }
+      try { stat.feet = feetFix(c); } catch (e) { stat.err = String(e && e.message || e); }
+    });
+  }
+  function hook() {
+    var M7 = window.MM107; if (!M7 || !M7.onMade || !M7.__v118 || M7.__v119) return !!(M7 && M7.__v119); // after v118's lift
+    var om = M7.onMade; M7.onMade = function (made, an) { var r = om.apply(this, arguments); onMade(made, an); return r; }; M7.__v119 = 1; return true;
+  }
+  function hairOn() { var M5 = window.MM115; if (!M5 || !M5.ST) return false; if (ST.on && ST.hairDamp > 0) M5.ST.hairDamp = ST.hairDamp; return true; }
+
+  /* ================= 3. fast export: the original read in order, not seeked per frame ================= */
+  var SEQ = null, xs = { runs: 0, frames: 0, hits: 0, fallbacks: 0, restarts: 0, caught: 0, kept: 0, errMax: 0, errSum: 0, waitMs: 0, broken: 0, rate: 0 };
+  function exporting() { var h = H(); return !!(h && h.S && h.S.hq); }
+  function closeSeq() {
+    var R = SEQ; SEQ = null; if (!R) return;
+    R.dead = true; clearInterval(R.iv); R.fr.forEach(function (f) { try { f.bm.close(); } catch (e) {} }); R.fr.length = 0;
+    try { R.el.pause(); } catch (e) {} try { R.el.removeAttribute("src"); R.el.load(); } catch (e) {} if (R.url) try { URL.revokeObjectURL(R.url); } catch (e) {}
+  }
+  function blobOf(id) { var M5 = window.MM115; return M5 && M5.idbGet ? M5.idbGet(id).then(function (r) { return r && (r.blob || r); }) : Promise.resolve(null); }
+  function openSeq(id) {
+    var R = { id: id, el: document.createElement("video"), url: null, fr: [], bytes: 0, ready: false, dead: false, broken: false, lastVt: -1, head: -1, fd: 1 / 60, last: 0, wants: [], size: null, playing: false, rate: ST.seqRate, gaps: 0, pres: -1, step: 1 / 30 };
+    var el = R.el; el.muted = true; el.defaultMuted = true; el.playsInline = true; el.preload = "auto"; el.setAttribute("playsinline", "");
+    R.p = blobOf(id).then(function (b) {
+      if (!b || R.dead) { R.broken = true; return; }
+      R.url = URL.createObjectURL(b); el.src = R.url;
+      return new Promise(function (ok) { var to = setTimeout(function () { R.broken = true; ok(); }, 8000); el.addEventListener("loadeddata", function () { clearTimeout(to); R.ready = true; ok(); }, { once: true }); el.addEventListener("error", function () { clearTimeout(to); R.broken = true; ok(); }, { once: true }); });
+    });
+    // a frame the video shows: kept when an export frame of the coming grid can land on it (the latest frame at or before
+    // that time), drawn at the size the export draws it
+    var cb = function (now, meta) {
+      if (R.dead) return; R.last = performance.now();
+      var mt = meta && meta.mediaTime != null ? meta.mediaTime : el.currentTime, pf = meta && meta.presentedFrames;
+      if (R.pres >= 0 && pf != null && pf - R.pres > 1) R.gaps++; R.pres = pf != null ? pf : R.pres;
+      if (R.head >= 0 && mt > R.head && mt - R.head < 0.2) R.fd = R.fd * 0.8 + (mt - R.head) * 0.2;
+      xs.caught++;
+      var need = mt + R.fd + 0.003 >= R.lastVt && (function () { var k0 = Math.ceil((mt - 0.002 - R.lastVt) / R.step); for (var k = Math.max(0, k0); k < k0 + 3; k++) { var v = R.lastVt + k * R.step; if (v >= mt - 0.002 && v < mt + R.fd * 1.6 + 0.003) return true; if (v > mt + R.fd * 2) break; } return R.lastVt < 0; })();
+      if (mt > R.head) R.head = mt;
+      if (need) {
+        var sz = R.size, vw = el.videoWidth, vh = el.videoHeight, opt = sz && sz[0] < vw - 1 ? { resizeWidth: sz[0], resizeHeight: sz[1], resizeQuality: "high" } : undefined;
+        var slot = { mt: mt, bm: null, w: opt ? sz[0] : vw, h: opt ? sz[1] : vh }; R.fr.push(slot); R.bytes += slot.w * slot.h * 4; xs.kept++;
+        createImageBitmap(el, opt).then(function (bm) { if (R.dead) { bm.close(); return; } slot.bm = bm; R.kick(); }, function () { slot.bad = true; R.kick(); });
+      }
+      if (el.ended || mt >= (el.duration || 0) - 0.005) { R.ended = true; R.kick(); return; }
+      flow(R); el.requestVideoFrameCallback(cb);
+    };
+    R.cb = cb; R.kick = function () { var w = R.wants.slice(); R.wants.length = 0; w.forEach(function (f) { f(); }); };
+    el.addEventListener("ended", function () { R.ended = true; R.kick(); });
+    R.iv = setInterval(function () { if (R.dead) return; if (R.playing && performance.now() - R.last > ST.seqWait) { R.broken = true; xs.broken++; R.kick(); } }, 250);
+    return R;
+  }
+  function ahead(R) { var n = 0; R.fr.forEach(function (f) { if (f.mt > R.lastVt) n++; }); return n; }
+  function flow(R) { // pause when far enough ahead (count / memory), play again when the export needs more
+    var full = ahead(R) >= ST.seqAhead || R.bytes > ST.seqMB * 1048576;
+    if (full && R.playing) { try { R.el.pause(); } catch (e) {} R.playing = false; }
+    else if (!full && !R.playing && !R.ended && !R.broken && R.started) { R.playing = true; R.last = performance.now(); var p = R.el.play(); if (p && p.catch) p.catch(function () { R.broken = true; R.kick(); }); }
+  }
+  function startAt(R, vt) {
+    R.fr.forEach(function (f) { try { f.bm && f.bm.close(); } catch (e) {} }); R.fr.length = 0; R.bytes = 0; R.head = -1; R.ended = false; R.pres = -1; R.started = true; xs.restarts++;
+    var el = R.el; try { el.pause(); } catch (e) {} R.playing = false;
+    return new Promise(function (ok) { var done = false, fin = function () { if (done) return; done = true; el.removeEventListener("seeked", fin); ok(); }; el.addEventListener("seeked", fin); setTimeout(fin, 3000); try { el.currentTime = Math.max(0, vt - 0.03); } catch (e) { fin(); } })
+      .then(function () { try { el.playbackRate = R.rate; } catch (e) {} el.requestVideoFrameCallback(R.cb); R.last = performance.now(); flow(R); });
+  }
+  // the frame for video time vt: the latest caught frame at or before it, once a later one has come (or the video ended)
+  function pick(R, vt) {
+    var best = null, later = false; R.fr.forEach(function (f) { if (f.mt <= vt + 0.0015) { if (!best || f.mt > best.mt) best = f; } else later = true; });
+    if (!best && later) { R.fr.forEach(function (f) { if (!best || f.mt < best.mt) best = f; }); if (best && best.mt - vt > R.fd * 0.6) best = null; } // vt before the first frame
+    var settled = later || R.ended; return { f: best, settled: settled };
+  }
+  function prune(R) { var keep = []; R.fr.forEach(function (f) { if (f.mt < R.lastVt - 0.12) { if (f.bm) try { f.bm.close(); } catch (e) {} R.bytes -= f.w * f.h * 4; } else keep.push(f); }); R.fr = keep; }
+  var CUR = null; // {id, vt, bm, w, h, t} the frame the export draws now (MM115 drawVideo asks exFrame)
+  function prepSeq(t, base) {
+    var M5 = window.MM115; if (!M5 || !exporting() || !ST.on || !ST.seq || window.__v119Seq === 0 || !window.HTMLVideoElement || !HTMLVideoElement.prototype.requestVideoFrameCallback || typeof createImageBitmap !== "function") { CUR = null; return base(t); }
+    var w = M5.exMode && M5.exMode(); if (w !== "split" && w !== "both") { CUR = null; return base(t); }
+    var c = M5.srcAt(t); if (!c || !c.vsrc) { CUR = null; return base(t); }
+    var id = c.vsrc.id, vt = M5.vtime(c, t);
+    if (!SEQ || SEQ.id !== id) { closeSeq(); SEQ = openSeq(id); xs.runs++; }
+    var R = SEQ, t0 = performance.now();
+    var fall = function () { CUR = null; xs.fallbacks++; return base(t); };
+    return R.p.then(function () {
+      if (R.broken || !R.ready) return fall();
+      var dur = R.el.duration || 1e9; vt = Math.min(vt, dur - 0.02);
+      if (R.lastVt >= 0 && vt > R.lastVt) R.step = clamp(vt - R.lastVt, 1 / 240, 0.5);
+      var restart = !R.started || vt < R.lastVt - 0.0005 || vt > R.head + 1.0 || (R.head >= 0 && vt < R.fr.reduce(function (a, f) { return Math.min(a, f.mt); }, 1e9) - R.fd);
+      R.lastVt = vt; prune(R);
+      return (restart ? startAt(R, vt) : Promise.resolve()).then(function () {
+        return new Promise(function (ok) {
+          (function look() {
+            if (R.dead || R.broken) return ok(null);
+            var P = pick(R, vt);
+            if (P.settled && P.f && P.f.bm) return ok(P.f);
+            if (P.settled && (!P.f || P.f.bad)) return ok(null);
+            flow(R); R.wants.push(look);
+          })();
+        });
+      }).then(function (f) {
+        xs.waitMs += performance.now() - t0;
+        var err = f ? Math.abs(vt - f.mt) : 1;
+        // a frame further off than one frame of the video (a skipped frame) → the exact seek for this one
+        if (!f || err > Math.max(R.fd * 1.5, 0.02)) return fall();
+        xs.frames++; xs.hits++; xs.errSum += err; if (err > xs.errMax) xs.errMax = err; xs.rate = R.rate;
+        if (R.gaps > 6 && R.rate > 1) { R.rate = 1; try { R.el.playbackRate = 1; } catch (e) {} } // a phone that skips frames at 1.5x: real time
+        CUR = { id: id, vt: vt, img: f.bm, w: f.w, h: f.h, t: f.mt, vw: R.el.videoWidth, vh: R.el.videoHeight };
+      });
+    });
+  }
+  // MM115 drawVideo (export only): the caught frame for this export frame (null = draw the seeked <video> as before);
+  // dw / dh = the size the picture is drawn at, the next caught frames are made that size
+  function exFrame(id, vt, dw, dh) {
+    if (!CUR || CUR.id !== id || Math.abs(CUR.vt - vt) > 0.0005 || !exporting()) return null;
+    if (SEQ && dw > 0 && dh > 0) { var k = Math.min(1, Math.min(dw / CUR.vw, dh / CUR.vh) * 1.02); var s = [Math.max(2, Math.round(CUR.vw * k)), Math.max(2, Math.round(CUR.vh * k))]; if (!SEQ.size || SEQ.size[0] !== s[0]) SEQ.size = s; }
+    return CUR;
+  }
+  function wrapPrep() {
+    var M5 = window.MM115; if (!M5 || !M5.prep || !M5.__v118) return false; if (M5.__v119) return true;
+    var base = M5.prep; M5.prep = function (t) { var self = this; return prepSeq(t, function (tt) { return base.call(self, tt); }); }; M5.__v119 = 1;
+    // the export ended (or stopped): the hidden reader goes
+    setInterval(function () { if (SEQ && !exporting()) { closeSeq(); CUR = null; } }, 500);
+    return true;
+  }
+  function exStat() { var o = {}; for (var k in xs) o[k] = xs[k]; o.errMean = xs.hits ? +(xs.errSum / xs.hits).toFixed(4) : null; o.errMax = +xs.errMax.toFixed(4); o.waitMs = Math.round(xs.waitMs); return o; }
+  function exReset() { for (var k in xs) xs[k] = 0; }
+
+
+  /* ================= 1. her look in 2D (index.html drawPerson) ================= */
+  ST.pants2d = [0.98, 1.05, 1.22]; // half-widths (× the leg width) at the hip, the knee, the ankle: full, wide, a little wider down
+  // a baggy trouser leg: one filled shape hip → knee → ankle with round joins (not a thin stroke that hugs the leg)
+  function leg2d(ctx, fx, hip, j, legW, col) {
+    if (!j) return; var W = ST.pants2d, P = [[fx, hip, legW * W[0]], [j.kx, j.ky, legW * W[1]], [j.ax, j.ay, legW * W[2]]];
+    ctx.save(); ctx.fillStyle = col; ctx.strokeStyle = "rgba(0,0,0,0.12)"; ctx.lineWidth = Math.max(1, legW * 0.06);
+    for (var k = 0; k < 2; k++) { var a = P[k], b = P[k + 1], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1e-6, nx = -dy / l, ny = dx / l;
+      ctx.beginPath(); ctx.moveTo(a[0] + nx * a[2], a[1] + ny * a[2]); ctx.lineTo(b[0] + nx * b[2], b[1] + ny * b[2]); ctx.lineTo(b[0] - nx * b[2], b[1] - ny * b[2]); ctx.lineTo(a[0] - nx * a[2], a[1] - ny * a[2]); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.arc(b[0], b[1], b[2], 0, Math.PI * 2); ctx.fill(); }
+    // folds: a soft crease down the leg + the gathered hem over the shoe
+    ctx.beginPath(); ctx.moveTo(P[1][0], P[1][1]); ctx.lineTo(P[2][0] + (P[2][0] - P[1][0]) * 0.02, P[2][1] - legW * 0.3); ctx.stroke();
+    ctx.restore();
+  }
+  // the big hood: a puffy hood round the neck / behind the head (drawn before the head), pink drawstrings down the chest
+  function hood2d(ctx, q) {
+    var R = q.R, x = q.x, sy = q.sy, len = (q.hip - sy) * 0.5, c = q.col;
+    ctx.save(); ctx.fillStyle = c;
+    if (q.back) { ctx.beginPath(); ctx.ellipse(x, sy + q.h * 0.02, q.sw * 0.34, q.h * 0.05, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = "rgba(0,0,0,0.12)"; ctx.beginPath(); ctx.ellipse(x, sy + q.h * 0.028, q.sw * 0.2, q.h * 0.026, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); return; }
+    ctx.beginPath(); ctx.ellipse(q.hx, q.hy + R * 1.0, R * 1.3, R * 0.62, 0, 0, Math.PI * 2); ctx.fill(); // the hood lying round the neck
+    ctx.fillStyle = "rgba(0,0,0,0.13)"; ctx.beginPath(); ctx.ellipse(q.hx, q.hy + R * 1.08, R * 0.8, R * 0.32, 0, 0, Math.PI * 2); ctx.fill();
+    if (!q.side) { ctx.strokeStyle = q.str; ctx.lineCap = "round"; ctx.lineWidth = Math.max(1.5, q.h * 0.006);
+      [-1, 1].forEach(function (sd) { var x0 = x + sd * q.sw * 0.08, y0 = sy + q.h * 0.012; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(x0 + sd * q.sw * 0.015, y0 + len * 0.5, x0 + sd * q.sw * 0.01, y0 + len); ctx.stroke();
+        ctx.fillStyle = "#f8bbd0"; ctx.fillRect(x0 + sd * q.sw * 0.01 - q.h * 0.005, y0 + len - q.h * 0.002, q.h * 0.01, q.h * 0.016); }); }
+    ctx.restore();
+  }
+
+  function boot() { var a = hook(), b = wrapPrep(), c = hairOn(); if (!a || !b || !c) setTimeout(boot, 200); }
+  window.MM119 = { ST: ST, turnFix: turnFix, feetFix: feetFix, yawStat: yawStat, yawTrack: yawTrack, backView: backView, pairs: pairs, onMade: onMade,
+    stat: function () { return stat; }, leg2d: leg2d, hood2d: hood2d, exFrame: exFrame, exStat: exStat, exReset: exReset, closeSeq: closeSeq };
+  boot();
+})();

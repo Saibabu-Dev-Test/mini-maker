@@ -174,7 +174,7 @@ function bodyMat(src) {
         "  if (hbW > 0.0) { vec2 q = transformed.xz - uBox.xy; float e = length(q / uBox.zw); float k = e < 1.0 ? 1.0 : uBag.z; transformed.xz = uBox.xy + mix(q, q / max(e, 0.05), k * hbW * uBag.y); } }",
         // v118: wide cargo trousers = each leg below the hem a straight tube round the leg's line (gathered just above the shoe)
         "if (uLeg2.y > 0.0) { float lb = (rgB.y + rgB.z) * (1.0 - smoothstep(uBag.x - 0.035, uBag.x + 0.005, hy)) * smoothstep(0.03, 0.075, hy) * smoothstep(0.3, 0.8, abs(rgS));",
-        "  if (lb > 0.0) { float sd = rgS >= 0.0 ? 1.0 : -1.0; float f = clamp((hy - uLeg2.z) / max(1e-3, uLeg2.w - uLeg2.z), 0.0, 1.0); vec2 c = vec2(sd * mix(uLeg.x, uLeg.z, f), mix(uLeg.y, uLeg.w, f)); vec2 q = transformed.xz - c; float r = length(q), R = uLeg2.x * uGeo.z; float k = r < R ? 1.0 : 0.6; transformed.xz = c + mix(q, q * (R / max(r, 1e-5)), k * lb * uLeg2.y); } }",
+        "  if (lb > 0.0) { float sd = rgS >= 0.0 ? 1.0 : -1.0; float f = clamp((hy - uLeg2.z) / max(1e-3, uLeg2.w - uLeg2.z), 0.0, 1.0); vec2 c = vec2(sd * mix(uLeg.x, uLeg.z, f), mix(uLeg.y, uLeg.w, f)); vec2 q = transformed.xz - c; float r = length(q), R = uLeg2.x * uGeo.z * (1.0 + uBag.w * (1.0 - f)); float k = r < R ? 1.0 : 0.6; transformed.xz = c + mix(q, q * (R / max(r, 1e-5)), k * lb * uLeg2.y); } }",
         "float hemW = max(rgA.y * (1.0 - smoothstep(0.53, 0.645, hy)), hbW * (1.0 - smoothstep(0.53, 0.645, hy)));",
         "if (hemW > 0.0) { vec2 hq = transformed.xz; float tw = uHem.z * hemW; float ct = cos(tw), st = sin(tw); transformed.x = hq.x * ct - hq.y * st; transformed.z = hq.x * st + hq.y * ct; transformed.xz += (uHem.xy * hemW + normalize(hq + vec2(1e-5)) * uHem.w * 0.035 * hemW) * uGeo.z; }"
       ].join("\n"));
@@ -495,12 +495,16 @@ function accessories(it) {
     var p = mesh(o, new THREE.BoxGeometry(0.035, 0.3, 0.004), m, x - 0.045, tb.max.y - 0.2, tb.max.z + 0.006); p.rotation.x = -0.1; A.printMesh = p; A.printX0 = x;
   });
   // v113: hood (folded on the upper back, a rim round the neck + 2 drawstrings), cargo side pockets, wavy long hair strands
+  // v119: a BIG hood lying open behind the head (a shell round the back of the neck and the lower back of the head, its
+  // opening facing up / forward), a thick rim round the neck and two PINK drawstrings hanging down the chest with tips
   part("hood", "spine_03", function (o) {
-    var m = M2("#f4a6b8", 0.85), x = (tb.min.x + tb.max.x) / 2, tw = tb.max.x - tb.min.x, z0 = (tb.min.z + tb.max.z) / 2, ny = tb.max.y + 0.015; A.hoodMat = m;
-    var back = mesh(o, new THREE.SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), m, x, ny - 0.02, tb.min.z + 0.005); back.scale.set(tw * 0.36, 0.13, 0.06); back.rotation.x = Math.PI * 0.62;
-    var rim = mesh(o, new THREE.TorusGeometry(1, 0.22, 8, 28), m, x, ny, z0 + 0.005); rim.scale.set(tw * 0.2, (tb.max.z - tb.min.z) * 0.46, 0.08); rim.rotation.x = Math.PI / 2;
-    var sm = M2("#ffffff", 0.7); A.hoodStr = sm;
-    [-1, 1].forEach(function (sd) { var c = mesh(o, new THREE.CylinderGeometry(0.004, 0.004, 0.2, 6), sm, x + sd * tw * 0.07, ny - 0.11, tb.max.z + 0.012); c.rotation.x = -0.12; mesh(o, new THREE.SphereGeometry(0.008, 8, 6), sm, x + sd * tw * 0.07, ny - 0.215, tb.max.z + 0.026); });
+    var m = M2("#f4a6b8", 0.85), x = (tb.min.x + tb.max.x) / 2, tw = tb.max.x - tb.min.x, z0 = (tb.min.z + tb.max.z) / 2, ny = tb.max.y + 0.015, H9 = window.MM3D119 || {}; A.hoodMat = m; m.side = THREE.DoubleSide;
+    var hs = H9.hood || 1, shell = mesh(o, new THREE.SphereGeometry(1, 28, 16, Math.PI * 0.9, Math.PI * 1.2, 0, Math.PI * 0.6), m, x, ny + r * 0.42 * hs, Math.min(cz - r * 0.55, tb.min.z + 0.03)); shell.scale.set(r * 1.32 * hs, r * 1.15 * hs, r * 0.95 * hs); shell.rotation.x = -0.35; A.hoodShell = shell;
+    var back = mesh(o, new THREE.SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), m, x, ny - 0.02, tb.min.z + 0.005); back.scale.set(tw * 0.42, 0.16, 0.08); back.rotation.x = Math.PI * 0.62;
+    var rim = mesh(o, new THREE.TorusGeometry(1, 0.3, 10, 32), m, x, ny + 0.005, z0 + 0.005); rim.scale.set(tw * 0.24, (tb.max.z - tb.min.z) * 0.52, 0.1); rim.rotation.x = Math.PI / 2;
+    var sm = M2("#f06292", 0.6); A.hoodStr = sm; var tip = M2("#f8bbd0", 0.4); A.hoodTip = tip; var L9 = H9.strLen || 0.27;
+    [-1, 1].forEach(function (sd) { var c = mesh(o, new THREE.CylinderGeometry(0.0065, 0.0065, L9, 8), sm, x + sd * tw * 0.075, ny - 0.02 - L9 / 2, tb.max.z + 0.014); c.rotation.x = -0.1; c.rotation.z = sd * 0.04;
+      mesh(o, new THREE.CylinderGeometry(0.009, 0.008, 0.03, 8), tip, x + sd * tw * 0.075 + sd * 0.001, ny - 0.035 - L9, tb.max.z + 0.014 + L9 * 0.1); });
   });
   ["l", "r"].forEach(function (sd) {
     part("pocket_" + sd, "thigh_" + sd, function (o) {
@@ -645,6 +649,8 @@ var OUTFITS = {
 };
 // v118: the baggy look's sizes (tests / tuning: window.MM3D118)
 var ST8 = window.MM3D118 = window.MM3D118 || { hem: 0.485, pull: 0.85, overX: 1.3, overZ: 1.2, legR: 0.112, band: 0.09 };
+// v119: full baggy wide cargo trousers (a wider leg that widens toward the ankle) + the big hood (window.MM3D119)
+var ST9 = window.MM3D119 = window.MM3D119 || { on: 1, legR: 0.13, flare: 0.22, hood: 1, strLen: 0.27 };
 function dress(it, c) {
   var o = c.o || {}, sig = JSON.stringify(o) + "|" + (c.op == null ? 1 : c.op); if (sig === it.look) return; it.look = sig;
   var fem = it.key === "f", old = o.type === "oldman" || o.type === "oldwoman";
@@ -685,7 +691,7 @@ function dress(it, c) {
     U.uCamo.value.set(OF && OF.camo && !HS0 ? 1 : 0, 12, 0, 0);
     var cL = hexC(o.sleeveL, "#ffffff"), cR = hexC(o.sleeveR, "#ffffff"), cB = clothOff(hexC(o.bandCol, "#ffffff"), skin);
     U.uSl.value.set(cL.r, cL.g, cL.b, sl2 ? 1 : 0); U.uSr.value.set(cR.r, cR.g, cR.b, sl2 ? 1 : 0); U.uBand.value.set(cB.r, cB.g, cB.b, bd2 ? 1 : 0); U.uBandY.value.set(0.64, 0.565, 0, 0);
-    var hem8 = ST8.hem; U.uBag.value.set(hem8, bagTop && U.v118 ? 1 : 0, ST8.pull, 1); if (U.v118box) U.uBox.value.set(U.v118box[0], U.v118box[1], U.v118box[2] * ST8.overX, U.v118box[3] * ST8.overZ); U.uLeg2.value.x = ST8.legR; U.uLeg2.value.y = bagLeg && U.v118 ? 1 : 0;
+    var hem8 = ST8.hem; U.uBag.value.set(hem8, bagTop && U.v118 ? 1 : 0, ST8.pull, ST9.on ? ST9.flare : 0); /* v119: w = the trousers widen toward the ankle */ if (U.v118box) U.uBox.value.set(U.v118box[0], U.v118box[1], U.v118box[2] * ST8.overX, U.v118box[3] * ST8.overZ); U.uLeg2.value.x = ST9.on ? ST9.legR : ST8.legR; U.uLeg2.value.y = bagLeg && U.v118 ? 1 : 0;
     if (bagTop && U.v118) U.uBandY.value.set(hem8 + ST8.band, hem8, 0, 0); // the band sits at the bottom of the longer hoodie
     m.transparent = op < 1; m.opacity = op; m.depthWrite = op >= 1;
   });
@@ -713,7 +719,7 @@ function dress(it, c) {
     if (P.glasses) { P.glasses.visible = !!o.glasses && !PH; var GU = P.glasses.userData; if (GU.lens) { var sun = o.glassType === "sun"; GU.lens.color.copy(sun ? hexC(o.lensCol, "#1c2a38") : hexC("#223344")); GU.lens.opacity = sun ? 0.96 : 0.35; GU.lens.userData.base = GU.lens.opacity; /* v113: the opacity loop below starts from this (a look changed to sunglasses after the first dress kept clear lenses) */ GU.lens.metalness = sun && o.mirror ? 0.85 : 0; GU.lens.roughness = sun && o.mirror ? 0.12 : 0.1; (GU.rims || []).forEach(function (r) { r.scale.set(o.glassShape === "wayfarer" ? 1.22 : 1, o.glassShape === "wayfarer" ? 0.82 : 1, 1); }); } }
     if (P.collar) { P.collar.visible = !!o.collar && T === "shirt" && !OF && !HS0; if (it.acc.collarMat) it.acc.collarMat.color.copy(top); }
     if (P.print) { P.print.visible = !!o.print && T === "shirt" && !OF && !HS0; if (it.acc.printMat) it.acc.printMat.color.copy(hexC(o.printCol, "#111111")); if (it.acc.printMesh && o.printX != null) it.acc.printMesh.position.x = it.acc.printX0 + Math.max(-0.3, Math.min(0.3, o.printX - 0.5)) * 0.25; }
-    if (P.hood) { P.hood.visible = !!o.hood && !OF && !HS0 && T !== "dress" && T !== "saree"; if (it.acc.hoodMat) it.acc.hoodMat.color.copy(clothOff(hexC(o.hoodCol || o.bandCol || o.topCol, "#f4a6b8"), skin)); if (it.acc.hoodStr) it.acc.hoodStr.color.copy(hexC(o.hoodStrCol || o.hoodCol || "#ffffff", "#ffffff")).lerp(new THREE.Color(1, 1, 1), 0.4); }
+    if (P.hood) { P.hood.visible = !!o.hood && !OF && !HS0 && T !== "dress" && T !== "saree"; if (it.acc.hoodMat) it.acc.hoodMat.color.copy(clothOff(hexC(o.hoodCol || o.bandCol || o.topCol, "#f4a6b8"), skin)); if (it.acc.hoodStr) { var pk9 = hexC(o.hoodStrCol || "#f06292", "#f06292"); it.acc.hoodStr.color.copy(pk9); if (it.acc.hoodTip) it.acc.hoodTip.color.copy(pk9).lerp(new THREE.Color(1, 1, 1), 0.45); } } // v119: PINK drawstrings (owner)
     ["l", "r"].forEach(function (sd) { var pk = P["pocket_" + sd]; if (pk) { pk.visible = !!o.cargo && Bt === "pants" && !OF && !HS0; var pm = it.acc["pocketMat_" + sd]; if (pm) pm.color.copy(bot).multiplyScalar(0.82); } });
     // v114: 3D sneakers (sneakers only: not sandals / formal shoes, not under a hero suit's boots or an outfit's shoes)
     ["l", "r"].forEach(function (sd) { var sp = P["shoe_" + sd]; if (!sp) return; var on = (o.shoes || "sneakers") === "sneakers" && !OF && !HS0 && !window.__v114NoShoes; sp.visible = on; if (!on) return;
