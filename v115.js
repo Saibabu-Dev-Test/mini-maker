@@ -165,7 +165,7 @@
   function crs(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
   function nrm(a) { var l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
   function mj(m, i, k) { var b = (i * 17 + k) * 3; return [+m.d[b] || 0, -(+m.d[b + 1] || 0), -(+m.d[b + 2] || 0)]; } // y up, z toward the camera (like mm3d)
-  function hairKey(c) { var m = c.mocap; return m ? [c.uid, m.n, m.fps, m.a, m.d.length, m.d[51 * Math.floor(m.n / 2)], m.d[m.d.length - 1], c.root ? c.root.n : 0, ST.hairHeadHz || 3.5].join("|") : ""; }
+  function hairKey(c) { var m = c.mocap; return m ? [c.uid, m.n, m.fps, m.a, m.d.length, m.d[51 * Math.floor(m.n / 2)], m.d[m.d.length - 1], c.root ? c.root.n : 0, ST.hairHeadHz || 3.5, ST.hairDamp || 6].join("|") : ""; }
   // the head frame + the torso at mocap frame i, world metres (feet on the floor: the lowest foot at y = lift)
   // the hair is driven by the body's real motion, not by the reading's left-over shake: the joints it reads (head, shoulders,
   // hips, feet) and where she stands are low-passed first (3.5 Hz / 2.5 Hz, zero phase)
@@ -217,7 +217,7 @@
     var m = c && c.mocap; if (!m || !m.d || !(m.n > 2) || !(m.fps > 0)) return null;
     var key = hairKey(c), hit = CACHE.get(c.uid); if (hit && hit.key === key) return hit;
     var c0 = c; c = driver(c0);
-    var n = m.n, fps = m.fps, S = STR.length, dt = 1 / (fps * ST.sub), g = [0, -9.81, 0], damp = 6.0, KS = [0, 190, 85, 36, 14]; // v118: more damping (no stiff spikes standing out sideways), the spin still throws it out
+    var n = m.n, fps = m.fps, S = STR.length, dt = 1 / (fps * ST.sub), g = [0, -9.81, 0], damp = ST.hairDamp > 0 ? ST.hairDamp : 6.0, KS = [0, 190, 85, 36, 14]; // v118: more damping (no stiff spikes standing out sideways), the spin still throws it out
     var loc = new Float32Array(n * S * (NK + 1) * 3), wld = new Float32Array(n * S * (NK + 1) * 3);
     var B0 = bodyAt(c, 0), P = [], Q = [], s, k, it, i;
     for (s = 0; s < S; s++) { P.push([]); Q.push([]); for (k = 0; k <= NK; k++) { var w = toW(B0, restL(STR[s], k)); P[s].push(w); Q[s].push(w.slice()); } }
@@ -436,6 +436,7 @@
     // the old recorder draw the full-quality video as before
     var c0 = srcAt(t), M8 = window.MM118, PXf = null;
     if (c0 && M8 && M8.proxyFor && !exporting()) { var PX0 = M8.proxyFor(c0.vsrc.id); if (PX0) PXf = M8.proxyFrame(PX0, vtime(c0, t)); if (PX0 && VID[c0.vsrc.id] && !VID[c0.vsrc.id].el.paused) try { VID[c0.vsrc.id].el.pause(); } catch (e) {} }
+    if (!PXf && c0 && M8 && exporting() && window.MM119 && window.MM119.exFrame) { var r9 = c0.vsrc.rot === 90 || c0.vsrc.rot === 270; PXf = window.MM119.exFrame(c0.vsrc.id, vtime(c0, t), r9 ? h : w, r9 ? w : h); } // v119: the export's original read in order (no seek per frame)
     if (PXf) {
       var rot0 = c0.vsrc.rot || 0, sw0 = rot0 === 90 || rot0 === 270 ? PXf.h : PXf.w, sh0 = rot0 === 90 || rot0 === 270 ? PXf.w : PXf.h, kc0 = Math.max(w / sw0, h / sh0), kf0 = Math.min(w / sw0, h / sh0);
       ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();

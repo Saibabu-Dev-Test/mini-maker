@@ -172,7 +172,7 @@
   var TINY = null;
   function backdrop(ctx, src, rot, cx, cy, dw, dh) {
     if (!TINY) TINY = document.createElement("canvas");
-    var sw = src.videoWidth || src.width, sh = src.videoHeight || src.height; if (!sw || !sh) return;
+    var sw = src.videoWidth || src.displayWidth || src.width, sh = src.videoHeight || src.displayHeight || src.height; if (!sw || !sh) return; // v119: a decoded VideoFrame has displayWidth / displayHeight
     var tw = 24, th = Math.max(2, Math.round(24 * sh / sw)); if (TINY.width !== tw || TINY.height !== th) { TINY.width = tw; TINY.height = th; }
     var tx = TINY.getContext("2d"); tx.imageSmoothingEnabled = true; try { tx.drawImage(src, 0, 0, tw, th); } catch (e) { return; }
     ctx.save(); ctx.imageSmoothingEnabled = true; try { ctx.imageSmoothingQuality = "low"; } catch (e) {} ctx.translate(cx, cy); if (rot) ctx.rotate(rot * Math.PI / 180);
