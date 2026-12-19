@@ -2,7 +2,7 @@
 // v118 · owner 2026-12-18 on his phone with HIS dance clip: "correct ga raledu dance and her body and her hairs and her moves,
 //   not even smoothness, lagging somewhere, original video also struking"
 //  A version (v118 label, sw mm-v118 caches v118.js, MM118)
-//  B REAL read of the owner clip (studio/tests/assets/_v113/clip.mp4, else person.webm): limbs lifted from her picture
+//  B REAL read of the owner clip (studio/tests/assets/_v113/clip.mp4, else _v116/v20.webm, 20 s): limbs lifted from her picture
 //    (c.mocap.v118), v117 limb lengths kept within ±5 %, a light copy of the video made while reading (≥ 70 % of 1/15 s slots)
 //  C POSE ACCURACY against the pose reader's own picture points (every 0.25 s): 2D angle of upper arms / forearms / thighs /
 //    shins (deg) + elbows / wrists / knees / ankles / head place vs the hips (torso lengths), the SAME frames made the v117
@@ -23,9 +23,9 @@ await HSdrafts.fresh(); await sleep(300);
 const M=await HS3D.load(); for(let i=0;i<200 && !(window.HS3D&&HS3D.ready());i++) await sleep(250);
 // ---------- B: the real read ----------
 let have=false; try{ const ls=await (await fetch('studio/tests/assets/',{cache:'no-store'})).text(); if(/_v113\//.test(ls)){ const ls2=await (await fetch('studio/tests/assets/_v113/',{cache:'no-store'})).text(); have=/clip\.mp4/.test(ls2); } }catch(e){}
-const srcUrl=have?'studio/tests/assets/_v113/clip.mp4':'studio/tests/assets/person.webm'; o.clip=have?'owner clip':'person.webm (owner clip not here)';
+const srcUrl=have?'studio/tests/assets/_v113/clip.mp4':'studio/tests/assets/_v116/v20.webm'; o.clip=have?'owner clip':'_v116/v20.webm (owner clip not here; 4 s person.webm is too short for the play checks)';
 window.chars.length=0; H.setFrame('9:16'); await sleep(200); window.__v113Keep=1;
-const vb=await (await fetch(srcUrl)).blob(), vf=new File([vb],have?'clip.mp4':'person.webm',{type:have?'video/mp4':'video/webm',lastModified:1});
+const vb=await (await fetch(srcUrl)).blob(), vf=new File([vb],have?'clip.mp4':'v20.webm',{type:have?'video/mp4':'video/webm',lastModified:1});
 MMV2A.open(vf); let tr0=performance.now();
 for(let i=0;i<3000 && !/Done|⚠/.test(($('v2ast')||{}).textContent||'');i++) await sleep(250);
 const c=window.chars[window.chars.length-1]; o.read={secs:+((performance.now()-tr0)/1000).toFixed(1),status:($('v2ast')||{}).textContent, samples:window.__v2aStat&&window.__v2aStat.samples};

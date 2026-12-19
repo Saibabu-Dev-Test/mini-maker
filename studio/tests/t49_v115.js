@@ -3,7 +3,7 @@
 // she leaves the ground, the original video beside the animation (preview + export), export choice anim / split / both.
 //  A version (v115 label, sw mm-v115 caches v115.js, MM115)
 //  B smoothing: the zero-phase filter removes a 15-fps reading's steps + jitter and keeps a 2 Hz dance swing (no lag)
-//  C REAL reader on the owner's clip (studio/tests/assets/_v113/clip.mp4, never committed; person.webm when missing):
+//  C REAL reader on the owner's clip (studio/tests/assets/_v113/clip.mp4, never committed; _v116/v20.webm, 20 s with sound, when missing):
 //    look fields + colours SAMPLED FROM THE 3D RENDER (person pixels = frame with − frame without her): light blue hoodie,
 //    pink band / hood, yellow + white sleeves, dark grey cargo pants, dark hair; airborne frames (root.y + 3D feet up);
 //    hair flies out on the spin (spread) in 3D + 2D; jitter of the moves
@@ -35,10 +35,10 @@ await HSdrafts.fresh(); await sleep(300);
 const M=await HS3D.load(); for(let i=0;i<200 && !(window.HS3D&&HS3D.ready());i++) await sleep(250);
 // ---------- C: the REAL reader on the owner's clip ----------
 let have=false; try{ const hr=await fetch('studio/tests/assets/_v113/clip.mp4',{method:'HEAD',cache:'no-store'}); have=hr.ok && +(hr.headers.get('content-length')||0)>100000; }catch(e){}
-const srcUrl=have?'studio/tests/assets/_v113/clip.mp4':'studio/tests/assets/person.webm';
-o.clip=have?'owner clip':'person.webm (owner clip not here)';
+const srcUrl=have?'studio/tests/assets/_v113/clip.mp4':'studio/tests/assets/_v116/v20.webm';
+o.clip=have?'owner clip':'_v116/v20.webm (owner clip not here; 4 s person.webm is too short for the 5 s / 12 s / sound checks)';
 window.chars.length=0; H.setFrame('9:16'); await sleep(200);
-const vb=await (await fetch(srcUrl)).blob(), vf=new File([vb],have?'clip.mp4':'person.webm',{type:have?'video/mp4':'video/webm'});
+const vb=await (await fetch(srcUrl)).blob(), vf=new File([vb],have?'clip.mp4':'v20.webm',{type:have?'video/mp4':'video/webm'});
 MMV2A.open(vf); let t0=performance.now();
 for(let i=0;i<3000 && !/Done|⚠/.test(($('v2ast')||{}).textContent||'');i++) await sleep(250);
 const c=window.chars[window.chars.length-1]; o.read={secs:+((performance.now()-t0)/1000).toFixed(1),status:($('v2ast')||{}).textContent};
