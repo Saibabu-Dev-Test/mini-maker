@@ -536,6 +536,25 @@ function accessories(it) {
     var ms = new THREE.Mesh(geo, m); ms.frustumCulled = false; o.add(ms);
     var Hh = g.bodyBox.max.y - g.bodyBox.min.y; A.hairsim = { geo: geo, mesh: ms, c0: [cx, (hb.min.y + hb.max.y) / 2 - (hb.max.y - hb.min.y) * 0.05, cz], k: Hh / 1.7 };
   });
+  // v120: ONE hair layer for a video person with moving hair: the model's own textured hair (light brown under the dark
+  // strands = doubled, two-coloured hair) is hidden and this curly cap covers the crown, the back and the sides of the head
+  // (open over the face), with ringlet bumps round it, in the SAME material as the ringlet strands (one colour)
+  part("hairscalp", "Head", function (o) {
+    var m = A.hairsimMat || new THREE.MeshStandardMaterial({ color: 0x2b1d16, roughness: 0.7, side: THREE.DoubleSide }); A.hairsimMat = m;
+    var rx = hw * 0.56, ry = (top - hb.min.y) * 0.5, rz = hd * 0.58, yc = top - ry * 0.98, zc = cz - hd * 0.03, P = [], N = [];
+    var add = function (geo, sx, sy, sz, tx, ty, tz) { var g2 = geo.index ? geo.toNonIndexed() : geo, pa = g2.getAttribute("position"), na = g2.getAttribute("normal");
+      for (var i = 0; i < pa.count; i++) { P.push(cx + tx + pa.getX(i) * sx, yc + ty + pa.getY(i) * sy, zc + tz + pa.getZ(i) * sz); var nx = na.getX(i) / sx, ny = na.getY(i) / sy, nz = na.getZ(i) / sz, nl = Math.hypot(nx, ny, nz) || 1; N.push(nx / nl, ny / nl, nz / nl); } };
+    add(new THREE.SphereGeometry(1, 30, 10, 0, Math.PI * 2, 0, Math.PI * 0.3), rx * 1.06, ry * 1.08, rz * 1.06, 0, 0, 0); // crown down to the hairline
+    add(new THREE.SphereGeometry(1, 30, 16, Math.PI * 0.8, Math.PI * 1.4, 0, Math.PI * 0.7), rx * 1.08, ry * 1.1, rz * 1.08, 0, 0, 0); // back + sides, open over the face
+    for (var k = 0; k < 64; k++) { // ringlet bumps on the cap (volume, a curly outline)
+      var th = 0.1 + (k % 8) / 7 * 0.58, ph = Math.PI * (0.85 + ((k * 0.618) % 1) * 1.3); if (th < 0.3) ph = (k * 2.39996) % (Math.PI * 2);
+      var sx = Math.sin(th * Math.PI), bx = -Math.cos(ph) * sx, bz = Math.sin(ph) * sx, by = Math.cos(th * Math.PI), r = (th < 0.3 ? 0.013 : 0.017) + 0.006 * ((k * 5) % 3) / 2;
+      if (bz > 0.55 && by < 0.75) continue; // not over the face
+      add(new THREE.SphereGeometry(1, 7, 5), r, r * 1.15, r, bx * rx * 1.1, by * ry * 1.1, bz * rz * 1.1);
+    }
+    var geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute("normal", new THREE.Float32BufferAttribute(N, 3));
+    var ms = new THREE.Mesh(geo, m); ms.frustumCulled = false; o.add(ms); A.hairscalp = ms;
+  });
   // v114: real 3D sneakers (the body's feet alone looked like bare feet / legs): sole + toe box + ankle collar + toe cap +
   // laces + heel tab, built round the foot / ball bones in the bind pose and carried by the foot bone
   ["l", "r"].forEach(function (sd) {
@@ -727,7 +746,9 @@ function dress(it, c) {
       if (it.acc["shoeUp_" + sd]) it.acc["shoeUp_" + sd].color.copy(sc2); if (it.acc["shoeSole_" + sd]) it.acc["shoeSole_" + sd].color.copy(wh ? new THREE.Color(0.97, 0.97, 0.97) : new THREE.Color(0.93, 0.93, 0.93));
       if (it.acc["shoeLace_" + sd]) it.acc["shoeLace_" + sd].color.copy(wh ? new THREE.Color(0.86, 0.86, 0.88) : new THREE.Color(1, 1, 1)); if (it.acc["shoeEdge_" + sd]) it.acc["shoeEdge_" + sd].color.copy(wh ? new THREE.Color(0.55, 0.57, 0.6) : sc2.clone().multiplyScalar(0.6)); });
     var HSIM = !!(P.hairsim && window.MM115 && window.MM115.hairOn(c)); // v115: moving hair strands for a video person with long hair
-    if (P.hairsim) { P.hairsim.visible = HSIM; if (it.acc.hairsimMat) it.acc.hairsimMat.color.copy(hc).multiplyScalar(0.92); }
+    var ONE = HSIM && !!(window.MM120 && window.MM120.isOne(c)); it.v120one = ONE; // v120: one hair layer, one dark brown colour
+    if (P.hairsim) { P.hairsim.visible = HSIM; if (it.acc.hairsimMat) { var hm0 = it.acc.hairsimMat; if (ONE) { var h20 = hexC(window.MM120.hairHex(o.hairCol), "#3a2618"), E20 = window.MM120.ST.flat; hm0.color.copy(h20).multiplyScalar(1 - E20); hm0.emissive.copy(h20).multiplyScalar(E20); hm0.roughness = 0.85; } else { hm0.color.copy(hc).multiplyScalar(0.92); hm0.emissive.setRGB(0, 0, 0); hm0.roughness = 0.7; } } }
+    if (P.hairscalp) P.hairscalp.visible = ONE;
     if (P.waves) { P.waves.visible = !!o.hairWavy && (o.hair === "long") && !FM && !HSIM; if (it.acc.waveMat) it.acc.waveMat.color.copy(hc).multiplyScalar(0.9); }
     if (P.cap) P.cap.visible = !!o.cap && !hat;
     if (P.helmet) P.helmet.visible = hat === "helmet";
@@ -741,7 +762,7 @@ function dress(it, c) {
   }
   var hair = hairFor(o, fem);
   it.meshes.forEach(function (x) {
-    if (/^Hair_/.test(x.name)) x.visible = !FM && (x.name === hair || (x.name === "Hair_Beard" && !!(o.beard || o.mustache) && !(o.face && o.face.img && !o.faceOff)));
+    if (/^Hair_/.test(x.name)) x.visible = !FM && ((x.name === hair && !it.v120one) || (x.name === "Hair_Beard" && !!(o.beard || o.mustache) && !(o.face && o.face.img && !o.faceOff)));
     if (x.name === "Hair_Beard" && x.material && x.material.userData && x.material.userData.U) { // v110: its own beard colour (greying)
       if (o.beardCol && !x.userData.ownMat) { var bm = hairMat(x.material); bm.map = x.material.map; x.material = bm; x.userData.ownMat = 1; }
       if (x.userData.ownMat) x.material.userData.U.uHair.value.copy(hexC(old ? "#c8c8c8" : (o.beardCol || o.hairCol), "#1b1b1b"));
