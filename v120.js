@@ -15,7 +15,7 @@
 */
 (function () {
   "use strict";
-  var ST = { on: true, vidCol: 1, gain: 1.0, pants2d: [0.68, 0.66, 0.72], hair: 1, curls: 1, turns: 5.5, coilR: 0.021, tubeR: 0.012, pair: 0.017, puff: 0.022, hairHex: 1, flat: 0.4 };
+  var ST = { on: true, vidCol: 1, visLo: 0.12, visSpan: 0.25, gain: 1.27, pants2d: [0.68, 0.66, 0.72], hair: 1, curls: 1, turns: 5.5, coilR: 0.021, tubeR: 0.012, pair: 0.017, puff: 0.022, hairHex: 1, flat: 0.4 };
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 
   /* ================= 1. hair: one dark brown colour ================= */
@@ -183,6 +183,7 @@
     M5.SMP = SMP2 * NR; M5.RAD = RAD2; M5.hairIndex = hairIndex; M5.hair3d = hair3d; M5.hair2d = hair2d; M5.__v120 = 1; return true;
   }
 
+  function liftOn() { var M8 = window.MM118; if (!M8 || !M8.ST) return false; if (ST.on && ST.visLo != null) { M8.ST.visLo = ST.visLo; M8.ST.visSpan = ST.visSpan; } return true; } // v120: lift a blurred (low visibility) limb from the picture too
   function pantsOn() { var M9 = window.MM119; if (!M9 || !M9.ST) return false; if (ST.on && ST.pants2d) M9.ST.pants2d = ST.pants2d.slice(); return true; } // v120: straight cargo like the video in 2D
   function boot() { var a = hairOn(), b = hook(), p = pantsOn(); if (!a || !b || !p) setTimeout(boot, 200); }
   window.MM120 = { ST: ST, hairFromVideo: hairFromVideo, tones: tones, TONES: TONES, hcstat: hcstat, onMade: onMade, hairHex: hairHex, isOne: isOne, hair3d: hair3d, hair2d: hair2d, hairIndex: hairIndex, SMP2: SMP2, RAD2: RAD2, NR: NR,

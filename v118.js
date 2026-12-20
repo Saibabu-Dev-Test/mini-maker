@@ -67,7 +67,7 @@
       var liftd = [dx * k, dy * k, nz * k], orig = [w1[0] - w0[0], w1[1] - w0[1], wz];
       var v = wv; return [P[0] + orig[0] + (liftd[0] - orig[0]) * v, P[1] + orig[1] + (liftd[1] - orig[1]) * v, P[2] + orig[2] + (liftd[2] - orig[2]) * v];
     };
-    var visW = function (jj, k) { var v = VS[ix(k)][jj]; return isFinite(v) ? clamp((v - 0.35) / 0.35, 0, 1) : 0; };
+    var vLo = ST.visLo != null ? ST.visLo : 0.35, vSp = ST.visSpan || 0.35; /* v120: MM120 sets them (a fast arm in motion blur reads low visibility: v119 kept the 3D read's forearm there, 122° off at 0:05) */ var visW = function (jj, k) { var v = VS[ix(k)][jj]; return isFinite(v) ? clamp((v - vLo) / vSp, 0, 1) : 0; };
     var Wl = ST.lift;
     for (j = 0; j < n; j++) {
       // torso: shoulder middle from the hip middle (lean / side bend on the picture), shoulders + head carried with it
