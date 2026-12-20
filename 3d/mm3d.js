@@ -672,7 +672,7 @@ var ST8 = window.MM3D118 = window.MM3D118 || { hem: 0.485, pull: 0.85, overX: 1.
 var ST9 = window.MM3D119 = window.MM3D119 || { on: 1, legR: 0.13, flare: 0.22, hood: 1.15, strLen: 0.27 };
 // v120: loose STRAIGHT cargo like his clip (v119 was a balloon pinched round the ankle): leg radius, widening toward the
 // ankle, the widening reaches down to the shoe top (lo / hi = body height), pull-in of points outside the leg (window.MM3D120)
-var ST20 = window.MM3D120 = window.MM3D120 || { on: 1, legR: 0.09, flare: 0.3, lo: 0.0, hi: 0.02, kOut: 0.6 };
+var ST20 = window.MM3D120 = window.MM3D120 || { on: 1, legR: 0.108, flare: 0.04, lo: 0.0, hi: 0.02, kOut: 1.0 }; // owner 20 Dec: NO balloon, straight like the video (mid-thigh 0.28 / mid-shin 0.29 torso)
 function dress(it, c) {
   var o = c.o || {}, sig = JSON.stringify(o) + "|" + (c.op == null ? 1 : c.op); if (sig === it.look) return; it.look = sig;
   var fem = it.key === "f", old = o.type === "oldman" || o.type === "oldwoman";
@@ -750,7 +750,7 @@ function dress(it, c) {
       if (it.acc["shoeLace_" + sd]) it.acc["shoeLace_" + sd].color.copy(wh ? new THREE.Color(0.86, 0.86, 0.88) : new THREE.Color(1, 1, 1)); if (it.acc["shoeEdge_" + sd]) it.acc["shoeEdge_" + sd].color.copy(wh ? new THREE.Color(0.55, 0.57, 0.6) : sc2.clone().multiplyScalar(0.6)); });
     var HSIM = !!(P.hairsim && window.MM115 && window.MM115.hairOn(c)); // v115: moving hair strands for a video person with long hair
     var ONE = HSIM && !!(window.MM120 && window.MM120.isOne(c)); it.v120one = ONE; // v120: one hair layer, one dark brown colour
-    if (P.hairsim) { P.hairsim.visible = HSIM; if (it.acc.hairsimMat) { var hm0 = it.acc.hairsimMat; if (ONE) { var h20 = hexC(window.MM120.hairHex(o.hairCol), "#3a2618"), E20 = window.MM120.ST.flat; hm0.color.copy(h20).multiplyScalar(1 - E20); hm0.emissive.copy(h20).multiplyScalar(E20); hm0.roughness = 0.85; } else { hm0.color.copy(hc).multiplyScalar(0.92); hm0.emissive.setRGB(0, 0, 0); hm0.roughness = 0.7; } } }
+    if (P.hairsim) { P.hairsim.visible = HSIM; if (it.acc.hairsimMat) { var hm0 = it.acc.hairsimMat; if (ONE && o.hairVid) { /* v120: the video's own hair colours, set per frame by MM120.hair3d */ } else if (ONE) { var h20 = hexC(window.MM120.hairHex(o.hairCol), "#3a2618"), E20 = window.MM120.ST.flat; hm0.color.copy(h20).multiplyScalar(1 - E20); hm0.emissive.copy(h20).multiplyScalar(E20); hm0.roughness = 0.85; } else { hm0.color.copy(hc).multiplyScalar(0.92); hm0.emissive.setRGB(0, 0, 0); hm0.roughness = 0.7; } } }
     if (P.hairscalp) P.hairscalp.visible = ONE;
     if (P.waves) { P.waves.visible = !!o.hairWavy && (o.hair === "long") && !FM && !HSIM; if (it.acc.waveMat) it.acc.waveMat.color.copy(hc).multiplyScalar(0.9); }
     if (P.cap) P.cap.visible = !!o.cap && !hat;

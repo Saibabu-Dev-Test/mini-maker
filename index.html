@@ -3233,7 +3233,7 @@ fade out last 3 seconds
         // v117: a video person's own proportions (shoulder / hip width, leg length; the height is kept) + breathing (shoulders rise, chest wider)
         var V7 = P.v117 || null; if (V7) { var br7 = V7.br || 0, lg7 = y - hip, tt7 = hip - sy, k7 = (lg7 + tt7) / (lg7 * (V7.leg || 1) + tt7); sw *= (V7.sw || 1) * (1 + 0.014 * br7); hw *= V7.hw || 1; hip = sy + tt7 * k7; knee = hip + (y - hip) * 0.5; sy -= br7 * h * 0.0035; }
         var hm7 = V7 && V7.hem ? [V7.hem[0] * h, V7.hem[1]] : [0, 0]; // v117: the hem swings with her hips (dx in px, flare 0..1)
-        var legW = sw * 0.32, armW = sw * 0.2, skin = o.skin, hair = old ? "#c8c8c8" : (P.hair115 && window.MM120 ? window.MM120.hairHex(o.hairCol) : o.hairCol) /* v120: one dark brown */, tc = o.topCol, bc = o.botCol;
+        var legW = sw * 0.32, armW = sw * 0.2, skin = o.skin, hair = old ? "#c8c8c8" : (P.hair115 && window.MM120 ? window.MM120.hairHex(o.hairCol, o) : o.hairCol) /* v120: the video's hair colour */, tc = o.topCol, bc = o.botCol;
         var full = o.top === "saree" || o.top === "dress", i, s;
         var F = P.face || "front", side = F === "left" || F === "right", back = F === "back", tq = F === "tql" || F === "tqr", mir = F === "left" || F === "tql" ? -1 : 1;
         if (side) { sw *= 0.55; hw *= 0.55; } else if (tq) { sw *= 0.85; hw *= 0.85; }

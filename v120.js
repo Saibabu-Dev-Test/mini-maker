@@ -15,7 +15,7 @@
 */
 (function () {
   "use strict";
-  var ST = { on: true, hair: 1, curls: 1, turns: 5.5, coilR: 0.021, tubeR: 0.012, pair: 0.017, puff: 0.022, hairHex: 1, flat: 0.4 };
+  var ST = { on: true, vidCol: 1, gain: 1.0, pants2d: [0.68, 0.66, 0.72], hair: 1, curls: 1, turns: 5.5, coilR: 0.021, tubeR: 0.012, pair: 0.017, puff: 0.022, hairHex: 1, flat: 0.4 };
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 
   /* ================= 1. hair: one dark brown colour ================= */
@@ -27,7 +27,8 @@
   var HCACHE = {};
   // the one hair colour of a video person with moving hair: a DARK BROWN (brown hue, lightness 0.11-0.19); a lighter read
   // (the sky lights the edge of her hair on a phone video) or a grey / black read becomes the same dark brown family
-  function hairHex(col) {
+  function hairHex(col, o) {
+    if (o && o.hairVid && parseC(col)) return col; // v120 owner 20 Dec: the hair is the video's OWN colour (no fixed dark brown)
     if (!ST.on || !ST.hairHex) return col; var k = String(col || ""); if (HCACHE[k]) return HCACHE[k];
     var c = parseC(col), out = "#3a2618";
     if (c) { var q = rgb2hsl(c), h = q[0], s = q[1], l = q[2], brown = s > 0.12 && (h < 0.12 || h > 0.97);
@@ -35,6 +36,47 @@
     HCACHE[k] = out; return out;
   }
   function isOne(c) { var M5 = window.MM115; return !!(ST.on && ST.hair && M5 && M5.hairOn && M5.hairOn(c)); }
+
+
+  /* ================= 1a. the hair colour = the video's hair pixels (owner 20 Dec: "same colour as in the video") =================
+     every look sample of the read (MM113.readSample: the hair on top of the head + the hair on the shoulders), the hair
+     pixels (dark, not bluish sky, not skin), base = per-channel median, shade = median of the darkest quarter, highlight =
+     median of the brightest quarter. Set on the character after v115's look fix (which darkened long hair to lum 52). */
+  var TONES = {};
+  function lumC(c) { return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]; }
+  function medC(a) { if (!a.length) return null; return [0, 1, 2].map(function (k) { var v = a.map(function (c) { return c[k]; }).sort(function (x, y) { return x - y; }); return v[Math.floor(v.length / 2)]; }); }
+  function hexC(c) { return "#" + c.map(hx2).join(""); }
+  function hairFromVideo(tr) {
+    var M3 = window.MM113, ss = tr && tr.lookSamples; if (!M3 || !M3.readSample || !ss || !ss.length) return null;
+    var R = ss.map(function (x) { try { return M3.readSample(x); } catch (e) { return null; } }).filter(Boolean); if (!R.length) return null;
+    var sk = []; R.forEach(function (r) { (r.skin || []).forEach(function (c) { sk.push(c); }); }); var skin = medC(sk) || [200, 150, 120];
+    var isSkin = function (c) { return Math.hypot(c[0] - skin[0], c[1] - skin[1], c[2] - skin[2]) < 42 && c[0] > c[2] + 8; };
+    var px = []; R.forEach(function (r) { (r.hairTop || []).concat(r.hairSide || []).forEach(function (c) { if (c && lumC(c) < 130 && c[0] >= c[2] - 8 && !isSkin(c)) px.push(c); }); });
+    if (px.length < 30) return null;
+    px.sort(function (a, b) { return lumC(a) - lumC(b); }); var q = Math.max(1, Math.floor(px.length / 4));
+    return { base: hexC(medC(px)), lo: hexC(medC(px.slice(0, q))), hi: hexC(medC(px.slice(px.length - q))), n: px.length };
+  }
+  var hcstat = { set: 0, last: null };
+  function onMade(made, an) {
+    if (!ST.on || !ST.vidCol) return;
+    (made || []).forEach(function (c, i) { var tr = an && an.tracks && an.tracks[i], o = c && c.o; if (!tr || !o || o.hair !== "long") return;
+      var h = null; try { h = hairFromVideo(tr); } catch (e) { h = null; } if (!h) return;
+      o.hairCol = h.base; o.hairHi = h.hi; o.hairLo = h.lo; o.hairVid = 1; TONES[h.base.toLowerCase()] = h; c.v120hair = h; hcstat.set++; hcstat.last = h; });
+  }
+  function hook() {
+    var M7 = window.MM107; if (!M7 || !M7.onMade || !M7.__v119 || M7.__v120) return !!(M7 && M7.__v120); // after v119 (and v115's look fix)
+    var om = M7.onMade; M7.onMade = function (made, an) { var r = om.apply(this, arguments); try { onMade(made, an); } catch (e) {} return r; }; M7.__v120 = 1; return true;
+  }
+  function tones(col) { var t = TONES[String(col || "").toLowerCase()]; return t || { base: col, hi: col, lo: col }; }
+  function lin(v) { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
+  function linC(h) { var c = parseC(h) || [58, 38, 24]; return [lin(c[0]), lin(c[1]), lin(c[2])]; }
+  // 3D colours every frame: strands = vertex colours shade → highlight along the coil, the cap its own copy of the material (base)
+  function colours3d(A, c, HS2) {
+    var o = c && c.o; if (!o || !o.hairVid || !A.hairsimMat) return null; var m = A.hairsimMat, T = tones(o.hairCol), g = ST.gain, E = ST.flat;
+    var b = linC(T.base); m.vertexColors || (m.vertexColors = true, m.needsUpdate = true); m.color.setRGB(g * (1 - E), g * (1 - E), g * (1 - E)); m.emissive.setRGB(b[0] * E * g, b[1] * E * g, b[2] * E * g);
+    if (A.hairscalp) { if (A.hairscalp.material === m) { A.hairscalp.material = m.clone(); A.hairscalp.material.vertexColors = false; } var cm = A.hairscalp.material; cm.color.setRGB(b[0] * g * (1 - E), b[1] * g * (1 - E), b[2] * g * (1 - E)); cm.emissive.copy(m.emissive); cm.roughness = m.roughness; }
+    return { lo: linC(T.lo), hi: linC(T.hi), b: b };
+  }
 
   /* ================= 1b. 3D: ringlet strands (replace MM115's flat ribbons, same spring track) ================= */
   var SMP2 = 56, RAD2 = 5, NR = 3; // samples along a ringlet, sides of its tube, ringlets per spring strand
@@ -47,6 +89,8 @@
     var on = M5.hairOn(c) && part.visible; if (!on) return;
     var T = M5.hairTrack(c); if (!T) { part.visible = false; return; }
     var t0 = performance.now();
+    var TC = colours3d(A, c, HS2), col = null;
+    if (TC) { var ga = HS2.geo.attributes; if (!ga.color || ga.color.array.length !== ga.position.array.length) { var BA = ga.position.constructor; HS2.geo.setAttribute("color", new BA(new Float32Array(ga.position.array.length), 3)); } col = HS2.geo.attributes.color.array; }
     var pos = HS2.geo.attributes.position.array, nor = HS2.geo.attributes.normal.array, k0 = HS2.k, C0 = HS2.c0, v = 0, K = T.K, STR = M5.STR;
     if (pos.length < T.S * NR * SMP2 * RAD2 * 3) return; // geometry built for another layout
     var ch = B.ch; if (ch.length < K * 3) ch = B.ch = new Float64Array(K * 3);
@@ -90,12 +134,14 @@
           for (var rr = 0; rr < RAD2; rr++) {
             var dx = ex * CS[rr] + fx * SN[rr], dy = ey * CS[rr] + fy * SN[rr], dz = ez * CS[rr] + fz * SN[rr];
             pos[v] = C0[0] + (px + dx * tr) * k0; pos[v + 1] = C0[1] + (py + dy * tr) * k0; pos[v + 2] = C0[2] + (pz + dz * tr) * k0;
-            nor[v] = dx; nor[v + 1] = dy; nor[v + 2] = dz; v += 3;
+            nor[v] = dx; nor[v + 1] = dy; nor[v + 2] = dz;
+            if (col) { var wt = clamp(0.5 + 0.45 * dy + 0.15 * Math.cos(ph + (q / (SMP2 - 1)) * turns * Math.PI * 2 + CS[rr]), 0, 1); col[v] = TC.lo[0] + (TC.hi[0] - TC.lo[0]) * wt; col[v + 1] = TC.lo[1] + (TC.hi[1] - TC.lo[1]) * wt; col[v + 2] = TC.lo[2] + (TC.hi[2] - TC.lo[2]) * wt; }
+            v += 3;
           }
         }
       }
     }
-    HS2.geo.attributes.position.needsUpdate = true; HS2.geo.attributes.normal.needsUpdate = true;
+    HS2.geo.attributes.position.needsUpdate = true; HS2.geo.attributes.normal.needsUpdate = true; if (col) HS2.geo.attributes.color.needsUpdate = true;
     it.v115hair.spread = +(tipSum / T.S).toFixed(3); it.v115hair.t = lt; it.v115hair.ringlets = T.S * NR;
     hstat.frames++; hstat.ms += performance.now() - t0;
   }
@@ -104,6 +150,7 @@
   function hair2d(ctx, HP, hx, hy, R, sy, rem, col, h) {
     if (!HP || !HP.length) return false;
     var k = h / 1.7, cy = hy + R * 0.15, i, an;
+    var TN = tones(col); // v120: the video's base / shade / highlight
     ctx.save(); ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = col; ctx.fillStyle = col; ctx.globalAlpha = 1;
     // the hair on the head and down to the neck with a curly (bumpy) outline
     ctx.beginPath(); ctx.ellipse(hx, hy - R * 0.05, R * 1.14, R * 1.1, 0, 0, Math.PI * 2); ctx.fill();
@@ -117,7 +164,7 @@
       ctx.lineWidth = R * 0.3; ctx.beginPath(); ctx.moveTo(P[0][0], P[0][1]); for (i = 1; i < n; i++) ctx.lineTo(P[i][0], P[i][1]); ctx.stroke();
       // ... and a ringlet coil round it (loops that stand out of the silhouette = curls)
       if (!ST.curls) return;
-      var N = 44, turns = ST.turns * (0.9 + 0.2 * (s % 5) / 4), ph = s * 1.7; ctx.lineWidth = R * 0.13; ctx.beginPath();
+      var N = 44, turns = ST.turns * (0.9 + 0.2 * (s % 5) / 4), ph = s * 1.7; ctx.lineWidth = R * 0.13; ctx.strokeStyle = s % 2 ? TN.hi : TN.lo; ctx.beginPath();
       for (var q = 0; q <= N; q++) {
         var u = q / N, d = u * tot, si = 0; while (si < seg.length - 1 && d > seg[si]) { d -= seg[si]; si++; }
         var w = seg[si] ? clamp(d / seg[si], 0, 1) : 0, x = P[si][0] + (P[si + 1][0] - P[si][0]) * w, y = P[si][1] + (P[si + 1][1] - P[si][1]) * w;
@@ -136,8 +183,9 @@
     M5.SMP = SMP2 * NR; M5.RAD = RAD2; M5.hairIndex = hairIndex; M5.hair3d = hair3d; M5.hair2d = hair2d; M5.__v120 = 1; return true;
   }
 
-  function boot() { var a = hairOn(); if (!a) setTimeout(boot, 200); }
-  window.MM120 = { ST: ST, hairHex: hairHex, isOne: isOne, hair3d: hair3d, hair2d: hair2d, hairIndex: hairIndex, SMP2: SMP2, RAD2: RAD2, NR: NR,
+  function pantsOn() { var M9 = window.MM119; if (!M9 || !M9.ST) return false; if (ST.on && ST.pants2d) M9.ST.pants2d = ST.pants2d.slice(); return true; } // v120: straight cargo like the video in 2D
+  function boot() { var a = hairOn(), b = hook(), p = pantsOn(); if (!a || !b || !p) setTimeout(boot, 200); }
+  window.MM120 = { ST: ST, hairFromVideo: hairFromVideo, tones: tones, TONES: TONES, hcstat: hcstat, onMade: onMade, hairHex: hairHex, isOne: isOne, hair3d: hair3d, hair2d: hair2d, hairIndex: hairIndex, SMP2: SMP2, RAD2: RAD2, NR: NR,
     hairStat: function () { return { frames: hstat.frames, msPerFrame: hstat.frames ? +(hstat.ms / hstat.frames).toFixed(3) : 0 }; } };
   boot();
 })();
