@@ -143,12 +143,12 @@ function bodyMat(src) {
     uHem: { value: new THREE.Vector4(0, 0, 0, 0) }, uBr: { value: new THREE.Vector4(0, 0, 0, 0) },
     // v118: baggy clothes: uBag = (hoodie hem height 0..1, hoodie box on, how much a curve outside the box is pulled in, oversize),
     // uBox = torso centre x / z + half width / depth, uLeg = left leg centre x / z low + high, uLeg2 = (trouser radius m, on, low, high)
-    uBag: { value: new THREE.Vector4(0.47, 0, 0, 1) }, uBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uLeg: { value: new THREE.Vector4(0, 0, 0, 0) }, uLeg2: { value: new THREE.Vector4(0.11, 0, 0.15, 0.415) }, uLeg3: { value: new THREE.Vector4(0.03, 0.075, 0.6, 0.3) } }; // v120: uLeg3 = trouser widening fades in from x to y (body height 0..1), pull-in of points outside the leg, w = how near the body's middle the inner thigh is still pulled to its leg (v119 0.3)
+    uBag: { value: new THREE.Vector4(0.47, 0, 0, 1) }, uBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uLeg: { value: new THREE.Vector4(0, 0, 0, 0) }, uLeg2: { value: new THREE.Vector4(0.11, 0, 0.15, 0.415) }, uLeg3: { value: new THREE.Vector4(0.03, 0.075, 0.6, 0.3) }, uLeg4: { value: new THREE.Vector4(1, 0, 0, 0) } }; // v120: uLeg3 = trouser widening fades in from x to y (body height 0..1), pull-in of points outside the leg, w = how near the body's middle the inner thigh is still pulled to its leg (v119 0.3)
   m.userData.U = U;
   m.onBeforeCompile = function (sh) {
     Object.assign(sh.uniforms, U);
     // advanced body shapes: push the skin out/in along the normal per body region (before skinning, so it moves with the bones)
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 rgA; attribute vec4 rgB; attribute float rgS; varying vec4 vA; varying vec4 vB; varying vec3 vP; varying float vS; varying float vHy;\nuniform vec4 uInfA; uniform vec4 uInfB; uniform vec4 uShp; uniform vec4 uGeo; uniform vec4 uHem; uniform vec4 uBr; uniform vec4 uBag; uniform vec4 uBox; uniform vec4 uLeg; uniform vec4 uLeg2; uniform vec4 uLeg3;")
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 rgA; attribute vec4 rgB; attribute float rgS; varying vec4 vA; varying vec4 vB; varying vec3 vP; varying float vS; varying float vHy;\nuniform vec4 uInfA; uniform vec4 uInfB; uniform vec4 uShp; uniform vec4 uGeo; uniform vec4 uHem; uniform vec4 uBr; uniform vec4 uBag; uniform vec4 uBox; uniform vec4 uLeg; uniform vec4 uLeg2; uniform vec4 uLeg3; uniform vec4 uLeg4;")
       // v118: the baggy clothes' light follows their new shape (the box / tubes), not the body's curves under them; tilted a little up (cloth hanging from the shoulders catches the sky light: a flat sideways normal made her light-blue hoodie read dark grey-blue)
       .replace("#include <beginnormal_vertex>", [
         "#include <beginnormal_vertex>",
@@ -174,7 +174,7 @@ function bodyMat(src) {
         "  if (hbW > 0.0) { vec2 q = transformed.xz - uBox.xy; float e = length(q / uBox.zw); float k = e < 1.0 ? 1.0 : uBag.z; transformed.xz = uBox.xy + mix(q, q / max(e, 0.05), k * hbW * uBag.y); } }",
         // v118: wide cargo trousers = each leg below the hem a straight tube round the leg's line (gathered just above the shoe)
         "if (uLeg2.y > 0.0) { float lb = (rgB.y + rgB.z) * (1.0 - smoothstep(uBag.x - 0.035, uBag.x + 0.005, hy)) * smoothstep(uLeg3.x, uLeg3.y, hy) * smoothstep(uLeg3.w, uLeg3.w * 2.0 + 0.2, abs(rgS));",
-        "  if (lb > 0.0) { float sd = rgS >= 0.0 ? 1.0 : -1.0; float f = clamp((hy - uLeg2.z) / max(1e-3, uLeg2.w - uLeg2.z), 0.0, 1.0); vec2 c = vec2(sd * mix(uLeg.x, uLeg.z, f), mix(uLeg.y, uLeg.w, f)); vec2 q = transformed.xz - c; float r = length(q), R = uLeg2.x * uGeo.z * (1.0 + uBag.w * (1.0 - f)); float k = r < R ? 1.0 : uLeg3.z; transformed.xz = c + mix(q, q * (R / max(r, 1e-5)), k * lb * uLeg2.y); } }",
+        "  if (lb > 0.0) { float sd = rgS >= 0.0 ? 1.0 : -1.0; float f = clamp((hy - uLeg2.z) / max(1e-3, uLeg2.w - uLeg2.z), 0.0, 1.0); vec2 c = vec2(sd * mix(uLeg.x, uLeg.z, f), mix(uLeg.y, uLeg.w, f)); vec2 q = transformed.xz - c; float r = length(q), R = uLeg2.x * uGeo.z * (1.0 + uBag.w * (1.0 - f)) * mix(1.0, uLeg4.x, smoothstep(uLeg4.y, 1.0, f)); float k = r < R ? 1.0 : uLeg3.z; transformed.xz = c + mix(q, q * (R / max(r, 1e-5)), k * lb * uLeg2.y); } }",
         "float hemW = max(rgA.y * (1.0 - smoothstep(0.53, 0.645, hy)), hbW * (1.0 - smoothstep(0.53, 0.645, hy)));",
         "if (hemW > 0.0) { vec2 hq = transformed.xz; float tw = uHem.z * hemW; float ct = cos(tw), st = sin(tw); transformed.x = hq.x * ct - hq.y * st; transformed.z = hq.x * st + hq.y * ct; transformed.xz += (uHem.xy * hemW + normalize(hq + vec2(1e-5)) * uHem.w * 0.035 * hemW) * uGeo.z; }"
       ].join("\n"));
@@ -672,7 +672,7 @@ var ST8 = window.MM3D118 = window.MM3D118 || { hem: 0.485, pull: 0.85, overX: 1.
 var ST9 = window.MM3D119 = window.MM3D119 || { on: 1, legR: 0.13, flare: 0.22, hood: 1.15, strLen: 0.27 };
 // v120: loose STRAIGHT cargo like his clip (v119 was a balloon pinched round the ankle): leg radius, widening toward the
 // ankle, the widening reaches down to the shoe top (lo / hi = body height), pull-in of points outside the leg (window.MM3D120)
-var ST20 = window.MM3D120 = window.MM3D120 || { on: 1, legR: 0.108, flare: 0.04, lo: 0.0, hi: 0.02, kOut: 1.0, inner: 0.06 }; // owner 20 Dec: NO balloon, straight like the video (mid-thigh 0.28 / mid-shin 0.29 torso)
+var ST20 = window.MM3D120 = window.MM3D120 || { on: 1, legR: 0.108, flare: 0.04, lo: 0.0, hi: 0.02, kOut: 1.0, inner: 0.06, top: 0.65, topLo: 0.2, pk: 0 }; // v120 WIP 5: thighs taper to 0.65 of the leg radius toward the hips (f 0.2 → 1) so the two legs stay apart like hers (thigh 0.56 → 0.32, hips 1.12 → 0.86; video 0.27 / 0.85), no side pocket boxes (her cargo has none sticking out) // owner 20 Dec: NO balloon, straight like the video (mid-thigh 0.28 / mid-shin 0.29 torso)
 function dress(it, c) {
   var o = c.o || {}, sig = JSON.stringify(o) + "|" + (c.op == null ? 1 : c.op); if (sig === it.look) return; it.look = sig;
   var fem = it.key === "f", old = o.type === "oldman" || o.type === "oldwoman";
@@ -713,7 +713,7 @@ function dress(it, c) {
     U.uCamo.value.set(OF && OF.camo && !HS0 ? 1 : 0, 12, 0, 0);
     var cL = hexC(o.sleeveL, "#ffffff"), cR = hexC(o.sleeveR, "#ffffff"), cB = clothOff(hexC(o.bandCol, "#ffffff"), skin);
     U.uSl.value.set(cL.r, cL.g, cL.b, sl2 ? 1 : 0); U.uSr.value.set(cR.r, cR.g, cR.b, sl2 ? 1 : 0); U.uBand.value.set(cB.r, cB.g, cB.b, bd2 ? 1 : 0); U.uBandY.value.set(0.64, 0.565, 0, 0);
-    var hem8 = ST8.hem; U.uBag.value.set(hem8, bagTop && U.v118 ? 1 : 0, ST8.pull, ST9.on ? ST9.flare : 0); /* v119: w = the trousers widen toward the ankle */ if (U.v118box) U.uBox.value.set(U.v118box[0], U.v118box[1], U.v118box[2] * ST8.overX, U.v118box[3] * ST8.overZ); U.uLeg2.value.x = ST20.on ? ST20.legR : ST9.on ? ST9.legR : ST8.legR; if (ST20.on) { U.uBag.value.w = ST20.flare; U.uLeg3.value.set(ST20.lo, ST20.hi, ST20.kOut, ST20.inner); } else U.uLeg3.value.set(0.03, 0.075, 0.6, 0.3); U.uLeg2.value.y = bagLeg && U.v118 ? 1 : 0;
+    var hem8 = ST8.hem; U.uBag.value.set(hem8, bagTop && U.v118 ? 1 : 0, ST8.pull, ST9.on ? ST9.flare : 0); /* v119: w = the trousers widen toward the ankle */ if (U.v118box) U.uBox.value.set(U.v118box[0], U.v118box[1], U.v118box[2] * ST8.overX, U.v118box[3] * ST8.overZ); U.uLeg2.value.x = ST20.on ? ST20.legR : ST9.on ? ST9.legR : ST8.legR; if (ST20.on) { U.uBag.value.w = ST20.flare; U.uLeg3.value.set(ST20.lo, ST20.hi, ST20.kOut, ST20.inner); U.uLeg4.value.set(ST20.top != null ? ST20.top : 1, ST20.topLo || 0, 0, 0); } else { U.uLeg3.value.set(0.03, 0.075, 0.6, 0.3); U.uLeg4.value.set(1, 0, 0, 0); } U.uLeg2.value.y = bagLeg && U.v118 ? 1 : 0;
     if (bagTop && U.v118) U.uBandY.value.set(hem8 + ST8.band, hem8, 0, 0); // the band sits at the bottom of the longer hoodie
     m.transparent = op < 1; m.opacity = op; m.depthWrite = op >= 1;
   });
@@ -742,7 +742,7 @@ function dress(it, c) {
     if (P.collar) { P.collar.visible = !!o.collar && T === "shirt" && !OF && !HS0; if (it.acc.collarMat) it.acc.collarMat.color.copy(top); }
     if (P.print) { P.print.visible = !!o.print && T === "shirt" && !OF && !HS0; if (it.acc.printMat) it.acc.printMat.color.copy(hexC(o.printCol, "#111111")); if (it.acc.printMesh && o.printX != null) it.acc.printMesh.position.x = it.acc.printX0 + Math.max(-0.3, Math.min(0.3, o.printX - 0.5)) * 0.25; }
     if (P.hood) { P.hood.visible = !!o.hood && !OF && !HS0 && T !== "dress" && T !== "saree"; if (it.acc.hoodMat) it.acc.hoodMat.color.copy(clothOff(hexC(o.hoodCol || o.bandCol || o.topCol, "#f4a6b8"), skin)); if (it.acc.hoodStr) { var pk9 = hexC(o.hoodStrCol || "#f06292", "#f06292"); it.acc.hoodStr.color.copy(pk9); if (it.acc.hoodTip) it.acc.hoodTip.color.copy(pk9).lerp(new THREE.Color(1, 1, 1), 0.45); } } // v119: PINK drawstrings (owner)
-    ["l", "r"].forEach(function (sd) { var pk = P["pocket_" + sd]; if (pk) { pk.visible = !!o.cargo && Bt === "pants" && !OF && !HS0; var pm = it.acc["pocketMat_" + sd]; if (pm) pm.color.copy(bot).multiplyScalar(0.82); } });
+    ["l", "r"].forEach(function (sd) { var pk = P["pocket_" + sd]; if (pk) { pk.visible = !!o.cargo && Bt === "pants" && !OF && !HS0 && !(ST20.on && ST20.pk === 0); var pm = it.acc["pocketMat_" + sd]; if (pm) pm.color.copy(bot).multiplyScalar(0.82); } });
     // v114: 3D sneakers (sneakers only: not sandals / formal shoes, not under a hero suit's boots or an outfit's shoes)
     ["l", "r"].forEach(function (sd) { var sp = P["shoe_" + sd]; if (!sp) return; var on = (o.shoes || "sneakers") === "sneakers" && !OF && !HS0 && !window.__v114NoShoes; sp.visible = on; if (!on) return;
       var sc2 = hexC(o.shoeCol, "#eeeeee"), wh = (sc2.r + sc2.g + sc2.b) / 3 > 0.7;
