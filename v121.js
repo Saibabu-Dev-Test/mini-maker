@@ -4,7 +4,8 @@
      pose read (which reads the hips wide: 0.445 on the picture) through v117's shape. Now her own hip width comes from her
      PICTURE: per frame hip-to-hip ÷ torso on the picture, divided by how much the turn of her hips / lean of her torso
      shortens each line on the picture (from the 3D read) = her true ratio; the rig's two thigh joints are moved toward
-     each other (only sideways) until the rig's own ratio is the same. The trouser shape is unchanged (it follows the legs).
+     each other (only sideways) until the rig's own ratio is the same. The trousers' top keeps its v120 place and width (the leg tube's centre near the hoodie hem is pushed back out by
+     what the joint moved in, mid-thigh down follows her leg), so the trouser widths stay v120's.
    2 KNEE BEND: the animation's knees read 21-22° (hers 16-17°). Cause: v118's lift keeps each bone's full 3D length and
      puts whatever the picture does not show into depth, with the sign of the 3D read; a phone filming from chest height
      shows her legs a little short, so thigh and shin got depth of opposite signs = a knee pushed toward the camera
@@ -15,7 +16,7 @@
    Pure data at reading time (preview == export). */
 (function () {
   "use strict";
-  var ST = { on: true, hips: 1, hipLim: [0.6, 1.15], knee: 1, kneeKeep: 0 };
+  var ST = { on: true, hips: 1, hipLim: [0.6, 1.15], topOut: 1, topLo: 0.5, knee: 1, kneeKeep: 0, shin: [0.64, 0.35, 0.75] };
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function r3(v) { return Math.round(v * 1000) / 1000; }
   function med(a) { var s = a.filter(function (v) { return isFinite(v); }).sort(function (x, y) { return x - y; }); return s.length ? s[Math.floor(s.length / 2)] : NaN; }
@@ -42,7 +43,8 @@
   // 3D: after v117's shape, the two thigh joints move sideways toward their middle until the rig's ratio is hers
   function pre3d(it, c) {
     if (!it || !it.bones || !it.restPos || !it.bindW) return;
-    var R = ST.on && ST.hips && c && c.mocap && c.v121 && c.v121.hips && c.v121.hips.ratio; if (!(R > 0)) { it.v121k = null; return; }
+    shinR(it, ST.on && ST.knee && c && c.mocap && c.mocap.v121k ? ST.shin : null);
+    var R = ST.on && ST.hips && c && c.mocap && c.v121 && c.v121.hips && c.v121.hips.ratio; if (!(R > 0)) { it.v121k = null; topOut(it, 0); return; }
     var bl = it.bones.thigh_l, br = it.bones.thigh_r, rl = it.restPos.thigh_l, rr = it.restPos.thigh_r, BW = it.bindW;
     if (!bl || !br || !rl || !rr || !BW.thigh_l || !BW.thigh_r || !BW.upperarm_l || !BW.upperarm_r) return;
     var dx = rl.x - rr.x, dy = rl.y - rr.y, dz = rl.z - rr.z, dl = Math.hypot(dx, dy, dz); if (!(dl > 1e-6)) return; dx /= dl; dy /= dl; dz /= dl;
@@ -53,8 +55,15 @@
     var rig = BW.thigh_l.distanceTo(BW.thigh_r) * scl / Math.max(1e-6, tor); if (!(rig > 0)) return;
     var k = clamp(R / rig, ST.hipLim[0], ST.hipLim[1]), sh = lat * (1 - k);
     bl.position.x -= dx * sh; bl.position.y -= dy * sh; bl.position.z -= dz * sh; br.position.x += dx * sh; br.position.y += dy * sh; br.position.z += dz * sh;
+    topOut(it, (1 / k - 1) * ST.topOut);
     it.v121k = { rig: r3(rig), want: R, k: r3(k) }; stat.pre = it.v121k;
   }
+  // the trousers' top (toward the hoodie hem) stays out where it was: the leg tube's centre is pushed out by what the joint
+  // moved in, fading from ST.topLo of the thigh (mid-thigh follows her leg) to the top (mm3d shader uLeg4.z / w)
+  // a straight knee (no bend in depth) shows the lower trouser leg square on: v120's radius was set on knees bent 55° in
+  // depth, so below the knee the tube is ST.shin[0] of it (fading back to 1 from f = shin[1] to shin[2]), same width as v120 showed
+  function shinR(it, S) { (it.mats && it.mats.body || []).forEach(function (m) { var U = m.userData && m.userData.U; if (U && U.uLeg5) { if (S && U.v118) U.uLeg5.value.set(S[0], S[1], S[2], 0); else U.uLeg5.value.set(1, 0, 1, 0); } }); }
+  function topOut(it, z) { (it.mats && it.mats.body || []).forEach(function (m) { var U = m.userData && m.userData.U; if (U && U.uLeg4 && U.v118) { U.uLeg4.value.z = z; U.uLeg4.value.w = ST.topLo; } }); }
 
   /* ================= 2. knees: no bend invented in depth ================= */
   function kneeFix(c) {
