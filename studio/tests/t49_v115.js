@@ -22,7 +22,7 @@ const hsl=(r,g,b)=>{ r/=255; g/=255; b/=255; const mx=Math.max(r,g,b), mn=Math.m
 try{
 MMScript.state().voice=false; const H=HS;
 const sw=await (await fetch('sw.js')).text();
-ok('version', /Mini Maker v11[5-9]/.test($('appver').textContent) && /mm-v11[5-9]/.test(sw) && /v115\.js/.test(sw) && !!window.MM115);   // v115 or later (v116 keeps v115.js)
+ok('version', /Mini Maker v1(1[5-9]|2\d)/.test($('appver').textContent) && /mm-v1(1[5-9]|2\d)/.test(sw) && /v115\.js/.test(sw) && !!window.MM115);   // v115 or later (v116 keeps v115.js)
 // ---------- B: smoothing ----------
 { const fs=30, n=300, a=[], tru=[]; let seed=3; const rnd=()=>{ seed=(seed*16807)%2147483647; return seed/2147483647-0.5; };
   for(let i=0;i<n;i++){ const t=i/fs, v=0.3*Math.sin(2*Math.PI*2*t); tru.push(v); const held=0.3*Math.sin(2*Math.PI*2*Math.floor(t*15)/15); a.push(held+rnd()*0.03); }
@@ -64,7 +64,7 @@ if(c){ H.S.v3.on=true; H.recompute();
     o.read.q={band:bq.map(v=>+v.toFixed(2)),pants:pq.map(v=>+v.toFixed(2)),hair:hq.map(v=>+v.toFixed(2))};
     ok('pinkBandHood', (bq[0]>=325||bq[0]<=15) && bq[1]>0.4 && bq[2]>0.6);
     ok('darkGreyCargo', pq[2]<0.42 && pq[1]<0.2);
-    ok('darkHair', hq[2]<0.3);
+    ok('darkHair', hq[2]<(window.MM120&&MM120.hcstat?0.4:0.3)); // v120 owner 20 Dec: the hair is the video's own colour (his clip's hair ≈ #5d483a, lightness 0.30; t54 checks ΔE to the video), so with v120 a dark brown up to 0.4
     ok('hoodieColoursInRender', fr(k7.blue)>0.04 && fr(k7.pink)>0.015 && fr(k7.yellow)>0.012 && fr(k7.white)>0.01 && fr(k7.dkgrey+k7.dark)>0.15);
   }
   // ---------- airborne ----------

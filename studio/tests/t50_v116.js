@@ -13,7 +13,7 @@ o.viewport=innerWidth+'x'+innerHeight; const $=id=>document.getElementById(id); 
 try{
 MMScript.state().voice=false; const H=HS;
 const sw=await (await fetch('sw.js')).text();
-ok('version', /Mini Maker v11[6-9]/.test($('appver').textContent) && /mm-v11[6-9]/.test(sw) && /v116\.js/.test(sw) && !!window.MM116);
+ok('version', /Mini Maker v1(1[6-9]|2\d)/.test($('appver').textContent) && /mm-v1(1[6-9]|2\d)/.test(sw) && /v116\.js/.test(sw) && !!window.MM116);
 // ---------- B: busy mode ----------
 { let fired=0; const f=()=>fired++;
   window.requestAnimationFrame(f); await sleep(150); const idle=fired;

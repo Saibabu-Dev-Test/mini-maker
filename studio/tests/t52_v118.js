@@ -18,7 +18,7 @@ o.viewport=innerWidth+'x'+innerHeight; const $=id=>document.getElementById(id); 
 try{
 MMScript.state().voice=false; const H=HS;
 const sw=await (await fetch('sw.js')).text();
-ok('version', /Mini Maker v11[89]/.test($('appver').textContent) && /mm-v11[89]/.test(sw) && /v118\.js/.test(sw) && !!window.MM118);
+ok('version', /Mini Maker v1(1[89]|2\d)/.test($('appver').textContent) && /mm-v1(1[89]|2\d)/.test(sw) && /v118\.js/.test(sw) && !!window.MM118);
 await HSdrafts.fresh(); await sleep(300);
 const M=await HS3D.load(); for(let i=0;i<200 && !(window.HS3D&&HS3D.ready());i++) await sleep(250);
 // ---------- B: the real read ----------

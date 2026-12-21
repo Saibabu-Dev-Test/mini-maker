@@ -24,7 +24,7 @@ const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:NaN;
 try{
 MMScript.state().voice=false; const H=HS;
 const sw=await (await fetch('sw.js')).text();
-ok('version', /Mini Maker v119/.test($('appver').textContent) && /mm-v119/.test(sw) && /v119\.js/.test(sw) && !!window.MM119);
+ok('version', /Mini Maker v1(19|2\d)/.test($('appver').textContent) && /mm-v1(19|2\d)/.test(sw) && /v119\.js/.test(sw) && !!window.MM119);
 // ---------- C: synthetic spin (no page state needed) ----------
 { const M=MM119, K=MMV2A.KEYS, deg=Math.PI/180, wr=a=>{while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a;};
   const L={0:[0,-0.62,-0.08],7:[0.07,-0.6,0],8:[-0.07,-0.6,0],11:[0.18,-0.45,0],12:[-0.18,-0.45,0],13:[0.25,-0.2,0.02],14:[-0.25,-0.2,0.02],15:[0.28,0.02,-0.05],16:[-0.28,0.02,-0.05],
@@ -95,7 +95,10 @@ if(sh[0]&&sh[1]&&nk&&sp&&hd){
   const widths=m=>({thigh:rowW(m,yT),knee:rowW(m,yK),ankle:rowW(m,yA)});
   const w119=widths(mh1); window.MM3D119.on=0; const m118=mask(await shot(tL)); window.__shots.look3d_v118=cv.toDataURL('image/png'); const w118=widths(m118); window.MM3D119.on=1; await shot(tL);
   o.look3d.legs={rows:[yT,yK,yA],v119:w119,v118:w118};
-  ok('wideCargo3d', w119.ankle>=w118.ankle*1.12 && w119.knee>=w118.knee*1.04 && w119.ankle>=w119.knee*0.95 && w119.thigh>=w118.thigh*0.98);
+  // v120 owner 20 Dec "balloon pant vaddu, original video lo ela undo alage": the v119 wide-to-the-ankle cargo is replaced by v120's straight
+  // cargo (MM3D120, checked against his clip by t54 hipsStraight), so with v120 on these two v119 shape checks are skipped
+  const v120c=!!(window.MM3D120&&window.MM3D120.on&&window.MM120); o.look3d.legs.v120straight=v120c;
+  ok('wideCargo3d', v120c || w119.ankle>=w118.ankle*1.12 && w119.knee>=w118.knee*1.04 && w119.ankle>=w119.knee*0.95 && w119.thigh>=w118.thigh*0.98);
 } else ok('look3dProbe', false);
 window.__mm3dProbe=0;
 // ---------- E: 2D look ----------
@@ -111,7 +114,7 @@ H.S.v3.on=false; H.recompute(); await sleep(200);
   o.look2d={strings:str.n,strings118:str0.n,hood:hood.n,hood118:hood0.n,pants:pants.n,pants118:pants0.n,ankleRow:+low(pants.rows,ys).toFixed(1),ankleRow118:+low(pants0.rows,ys0).toFixed(1)};
   ok('pinkStrings2d', str.n>=15 && str.n>str0.n*2);
   ok('hood2d', hood.n>=hood0.n*1.1);
-  ok('wideCargo2d', pants.n>=pants0.n*1.1 && o.look2d.ankleRow>=o.look2d.ankleRow118*1.12); }
+  ok('wideCargo2d', !!(window.MM3D120&&window.MM3D120.on&&window.MM120) || pants.n>=pants0.n*1.1 && o.look2d.ankleRow>=o.look2d.ankleRow118*1.12); }
 H.S.v3.on=true; H.recompute();
 // ---------- F: hair ----------
 { const sp=d=>{ MM115.ST.hairDamp=d; const a=[]; for(let t=0.2;t<c.b-c.a-0.2;t+=0.1) a.push(MM115.hairSpread(c,t)); return a; };
