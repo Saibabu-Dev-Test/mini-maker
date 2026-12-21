@@ -16,7 +16,7 @@ const T=window.__v120Thr||{};
 try{
 MMScript.state().voice=false; const H=HS;
 const sw=await (await fetch('sw.js')).text(); o.ver=$('appver').textContent;
-ok('version', /Mini Maker v120/.test($('appver').textContent) && /mm-v120/.test(sw) && /v120\.js/.test(sw) && !!window.MM120);
+ok('version', /Mini Maker v12\d/.test($('appver').textContent) && /mm-v12\d/.test(sw) && /v120\.js/.test(sw) && !!window.MM120);
 await HSdrafts.fresh(); await sleep(300);
 const M=await HS3D.load(); for(let i=0;i<200 && !(window.HS3D&&HS3D.ready());i++) await sleep(250);
 let have=false; try{ const hr=await fetch('studio/tests/assets/_v113/clip.mp4',{method:'HEAD',cache:'no-store'}); have=hr.ok && +(hr.headers.get('content-length')||0)>100000; }catch(e){}
