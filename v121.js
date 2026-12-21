@@ -9,13 +9,13 @@
      puts whatever the picture does not show into depth, with the sign of the 3D read; a phone filming from chest height
      shows her legs a little short, so thigh and shin got depth of opposite signs = a knee pushed toward the camera
      (3D knee bend median 55° while the picture shows 11°). The 3D camera (above the legs, perspective) then shows part of
-     that depth bend as a bend on the picture. Now the shin keeps the thigh's depth slope (the bend she shows on the
-     picture is kept exactly; only the invented bend in depth is taken out, ST.kneeKeep of it kept); the foot / toes move
-     with the ankle. The picture directions of every bone stay v118's (pose for pose).
+     that depth bend as a bend on the picture. Now the knee's depth sits on the straight line from the hip to the ankle
+     (thigh and shin share one depth slope): the bend she shows on the picture is kept exactly, only the bend invented in
+     depth is taken out (ST.kneeKeep of it kept); hips, ankles and feet stay where they were (no foot slide, no ankle bend). The picture directions of every bone stay v118's (pose for pose).
    Pure data at reading time (preview == export). */
 (function () {
   "use strict";
-  var ST = { on: true, hips: 1, hipLim: [0.6, 1.15], knee: 1, kneeKeep: 0, slopeLim: 2.5 };
+  var ST = { on: true, hips: 1, hipLim: [0.6, 1.15], knee: 1, kneeKeep: 0 };
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function r3(v) { return Math.round(v * 1000) / 1000; }
   function med(a) { var s = a.filter(function (v) { return isFinite(v); }).sort(function (x, y) { return x - y; }); return s.length ? s[Math.floor(s.length / 2)] : NaN; }
@@ -59,19 +59,19 @@
   /* ================= 2. knees: no bend invented in depth ================= */
   function kneeFix(c) {
     var M = c && c.mocap; if (!ST.on || !ST.knee || !M || !M.d || M.v121k || !(M.n > 0)) return null;
-    var d = M.d, n = M.n, kk = ST.kneeKeep, L = ST.slopeLim, b0 = [], b1 = [];
+    var d = M.d, n = M.n, kk = ST.kneeKeep, b0 = [], b1 = [];
     var G = function (jj, k) { var o = (jj * 17 + k) * 3; return [+d[o] || 0, +d[o + 1] || 0, +d[o + 2] || 0]; };
     var bend = function (h, k, a) { var u = [h[0] - k[0], h[1] - k[1], h[2] - k[2]], v = [a[0] - k[0], a[1] - k[1], a[2] - k[2]], cs = (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / ((Math.hypot(u[0], u[1], u[2]) * Math.hypot(v[0], v[1], v[2])) || 1); return 180 - Math.acos(clamp(cs, -1, 1)) * 180 / Math.PI; };
     var out = d.slice();
-    for (var j = 0; j < n; j++) [["lH", "lK", "lA", "lT"], ["rH", "rK", "rA", "rT"]].forEach(function (s) {
+    for (var j = 0; j < n; j++) [["lH", "lK", "lA"], ["rH", "rK", "rA"]].forEach(function (s) {
       var H = G(j, IX[s[0]]), K = G(j, IX[s[1]]), A = G(j, IX[s[2]]);
       var tx = K[0] - H[0], ty = K[1] - H[1], tz = K[2] - H[2], sx = A[0] - K[0], sy = A[1] - K[1], sz = A[2] - K[2];
       var tp = Math.hypot(tx, ty), sp = Math.hypot(sx, sy); if (!(tp > 1e-4) || !(sp > 1e-4)) return;
       b0.push(bend(H, K, A));
-      var slope = clamp(tz / tp, -L, L), nz = sp * slope + (sz - sp * slope) * kk, dz = nz - sz; // the shin keeps the thigh's depth slope
-      var oa = (j * 17 + IX[s[2]]) * 3 + 2, ot = (j * 17 + IX[s[3]]) * 3 + 2;
-      out[oa] = r3((+d[oa] || 0) + dz); out[ot] = r3((+d[ot] || 0) + dz); // ankle, toes with it
-      b1.push(bend(H, K, [A[0], A[1], A[2] + dz]));
+      // the knee's depth on the straight line hip → ankle (by picture length), the hip and ankle stay where they are
+      var zk = H[2] + (A[2] - H[2]) * tp / (tp + sp), nz = zk + (K[2] - zk) * kk, dz = nz - K[2];
+      var ok = (j * 17 + IX[s[1]]) * 3 + 2; out[ok] = r3((+d[ok] || 0) + dz);
+      b1.push(bend(H, [K[0], K[1], K[2] + dz], A));
     });
     M.d = out; M.v121k = 1;
     return { bend3dBefore: r3(med(b0)), bend3dAfter: r3(med(b1)) };
