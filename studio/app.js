@@ -47,11 +47,14 @@ ST.modal = function (title, build, opts) {
   const box = el('div'); const m = el('div', { class: 'modal' }, box);
   const close = () => { m.remove(); opts && opts.onclose && opts.onclose(); };
   m.addEventListener('pointerdown', e => { if (e.target === m) close(); });
-  box.append(el('div', { class: 'row' }, [el('h3', { class: 'grow', text: title }), el('button', { class: 'b sm', text: 'Close', onclick: close })]));
+  box.append(el('div', { class: 'row' }, [el('h3', { class: 'grow', text: title }), el('button', { class: 'b sm', text: '✕ Close', 'aria-label': 'Close', onclick: close })]));
   build(box, close);
   document.body.append(m);
+  m._close = close; // v125: Esc closes the top-most popup
   return close;
 };
+// v125: Esc closes the top-most studio popup (the editor's Back button does the same through index.html / v125.js)
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; const ms = document.querySelectorAll('.modal'); const m = ms[ms.length - 1]; if (m && m._close) { e.preventDefault(); m._close(); } });
 ST.pickFile = (accept, multiple) => new Promise(res => {
   const i = el('input', { type: 'file', accept: accept || '' }); if (multiple) i.multiple = true;
   i.style.display = 'none'; document.body.append(i);
