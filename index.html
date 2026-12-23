@@ -3243,7 +3243,6 @@ fade out last 3 seconds
         function ell(a, b, rx, ry, rot, col) { ctx.beginPath(); ctx.ellipse(a, b, rx, ry, rot, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill(); }
         ctx.save(); ctx.lineCap = "round"; ctx.lineJoin = "round";
         var FS = P.fsit && window.MMFLOOR ? P.fsit : null, sit = FS ? Math.max(0.001, P.fse == null ? 1 : +P.fse) : P.sit || 0, feet = side ? [x - hw * 0.12, x + hw * 0.12] : [x - hw * 0.5, x + hw * 0.5];
-        if (P.hipR && !side && window.MM122) { var hj2 = window.MM122.hj2d(P.hipR, hw / (tq ? 0.85 : 1), hip - (sy + armW * 0.4)); feet = [x - hw * 0.5 * hj2, x + hw * 0.5 * hj2]; } // v122: her hip joint spacing (the hoodie / trouser shapes keep v121's width)
         var LA = [P.lL || 0, P.lR || 0], KN = [P.kL || 0, P.kR || 0], L1 = knee - hip, L2 = ankle - knee, J = [];
         // two-segment legs: thigh from the hip, shin from the knee; front views foreshorten the bend
         for (i = 0; i < 2; i++) {
@@ -3264,6 +3263,7 @@ fade out last 3 seconds
           }
           J.push(jj);
         }
+        if (P.hipR && !side && !sit && window.MM122) { var hj2 = window.MM122.hj2d(P.hipR, hw / (tq ? 0.85 : 1), hip - (sy + armW * 0.4)); feet = [x - hw * 0.5 * hj2, x + hw * 0.5 * hj2]; } // v122: her hip joint spacing; only the hip ends of the legs move (knees / ankles / stance stay v121's), the hoodie / trouser shapes keep their width
         var gOff = pose && P.gnd && !sit ? (ankle - Math.max(J[0].ay, J[1].ay)) * Math.min(1, P.gnd) : 0;
         if (pose) { ctx.translate(x + (P.dx || 0) * h * mir, y + (P.by || 0) * h + gOff); ctx.rotate((P.lean || 0) + (P.leanF || 0) * mir * (side || Math.abs(P.leanF || 0) > 1 ? 1 : 0.35)); ctx.translate(-x, -y); }
         if (mir < 0) { ctx.translate(x, 0); ctx.scale(-1, 1); ctx.translate(-x, 0); }

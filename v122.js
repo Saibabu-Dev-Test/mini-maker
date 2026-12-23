@@ -3,8 +3,10 @@
    1 2D (non-3D) PERSON HIP JOINT SPACING: v121 gave the 3D person her own hip joint spacing (hip-to-hip ÷ torso, read from
      her picture and the turn of her hips: MM121.hipsRead, owner clip 0.37); the 2D person still drew its hip joints from
      v117's width. Now the 2D legs start where her hip joints are: hip-to-hip = her ratio × the 2D torso (shoulder joints →
-     hip joints) in a front view (a three-quarter view keeps its 0.85 narrowing). Only the joints move (the legs with them,
-     so the stance follows); the hoodie / dress / skirt shapes keep v121's width (index.html feet[], P.hipR).
+     hip joints) in a front view (a three-quarter view keeps its 0.85 narrowing). Only the hip ends of the legs
+     move: knees, ankles and so the stance stay v121's (moving the whole leg widened her stance, already wider than hers:
+     WIP 1); the hoodie / dress / skirt shapes keep v121's width (index.html feet[] after the legs are posed, P.hipR; not
+     while sitting or side on).
    2 HEM: the hoodie's hem sat a little low (t55 median 0.27 torso below the hip joints, hers 0.21): for a person read from a
      video wearing the oversized hoodie the hem (and its colour band, the trouser tube's top with it) sits ST.hem of the
      body height instead of MM3D118.hem 0.485 (per person in pre3d; other people unchanged).
