@@ -100,7 +100,7 @@
   }
   function teamByName(n) { var k = String(n || "").toLowerCase(); for (var i = 0; i < TEAM.length; i++) if (TEAM[i].name.toLowerCase() === k) return TEAM[i]; return null; }
   // a hero costume for a name: the Cast library first, then Team Shakti
-  function heroFor(n) { var k = String(n || "").toLowerCase(), c = (D.cast || []).filter(function (x) { return x.name.toLowerCase() === k && x.hero; })[0] || teamByName(n); return c || null; }
+  function heroFor(n) { var k = String(n || "").toLowerCase(), c = (D.cast || []).filter(function (x) { return x.name.toLowerCase() === k && x.hero; })[0] || teamByName(n) || (window.MM123 && window.MM123.find(n)); return c || null; } // v123: + the Ramayana / Mahabharata cast
   // hero FX words in a script/story sentence; a hero's own powers win (their FX), then the general words
   // words that mean a power for anyone (plain "protects" or "runs fast" do not)
   var STRICT = [[["lightning"], /lightning|thunder ?bolt/i], [["fireball"], /fire ?ball|throws? fire|shoots? fire/i], [["shield"], /force ?field|shield bubble|raises? (his|her|their|a) shield|energy shield/i],
@@ -117,7 +117,7 @@
     return r.slice(0, 3);
   }
   // v106: the Cast library for the other modules (photo characters made by face.js carry their whole look: c.look with look.face)
-  function lookFor(n) { var k = String(n || "").toLowerCase(), c = (D.cast || []).filter(function (x) { return x && x.name && x.name.toLowerCase() === k && x.look; })[0]; return c ? JSON.parse(JSON.stringify(c.look)) : null; }
+  function lookFor(n) { var k = String(n || "").toLowerCase(), c = (D.cast || []).filter(function (x) { return x && x.name && x.name.toLowerCase() === k && x.look; })[0] || (window.MM123 && window.MM123.find(n)); return c && c.look ? JSON.parse(JSON.stringify(c.look)) : null; } // v123: + the epic cast (Rama, Krishna…)
   function addCastEntry(e) {
     if (!e || !e.name) return null; var n = String(e.name).trim().slice(0, 30), k = n.toLowerCase(); if (!n || isTeam(n)) return null;
     var c = { name: n, type: e.type || "man", clothes: e.clothes || "casual" }; if (e.look) c.look = JSON.parse(JSON.stringify(e.look)); if (e.hero) c.hero = JSON.parse(JSON.stringify(e.hero));
@@ -165,6 +165,8 @@
       var n = cleanName(typeof c === "string" ? c : c && c.name); if (!n) return null; var k = n.toLowerCase();
       if (byName[k]) return byName[k];
       c = typeof c === "object" ? c : {};
+      var ep = window.MM123 && window.MM123.find(n); // v123: an epic character keeps its own body type, powers and FX colour
+      if (ep) { c = Object.assign({}, c); if (!c.type) c.type = ep.type; if (c.hero == null && ep.hero) c.hero = ep.hero; if (!c.powers && ep.powers) c.powers = ep.powers; if (c.villain == null && ep.villain) c.villain = 1; }
       var e = { name: n, type: pick(c.type, TYPES, guessType(n)), clothes: pick(c.clothes, CLOTHES, "casual"), hero: heroOf(c.hero, out.cast.length) };
       if (!e.hero) delete e.hero;
       if (Array.isArray(c.powers)) { var pw = c.powers.map(function (q) { return String(q).toLowerCase(); }).filter(function (q, qi, a) { return POWERS[q] && a.indexOf(q) === qi; }).slice(0, 4); if (pw.length) e.powers = pw; }
@@ -275,7 +277,7 @@
     return "Normal";
   }
   function guessMood(t) {
-    return /villain|attack|fight|battle|monster|robot|destroy|rescue|save the|hero|power|explod/i.test(t) ? "epic" : /ghost|dark|haunt|scared|mystery|creep/i.test(t) ? "suspense" :
+    return /villain|attack|fight|battle|monster|yuddh|yudham|యుద్ధ|युद्ध|kurukshetra|కురుక్షేత్ర|कुरुक्षेत्र|ravana|రావణ|रावण|robot|destroy|rescue|save the|hero|power|explod/i.test(t) ? "epic" : /ghost|dark|haunt|scared|mystery|creep/i.test(t) ? "suspense" :
       /love|romant|date\b|crush/i.test(t) ? "love" : /sad|cry|lost|goodbye|died|alone/i.test(t) ? "sad" : /funny|joke|silly|prank|laugh|comedy/i.test(t) ? "comedy" : /food|eat|hungry|biryani|cook/i.test(t) ? "food" : "happy";
   }
   var STOP = /^(The|A|An|And|But|Then|Next|Later|Meanwhile|Suddenly|When|While|After|Before|One|Once|In|On|At|He|She|They|It|We|I|You|His|Her|Their|This|That|There|Here|So|Now|Finally|Day|Night|Morning|Evening|Mr|Mrs|Ms|Dr|What|Why|How|Who|Where|Yes|No|Oh|Hey|Hi|Hello|Wow|Okay|OK|Scene|Episode|Chapter|With|From|Into|Over|Under|Everyone|Nobody|Someone|God|Sir|Madam|Boss|City|Earth)$/;
@@ -301,6 +303,7 @@
     if (!story) throw new Error("Write a story first");
     if (window.MMStory) story = window.MMStory.prep(story); // v82: Telugu-script / small-letter Tenglish names → Latin names the reader can follow
     cast = cast || [];
+    if (window.MM123) cast = cast.concat(window.MM123.castIn(story, cast)); // v123: Rama, Hanuman, Krishna… named in the story are known characters
     // already a screenplay ("INT./EXT." headings or "Name: line") -> read it with the Script tab's own reader
     if (window.MMScript && (/^\s*(INT\.|EXT\.|INT |EXT |SCENE\b)/im.test(story) || (story.match(/^[^\n:：]{1,24}[:：]\s*\S/gm) || []).length >= 2)) {
       try { var fromSp = fromScreenplay(story, cast); if (fromSp && fromSp.scenes.length) return fromSp; } catch (e) {}
@@ -660,6 +663,7 @@
     }
     h += '<p class="x-pill" style="margin-top:14px">🦸 Team Shakti (our own heroes)</p><p class="x-note">' + TEAM.map(function (c) { return '<span style="display:inline-flex;align-items:center;gap:3px;margin-right:8px"><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + c.hero.suitCol + ';border:2px solid ' + c.hero.suitAcc + '"></i>' + esc(c.name) + (c.villain ? " (villain)" : "") + " · " + c.powers.map(function (p) { return POWERS[p][0]; }).join(", ") + "</span>"; }).join("") + "</p>" +
       '<div class="x-row" style="flex-wrap:wrap;gap:6px"><button class="x-btn x-btn--go" type="button" data-dk="teamstart">🦸 Start Team Shakti series</button><button class="x-btn x-btn--small" type="button" data-dk="teamcast">＋ Add team to Cast library</button></div>';
+    if (window.MM123 && window.MM123.dirHtml) h += window.MM123.dirHtml(); // v123: Ramayana / Mahabharata episodes
     h += '<p class="x-pill" style="margin-top:14px">✨ Create your hero</p><div class="mm-dcast" id="dirmk">' +
       '<label>Name<input id="mkname" maxlength="30" placeholder="Shakti Girl"></label><label>Type<select id="mktype">' + opts(TYPES.slice(0, 4), "man") + "</select></label>" +
       '<label>Emblem<select id="mkemb">' + opts(EMBLEMS, "star") + '</select></label><label>Letter (for Letter emblem)<input id="mklet" maxlength="2" placeholder="S"></label>' +
@@ -744,6 +748,7 @@
       if (k === "paste") { pasteDlg(); return; }
       if (k === "file" || k === "filego") { pickStory().then(function (f) { if (f) storyFile(f, k === "filego"); }); return; }
       if (k === "build" || k === "append") { if (!p) return; var mode = k === "build" ? "replace" : "append"; if (mode === "replace" && window.MMScript.state().scenes.some(function (s) { return (s.src || "").trim(); }) && !confirm("Replace the Script tab scenes with this plan and rebuild them in the video?")) return; buildVideo(p, mode); return; }
+      if (window.MM123 && /^epic/.test(k)) { window.MM123.dirClick(k); return; } // v123
       if (k === "teamcast" || k === "teamstart") {
         TEAM.forEach(function (c) { D.cast = D.cast.filter(function (x) { return x.name.toLowerCase() !== c.name.toLowerCase(); }); D.cast.push(JSON.parse(JSON.stringify(c))); });
         if (k === "teamstart") {
@@ -820,7 +825,7 @@
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount); else mount();
   setTimeout(mount, 1200);
-  window.MMDIR = { camShot: camShot, CAMS: CAMS, CAMV: CAMV, storyFile: storyFile, storyGo: storyGo, validate: validate, offline: offlinePlan, prompt: promptText, schema: jsonSchema, parseJSON: parseJSON, build: buildVideo, screenplay: screenplay, state: function () { return D; }, setPlan: setPlan, aiStatus: aiStatus, view: view,
+  window.MMDIR = { camShot: camShot, CAMS: CAMS, CAMV: CAMV, storyFile: storyFile, storyGo: storyGo, validate: validate, offline: offlinePlan, prompt: promptText, schema: jsonSchema, parseJSON: parseJSON, build: buildVideo, screenplay: screenplay, state: function () { return D; }, setPlan: setPlan, VOCAB: { PLACES: PLACES, HEADW: HEADW, INSIDE: INSIDE, PLACE_KW: PLACE_KW, TIMES: TIMES }, /* v123: places can be added (epic places) */ aiStatus: aiStatus, view: view,
     snap: function () { try { return JSON.parse(JSON.stringify({ story: D.story, title: D.title, mode: D.mode, plan: D.plan ? stripTmp(D.plan) : null })); } catch (e) { return null; } },
     load: function (d) { if (!d || typeof d !== "object") return; D.story = d.story || ""; D.title = d.title || ""; D.mode = d.mode || "3d"; try { D.plan = d.plan ? validate(d.plan).plan : null; } catch (e) { D.plan = null; } save(); view(); } };
 })();
