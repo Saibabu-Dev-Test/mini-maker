@@ -108,7 +108,10 @@ ok('hairColour', o.hairRGB.dEmed!=null && o.hairRGB.dEmed<=12);
 ok('hemAtHips', sm.hem.anim!=null && Math.abs(sm.hem.anim-sm.hem.video)<=0.12);
 // v121: hip joint spacing + knee bend like hers; hair colour kept
 ok('hipJoints', sm.hipSp.anim!=null && Math.abs(sm.hipSp.anim-sm.hipSp.video)<=0.04);
-ok('kneeMatch', Math.abs(sm.knee.anim-sm.knee.video)<=2.5 && Math.abs(o.bentFrames.anim-o.bentFrames.video)<=0.12);
+// v123 (owner clip 23 Dec): the knee bend is bimodal (straight ~5-15°, bent 35-90°), so the median of each side lands in the gap and jumps
+// 15.7 ↔ 17.5° between reads of the same clip; frame by frame the animation is +0.3° off. kneeMatch = median of the per-frame difference.
+{ const kd=rows.filter(r=>isFinite(r.v.knee)&&isFinite(r.a.knee)).map(r=>r.a.knee-r.v.knee); o.kneeDiff={med:+med(kd).toFixed(2), medOfMed:+(sm.knee.anim-sm.knee.video).toFixed(2)};
+ok('kneeMatch', Math.abs(o.kneeDiff.med)<=2.5 && Math.abs(o.bentFrames.anim-o.bentFrames.video)<=0.12); }
 ok('hairColourKept', o.hairRGB.dEmed!=null && o.hairRGB.dEmed<=6);
 // v122 (1): the 3D hem like hers
 ok('hemMatch', sm.hem.anim!=null && sm.hem.video!=null && Math.abs(sm.hem.anim-sm.hem.video)<=0.04);
