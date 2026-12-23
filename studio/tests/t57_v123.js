@@ -4,7 +4,7 @@
 const fails=[]; const ok=(k,v)=>{ o[k]=v; if(v!==true) fails.push(k); }; const $=id=>document.getElementById(id); window.__shots={};
 try{
 try{MMScript.state().voice=false;}catch(e){} const M=window.MM123, sw=await (await fetch('sw.js')).text();
-ok('version', /Mini Maker v123/.test($('appver').textContent) && /mm-v123/.test(sw) && /v123\.js/.test(sw));
+ok('version', /Mini Maker v12[3-9]/.test($('appver').textContent) && /mm-v12[3-9]/.test(sw) && /v123\.js/.test(sw));
 ok('cast25', !!M && M.CAST.length===25 && M.CAST.filter(c=>c.epic==='ramayana').length===12);
 ok('findEnTeTgHi', ['Rama','రాముడు','ramudu','राम','श्रीकृष्ण','Hanuman','हनुमान','అర్జునుడు','arjun','द्रौपदी'].every(n=>!!M.find(n)) && M.find('हनुमान').name==='Hanuman' && M.find('कृष्ण').name==='Krishna');
 ok('props16', Object.keys(M.props.NM).length===16 && Object.keys(M.props.NM).every(k=>window.HSobjDefs && HSobjDefs[k]));

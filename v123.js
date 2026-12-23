@@ -27,6 +27,7 @@
     var fem = /woman|girl/.test(type), b = { type: type, skin: "#e0ac7e", hair: fem ? "long" : "short", hairCol: "#1b1b1b", top: "tshirt", bottom: "dhoti", shoes: "sandals",
       topCol: "#e0ac7e", botCol: "#fbc02d", shapePreset: "normal", shape: {}, outfit: "", beard: false, mustache: false, glasses: false, bindi: fem, cap: false, watch: false, bag: false, epic: {} };
     Object.keys(o).forEach(function (k) { b[k] = o[k]; });
+    if (b.top === "saree") b.botCol = b.topCol; // v124: the saree covers the legs (no bottom colour peeking through)
     if (o.bare) { b.top = "tshirt"; b.topCol = b.skin; delete b.bare; b.epic.bare = 1; } // bare chest: a T-shirt in the skin colour (2D and 3D)
     return b;
   }
@@ -38,7 +39,7 @@
   var CAST = [
     ch("Rama", "రాముడు", R, "man", { skin: "#4a76b5", bare: 1, botCol: "#f2b705", shapePreset: "muscular", epic: { crown: "tall", jewel: 1, sash: "#e65100", tilak: "#d50000", weapon: "bow", quiver: 1 } }, ["energy"], "#ffd54f",
       ["ram", "sri rama", "sriram", "srirama", "ramudu", "raamudu", "ramudi", "ramachandra", "రామ", "రాముడి", "శ్రీరాముడు", "శ్రీరామ", "శ్రీ రాముడు", "రామచంద్ర"]),
-    ch("Sita", "సీత", R, "woman", { skin: "#f1c79e", top: "saree", topCol: "#d81b60", hairCol: "#1b1b1b", epic: { crown: "band", jewel: 1 } }, ["shield"], "#f8bbd0",
+    ch("Sita", "సీత", R, "woman", { skin: "#f1c79e", top: "saree", topCol: "#d81b60", hairCol: "#1b1b1b", epic: { pallu: "#ff8f00", crown: "band", jewel: 1 } }, ["shield"], "#f8bbd0",
       ["seeta", "seetha", "sitha", "janaki", "sitamma", "seethamma", "sita devi", "సీతమ్మ", "జానకి", "సీతాదేవి", "సీతను", "సీతకు"]),
     ch("Lakshmana", "లక్ష్మణుడు", R, "man", { skin: "#efc08c", bare: 1, botCol: "#ef6c00", shapePreset: "muscular", epic: { crown: "tall", jewel: 1, sash: "#fdd835", tilak: "#d50000", weapon: "bow", quiver: 1 } }, ["energy"], "#ff8a65",
       ["lakshman", "laxman", "laxmana", "lakshmanudu", "lakshmanudi", "లక్ష్మణ", "లక్ష్మణుడి"]),
@@ -50,7 +51,7 @@
       ["bharat", "bharathudu", "bharatudu", "భరత", "భరతుడి"]),
     ch("Dasharatha", "దశరథుడు", R, "oldman", { skin: "#e0ac7e", hairCol: "#eeeeee", beard: true, mustache: true, beardCol: "#eeeeee", top: "kurta", topCol: "#6a1b9a", botCol: "#fff3e0", epic: { crown: "tall", jewel: 1, sash: "#fdd835" } }, [], "#e1bee7",
       ["dasaratha", "dasharath", "dasarath", "dasarathudu", "dasaradhudu", "దశరథ", "దశరథ మహారాజు"]),
-    ch("Kaikeyi", "కైకేయి", R, "woman", { skin: "#efc59a", top: "saree", topCol: "#00897b", epic: { crown: "band", jewel: 1 } }, [], "#80cbc4",
+    ch("Kaikeyi", "కైకేయి", R, "woman", { skin: "#efc59a", top: "saree", topCol: "#00897b", epic: { pallu: "#6a1b9a", crown: "band", jewel: 1 } }, [], "#80cbc4",
       ["kaikei", "kaika", "kaikeyi devi", "కైక"]),
     ch("Vibhishana", "విభీషణుడు", R, "man", { skin: "#7b5a44", top: "kurta", topCol: "#1565c0", botCol: "#fafafa", mustache: true, epic: { crown: "tall", jewel: 1, tilak: "#fafafa" } }, ["shield"], "#90caf9",
       ["vibheeshana", "vibhishan", "vibhishanudu", "vibheeshanudu", "విభీషణ"]),
@@ -72,7 +73,7 @@
       ["nakul", "nakuludu", "నకుల"]),
     ch("Sahadeva", "సహదేవుడు", MB, "man", { skin: "#dcae80", bare: 1, botCol: "#5e35b1", epic: { crown: "band", jewel: 1, weapon: "sword" } }, ["speed"], "#b39ddb",
       ["sahadev", "sahadevudu", "సహదేవ"]),
-    ch("Draupadi", "ద్రౌపది", MB, "woman", { skin: "#8d5a3b", top: "saree", topCol: "#b71c1c", epic: { crown: "band", jewel: 1 } }, ["fire"], "#ff6d00",
+    ch("Draupadi", "ద్రౌపది", MB, "woman", { skin: "#8d5a3b", top: "saree", topCol: "#b71c1c", epic: { pallu: "#ffb300", crown: "band", jewel: 1 } }, ["fire"], "#ff6d00",
       ["droupadi", "draupathi", "panchali", "krishnaa", "పాంచాలి", "ద్రౌపదిని"]),
     ch("Karna", "కర్ణుడు", MB, "man", { skin: "#e2b07a", bare: 1, botCol: "#ff8f00", shapePreset: "muscular", epic: { crown: "tall", jewel: 1, armour: 1, earrings: 1, weapon: "bow", quiver: 1 } }, ["shield", "energy"], "#ffca28",
       ["karn", "karnudu", "radheya", "angaraja", "కర్ణ", "కర్ణుడి"]),
@@ -84,7 +85,7 @@
       ["dronacharya", "dronudu", "dronacharyudu", "ద్రోణ", "ద్రోణాచార్యుడు"]),
     ch("Shakuni", "శకుని", MB, "man", { skin: "#caa077", top: "kurta", topCol: "#1b5e20", botCol: "#33691e", mustache: true, beard: true, epic: { crown: "band", jewel: 1, weapon: "dice" } }, ["portals"], "#7cb342",
       ["sakuni", "shakuni mama", "sakuni mama", "శకుని మామ"], true),
-    ch("Kunti", "కుంతి", MB, "oldwoman", { skin: "#e8bd92", top: "saree", topCol: "#f5f5f5", epic: { jewel: 1 } }, [], "#fff9c4",
+    ch("Kunti", "కుంతి", MB, "oldwoman", { skin: "#e8bd92", top: "saree", topCol: "#f5f5f5", epic: { pallu: "#f5f5f5", jewel: 1 } }, [], "#fff9c4",
       ["kunthi", "kunti devi", "kunthi devi", "కుంతీదేవి", "కుంతీ"])
   ];
   function norm(n) { return String(n || "").toLowerCase().replace(/[^a-z\u0C00-\u0C7F\u0900-\u097F ]+/g, " ").replace(/\s+/g, " ").trim(); }
@@ -283,6 +284,26 @@
         var yT = tb.max.y - 0.01, yB = tb.min.y + 0.05, yM = (yT + yB) / 2, pts = [V(x0 - tw * 0.36, yT, front(yT) + 0.005), V(x0 - tw * 0.12, yT - (yT - yB) * 0.3, front(yT - (yT - yB) * 0.3) + 0.02), V(x0 + tw * 0.18, yM - 0.03, front(yM) + 0.025), V(x0 + tw * 0.4, yB, front(yB) + 0.02), V(x0 + tw * 0.48, yB + 0.02, zc), V(x0 + tw * 0.2, yM, backZ(yM) - 0.025), V(x0 - tw * 0.36, yT, backZ(yT) - 0.01), V(x0 - tw * 0.45, yT + 0.02, zc)];
         var tube = mesh(o, new T.TubeGeometry(new T.CatmullRomCurve3(pts, true), 48, 0.022, 6, true), X.sash, 0, 0, 0); tube.scale.set(1, 1, 1);
       });
+      // v124 (owner 2026-12-23 "Sita ki saree undali … andariki all ladies"): the saree pallu: from the right hip across the chest,
+      // over the left shoulder and down the back, gold zari borders on both edges (only for the saree look)
+      X.pallu = M2("#d81b60", 0.75); X.pallu.side = T.DoubleSide; X.zari = M2(GOLD, 0.35, 0.7);
+      part("e_pallu", "spine_03", function (o) {
+        var yT = tb.max.y, yB = tb.min.y, hT = yT - yB, ys = yT + 0.02;
+        var pts = [V(x0 - tw * 0.5, yB - 0.02, front(yB) + 0.06), V(x0 - tw * 0.22, yB + hT * 0.35, front(yB + hT * 0.35) + 0.05), V(x0 + tw * 0.12, yB + hT * 0.72, front(yB + hT * 0.72) + 0.045),
+          V(x0 + tw * 0.3, yT - 0.01, front(yT - 0.01) + 0.02), V(x0 + tw * 0.34, ys, zc), V(x0 + tw * 0.3, yT - 0.02, backZ(yT - 0.02) - 0.025),
+          V(x0 + tw * 0.2, yB + hT * 0.4, backZ(yB + hT * 0.4) - 0.035), V(x0 + tw * 0.12, yB - hT * 0.25, backZ(yB) - 0.07), V(x0 + tw * 0.08, yB - hT * 0.75, backZ(yB) - 0.12)];
+        var cv = new T.CatmullRomCurve3(pts), N = 70, W = Math.max(0.15, tw * 0.56), pos = [], idx = [], eA = [], eB = [];
+        for (var i = 0; i <= N; i++) {
+          var u = i / N, p = cv.getPointAt(u), tg = cv.getTangentAt(u), out = p.y > yT - 0.005 ? V(0, 1, 0) : V(0, 0, p.z - zc >= 0 ? 1 : -1);
+          var sd = new T.Vector3().crossVectors(tg, out).normalize(), w = W * (u < 0.12 ? 0.55 + u * 3.75 : u > 0.4 && u < 0.6 ? 0.8 : 1);
+          var a = p.clone().add(sd.clone().multiplyScalar(w / 2)), b = p.clone().sub(sd.clone().multiplyScalar(w / 2)); pos.push(a.x, a.y, a.z, b.x, b.y, b.z); eA.push(a); eB.push(b);
+          if (i < N) { var k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+        }
+        var gm = new T.BufferGeometry(); gm.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); gm.setIndex(idx); gm.computeVertexNormals();
+        o.add(new T.Mesh(gm, X.pallu));
+        [eA, eB].forEach(function (E) { o.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(E), 70, 0.009, 5, false), X.zari)); });
+        var tip = cv.getPointAt(1); o.add(new T.Mesh(new T.TubeGeometry(new T.LineCurve3(eA[N], eB[N]), 2, 0.016, 5, false), X.zari)); // the wide zari at the end
+      });
       part("e_belt", "pelvis", function (o) { var y = tb.min.y + 0.01, t = mesh(o, new T.TorusGeometry(1, 0.035, 8, 32), X.gold, x0, y, zc); t.scale.set(tw * 0.5, td * 0.62, 0.35); t.rotation.x = Math.PI / 2; });
       part("e_armour", "spine_03", function (o) {
         var y0 = tb.min.y + 0.02, y1 = tb.max.y - 0.01, ym = (y0 + y1) / 2, s = mesh(o, new T.SphereGeometry(1, 28, 18, 0, Math.PI, Math.PI * 0.2, Math.PI * 0.62), X.gold, x0, ym, zc + 0.005);
@@ -334,11 +355,13 @@
       on("e_crown_tall", e && e.crown === "tall" && !FM); on("e_crown_band", e && (e.crown === "band" || e.crown === "feather") && !FM); on("e_feather", e && e.crown === "feather" && !FM); on("e_jata", e && e.crown === "jata" && !FM);
       on("e_ear", e && e.jewel && !e.earrings && !FM); on("e_ear_big", e && e.earrings && !FM); on("e_muzzle", e && e.muzzle && !FM); on("e_beak", e && e.beak && !FM); on("e_heads", e && e.heads > 1 && !FM);
       on("e_neck", e && e.jewel && !HS0); on("e_sash", e && e.sash && !HS0); on("e_belt", e && (e.jewel || e.armour) && !HS0 && o.top !== "saree" && o.top !== "dress"); on("e_armour", e && e.armour && !HS0);
+      on("e_pallu", o.top === "saree" && !HS0 && !FM && !!(e || o.pallu)); // v124: saree pallu (epic women; o.pallu = any saree)
       on("e_tail", e && e.tail); on("e_wings", e && e.wings); on("e_quiver", e && e.quiver);
       ["gada", "sword", "spear", "flute", "chakra", "dice", "bow"].forEach(function (w) { on("e_w_" + w, e && e.weapon === w); });
       if (!e) return;
       if (e.crownCol) X.gold.color.copy(hexC(e.crownCol, GOLD)); else X.gold.color.copy(hexC(GOLD, GOLD));
       if (e.sash) X.sash.color.copy(hexC(e.sash, "#e65100"));
+      if (X.pallu) { if (e.pallu) X.pallu.color.copy(hexC(e.pallu, "#ffb300")); else X.pallu.color.copy(hexC(o.topCol, "#d81b60")).multiplyScalar(0.7); X.zari.color.copy(hexC(e.zari || GOLD, GOLD)); }
       X.tail.color.copy(skin).multiplyScalar(0.82); X.skin.color.copy(skin).multiplyScalar(0.95);
       if (e.muzzle) X.muzzle.color.copy(hexC(e.muzzle, "#f5d6a8"));
       if (e.wings) X.wing.color.copy(hexC(e.wings, "#6d4c41"));
