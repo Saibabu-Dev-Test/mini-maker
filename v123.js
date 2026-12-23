@@ -87,13 +87,13 @@
     ch("Kunti", "కుంతి", MB, "oldwoman", { skin: "#e8bd92", top: "saree", topCol: "#f5f5f5", epic: { jewel: 1 } }, [], "#fff9c4",
       ["kunthi", "kunti devi", "kunthi devi", "కుంతీదేవి", "కుంతీ"])
   ];
-  function norm(n) { return String(n || "").toLowerCase().replace(/[^a-z\u0C00-\u0C7F ]+/g, " ").replace(/\s+/g, " ").trim(); }
+  function norm(n) { return String(n || "").toLowerCase().replace(/[^a-z\u0C00-\u0C7F\u0900-\u097F ]+/g, " ").replace(/\s+/g, " ").trim(); }
   var IDX = {}; CAST.forEach(function (c) { [c.name, c.te].concat(c.alias).forEach(function (a) { IDX[norm(a)] = c; }); });
   function find(n) { var k = norm(n); if (!k) return null; var c = IDX[k] || IDX[k.replace(/^(sri|shri|lord|king|queen|raja|rani) /, "")]; return c || null; }
   // epic characters named in a story (after MMStory.prep the names are Latin), not already in the cast
   function castIn(story, cast) {
     var t = String(story || ""), have = {}, out = []; (cast || []).forEach(function (c) { if (c && c.name) have[c.name.toLowerCase()] = 1; });
-    CAST.forEach(function (c) { if (have[c.name.toLowerCase()]) return; if (new RegExp("(^|[^A-Za-z])" + c.name + "(?![A-Za-z])", "i").test(t)) { have[c.name.toLowerCase()] = 1; out.push(entry(c)); } });
+    CAST.forEach(function (c) { if (have[c.name.toLowerCase()]) return; if (new RegExp("(^|[^A-Za-z])" + c.name + "(?![A-Za-z])", "i").test(t) || [c.te].concat(c.alias || []).some(function (a) { return /[\u0900-\u097F\u0C00-\u0C7F]/.test(a) && t.indexOf(a) >= 0; })) { have[c.name.toLowerCase()] = 1; out.push(entry(c)); } });
     return out;
   }
   function entry(c) { var e = { name: c.name, type: c.type, clothes: "casual", look: clone(c.look), hero: clone(c.hero) }; if (c.powers) e.powers = c.powers.slice(); if (c.villain) e.villain = 1; return e; }
@@ -701,7 +701,7 @@
     var S = D.state(), toast = function (m) { try { window.HS && window.HS.toast ? window.HS.toast(m) : 0; } catch (e) {} };
     if (k === "epiccast") { MM.CAST.forEach(function (c) { S.cast = (S.cast || []).filter(function (x) { return x.name.toLowerCase() !== c.name.toLowerCase(); }); S.cast.push(MM.entry(c)); }); D.view(); toast(MM.CAST.length + " Ramayana & Mahabharata characters added to the Cast library"); return; }
     var mb = k === "epicmb", ep = mb ? MM.episodes.mahabharata() : MM.episodes.ramayana();
-    S.story = mb ? MB_STORY : RAMA_STORY; S.mode = "3d";
+    S.story = MM.storyText ? MM.storyText(mb) : mb ? MB_STORY : RAMA_STORY; S.mode = "3d"; // v123 step 7: story in the episode language
     D.setPlan(ep, (mb ? "🪷 Mahabharata" : "🏹 Ramayana") + " episode ready · tap Build video");
     MM.lastEp = mb ? "mahabharata" : "ramayana";
   };
@@ -710,7 +710,8 @@
   function peoplePicker() {
     var po = document.getElementById("popts"); if (!po) return false; if (document.getElementById("pepic")) return true;
     var b = function (c) { return '<button class="x-btn x-btn--small" type="button" data-epic="' + c.name + '">' + c.name + (c.villain ? " ⚔" : "") + "</button>"; };
-    po.insertAdjacentHTML("beforebegin", '<div class="x-chips" id="pepic"><p class="x-note" style="width:100%;margin:4px 0">Ramayana</p>' + MM.CAST.filter(function (c) { return c.epic === "ramayana"; }).map(b).join("") +
+    var row = document.getElementById("padd"), at = row && row.parentNode && row.parentNode.parentNode === po.parentNode ? row.parentNode : null; // v123 step 7: right under Done / Random, near the top of Characters
+    (at || po).insertAdjacentHTML(at ? "afterend" : "beforebegin", '<p class="x-pill" id="pepichd" style="margin-top:10px">🏹 Ramayana &amp; Mahabharata characters</p><div class="x-chips" id="pepic"><p class="x-note" style="width:100%;margin:4px 0">Ramayana</p>' + MM.CAST.filter(function (c) { return c.epic === "ramayana"; }).map(b).join("") +
       '<p class="x-note" style="width:100%;margin:6px 0 4px">Mahabharata</p>' + MM.CAST.filter(function (c) { return c.epic === "mahabharata"; }).map(b).join("") + "</div>");
     document.getElementById("pepic").addEventListener("click", function (e) {
       var bt = e.target.closest("[data-epic]"); if (!bt) return; MM.addPerson(bt.getAttribute("data-epic")); var t0 = bt.textContent; bt.textContent = "Added ✓"; setTimeout(function () { bt.textContent = t0; }, 1000);
@@ -727,6 +728,7 @@
     return p;
   };
   function init() { hookScript(); hookDir(); peoplePicker(); }
+  MM.hookScript = hookScript; MM.hookDir = hookDir;
   init(); if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); setTimeout(init, 1500);
   MM.kw = { PL: PL, PROPKW: PROPKW, stat: function () { return st; } };
 })();
@@ -788,4 +790,52 @@
     }
     return C0(k);
   };
+})();
+
+/* v123 step 7 (owner 2026-12-23 "pending di kuda languages etc complete chey"): Hindi (Devanagari) names, place and prop keywords,
+   episode story text in Telugu / Tenglish / Hindi (the dialogue was already done above). */
+(function () {
+  "use strict";
+  var MM = window.MM123; if (!MM || !MM.CAST) return;
+  var HI = { Rama: ["राम", "श्रीराम", "श्री राम", "रामचंद्र"], Sita: ["सीता", "जानकी", "सीता माता"], Lakshmana: ["लक्ष्मण"], Hanuman: ["हनुमान", "हनुमानजी", "बजरंगबली", "मारुति", "आंजनेय"],
+    Ravana: ["रावण", "लंकेश", "दशानन"], Bharata: ["भरत"], Dasharatha: ["दशरथ", "राजा दशरथ"], Kaikeyi: ["कैकेयी"], Vibhishana: ["विभीषण"], Sugriva: ["सुग्रीव"], Jatayu: ["जटायु"],
+    Kumbhakarna: ["कुंभकर्ण", "कुम्भकर्ण"], Krishna: ["कृष्ण", "श्रीकृष्ण", "श्री कृष्ण", "कान्हा", "गोविंद", "गोपाल"], Arjuna: ["अर्जुन", "पार्थ"], Bhima: ["भीम", "भीमसेन"],
+    Yudhishthira: ["युधिष्ठिर", "धर्मराज"], Nakula: ["नकुल"], Sahadeva: ["सहदेव"], Draupadi: ["द्रौपदी", "पांचाली"], Karna: ["कर्ण", "राधेय"], Duryodhana: ["दुर्योधन", "सुयोधन"],
+    Bhishma: ["भीष्म", "भीष्म पितामह"], Drona: ["द्रोण", "द्रोणाचार्य"], Shakuni: ["शकुनि", "शकुनि मामा"], Kunti: ["कुंती", "कुन्ती"] };
+  var IDXadd = 0;
+  MM.CAST.forEach(function (c) { (HI[c.name] || []).forEach(function (a) { c.alias = c.alias || []; if (c.alias.indexOf(a) < 0) { c.alias.push(a); IDXadd++; } }); c.hi = (HI[c.name] || [])[0] || ""; });
+  // MM.find uses an index built at load: rebuild it through a wrapper that also knows the Hindi names
+  var F0 = MM.find, HIX = {};
+  function nm(n) { return String(n || "").replace(/[^\u0900-\u097F ]+/g, " ").replace(/\s+/g, " ").trim(); }
+  MM.CAST.forEach(function (c) { (HI[c.name] || []).forEach(function (a) { HIX[nm(a)] = c; }); });
+  MM.find = function (n) { return F0(n) || HIX[nm(n)] || HIX[nm(n).replace(/^(श्री|राजा|रानी|प्रभु) /, "")] || null; };
+  MM.HI = HI;
+  // places + props: Hindi words added to the same keyword lists (the Script tab and the Director read them)
+  var PHI = { ayodhya: "अयोध्या|महल|राजमहल", ashram: "पंचवटी|आश्रम|कुटिया|दंडकारण्य|पर्णकुटी", lanka: "लंका|अशोक ?वाटिका", kishkindha: "किष्किंधा|किष्किन्धा|ऋष्यमूक|वानर",
+    kurukshetra: "कुरुक्षेत्र|युद्ध ?भूमि|युद्ध", hastinapura: "हस्तिनापुर|सभा|दरबार|सिंहासन" };
+  var RHI = { ebow: "धनुष", equiver: "बाण|तीर|तरकश", egada: "गदा", echakra: "चक्र|सुदर्शन", econch: "शंख|पांचजन्य", eflute: "बांसुरी|बाँसुरी|मुरली", ecrown: "मुकुट", eratham: "रथ",
+    epushpaka: "पुष्पक", esetu: "सेतु|राम ?सेतु", edeer: "सोने का हिरण|स्वर्ण ?मृग|मारीच", eshiva: "शिव ?धनुष|पिनाक", edeepam: "दीया|दीपक|दीप", epillar: "स्तंभ|खंभा", ehut: "कुटिया|पर्णकुटी", elotus: "कमल" };
+  function addRe(re, w) { return new RegExp(re.source + "|" + w, re.flags); }
+  var K = MM.kw; if (K) {
+    K.PL.forEach(function (p) { if (PHI[p[0]]) p[3] = addRe(p[3], PHI[p[0]]); });
+    K.PROPKW.forEach(function (p) { if (RHI[p[0]]) p[1] = addRe(p[1], RHI[p[0]]); });
+    // lists already pushed into the Script tab / Director: swap in the new regexps
+    [window.MMScript && window.MMScript.VOCAB, window.MMDIR && window.MMDIR.VOCAB].forEach(function (V) {
+      if (!V) return;
+      if (V.PLACE_KW) V.PLACE_KW.forEach(function (e, i) { K.PL.forEach(function (p) { if (e[0] === p[0] && e[1] !== p[3] && PHI[p[0]] && !/[\u0900-\u097F]/.test(e[1].source)) V.PLACE_KW[i] = [p[0], p[3]]; }); });
+      if (V.PROP_KW) V.PROP_KW.forEach(function (e, i) { K.PROPKW.forEach(function (p) { if (e[0] === p[0] && RHI[p[0]] && !/[\u0900-\u097F]/.test(e[1].source)) V.PROP_KW[i] = [p[0], p[1]]; }); });
+    });
+  }
+  // the episode story text (the Director's Story box) in the episode language
+  var ST = {
+    ram: ["పంచవటి ఆశ్రమంలో రాముడు, సీత, లక్ష్మణుడు అడవిలో ఉంటారు. ఒక బంగారు జింక కనిపిస్తుంది, సీత దాన్ని కోరుకుంటుంది. రావణుడు పుష్పక విమానంలో సీతను లంకకు తీసుకెళ్తాడు. జటాయువు రావణుడితో పోరాడుతుంది. కిష్కింధలో హనుమంతుడు రాముడిని కలిసి సీతను వెతుకుతానని మాట ఇస్తాడు. హనుమంతుడు సముద్రం దాటి లంకకు ఎగిరి, అశోక వనంలో సీతను చూసి రాముని ఉంగరం ఇస్తాడు. రావణుడు కోపపడతాడు; హనుమంతుడు తోకతో లంకకు నిప్పు పెట్టి తిరిగి ఎగురుతాడు. వానరులు రామ సేతు కడతారు, రాముడు గెలుస్తాడు.",
+      "Panchavati ashramam lo Ramudu, Sita, Lakshmanudu adavilo untaru. Oka bangaru jinka kanipistundi, Sita danni korukuntundi. Ravanudu Pushpaka vimanam lo Sitanu Lankaku teesukeltadu. Jatayuvu Ravanuditho poradutundi. Kishkindha lo Hanumanthudu Ramudini kalisi Sitanu vetukutanani maata istadu. Hanumanthudu samudram daati Lankaku egiri, Ashoka vanam lo Sitanu chusi Ramuni ungaram istadu. Ravanudu kopapadatadu; Hanumanthudu tokatho Lankaku nippu petti tirigi egurutadu. Vanarulu Rama setu kadataru, Ramudu gelustadu.",
+      "पंचवटी आश्रम में राम, सीता और लक्ष्मण वन में रहते हैं। एक सोने का हिरण दिखता है और सीता उसे चाहती हैं। रावण पुष्पक विमान में सीता को लंका ले जाता है। जटायु रावण से लड़ता है। किष्किंधा में हनुमान राम से मिलते हैं और सीता को खोजने का वचन देते हैं। हनुमान समुद्र पार करके लंका उड़ते हैं, अशोक वाटिका में सीता को राम की अंगूठी देते हैं। रावण क्रोधित होता है; हनुमान अपनी पूँछ से लंका में आग लगाकर वापस उड़ जाते हैं। वानर राम सेतु बनाते हैं और राम की जीत होती है।"],
+    mb: ["హస్తినాపుర సభలో శకుని పాచికలు ఆడతాడు, దుర్యోధనుడు ద్రౌపదిని అవమానిస్తాడు; కృష్ణుడు ఆమెను కాపాడతాడు. ఏళ్ల తర్వాత పాండవులు, కౌరవులు కురుక్షేత్రంలో ఎదురుపడతారు. అర్జునుడు అవతల తన బంధువులను చూసి విల్లు కింద పడేస్తాడు. సారథి అయిన కృష్ణుడు గీత బోధిస్తాడు: భయం లేకుండా నీ ధర్మం చెయ్యి. కృష్ణుడు విశ్వరూపం చూపిస్తాడు. అర్జునుడు విల్లు ఎత్తుతాడు, కృష్ణుడు పాంచజన్య శంఖం ఊదుతాడు, మహా యుద్ధం మొదలవుతుంది. భీముడు దుర్యోధనుడితో పోరాడతాడు, ధర్మం గెలుస్తుంది.",
+      "Hastinapura sabha lo Shakuni paachikalu aadatadu, Duryodhanudu Draupadini avamanistadu; Krishnudu aamenu kapadatadu. Ella tarvata Pandavulu, Kauravulu Kurukshetram lo edurupadataru. Arjunudu avatala tana bandhuvulanu chusi villu kinda padestadu. Saarathi aina Krishnudu Gita bodhistadu: bhayam lekunda nee dharmam cheyyi. Krishnudu Vishwaroopam chupistadu. Arjunudu villu ettutadu, Krishnudu Panchajanya shankham oodutadu, maha yuddham modalavutundi. Bheemudu Duryodhanudito poradatadu, dharmam gelustundi.",
+      "हस्तिनापुर की सभा में शकुनि पासा खेलता है और दुर्योधन द्रौपदी का अपमान करता है; कृष्ण उसकी रक्षा करते हैं। वर्षों बाद पांडव और कौरव कुरुक्षेत्र में आमने-सामने आते हैं। अर्जुन दूसरी ओर अपने परिवार को देखकर धनुष गिरा देता है। सारथी कृष्ण उसे गीता का ज्ञान देते हैं: बिना डर के अपना कर्तव्य करो। कृष्ण विश्वरूप दिखाते हैं। अर्जुन धनुष उठाता है, कृष्ण पांचजन्य शंख बजाते हैं और महायुद्ध शुरू होता है। भीम दुर्योधन से लड़ता है और धर्म की जीत होती है।"] };
+  var IX = { te: 0, tg: 1, hi: 2 };
+  MM.storyText = function (mb) { var lg = MM.episodes && MM.episodes.lang ? MM.episodes.lang() : "en", i = IX[lg]; return i == null ? (mb ? MM.episodes.MB_STORY : MM.episodes.RAMA_STORY) : ST[mb ? "mb" : "ram"][i]; };
+  MM.episodes.STORY = ST;
+  MM.hiStat = function () { return { names: IDXadd, places: Object.keys(PHI).length, props: Object.keys(RHI).length }; };
 })();

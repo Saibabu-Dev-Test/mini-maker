@@ -277,7 +277,7 @@
     return "Normal";
   }
   function guessMood(t) {
-    return /villain|attack|fight|battle|monster|yuddh|yudham|యుద్ధ|kurukshetra|కురుక్షేత్ర|ravana|రావణ|robot|destroy|rescue|save the|hero|power|explod/i.test(t) ? "epic" : /ghost|dark|haunt|scared|mystery|creep/i.test(t) ? "suspense" :
+    return /villain|attack|fight|battle|monster|yuddh|yudham|యుద్ధ|युद्ध|kurukshetra|కురుక్షేత్ర|कुरुक्षेत्र|ravana|రావణ|रावण|robot|destroy|rescue|save the|hero|power|explod/i.test(t) ? "epic" : /ghost|dark|haunt|scared|mystery|creep/i.test(t) ? "suspense" :
       /love|romant|date\b|crush/i.test(t) ? "love" : /sad|cry|lost|goodbye|died|alone/i.test(t) ? "sad" : /funny|joke|silly|prank|laugh|comedy/i.test(t) ? "comedy" : /food|eat|hungry|biryani|cook/i.test(t) ? "food" : "happy";
   }
   var STOP = /^(The|A|An|And|But|Then|Next|Later|Meanwhile|Suddenly|When|While|After|Before|One|Once|In|On|At|He|She|They|It|We|I|You|His|Her|Their|This|That|There|Here|So|Now|Finally|Day|Night|Morning|Evening|Mr|Mrs|Ms|Dr|What|Why|How|Who|Where|Yes|No|Oh|Hey|Hi|Hello|Wow|Okay|OK|Scene|Episode|Chapter|With|From|Into|Over|Under|Everyone|Nobody|Someone|God|Sir|Madam|Boss|City|Earth)$/;
@@ -825,7 +825,7 @@
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount); else mount();
   setTimeout(mount, 1200);
-  window.MMDIR = { camShot: camShot, CAMS: CAMS, CAMV: CAMV, storyFile: storyFile, storyGo: storyGo, validate: validate, offline: offlinePlan, prompt: promptText, schema: jsonSchema, parseJSON: parseJSON, build: buildVideo, screenplay: screenplay, state: function () { return D; }, setPlan: setPlan, VOCAB: { PLACES: PLACES, HEADW: HEADW, INSIDE: INSIDE, PLACE_KW: PLACE_KW, TIMES: TIMES }, // v123: places can be added (epic places) aiStatus: aiStatus, view: view,
+  window.MMDIR = { camShot: camShot, CAMS: CAMS, CAMV: CAMV, storyFile: storyFile, storyGo: storyGo, validate: validate, offline: offlinePlan, prompt: promptText, schema: jsonSchema, parseJSON: parseJSON, build: buildVideo, screenplay: screenplay, state: function () { return D; }, setPlan: setPlan, VOCAB: { PLACES: PLACES, HEADW: HEADW, INSIDE: INSIDE, PLACE_KW: PLACE_KW, TIMES: TIMES }, /* v123: places can be added (epic places) */ aiStatus: aiStatus, view: view,
     snap: function () { try { return JSON.parse(JSON.stringify({ story: D.story, title: D.title, mode: D.mode, plan: D.plan ? stripTmp(D.plan) : null })); } catch (e) { return null; } },
     load: function (d) { if (!d || typeof d !== "object") return; D.story = d.story || ""; D.title = d.title || ""; D.mode = d.mode || "3d"; try { D.plan = d.plan ? validate(d.plan).plan : null; } catch (e) { D.plan = null; } save(); view(); } };
 })();
