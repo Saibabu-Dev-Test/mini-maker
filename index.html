@@ -373,7 +373,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v121</p>
+        <p class="x-note" id="appver">Mini Maker v122</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -3243,6 +3243,7 @@ fade out last 3 seconds
         function ell(a, b, rx, ry, rot, col) { ctx.beginPath(); ctx.ellipse(a, b, rx, ry, rot, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill(); }
         ctx.save(); ctx.lineCap = "round"; ctx.lineJoin = "round";
         var FS = P.fsit && window.MMFLOOR ? P.fsit : null, sit = FS ? Math.max(0.001, P.fse == null ? 1 : +P.fse) : P.sit || 0, feet = side ? [x - hw * 0.12, x + hw * 0.12] : [x - hw * 0.5, x + hw * 0.5];
+        if (P.hipR && !side && window.MM122) { var hj2 = window.MM122.hj2d(P.hipR, hw / (tq ? 0.85 : 1), hip - (sy + armW * 0.4)); feet = [x - hw * 0.5 * hj2, x + hw * 0.5 * hj2]; } // v122: her hip joint spacing (the hoodie / trouser shapes keep v121's width)
         var LA = [P.lL || 0, P.lR || 0], KN = [P.kL || 0, P.kR || 0], L1 = knee - hip, L2 = ankle - knee, J = [];
         // two-segment legs: thigh from the hip, shin from the knee; front views foreshorten the bend
         for (i = 0; i < 2; i++) {
@@ -3266,6 +3267,7 @@ fade out last 3 seconds
         var gOff = pose && P.gnd && !sit ? (ankle - Math.max(J[0].ay, J[1].ay)) * Math.min(1, P.gnd) : 0;
         if (pose) { ctx.translate(x + (P.dx || 0) * h * mir, y + (P.by || 0) * h + gOff); ctx.rotate((P.lean || 0) + (P.leanF || 0) * mir * (side || Math.abs(P.leanF || 0) > 1 ? 1 : 0.35)); ctx.translate(-x, -y); }
         if (mir < 0) { ctx.translate(x, 0); ctx.scale(-1, 1); ctx.translate(-x, 0); }
+        if (window.__mm2dProbe && pose && window.MM122) window.MM122.probe2d(ctx, { feet: feet, hip: hip, J: J, x: x, sw: sw, sy: sy + armW * 0.4, side: side, tb: o.top === "kurta" ? knee - (knee - hip) * 0.25 : hip + h * 0.01 }); // v122 tests: the 2D joints on the canvas
         if (HR && o.cape && !back) HR.cape2d(ctx, o, { x: x, sy: sy, sw: sw, hip: hip, ankle: ankle, h: h, view: side ? "side" : tq ? "tq" : "front" }, P);
         var sth = sit * Math.PI / 2, sL1 = knee - hip, sAnk = y + ((P.flo || 0) - (P.by || 0)) * h - h * 0.03;
         // chair-seated legs: thigh swings forward to horizontal, shin hangs straight down to a flat foot on the floor
@@ -10086,6 +10088,7 @@ if(document.readyState==="complete")setTimeout(go,0);else window.addEventListene
 <script src="v119.js"></script>
 <script src="v120.js"></script>
 <script src="v121.js"></script>
+<script src="v122.js"></script>
 <script>
 /* 3D Studio: full-screen 3D creation space in studio/ (its own page, shown in an overlay frame) */
 (function () {
