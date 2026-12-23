@@ -602,3 +602,190 @@
 
   MM.props = { NM: NM, BK: BK, DF: DF, piece: piece, bg: bg, stat: function () { return st; } };
 })();
+
+/* ---------------------------------------------------------------- v123 steps 4 + 5: KEYWORDS (English / Telugu / Tenglish) + EPISODES + PICKERS */
+(function () {
+  "use strict";
+  var MM = window.MM123; if (!MM) return;
+  // the place keys used by the Script tab and the Director (English labels by default; Telugu / Tenglish words are only understood)
+  var PL = [
+    ["ayodhya", "Ayodhya palace", "AYODHYA PALACE", /ayodhya|ayodya|ayodhyа|అయోధ్య|palace|raja ?bhavan|rajabhavanam|kota\b|రాజభవన|కోట/i, "palace", "eayodhya", ["epillar", "edeepam", "ecrown", "elotus"], 0],
+    ["ashram", "Panchavati ashram", "PANCHAVATI ASHRAM", /panchavati|panchavati|ashram|aashram|asramam|ashramam|dandakaranya|dandaka|parnashala|kuteeram|ఆశ్రమ|పంచవటి|దండకారణ్య|పర్ణశాల|కుటీర/i, "ashram", "eashram", ["ehut", "edeer", "elotus", "edeepam"], 0],
+    ["lanka", "Lanka", "LANKA", /lanka|ashoka ?vana|ashokavanam|lankapuri|లంక|అశోక ?వన/i, "lanka", "elanka", ["esetu", "epushpaka", "egada", "edeepam"], 0],
+    ["kishkindha", "Kishkindha", "KISHKINDHA", /kishkindha|kishkinda|kishkinta|rishyamuka|vanara|కిష్కింధ|ఋష్యమూక|వానర/i, "kishkindha", "ekishkindha", ["egada", "elotus"], 0],
+    ["kurukshetra", "Kurukshetra", "KURUKSHETRA", /kurukshetra|kurukshethra|kurukshetram|yuddha ?bhoomi|yuddhabhumi|battle ?field|yuddham|yudham|యుద్ధ|కురుక్షేత్ర/i, "kurukshetra", "ekuru", ["eratham", "econch", "ebow", "equiver"], 0],
+    ["hastinapura", "Hastinapura court", "HASTINAPURA COURT", /hastinapur|hastina|sabha|darbar|durbar|throne ?room|royal court|simhasanam|హస్తిన|సభ|దర్బార్|సింహాసన/i, "court", "ecourt", ["epillar", "edeepam", "ecrown"], 1]
+  ];
+  var PROPKW = [["ebow", /\bbow\b|dhanus|dhanassu|villu|ధనుస్సు|విల్లు/i], ["equiver", /arrow|baanam|banam|quiver|బాణ/i], ["egada", /\bgada\b|\bmace\b|గద/i], ["echakra", /chakra|chakram|sudarshan|సుదర్శన|చక్రం/i],
+    ["econch", /conch|shankh|sankh|panchajanya|శంఖ/i], ["eflute", /flute|murali|venu|pillana ?grovi|మురళి|వేణువు|పిల్లనగ్రోవి/i], ["ecrown", /crown|kireet|kiritam|కిరీట/i], ["eratham", /chariot|ratham|\bratha\b|రథ/i],
+    ["epushpaka", /pushpak|పుష్పక/i], ["esetu", /\bsetu\b|sethu|rama ?setu|vaaradhi|varadhi|వారధి|సేతు/i], ["edeer", /golden deer|maya ?jinka|bangaru ?jinka|maareecha|maricha|బంగారు జింక|మాయ లేడి|మారీచ/i],
+    ["eshiva", /shiva ?dhanus|siva ?dhanus|pinaka|శివ ?ధనుస్సు/i], ["edeepam", /deepam|diya|\blamp\b|దీపం/i], ["epillar", /pillar|stambh|స్తంభ/i], ["ehut", /\bhut\b|kuteeram|parnashala|కుటీర|పర్ణశాల/i], ["elotus", /lotus|kamalam|thamara|తామర|కమల/i]];
+  var st = { script: 0, dir: 0 };
+  function hookScript() {
+    var V = window.MMScript && window.MMScript.VOCAB; if (!V || V.__v123) return !!V; V.__v123 = 1;
+    PL.slice().reverse().forEach(function (p) {
+      if (!V.PLACES.some(function (x) { return x[0] === p[0]; })) V.PLACES.push([p[0], p[1]]);
+      V.ENV[p[0]] = p[4]; V.BACK2D[p[0]] = p[5]; V.PROPS[p[0]] = p[6].slice(); V.ALT[p[0]] = p[0] === "kurukshetra" ? "hastinapura" : p[0] === "hastinapura" ? "ayodhya" : p[0] === "lanka" ? "ashram" : "ayodhya";
+      if (p[7]) V.ENV_IN[p[0]] = 1;
+      V.PLACE_KW.unshift([p[0], p[3]]); // epic places first: "Lanka palace" is Lanka, "sabha hall" is the court
+    });
+    PROPKW.forEach(function (k) { V.PROP_KW.push(k); });
+    st.script = 1; return true;
+  }
+  function hookDir() {
+    var V = window.MMDIR && window.MMDIR.VOCAB; if (!V || V.__v123) return !!V; V.__v123 = 1;
+    PL.slice().reverse().forEach(function (p) { if (V.PLACES.indexOf(p[0]) < 0) V.PLACES.push(p[0]); V.HEADW[p[0]] = p[2]; if (p[7]) V.INSIDE[p[0]] = 1; V.PLACE_KW.unshift([p[0], p[3]]); });
+    st.dir = 1; return true;
+  }
+
+  /* ---------- EPISODES (English by default) ---------- */
+  var RAMA_STORY = "In Panchavati ashram Rama, Sita and Lakshmana live in the forest. A golden deer appears and Sita wants it. Ravana takes Sita to Lanka in the Pushpaka vimana. Jatayu fights Ravana. In Kishkindha Hanuman meets Rama and promises to find Sita. Hanuman flies over the sea to Lanka, finds Sita in Ashoka vana and gives her Rama's ring. Ravana is angry; Hanuman sets Lanka on fire with his tail and flies back. The vanaras build the Rama setu and Rama wins.";
+  var MB_STORY = "In the Hastinapura court Shakuni plays dice and Duryodhana insults Draupadi; Krishna protects her. Years later the Pandavas and Kauravas meet at Kurukshetra. Arjuna sees his family on the other side and drops his bow. Krishna, his charioteer, teaches him the Gita: do your duty without fear. Krishna shows his Vishwaroopa. Arjuna lifts his bow, Krishna blows the Panchajanya conch and the great battle begins. Bhima fights Duryodhana and dharma wins.";
+  function cast(names) { return names.map(function (n) { var c = MM.find(n); return c ? MM.entry(c) : { name: n, type: "man", clothes: "casual" }; }); }
+  function ramaEp() {
+    return { title: "Ramayana · Hanuman's leap to Lanka", mode: "3d", music: "epic", cast: cast(["Rama", "Sita", "Lakshmana", "Ravana", "Jatayu", "Hanuman", "Sugriva", "Vibhishana"]), scenes: [
+      { place: "ashram", time: "day", music: "happy", positions: { Rama: 0.3, Sita: 0.5, Lakshmana: 0.72 }, shots: [
+        { who: "Sita", say: "Look, a golden deer! It is so beautiful.", action: "Point", expression: "Happy", shot: "mid", camera: "push_in" },
+        { who: "Rama", say: "Lakshmana, stay with Sita. I will bring the deer.", expression: "Normal", shot: "mid", camera: "static" },
+        { who: "Lakshmana", say: "Yes, brother. I will protect her.", action: "Nod", expression: "Normal", shot: "mid", camera: "static" }] },
+      { place: "ashram", time: "evening", music: "suspense", positions: { Sita: 0.35, Ravana: 0.65, Jatayu: 0.88 }, shots: [
+        { who: "Ravana", action: "Land", vfx: ["aura"], expression: "Angry", shot: "full", camera: "low_angle" },
+        { who: "Ravana", say: "Come with me to Lanka, Sita!", action: "Laugh", expression: "Angry", shot: "mid", camera: "push_in" },
+        { who: "Sita", say: "Rama! Save me!", action: "Scared", expression: "Scared", shot: "mid", camera: "high_angle" },
+        { who: "Jatayu", say: "Stop, Ravana! Let her go!", action: "Fly", vfx: ["trail"], expression: "Angry", shot: "full", camera: "crane_up" }] },
+      { place: "kishkindha", time: "day", music: "happy", positions: { Rama: 0.25, Lakshmana: 0.42, Hanuman: 0.62, Sugriva: 0.82 }, shots: [
+        { who: "Hanuman", say: "Lord Rama, I am Hanuman. Sugriva and all the vanaras are with you.", expression: "Happy", shot: "mid", camera: "push_in" },
+        { who: "Rama", say: "Hanuman, take my ring. Find Sita.", expression: "Normal", shot: "mid", camera: "static" },
+        { who: "Hanuman", say: "Jai Sri Ram!", action: "Super jump", vfx: ["shock", "impact"], impact: "JAI!", expression: "Happy", shot: "full", camera: "low_angle" }] },
+      { place: "lanka", time: "night", music: "epic", positions: { Sita: 0.3, Hanuman: 0.55, Ravana: 0.82 }, shots: [
+        { who: "Hanuman", action: "Fly", vfx: ["trail"], expression: "Happy", shot: "wide", camera: "crane_up" },
+        { who: "Hanuman", say: "Mother Sita, Rama sent me. Here is his ring.", expression: "Normal", shot: "mid", camera: "push_in" },
+        { who: "Sita", say: "Rama's ring! Now I have hope again.", action: "Cry", expression: "Crying", shot: "mid", camera: "static" },
+        { who: "Ravana", say: "Who dares enter my Lanka?", vfx: ["aura"], expression: "Angry", shot: "mid", camera: "low_angle" },
+        { who: "Hanuman", action: "Stretch punch", vfx: ["fireball", "impact"], impact: "BOOM!", expression: "Angry", shot: "full", camera: "orbit_left" }] },
+      { place: "lanka", time: "day", music: "happy", positions: { Rama: 0.3, Sita: 0.45, Lakshmana: 0.6, Hanuman: 0.78 }, shots: [
+        { who: "Rama", say: "Dharma always wins. Thank you, Hanuman.", expression: "Happy", shot: "mid", camera: "push_in" },
+        { who: "Hanuman", action: "Celebrate", vfx: ["confetti"], expression: "Laughing", shot: "wide", camera: "pull_out" }] }] };
+  }
+  function mbEp() {
+    return { title: "Mahabharata · Krishna and Arjuna at Kurukshetra", mode: "3d", music: "epic", cast: cast(["Krishna", "Arjuna", "Draupadi", "Duryodhana", "Shakuni", "Bhima", "Yudhishthira", "Karna"]), scenes: [
+      { place: "hastinapura", time: "day", music: "suspense", positions: { Yudhishthira: 0.2, Draupadi: 0.4, Shakuni: 0.62, Duryodhana: 0.82 }, shots: [
+        { who: "Shakuni", say: "One more throw of the dice, Yudhishthira!", action: "Laugh", expression: "Happy", shot: "mid", camera: "push_in" },
+        { who: "Duryodhana", say: "Now everything is mine!", action: "Laugh", expression: "Angry", shot: "mid", camera: "low_angle" },
+        { who: "Draupadi", say: "Krishna, protect me!", action: "Cry", expression: "Crying", shot: "mid", camera: "high_angle" },
+        { who: "Draupadi", action: "Hover", vfx: ["shield", "magic"], expression: "Normal", shot: "full", camera: "orbit_left" }] },
+      { place: "kurukshetra", time: "day", music: "sad", positions: { Krishna: 0.35, Arjuna: 0.6 }, shots: [
+        { who: "Arjuna", say: "Krishna, they are my family. I cannot fight them.", action: "Sit", expression: "Sad", shot: "mid", camera: "push_in" },
+        { who: "Krishna", say: "Arjuna, do your duty without fear. The soul never dies.", expression: "Normal", shot: "mid", camera: "static" },
+        { who: "Krishna", action: "Hover", vfx: ["aura", "magic"], expression: "Happy", shot: "wide", camera: "crane_up" },
+        { who: "Arjuna", say: "My doubt is gone. I will fight for dharma.", action: "Stand", expression: "Normal", shot: "mid", camera: "low_angle" }] },
+      { place: "kurukshetra", time: "day", music: "epic", positions: { Bhima: 0.18, Arjuna: 0.36, Krishna: 0.5, Karna: 0.68, Duryodhana: 0.86 }, shots: [
+        { who: "Krishna", say: "Let the battle begin!", vfx: ["shock"], expression: "Angry", shot: "full", camera: "low_angle" },
+        { who: "Arjuna", action: "Stretch punch", vfx: ["blast", "impact"], impact: "ZING!", expression: "Angry", shot: "full", camera: "orbit_right" },
+        { who: "Karna", say: "Arjuna, face me!", vfx: ["shield"], expression: "Angry", shot: "mid", camera: "static" },
+        { who: "Bhima", action: "Super jump", vfx: ["shock", "crack", "impact"], impact: "BOOM!", expression: "Angry", shot: "full", camera: "low_angle" },
+        { who: "Duryodhana", say: "No… this cannot be!", action: "Scared", vfx: ["dizzy"], expression: "Scared", shot: "mid", camera: "high_angle" }] },
+      { place: "hastinapura", time: "day", music: "happy", positions: { Yudhishthira: 0.3, Krishna: 0.5, Arjuna: 0.7 }, shots: [
+        { who: "Yudhishthira", say: "Dharma has won. Thank you, Krishna.", expression: "Happy", shot: "mid", camera: "push_in" },
+        { who: "Krishna", action: "Celebrate", vfx: ["confetti"], expression: "Happy", shot: "wide", camera: "pull_out" }] }] };
+  }
+  MM.episodes = { ramayana: ramaEp, mahabharata: mbEp, RAMA_STORY: RAMA_STORY, MB_STORY: MB_STORY };
+  MM.dirHtml = function () {
+    var dot = function (c) { return '<span style="display:inline-flex;align-items:center;gap:3px;margin-right:8px"><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + c.look.botCol + ';border:2px solid ' + (c.hero.fxCol || "#d4af37") + '"></i>' + c.name + "</span>"; };
+    return '<p class="x-pill" style="margin-top:14px">🏹 Ramayana &amp; Mahabharata</p><p class="x-note"><b>Ramayana:</b> ' + MM.CAST.filter(function (c) { return c.epic === "ramayana"; }).map(dot).join("") + "</p>" +
+      '<p class="x-note"><b>Mahabharata:</b> ' + MM.CAST.filter(function (c) { return c.epic === "mahabharata"; }).map(dot).join("") + "</p>" +
+      '<div class="x-row" style="flex-wrap:wrap;gap:6px"><button class="x-btn x-btn--go" type="button" data-dk="epicram">🏹 Ramayana episode</button><button class="x-btn x-btn--go" type="button" data-dk="epicmb">🪷 Mahabharata episode</button><button class="x-btn x-btn--small" type="button" data-dk="epiccast">＋ Add all ' + MM.CAST.length + ' to Cast library</button></div>';
+  };
+  MM.dirClick = function (k) {
+    var D = window.MMDIR; if (!D) return; hookDir(); hookScript();
+    var S = D.state(), toast = function (m) { try { window.HS && window.HS.toast ? window.HS.toast(m) : 0; } catch (e) {} };
+    if (k === "epiccast") { MM.CAST.forEach(function (c) { S.cast = (S.cast || []).filter(function (x) { return x.name.toLowerCase() !== c.name.toLowerCase(); }); S.cast.push(MM.entry(c)); }); D.view(); toast(MM.CAST.length + " Ramayana & Mahabharata characters added to the Cast library"); return; }
+    var mb = k === "epicmb", ep = mb ? MM.episodes.mahabharata() : MM.episodes.ramayana();
+    S.story = mb ? MB_STORY : RAMA_STORY; S.mode = "3d";
+    D.setPlan(ep, (mb ? "🪷 Mahabharata" : "🏹 Ramayana") + " episode ready · tap Build video");
+    MM.lastEp = mb ? "mahabharata" : "ramayana";
+  };
+
+  /* ---------- PEOPLE picker: tap a name = that character in the video ---------- */
+  function peoplePicker() {
+    var po = document.getElementById("popts"); if (!po) return false; if (document.getElementById("pepic")) return true;
+    var b = function (c) { return '<button class="x-btn x-btn--small" type="button" data-epic="' + c.name + '">' + c.name + (c.villain ? " ⚔" : "") + "</button>"; };
+    po.insertAdjacentHTML("beforebegin", '<div class="x-chips" id="pepic"><p class="x-note" style="width:100%;margin:4px 0">Ramayana</p>' + MM.CAST.filter(function (c) { return c.epic === "ramayana"; }).map(b).join("") +
+      '<p class="x-note" style="width:100%;margin:6px 0 4px">Mahabharata</p>' + MM.CAST.filter(function (c) { return c.epic === "mahabharata"; }).map(b).join("") + "</div>");
+    document.getElementById("pepic").addEventListener("click", function (e) {
+      var bt = e.target.closest("[data-epic]"); if (!bt) return; MM.addPerson(bt.getAttribute("data-epic")); var t0 = bt.textContent; bt.textContent = "Added ✓"; setTimeout(function () { bt.textContent = t0; }, 1000);
+    });
+    return true;
+  }
+  MM.addPerson = function (name, at) {
+    var c = MM.find(name), ch = window.chars; if (!c || !ch) return null;
+    var d = window.HS && window.HS.S ? +window.HS.S.duration : 0, t = Math.max(0, +((document.getElementById("pstart") || {}).value) || 0), du = +((document.getElementById("pdur") || {}).value) || 5;
+    var n = ch.filter(function (q) { return q && q.name && q.name.indexOf(c.name) === 0; }).length, x = at != null ? at : [0.25, 0.5, 0.75, 0.15, 0.85, 0.38, 0.62][ch.length % 7];
+    var p = { type: "person", name: c.name + (n ? " " + (n + 1) : ""), o: JSON.parse(JSON.stringify(c.look)), act: "Idle", dir: "lr", shot: "full", face: "front", facePk: false, head: { turn: 0, tilt: 0 }, acts: [], a: t, b: Math.max(t + 0.5, d > t ? Math.min(d, t + du) : t + du), x: x, y: 0.95, sz: c.type === "oldman" || c.type === "oldwoman" ? 95 : 100, op: 1, flip: false, epic: c.name };
+    if (window.HSpeople) window.HSpeople.insert(p, ch.length); else ch.push(p);
+    try { window.HS && window.HS.drawNow && window.HS.drawNow(); } catch (e) {}
+    return p;
+  };
+  function init() { hookScript(); hookDir(); peoplePicker(); }
+  init(); if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); setTimeout(init, 1500);
+  MM.kw = { PL: PL, PROPKW: PROPKW, stat: function () { return st; } };
+})();
+
+/* v123: episode language (English by default; the Director's "Episode language" picks Telugu / Tenglish / Hindi) */
+(function () {
+  "use strict";
+  var MM = window.MM123; if (!MM || !MM.episodes) return;
+  var T = {
+    "Look, a golden deer! It is so beautiful.": ["చూడండి, బంగారు జింక! ఎంత అందంగా ఉందో.", "Choodandi, bangaru jinka! Entha andanga undo.", "देखो, सोने का हिरण! कितना सुंदर है।"],
+    "Lakshmana, stay with Sita. I will bring the deer.": ["లక్ష్మణా, సీతతో ఉండు. నేను జింకను తెస్తాను.", "Lakshmana, Sitatho undu. Nenu jinkanu thestanu.", "लक्ष्मण, सीता के साथ रहो। मैं हिरण लाता हूँ।"],
+    "Yes, brother. I will protect her.": ["అలాగే అన్నయ్యా. నేను వదినను కాపాడతాను.", "Alage annayya. Nenu vadinanu kapadatanu.", "जी भैया। मैं उनकी रक्षा करूँगा।"],
+    "Come with me to Lanka, Sita!": ["సీతా, నాతో లంకకు రా!", "Sita, natho Lankaku raa!", "सीता, मेरे साथ लंका चलो!"],
+    "Rama! Save me!": ["రామా! నన్ను కాపాడు!", "Rama! Nannu kapadu!", "राम! मुझे बचाओ!"],
+    "Stop, Ravana! Let her go!": ["ఆగు రావణా! ఆమెను వదిలిపెట్టు!", "Aagu Ravana! Aamenu vadilipettu!", "रुको रावण! उन्हें छोड़ दो!"],
+    "Lord Rama, I am Hanuman. Sugriva and all the vanaras are with you.": ["శ్రీరామా, నేను హనుమంతుడిని. సుగ్రీవుడు, వానరులందరూ మీతో ఉన్నారు.", "Sri Rama, nenu Hanumanthudini. Sugrivudu, vanarulandaru meetho unnaru.", "प्रभु राम, मैं हनुमान हूँ। सुग्रीव और सारी वानर सेना आपके साथ है।"],
+    "Hanuman, take my ring. Find Sita.": ["హనుమా, నా ఉంగరం తీసుకో. సీతను వెతుకు.", "Hanuma, naa ungaram theesuko. Sitanu vethuku.", "हनुमान, मेरी अंगूठी लो। सीता को ढूँढो।"],
+    "Jai Sri Ram!": ["జై శ్రీరామ్!", "Jai Sri Ram!", "जय श्री राम!"],
+    "Mother Sita, Rama sent me. Here is his ring.": ["సీతమ్మా, రాముడు నన్ను పంపారు. ఇదిగో ఆయన ఉంగరం.", "Sitamma, Ramudu nannu pamparu. Idigo aayana ungaram.", "माता सीता, श्रीराम ने मुझे भेजा है। यह उनकी अंगूठी है।"],
+    "Rama's ring! Now I have hope again.": ["రాముని ఉంగరం! మళ్ళీ నాకు ఆశ వచ్చింది.", "Ramuni ungaram! Malli naaku aasha vachindi.", "राम की अंगूठी! अब फिर से आशा जागी।"],
+    "Who dares enter my Lanka?": ["నా లంకలోకి ఎవడు వచ్చాడు?", "Naa Lankaloki evadu vachadu?", "मेरी लंका में घुसने की हिम्मत किसकी है?"],
+    "Dharma always wins. Thank you, Hanuman.": ["ధర్మమే ఎప్పుడూ గెలుస్తుంది. ధన్యవాదాలు హనుమా.", "Dharmame eppudu gelusthundi. Dhanyavadalu Hanuma.", "धर्म की हमेशा जीत होती है। धन्यवाद, हनुमान।"],
+    "One more throw of the dice, Yudhishthira!": ["ధర్మరాజా, ఇంకొక్క పాచిక వేయి!", "Dharmaraja, inkokka paachika veyi!", "युधिष्ठिर, एक बार और पासा फेंको!"],
+    "Now everything is mine!": ["ఇప్పుడు అంతా నాదే!", "Ippudu antha naade!", "अब सब कुछ मेरा है!"],
+    "Krishna, protect me!": ["కృష్ణా, నన్ను కాపాడు!", "Krishna, nannu kapadu!", "कृष्ण, मेरी रक्षा करो!"],
+    "Krishna, they are my family. I cannot fight them.": ["కృష్ణా, వాళ్ళు నా బంధువులు. నేను వారితో యుద్ధం చేయలేను.", "Krishna, vallu naa bandhuvulu. Nenu vaaritho yuddham cheyalenu.", "कृष्ण, ये मेरे अपने हैं। मैं इनसे युद्ध नहीं कर सकता।"],
+    "Arjuna, do your duty without fear. The soul never dies.": ["అర్జునా, భయం లేకుండా నీ ధర్మం చెయ్యి. ఆత్మకు మరణం లేదు.", "Arjuna, bhayam lekunda nee dharmam cheyyi. Aathmaku maranam ledu.", "अर्जुन, बिना डर के अपना कर्तव्य करो। आत्मा कभी नहीं मरती।"],
+    "My doubt is gone. I will fight for dharma.": ["నా సందేహం తీరింది. ధర్మం కోసం యుద్ధం చేస్తాను.", "Naa sandeham theerindi. Dharmam kosam yuddham chestanu.", "मेरा संदेह मिट गया। मैं धर्म के लिए लड़ूँगा।"],
+    "Let the battle begin!": ["యుద్ధం మొదలవ్వనీ!", "Yuddham modalavvani!", "युद्ध आरंभ हो!"],
+    "Arjuna, face me!": ["అర్జునా, నన్ను ఎదుర్కో!", "Arjuna, nannu edurko!", "अर्जुन, मेरा सामना करो!"],
+    "No… this cannot be!": ["లేదు… ఇది జరగదు!", "Ledu… idi jaragadu!", "नहीं… यह नहीं हो सकता!"],
+    "Dharma has won. Thank you, Krishna.": ["ధర్మం గెలిచింది. ధన్యవాదాలు కృష్ణా.", "Dharmam gelichindi. Dhanyavadalu Krishna.", "धर्म की जीत हुई। धन्यवाद, कृष्ण।"]
+  };
+  var TI = { "Ramayana · Hanuman's leap to Lanka": ["రామాయణం · హనుమంతుని లంక ప్రయాణం", "Ramayanam · Hanumanthuni Lanka prayanam", "रामायण · हनुमान की लंका यात्रा"],
+    "Mahabharata · Krishna and Arjuna at Kurukshetra": ["మహాభారతం · కురుక్షేత్రంలో కృష్ణార్జునులు", "Mahabharatam · Kurukshetramlo Krishnarjunulu", "महाभारत · कुरुक्षेत्र में कृष्ण और अर्जुन"] };
+  var LANGS = [["en", "English"], ["te", "తెలుగు (Telugu)"], ["tg", "Tenglish"], ["hi", "हिन्दी (Hindi)"]], IX = { te: 0, tg: 1, hi: 2 };
+  var cur = "en"; try { cur = localStorage.getItem("mm-v123-eplang") || "en"; } catch (e) {}
+  function tr(plan, lg) {
+    var i = IX[lg]; if (i == null) return plan; if (TI[plan.title]) plan.title = TI[plan.title][i];
+    plan.scenes.forEach(function (s) { s.shots.forEach(function (b) { if (b.say && T[b.say]) b.say = T[b.say][i]; }); }); return plan;
+  }
+  var R0 = MM.episodes.ramayana, M0 = MM.episodes.mahabharata;
+  MM.episodes.ramayana = function (lg) { return tr(R0(), lg || cur); };
+  MM.episodes.mahabharata = function (lg) { return tr(M0(), lg || cur); };
+  MM.episodes.lang = function (v) { if (v != null && LANGS.some(function (x) { return x[0] === v; })) { cur = v; try { localStorage.setItem("mm-v123-eplang", v); } catch (e) {} } return cur; };
+  MM.episodes.LANGS = LANGS; MM.episodes.T = T;
+  var H0 = MM.dirHtml;
+  MM.dirHtml = function () {
+    return H0().replace('<div class="x-row" style="flex-wrap:wrap;gap:6px"><button class="x-btn x-btn--go" type="button" data-dk="epicram">',
+      '<div class="x-row" style="flex-wrap:wrap;gap:6px;align-items:center"><label class="x-lab">Episode language <select id="epiclang">' + LANGS.map(function (l) { return '<option value="' + l[0] + '"' + (l[0] === cur ? " selected" : "") + ">" + l[1] + "</option>"; }).join("") + "</select></label></div>" +
+      '<div class="x-row" style="flex-wrap:wrap;gap:6px"><button class="x-btn x-btn--go" type="button" data-dk="epicram">');
+  };
+  document.addEventListener("change", function (e) { if (e.target && e.target.id === "epiclang") MM.episodes.lang(e.target.value); });
+  var C0 = MM.dirClick;
+  MM.dirClick = function (k) {
+    if (k === "epicram" || k === "epicmb") {
+      var sel = document.getElementById("epiclang"); if (sel) MM.episodes.lang(sel.value);
+      var hl = cur === "te" || cur === "hi" ? cur : "en"; try { if (window.HSlang && window.HSlang.get() !== hl) window.HSlang.set(hl); } catch (e) {} // the voice / fonts follow the episode language
+    }
+    return C0(k);
+  };
+})();

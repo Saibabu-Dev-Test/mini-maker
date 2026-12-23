@@ -2,7 +2,7 @@
 ## ▶ RESUME HERE
 _Updated 2026-12-23: **v123 IN PROGRESS on `wip/v123`** (not merged; main = v122 live)._
 - **v123 = Ramayana + Mahabharata** (owner 2026-12-23: characters, objects, things, places; "continue cheyy"). `v123.js` (`window.MM123`, after v122.js), sw.js `mm-v123`.
-- Steps: 1 stub ✅ · 2 characters + 2D/3D pieces ✅ · 3 props + places ✅ (16 props in Objects › Ramayana & Mahabharata, 6 backdrops eayodhya/eashram/elanka/ekishkindha/ekuru/ecourt, 3D sets palace/ashram/lanka/kishkindha/kurukshetra/court via MM123.ENV3) · 4 keywords En/Te/Tenglish · 5 two sample episodes + picker · 6 test t57_v123 + regression + contact sheet in /workspace/work/v123/.
+- Steps: 1 stub ✅ · 2 characters + 2D/3D pieces ✅ · 3 props + places ✅ (16 props in Objects › Ramayana & Mahabharata, 6 backdrops eayodhya/eashram/elanka/ekishkindha/ekuru/ecourt, 3D sets palace/ashram/lanka/kishkindha/kurukshetra/court via MM123.ENV3) · 4 keywords En/Te/Tenglish ✅ (MM123.kw: 6 places pushed into MMScript.VOCAB + MMDIR.VOCAB, epic PLACE_KW first, 16 PROP_KW) · 5 two sample episodes + picker ✅ (Director: Ramayana / Mahabharata episode buttons + **Episode language select, English by default** (owner 2026-12-23 "only english lo undali default ga", "language change lo options undali"): English / Telugu / Tenglish / Hindi, sets HSlang for voice; People › Ramayana & Mahabharata chips = MM123.addPerson; cast is 25 (12 + 13), not 26) · 6 test t57_v123 + regression + contact sheet in /workspace/work/v123/.
 
 ### (v122 notes)
 _Updated 2026-12-23: v122 MERGED to main, live mm-v122. Knee check fixed (test only, no app change)._
