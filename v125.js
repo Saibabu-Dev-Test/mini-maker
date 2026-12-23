@@ -80,23 +80,23 @@
   }
   // small English hints the Director's keyword lists already read (actions, places, times)
   var HINT_ACT = [
-    ["walks", /चल(ता|ती|ते|ा|ी|े|कर)|टहल|నడ(చ|వ|ుస్త|ిచ|ుచ)|nadich|nadusth|nadavadam/i],
-    ["arrives", /आ(या|ई|ए|ता|ती)\b|पहुँच|पहुंच|వచ్చ|చేరుకు|vachh?(adu|indi|aru)|cherukun/i],
-    ["runs", /दौड़|दौड|भाग(ा|ी|े|ता|ती|कर)|పరిగెత్త|పరుగు|parige/i],
-    ["sits", /बैठ|కూర్చు|kurchun|koorchun/i],
-    ["fights", /लड़|लड|लड़ाई|युद्ध|हमला|పోరా|పోట్లా|యుద్ధ|దాడి|godava|potladu|yuddham/i],
-    ["punches", /मुक्का|घूँसा|घूंसा|मार(ा|ी|ता|ती|कर)|గుద్ద|కొట్ట|guddadu|kottadu/i],
-    ["kicks", /लात|తన్న|thannadu/i],
-    ["jumps", /कूद|దూక|dookadu|dhookadu/i],
-    ["dances", /नाच|नृत्य|డాన్స్|నృత్య|నాట్య|ఆడ(ి|ు)పా|dance|aadi paad/i],
-    ["laughs", /हँस|हंस|నవ్వ|navv/i],
-    ["cries", /रो(या|ई|ने|ता|ती|कर)|ఏడ్చ|ఏడుస్త|edch|edust/i],
-    ["flies", /उड़|उड(ा|ी|ता|ती)|ఎగుర|ఎగిర|egur|egir/i],
-    ["falls down", /गिर|పడిపో|padipo/i],
     ["waves", /हाथ हिला|చేయి ఊప|cheyyi oop/i],
     ["claps", /ताली|చప్పట్ల|chappatl/i],
     ["greets", /नमस्ते|नमस्कार|నమస్కార|నమస్తే/i],
-    ["is scared", /डर(ा|ी|ता|ती|कर|\s)|భయ/i],
+    ["walks", /चल(ता|ती|ते|ा|ी|े|कर)|टहल|నడ(చ|వ|ుస్త|ిచ|ుచ)|nadich|nadusth|nadavadam/i],
+    ["arrives", /\sआ(या|ई|ए|ता|ती)(\s|$)|पहुँच|पहुंच|వచ్చ|చేరుకు|vachh?(adu|indi|aru)|cherukun/i],
+    ["runs", /दौड़|दौड|भाग(ा|ी|े|ता|ती|कर)|పరిగెత్త|పరుగు|parige/i],
+    ["sits", /बैठ|కూర్చు|kurchun|koorchun/i],
+    ["fights", /लड़|लड|लड़ाई|युद्ध|हमला|పోరా|పోట్లా|యుద్ధ|దాడి|godava|potladu|yuddham/i],
+    ["punches", /मुक्का|घूँसा|घूंसा|\sमार(ा|ी|ता|ती|कर|\s)|గుద్ద|కొట్ట|guddadu|kottadu/i],
+    ["kicks", /\sलात|తన్న|thannadu/i],
+    ["jumps", /कूद|దూక|dookadu|dhookadu/i],
+    ["dances", /नाच|नृत्य|డాన్స్|నృత్య|నాట్య|ఆడ(ి|ు)పా|dance|aadi paad/i],
+    ["laughs", /हँस|हंस|నవ్వ|navv/i],
+    ["cries", /\sरो(या|ई|ने|ता|ती|कर)|ఏడ్చ|ఏడుస్త|edch|edust/i],
+    ["flies", /उड़|उड(ा|ी|ता|ती)|ఎగుర|ఎగిర|egur|egir/i],
+    ["falls down", /गिर|పడిపో|padipo/i],
+    ["is scared", /\sडर(ा|ी|ता|ती|कर|\s)|భయ/i],
     ["thinks", /सोच|ఆలోచ|alochi/i],
     ["phone", /फ़ोन|फोन|ఫోన్/i],
     ["celebrates", /जश्न|खुशी से|సంబర|సంతోషంగా ఎగ/i],
@@ -108,10 +108,11 @@
   var HINT_TIME = [["at night", /रात|రాత్రి/i], ["in the evening", /शाम|సాయంత్రం/i], ["in the morning", /सुबह|दिन में|ఉదయం|పొద్దున/i]];
   var PRON = /^(\s*)(वह|वो|उसने|वे|उन्होंने|అతను|అతడు|ఆయన|వాడు|ఆమె|వాళ్ళు|వారు|atanu|athanu|aame|vaadu)(?=\s)/i;
   function hintsFor(s) {
-    var h = [];
+    var h = [], a = 0; s = " " + s;
     HINT_PLACE.some(function (k) { if (k[1].test(s)) { h.push(k[0]); return true; } return false; });
     HINT_TIME.some(function (k) { if (k[1].test(s)) { h.push(k[0]); return true; } return false; });
-    HINT_ACT.some(function (k) { if (k[1].test(s)) { h.push(k[0]); return true; } return false; });
+    // every action word found (max 3): the Director picks the strongest (punch over run, jump over kick…) like it does in English
+    HINT_ACT.forEach(function (k) { if (a < 3 && k[1].test(s)) { h.push(k[0]); a++; } });
     return h;
   }
   var HEAD = /^[ \t]*(?:scene|sean|seen|దృశ్యం|సన్నివేశం|సీన్|दृश्य|सीन)[ \t]*(\d+|[०-९]+|[౦-౯]+)?[ \t]*[:.\-–—)]*[ \t]*/gim;
@@ -120,7 +121,9 @@
     if (!t) return { text: "", lang: lang, names: names };
     t = t.replace(/।/g, ".").replace(/॥/g, ".");
     // prose with "Scene 2" / "దృశ్యం 2" / "दृश्य 2" headings: a new paragraph + a cut (screenplays with INT./EXT. or NAME: lines are left alone)
-    var screenplay = /^\s*(INT\.|EXT\.)/im.test(t) || (t.match(/^[^\n:：]{1,24}[:：]\s*\S/gm) || []).length >= 2;
+    var nameLines = (t.match(/^[^\n:：]{1,24}[:：]\s*\S/gm) || []).filter(function (l) { HEAD.lastIndex = 0; return !HEAD.test(l); }).length;
+    HEAD.lastIndex = 0;
+    var screenplay = /^\s*(INT\.|EXT\.)/im.test(t) || nameLines >= 2;
     if (!screenplay) t = t.replace(HEAD, "\n\nCut to. ");
     if (lang === "hi") {
       var hn = hindiNames(t), map = {};
@@ -128,6 +131,11 @@
       if (hn.length) t = t.replace(/[\u0900-\u097F]+/g, function (w) { return map[w] || w; });
     }
     if (lang === "te" || lang === "hi" || lang === "tg") {
+      // a speech tag AFTER the line ("…" ani Sita andi / "…" అని సీత అంది / "…" Sita ने कहा) → "…" says Sita. (+ the verb's own action: navvadu → laughs)
+      t = t.replace(/([“"][^”"]+[”"])\s*,?\s*(?:అని|ani)\s+([^\s"“”.,!?()]+)\s+([^\s.!?"“”]+)[.!?]?/g, function (m, q, who, verb) {
+        var h = hintsFor(verb).filter(function (x) { return x !== "nods"; }); return q + " says " + who + "." + (h.length ? " " + who + " " + h[h.length - 1] + "." : "");
+      });
+      t = t.replace(/([“"][^”"]+[”"])\s*,?\s*([A-Z][a-z]{1,14})\s+(?:ने\s+)?(?:कहा|बोली|बोला|पूछा|चिल्लाया|चिल्लाई)[.!?]?/g, function (m, q, who) { return q + " says " + who + "."; });
       // hints go on the narration only (never inside the quoted dialogue)
       var out = "", re = /[“"][^”"]*[”"]/g, m, last = 0, segs = [];
       while ((m = re.exec(t))) { segs.push([0, t.slice(last, m.index)]); segs.push([1, m[0]]); last = re.lastIndex; }
@@ -181,6 +189,8 @@
       });
       if (si === n - 1 && shots.length > 1) { var lb = shots[shots.length - 1]; if (!lb.camera || lb.camera === "static" || lb.camera === "close_up" || lb.camera === "over_shoulder") lb.camera = "pull_out"; }
     });
+    var used = {}; plan.scenes.forEach(function (sc) { (sc.shots || []).forEach(function (b) { used[b.who] = 1; }); });
+    plan.cast = plan.cast.filter(function (c) { return used[c.name]; });
     return plan;
   }
 
@@ -277,7 +287,7 @@
     }, function (e) { st.busy = false; if (bb) bb.disabled = false; showScript(); msg("Build stopped: " + ((e && e.message) || e)); return false; });
   }
   var SAMPLES = {
-    en: "Ravi walks into the park in the morning. Sita waves at him.\n\"Hi Ravi! Are you ready?\" says Sita.\n\"Yes, let's go!\" Ravi laughs.\n\nScene 2: At night a robot attacks the city road. Ravi runs to the robot and punches it. Sita jumps and kicks the robot. Boom! The robot falls down.\n\nScene 3: Back at home, Ravi sits on the sofa. Sita dances and everyone celebrates.",
+    en: "Ravi walks into the park in the morning. Sita waves at him.\n\"Hi Ravi! Are you ready?\" says Sita.\nRavi laughs and says, \"Yes, let's go!\"\n\nScene 2: At night a robot attacks the city road. Ravi runs to the robot and punches it. Sita jumps and kicks the robot. Boom! The robot falls down.\n\nScene 3: Back at home, Ravi sits on the sofa. Sita dances and everyone celebrates.",
     te: "ఉదయం రవి పార్కులో నడుస్తున్నాడు. సీత రవికి చేయి ఊపింది.\nసీత \"హాయ్ రవి! రెడీనా?\" అంది.\nరవి \"రెడీ!\" అని నవ్వాడు.\n\nసీన్ 2: రాత్రి రోడ్డు మీద ఒక రోబో దాడి చేసింది. రవి పరిగెత్తి రోబోను గుద్దాడు. సీత దూకి రోబోను తన్నింది. రోబో పడిపోయింది.\n\nసీన్ 3: ఇంట్లో రవి కూర్చున్నాడు. సీత డాన్స్ చేసింది.",
     tg: "Udayam Ravi park lo nadusthunnadu. Sita Ravi ki cheyyi oopindi.\n\"Hi Ravi! Ready na?\" ani Sita andi.\n\"Ready!\" ani Ravi navvadu.\n\nScene 2: Raatri road meeda oka robot attack chesindi. Ravi parigetti robot ni guddadu. Sita dookindi, robot ni thannindi. Robot padipoyindi.\n\nScene 3: Intlo Ravi kurchunnadu. Sita dance chesindi.",
     hi: "सुबह रवि पार्क में चलता है। सीता रवि को हाथ हिलाती है।\nसीता ने कहा, \"हाय रवि! तैयार हो?\"\nरवि ने कहा, \"हाँ, चलो!\" रवि हँसता है।\n\nदृश्य 2: रात को सड़क पर एक रोबोट हमला करता है। रवि दौड़कर रोबोट को मुक्का मारता है। सीता कूदकर रोबोट को लात मारती है। रोबोट गिर जाता है।\n\nदृश्य 3: घर में रवि बैठता है। सीता नाचती है।" };
