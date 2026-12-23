@@ -307,7 +307,7 @@ function make(c) {
   var it = { rest: rest, key: key, holder: holder, root: root, bones: bones, mats: mats, meshes: meshes, mixer: new THREE.AnimationMixer(root), acts: {}, on: {}, seat: seat, h: B.h, look: "", geo: B.geo };
   root.updateMatrixWorld(true);
   it.restInv = {}; it.restPos = {}; it.rootInv = root.matrixWorld.clone().invert();
-  ["Head", "spine_03", "lowerarm_l", "pelvis", "thigh_l", "thigh_r", "foot_l", "foot_r"].forEach(function (n) { if (bones[n]) it.restInv[n] = bones[n].matrixWorld.clone().invert(); }); // v114: + feet (3D sneakers)
+  ["Head", "spine_03", "lowerarm_l", "pelvis", "thigh_l", "thigh_r", "foot_l", "foot_r", "hand_r", "hand_l", "lowerarm_r"].forEach(function (n) { if (bones[n]) it.restInv[n] = bones[n].matrixWorld.clone().invert(); }); // v114: + feet (3D sneakers)
   ["upperarm_l", "upperarm_r", "thigh_l", "thigh_r"].forEach(function (n) { if (bones[n]) it.restPos[n] = bones[n].position.clone(); });
   it.bindW = {}; Object.keys(bones).forEach(function (n) { it.bindW[n] = bones[n].getWorldPosition(new THREE.Vector3()); }); // v117: bind-pose joint places (proportions, foot pitch)
   // v115: how high the foot / ball bones sit above the floor standing (model units): video people keep the lowest foot there
@@ -583,6 +583,7 @@ function accessories(it) {
     var t = mesh(o, new THREE.BoxGeometry(0.055, 0.28, 0.012), m, x, tb.max.y - 0.2, tb.max.z + 0.004); t.rotation.x = -0.12;
     mesh(o, new THREE.BoxGeometry(0.04, 0.035, 0.02), m, x, tb.max.y - 0.045, tb.max.z - 0.01);
   });
+  if (window.MM3D123) try { window.MM3D123.parts({ THREE: THREE, part: part, mesh: mesh, M2: M2, g: g, tb: tb, hb: hb, eb: eb, r: r, cx: cx, cz: cz, top: top, hw: hw, hd: hd, A: A, it: it, profZ: profZ }); } catch (e) { if (window.console) console.warn("v123 parts", e); } // v123: crowns, jewellery, sash, armour, tail, wings, muzzle, weapons, ten heads
   return A;
 }
 // v62 cape: rows hang from the shoulders along a bent centre line (angle a0 back from straight down), ripple with time and
@@ -761,6 +762,7 @@ function dress(it, c) {
     if (P.bag) P.bag.visible = !!o.bag;
     if (P.tie) P.tie.visible = !!(OF && OF.tie) && !HS0;
     if (it.acc.capMat) it.acc.capMat.color.copy(hexC(o.capCol, "#e53935"));
+    if (window.MM3D123) try { window.MM3D123.dress(P, o, it, hexC, skin); } catch (e) { if (window.console) console.warn("v123 dress", e); } // v123: the epic pieces on / off + colours
     it.acc.group.traverse(function (x) { if (x.isMesh) { var mt = x.material; if (mt.userData.base == null) mt.userData.base = mt.opacity; mt.opacity = mt.userData.base * op; mt.transparent = mt.opacity < 1; } });
   }
   var hair = hairFor(o, fem);
@@ -1089,6 +1091,7 @@ function buildEnv(kind, bg) {
   if (kind === "none") return;
   var gm, plane = function (w, d, m, y) { var p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m); p.rotation.x = -Math.PI / 2; p.position.y = y || 0; env.add(p); return p; };
   if (kind === "studio") { plane(200, 200, M(night ? "#20263a" : bg === "black" ? "#262626" : "#d9dde3")); return; }
+  if (window.MM3D123 && window.MM3D123.env(kind, { THREE: THREE, env: env, M: M, box: box, plane: plane, rnd: rnd, night: night, bg: bg })) return; // v123: Ayodhya palace, Panchavati ashram, Lanka, Kishkindha, Kurukshetra, Hastinapura court
   if (kind === "park" || kind === "road") {
     plane(300, 300, M(night ? "#1f3a22" : "#5d9b45"));
     var trunk = M("#6b4a2b"), leaf = M(night ? "#1d4a26" : "#3f8a3a"), leaf2 = M(night ? "#24502a" : "#5aa548");

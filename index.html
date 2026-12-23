@@ -3269,6 +3269,7 @@ fade out last 3 seconds
         if (mir < 0) { ctx.translate(x, 0); ctx.scale(-1, 1); ctx.translate(-x, 0); }
         if (window.__mm2dProbe && pose && window.MM122) window.MM122.probe2d(ctx, { feet: feet, hip: hip, J: J, x: x, sw: sw, sy: sy + armW * 0.4, side: side, tb: o.top === "kurta" ? knee - (knee - hip) * 0.25 : hip + h * 0.01 }); // v122 tests: the 2D joints on the canvas
         if (HR && o.cape && !back) HR.cape2d(ctx, o, { x: x, sy: sy, sw: sw, hip: hip, ankle: ankle, h: h, view: side ? "side" : tq ? "tq" : "front" }, P);
+        var E3 = o.epic && window.MM123 ? { x: x, y: y, h: h, sy: sy, sw: sw, hw: hw, hip: hip, ankle: ankle, side: side, back: back, tq: tq, R: R, top: top, skin: skin } : null; if (E3) window.MM123.back2d(ctx, o, E3); // v123: wings, monkey tail, quiver behind the body
         var sth = sit * Math.PI / 2, sL1 = knee - hip, sAnk = y + ((P.flo || 0) - (P.by || 0)) * h - h * 0.03;
         // chair-seated legs: thigh swings forward to horizontal, shin hangs straight down to a flat foot on the floor
         function sitJ(k) { if (FS) return window.MMFLOOR.legs2d(FS, k, { side: side, x: x, hip: hip, knee: knee, ankle: ankle, feet: feet, hw: hw, legW: legW, h: h, e: sit }); var sp = side ? 0 : (k ? 1 : -1) * legW * 0.35 * sit, kx = feet[k] + sp + (side ? Math.sin(sth) * sL1 : 0), ky = hip + Math.cos(sth) * sL1 + (side ? 0 : sit * sL1 * 0.12); return [kx, ky, kx + (side ? sL1 * 0.06 * sit : 0), Math.max(ky + h * 0.02, sAnk)]; }
@@ -3379,6 +3380,7 @@ fade out last 3 seconds
           if (V7 && V7.wr && !side) { var wa7 = (V7.wr[s < 0 ? 0 : 1] || 0) * (mir < 0 ? -1 : 1), c7 = Math.cos(wa7), s7 = Math.sin(wa7), ux7 = ux * c7 - uy * s7; uy = ux * s7 + uy * c7; ux = ux7; } // v117: her wrist bend
           var hx2 = qx + ux * armW * 0.3, hy2 = qy + uy * armW * 0.3;
           circ(hx2, hy2, armW * 0.6, o.top === "suit" ? o.suitAcc || "#c62828" : skin);
+          if (E3) window.MM123.hand2d(ctx, o, s, hx2, hy2, ux, uy, armW, h, side, dark, ex, ey2); // v123: bow / gada / flute / chakra / sword / spear, armlets + bangles
           // v109: fingers from a video (P.hc = [left, right] curl 0 open … 1 fist): an open hand shows its fingers
           var hcv = P.hc ? P.hc[s < 0 ? 0 : 1] : null; if (hcv != null && hcv < 0.6 && o.top !== "suit") { var fl3 = armW * 0.85 * (1 - hcv / 0.6); for (var fi = -1.5; fi <= 1.5; fi++) { var sx3 = hx2 + ux * armW * 0.4 - uy * fi * armW * 0.22, sy3 = hy2 + uy * armW * 0.4 + ux * fi * armW * 0.22; ln(sx3, sy3, sx3 + ux * fl3, sy3 + uy * fl3, armW * 0.2, skin); } }
           if (s < 0 && o.watch && !dark) { var wx = qx - ux * armW * 0.6, wy = qy - uy * armW * 0.6; ln(wx - uy * armW * 0.55, wy + ux * armW * 0.55, wx + uy * armW * 0.55, wy - ux * armW * 0.55, armW * 0.45, "#222"); circ(wx, wy, armW * 0.32, "#cfd8dc"); }
@@ -3411,12 +3413,14 @@ fade out last 3 seconds
         if (o.top === "saree" && !back) { poly([x - sw / 2, sy, x - sw * 0.2, sy, x + hw, hip, x + hw * 0.6, hip + h * 0.03], "rgba(255,255,255,0.25)"); ln(x - sw * 0.35, sy, x + hw * 0.8, hip + h * 0.015, h * 0.01, "#d4a017"); }
         if (o.top === "dress") ln(x - hw * 0.95, hip - h * 0.02, x + hw * 0.95, hip - h * 0.02, h * 0.012, "rgba(0,0,0,0.35)");
         if (o.top === "suit") { ln(x - hw * 1.02, hip - h * 0.012, x + hw * 1.02, hip - h * 0.012, h * 0.022, o.suitAcc || "#c62828"); if (!back && o.emblem && HR) HR.emblem(ctx, o.emblem, x + (side ? sw * 0.22 : 0), sy + (hip - sy) * 0.32, sw * (side ? 0.2 : 0.24), o.embCol, o.suitCol, o.embTxt); }
+        if (E3) window.MM123.torso2d(ctx, o, E3); // v123: sash, necklace, belt, Karna's armour (+ tail / quiver / wings seen from the back)
         if (side) arm(1, false); else for (s = -1; s <= 1; s += 2) arm(s, false);
         if (HR && o.cape && back) HR.cape2d(ctx, o, { x: x, sy: sy, sw: sw, hip: hip, ankle: ankle, h: h, view: "back" }, P);
         if (o.bag) { ln(x + sw * 0.4, sy, x - hw * 1.3, hip - h * 0.01, h * 0.01, "#5d4037"); poly([x - hw * 1.7, hip - h * 0.04, x - hw * 0.9, hip - h * 0.04, x - hw * 0.9, hip + h * 0.05, x - hw * 1.7, hip + h * 0.05], "#795548"); }
         var tr = (P.turn || 0) * mir, prof = !back && (side || Math.abs(tr) > 60), ey = hy + R * 0.05;
         var hasH = o.hair === "short" || o.hair === "long" || o.hair === "ponytail";
         rot(x, hy + R * 0.85, (P.tilt || 0) * Math.PI / 180 * mir);
+        if (E3 && o.epic.heads) window.MM123.heads2d(ctx, o, hx, hy, R, hcol, prof, back); // v123: Ravana's ten heads
         if (prof) {
           if (!side && tr < 0) { ctx.translate(hx, 0); ctx.scale(-1, 1); ctx.translate(-hx, 0); }
           circ(hx, hy, R, hcol); ell(hx + R * 0.95, ey + R * 0.15, R * 0.17, R * 0.2, 0, hcol);
@@ -3466,6 +3470,7 @@ fade out last 3 seconds
           if (o.bindi) circ(ex, hy - R * 0.3, R * 0.08, "#d50000");
           if (o.cap) { ctx.beginPath(); ctx.arc(hx, hy - R * 0.1, R * 1.05, Math.PI, 0); ctx.closePath(); ctx.fillStyle = "#d32f2f"; ctx.fill(); ell(hx + R * 0.9 + d * 0.3, hy - R * 0.12, R * 0.75, R * 0.14, 0, "#b71c1c"); }
         }
+        if (E3) window.MM123.head2d(ctx, o, { hx: hx, hy: hy, R: R, ey: ey, prof: prof, back: back, d: prof || back ? 0 : d, es: prof || back ? 1 : es, hair: hair, skin: hcol }); // v123: crown, peacock feather, earrings, tilak, monkey muzzle, beak
         ctx.restore();
         ctx.restore(); ctx.restore();
       }
@@ -4804,6 +4809,7 @@ fade out last 3 seconds
           if (pid === "panel-people") {
             g.push({ label: "Start & Duration", els: [rowOf("pstart")] });
             g.push({ label: "Size & Position", els: arr(document.querySelectorAll("#panel-people input[data-pz]")).map(function (r) { return r.closest("label"); }) });
+            g.push({ label: "Ramayana & Mahabharata", els: [$("pepic")] }); // v123
             pillGroups($("pact"), g); pillGroups($("popts"), g);
           } else {
             g.push({ label: "Sky & Weather", els: [$("obsky")] });
@@ -4812,6 +4818,7 @@ fade out last 3 seconds
             g.push({ label: "Vehicles", els: [$("obveh")] });
             g.push({ label: "Places & Nature", els: [$("obnat")] });
             g.push({ label: "Animals", els: [$("obani")] });
+            g.push({ label: "Ramayana & Mahabharata", els: [$("obepic")] }); // v123
             g.push({ label: "Start & Duration", els: [rowOf("obstart")] });
             g.push({ label: "Size & Position", els: arr(document.querySelectorAll("#panel-objects input[data-os]")).map(function (r) { return r.closest("label"); }) });
             var ly = $("oblayer"); if (ly) g.push({ label: "Layer", els: [ly], lab: ly.querySelector(".x-pill") });
