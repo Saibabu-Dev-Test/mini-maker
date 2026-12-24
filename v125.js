@@ -135,7 +135,9 @@
       t = t.replace(/([“"][^”"]+[”"])\s*,?\s*(?:అని|ani)\s+([^\s"“”.,!?()]+)\s+([^\s.!?"“”]+)[.!?]?/g, function (m, q, who, verb) {
         var h = hintsFor(verb).filter(function (x) { return x !== "nods"; }); return q + " says " + who + "." + (h.length ? " " + who + " " + h[h.length - 1] + "." : "");
       });
-      t = t.replace(/([“"][^”"]+[”"])\s*,?\s*([A-Z][a-z]{1,14})\s+(?:ने\s+)?(?:कहा|बोली|बोला|पूछा|चिल्लाया|चिल्लाई)[.!?]?/g, function (m, q, who) { return q + " says " + who + "."; });
+      // Hindi tag BEFORE the line (Sita ने कहा, "…") first, so "…" Ravi ने कहा, "…" never gives the first line to Ravi (v125 fix)
+      t = t.replace(/(^|[\s.!?])([A-Z][a-z]{1,14})\s+ने\s+(?:कहा|बोली|बोला|पूछा|चिल्लाया|चिल्लाई)\s*[,:：]?\s*([“"][^”"]+[”"])[.!?]?/g, function (m, pre, who, q) { return pre + q + " says " + who + "."; });
+      t = t.replace(/([“"][^”"]+[”"])\s*,?\s*([A-Z][a-z]{1,14})\s+(?:ने\s+)?(?:कहा|बोली|बोला|पूछा|चिल्लाया|चिल्लाई)(?!\s*[,:：]?\s*[“"])[.!?]?/g, function (m, q, who) { return q + " says " + who + "."; });
       // hints go on the narration only (never inside the quoted dialogue)
       var out = "", re = /[“"][^”"]*[”"]/g, m, last = 0, segs = [];
       while ((m = re.exec(t))) { segs.push([0, t.slice(last, m.index)]); segs.push([1, m[0]]); last = re.lastIndex; }
@@ -161,6 +163,9 @@
   /* ====================================================================================================================
      1b. Cinematic staging (movie / series conventions) on a Director plan
      ==================================================================================================================== */
+  // stage / screenplay words the Director can read as names ("Cut to." scene breaks, "Ready!" lines) never join the cast (v125 fix)
+  var STAGEW = /^(cut|cuts|ready|fade|fades|scene|sean|seen|int|ext|action|boom|bam|pow|the|then|end|title|camera|close|wide|later|meanwhile|morning|night|evening|yes|no|hi|hello|ok|okay|hey|wow|go|lets|let's|come|stop|sir|madam)$/i;
+  function cleanCast(c) { return (c || []).filter(function (x) { return x && x.name && !STAGEW.test(String(x.name).trim()); }); }
   var FIGHT = /Punch|Kick|Fight|Hit|Block|Dodge|Stretch punch|Fly punch|Knockback/;
   function stage(plan) {
     var n = plan.scenes.length, fi = 0;
@@ -190,7 +195,7 @@
       if (si === n - 1 && shots.length > 1) { var lb = shots[shots.length - 1]; if (!lb.camera || lb.camera === "static" || lb.camera === "close_up" || lb.camera === "over_shoulder") lb.camera = "pull_out"; }
     });
     var used = {}; plan.scenes.forEach(function (sc) { (sc.shots || []).forEach(function (b) { used[b.who] = 1; }); });
-    plan.cast = plan.cast.filter(function (c) { return used[c.name]; });
+    plan.cast = cleanCast(plan.cast).filter(function (c) { return used[c.name]; });
     return plan;
   }
 
@@ -268,6 +273,7 @@
     try {
       plan = DIR.offline(nm.text, (D.cast || []).slice()); // offline() runs MMStory.prep itself (Telugu-script / Tenglish names)
       plan.mode = "3d";
+      plan.cast = cleanCast(plan.cast);
       plan.title = String(text.split(/[.!?।\n]/)[0] || plan.title).trim().slice(0, 50) || "My animation";
       plan = stage(DIR.validate(plan).plan);
     } catch (e) { st.busy = false; if (bb) bb.disabled = false; msg("Couldn't read the story: " + ((e && e.message) || e)); return Promise.resolve(false); }
@@ -535,7 +541,7 @@
     ["Clip tools Split / Duplicate / Delete / Reverse (#csplit #cdup #cdel #crev)", "Timeline toolbar Split / Duplicate / Delete / Reverse"],
     ["Character / object tools Delete + Reverse (data-ce=del, data-oe=del, #cerev, #oerev)", "Timeline toolbar Delete / Reverse"],
     ["Video ready: Download (alt) + Open in new tab", "Video ready: Download (the Android app saves it to Downloads/MiniMaker), Share / Save to gallery, Save in app"]];
-  window.MM125 = { VERSION: VERSION, norm: norm, langOf: langOf, devTranslit: devTranslit, hindiNames: hindiNames, stage: stage, build: build, scenes: function () { return st.scenes.slice(); },
+  window.MM125 = { VERSION: VERSION, norm: norm, langOf: langOf, devTranslit: devTranslit, hindiNames: hindiNames, stage: stage, cleanCast: cleanCast, build: build, scenes: function () { return st.scenes.slice(); },
     goScene: goScene, curScene: curScene, refresh: function () { st.scenes = scenesNow(); drawList(); return st.scenes.length; }, SAMPLES: SAMPLES, REMOVED: REMOVED,
     OVERLAYS: OVERLAYS.map(function (o) { return o.name + " (" + o.sel + ")"; }), scan: scan, top: top, open: openList, closeTop: function () { var el = top(); if (el) closeOne(el); return !!el; }, state: function () { return st; } };
 })();
