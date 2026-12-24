@@ -17,10 +17,10 @@ var loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 function load(f) { return new Promise(function (ok, no) { loader.load(BASE + f, ok, undefined, no); }); }
 
 var LOOKS = [
-  { key: "m", shirt: "#1f6fd6", pants: "#2a2f3b", shoes: "#151515", hair: ["Hair_SimpleParted"] },
-  { key: "f", shirt: "#d6345a", pants: "#34406a", shoes: "#f2f2f2", hair: ["Hair_Long"] },
-  { key: "m", shirt: "#2f9b57", pants: "#b89f78", shoes: "#3b2a1e", hair: ["Hair_Buzzed", "Hair_Beard"] },
-  { key: "f", shirt: "#f0b429", pants: "#222326", shoes: "#8a1c1c", hair: ["Hair_Buns"] },
+  { key: "m", shirt: "#1f6fd6", pants: "#2a2f3b", shoes: "#151515", hair: ["Hair_SimpleParted"], hc: "#2b1d14" },
+  { key: "f", shirt: "#d6345a", pants: "#34406a", shoes: "#f2f2f2", hair: ["Hair_Long"], hc: "#1a1210" },
+  { key: "m", shirt: "#2f9b57", pants: "#b89f78", shoes: "#3b2a1e", hair: ["Hair_Buzzed", "Hair_Beard"], hc: "#141010" },
+  { key: "f", shirt: "#f0b429", pants: "#222326", shoes: "#8a1c1c", hair: ["Hair_Buns"], hc: "#5a3420" },
   { key: "m", shirt: "#7b4bd1", pants: "#3d3d3d", shoes: "#151515", hair: ["Hair_Buzzed"] },
   { key: "f", shirt: "#1fb5b0", pants: "#2a2f3b", shoes: "#151515", hair: ["Hair_BuzzedFemale"] },
   { key: "m", shirt: "#e0702a", pants: "#24324a", shoes: "#151515", hair: ["Hair_SimpleParted", "Hair_Beard"] },
@@ -138,7 +138,7 @@ function makePerson(L, idx) {
       o.frustumCulled = false; o.castShadow = true;
       var nm = o.name || "";
       if (o.geometry.getAttribute("cw")) o.material = bodyMat(o.material, look);
-      else if (/^Hair_/.test(nm)) { o.visible = look.hair.indexOf(nm) >= 0; o.material = o.material.clone(); }
+      else if (/^Hair_/.test(nm)) { o.visible = look.hair.indexOf(nm) >= 0; o.material = o.material.clone(); o.material.color.set(look.hc || "#2b1d14"); o.material.roughness = 0.6; }
     }
     if (o.isMesh && /^Hair_/.test(o.name)) o.visible = look.hair.indexOf(o.name) >= 0;
   });
@@ -479,7 +479,22 @@ var api = {
     var d1 = tip.clone().sub(P.bones.lowerarm_r.getWorldPosition(new THREE.Vector3())).setY(0).normalize(), d2 = c.clone().sub(h).setY(0).normalize();
     return Math.acos(Math.max(-1, Math.min(1, d1.dot(d2)))) * 180 / Math.PI;
   },
-  snapshot: function () { frame(0, true); render(); return W.renderer.domElement.toDataURL("image/jpeg", 0.85); },
+  // the 3D frame + the letter tags and speech bubbles drawn in (tests / thumbnails)
+  snapshot: function (keepCam) {
+    if (!keepCam) frame(0, true); render();
+    var g = W.renderer.domElement, c = document.createElement("canvas"); c.width = g.width; c.height = g.height; var x = c.getContext("2d"), k = g.width / Math.max(1, g.clientWidth);
+    x.drawImage(g, 0, 0);
+    ORDER.forEach(function (L) {
+      var P = PEOPLE[L], hb = P.bones.Head, v = new THREE.Vector3().setFromMatrixPosition(hb.matrixWorld); v.y += 0.32; v.project(W.cam);
+      var px = (v.x + 1) / 2 * g.width, py = (1 - v.y) / 2 * g.height, r = 11 * k;
+      x.fillStyle = LCOL[P.idx % 8]; x.strokeStyle = "#fff"; x.lineWidth = 2 * k; x.beginPath(); x.arc(px, py - r, r, 0, 7); x.fill(); x.stroke();
+      x.fillStyle = "#fff"; x.font = "800 " + (13 * k | 0) + "px system-ui,sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(L, px, py - r);
+      if (P.bubble) { x.font = "700 " + (14 * k | 0) + "px system-ui,sans-serif"; var tw = x.measureText(P.bubble).width + 20 * k, bh = 26 * k, by = py - r * 2 - 10 * k - bh;
+        x.fillStyle = "#fff"; x.beginPath(); if (x.roundRect) x.roundRect(px - tw / 2, by, tw, bh, 12 * k); else x.rect(px - tw / 2, by, tw, bh); x.fill();
+        x.beginPath(); x.moveTo(px - 6 * k, by + bh); x.lineTo(px + 6 * k, by + bh); x.lineTo(px, by + bh + 6 * k); x.fill(); x.fillStyle = "#111"; x.fillText(P.bubble, px, by + bh / 2); }
+    });
+    return c.toDataURL("image/jpeg", 0.85);
+  },
   people: function () { return ORDER.slice(); }
 };
 export { setup, api };
