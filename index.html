@@ -373,7 +373,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v125.1</p>
+        <p class="x-note" id="appver">Mini Maker v126</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -3308,7 +3308,7 @@ fade out last 3 seconds
           }
         }
         if (o.top === "dress") poly([x - hw, hip - h * 0.02, x + hw, hip - h * 0.02, x + hm7[0] + hw * 1.8 * (1 + 0.3 * hm7[1]), knee + h * 0.03, x + hm7[0] - hw * 1.8 * (1 + 0.3 * hm7[1]), knee + h * 0.03], tc); // v117: + sway / flare
-        if (o.top === "saree") { poly([x - hw * 1.05, hip - h * 0.02, x + hw * 1.05, hip - h * 0.02, x + hm7[0] * 1.3 + hw * 1.4, ankle, x + hm7[0] * 1.3 - hw * 1.4, ankle], tc); ln(x - hw * 1.38, ankle - h * 0.015, x + hw * 1.38, ankle - h * 0.015, h * 0.02, "#d4a017"); }
+        if (o.top === "saree") { poly([x - hw * 1.05, hip - h * 0.02, x + hw * 1.05, hip - h * 0.02, x + hm7[0] * 1.3 + hw * 1.4, ankle, x + hm7[0] * 1.3 - hw * 1.4, ankle], tc); if (!(window.MM126 && window.MM126.skirt2d(ctx, o, { x: x, hip: hip, ankle: ankle, hw: hw, h: h, hm: hm7[0], side: side, back: back }))) ln(x - hw * 1.38, ankle - h * 0.015, x + hw * 1.38, ankle - h * 0.015, h * 0.02, "#d4a017"); } // v126: front pleats + zari border at the hem
         for (i = 0; i < 2; i++) {
           if (sit) { var SJ = sitJ(i); ctx.save(); ctx.translate(SJ[2] - feet[i], SJ[3] - ankle); } else { ctx.save(); ctx.translate(J[i].ax, J[i].ay); ctx.rotate(J[i].fa); ctx.translate(-feet[i], -ankle); }
           var fx = feet[i] + (i ? 1 : -1) * legW * 0.2, fy = y - h * 0.018;
@@ -3370,11 +3370,12 @@ fade out last 3 seconds
           ctx.save();
           if (dark && "filter" in ctx) ctx.filter = "brightness(0.7)";
           ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ex, ey2); ctx.lineTo(qx, qy); ctx.lineWidth = armW; ctx.strokeStyle = skin; ctx.stroke();
-          var f = o.top === "suit" ? 1 : longS ? (o.sleeves === "rolled" ? 0.68 : o.sleeves === "short" ? 0.35 : 0.9) : o.top === "dress" ? 0.15 : 0.35, scol = o.sleeveL && o.sleeveR ? (s < 0 ? (o.flipLR ? o.sleeveL : o.sleeveR) : (o.flipLR ? o.sleeveR : o.sleeveL)) : o.sleeveCol || tc; // v110: rolled / short shirt sleeves, sleeve colour; v113: each arm its own colour (front view: screen left = the person's right)
+          var f = o.top === "suit" ? 1 : longS ? (o.sleeves === "rolled" ? 0.68 : o.sleeves === "short" ? 0.35 : 0.9) : o.top === "dress" ? 0.15 : 0.35, scol = o.sleeveL && o.sleeveR ? (s < 0 ? (o.flipLR ? o.sleeveL : o.sleeveR) : (o.flipLR ? o.sleeveR : o.sleeveL)) : (o.top === "saree" && window.MM126 && window.MM126.sleeveCol(o)) || o.sleeveCol || tc; // v126: saree blouse sleeves · v110: rolled / short shirt sleeves, sleeve colour; v113: each arm its own colour (front view: screen left = the person's right)
           ctx.beginPath(); ctx.moveTo(ax, ay);
           if (f <= 0.5) ctx.lineTo(ax + (ex - ax) * f * 2, ay + (ey2 - ay) * f * 2);
           else { ctx.lineTo(ex, ey2); ctx.lineTo(ex + (qx - ex) * (f - 0.5) * 2, ey2 + (qy - ey2) * (f - 0.5) * 2); }
           ctx.lineWidth = armW * 1.15; ctx.strokeStyle = scol; ctx.stroke();
+          if (o.top === "saree" && window.MM126 && f <= 0.5) window.MM126.sleeveEdge(ctx, o, ax, ay, ax + (ex - ax) * f * 2, ay + (ey2 - ay) * f * 2, armW); // v126: zari at the blouse sleeve end
           if (longS && o.sleeves === "rolled") { var rfx = ex + (qx - ex) * 0.36, rfy = ey2 + (qy - ey2) * 0.36, rux = (qx - ex), ruy = (qy - ey2), rl = Math.hypot(rux, ruy) || 1; ln(rfx - rux / rl * armW * 0.25, rfy - ruy / rl * armW * 0.25, rfx, rfy, armW * 1.35, scol); ln(rfx - rux / rl * armW * 0.05, rfy - ruy / rl * armW * 0.05, rfx, rfy, armW * 1.35, "rgba(0,0,0,0.18)"); }
           var fl2 = Math.hypot(qx - ex, qy - ey2) || 1, ux = (qx - ex) / fl2, uy = (qy - ey2) / fl2;
           if (V7 && V7.wr && !side) { var wa7 = (V7.wr[s < 0 ? 0 : 1] || 0) * (mir < 0 ? -1 : 1), c7 = Math.cos(wa7), s7 = Math.sin(wa7), ux7 = ux * c7 - uy * s7; uy = ux * s7 + uy * c7; ux = ux7; } // v117: her wrist bend
@@ -3402,7 +3403,7 @@ fade out last 3 seconds
         if (back) {
           if (o.hair === "long") poly([hx - R * 1.1, hy - R * 0.3, hx + R * 1.1, hy - R * 0.3, hx + R * 1.15, sy + rem * 0.12, hx - R * 1.15, sy + rem * 0.12], hair);
           if (o.hair === "ponytail") { ell(hx, hy + R * 1.1, R * 0.3, R * 0.75, 0, hair); circ(hx, hy + R * 0.6, R * 0.15, tc); }
-          if (o.top === "saree") ln(x - sw * 0.45, sy + h * 0.01, x + hw * 0.9, hip, h * 0.01, "#d4a017");
+          if (o.top === "saree" && !(window.MM126 && window.MM126.owns(o))) ln(x - sw * 0.45, sy + h * 0.01, x + hw * 0.9, hip, h * 0.01, "#d4a017"); // v126: the blouse + pallu are drawn by MM126.torso2d
         }
         if (o.top === "tshirt" && !back) { ctx.beginPath(); ctx.arc(x, sy, sw * 0.14, 0, Math.PI); ctx.fillStyle = skin; ctx.fill(); }
         if (back) {} else if (o.top === "shirt" && !o.hood) { var ccol = o.collar ? (o.topCol || "#fff") : "#fff"; if (o.print && !side) { var pxo = x + sw * (o.printX != null ? Math.max(-0.3, Math.min(0.3, o.printX - 0.5)) : -0.18); if (o.print === "strip") poly([pxo - sw * 0.06, sy + h * 0.03, pxo + sw * 0.06, sy + h * 0.03, pxo + sw * 0.06, hip - h * 0.01, pxo - sw * 0.06, hip - h * 0.01], o.printCol || "#111"); else for (i = 0; i < 6; i++) circ(x + sw * (((i * 37) % 7) / 7 - 0.45), sy + (hip - sy) * (0.15 + 0.13 * i), h * 0.01, o.printCol || "#111"); } // v110: print
@@ -3410,7 +3411,8 @@ fade out last 3 seconds
           if (o.collar) { ctx.lineWidth = h * 0.003; ctx.strokeStyle = "rgba(0,0,0,0.45)"; ctx.beginPath(); ctx.moveTo(x - sw * 0.22, sy - h * 0.012); ctx.lineTo(x - sw * 0.02, sy + h * 0.045); ctx.lineTo(x - sw * 0.03, sy - h * 0.004); ctx.closePath(); ctx.moveTo(x + sw * 0.22, sy - h * 0.012); ctx.lineTo(x + sw * 0.02, sy + h * 0.045); ctx.lineTo(x + sw * 0.03, sy - h * 0.004); ctx.closePath(); ctx.fillStyle = ccol; ctx.fill(); ctx.stroke(); }
           for (i = 1; i < 5; i++) circ(x, sy + (hip - sy) * i / 5, h * 0.005, "rgba(0,0,0,0.5)"); }
         if (o.top === "kurta" && !back) { ln(x, sy, x, sy + (hip - sy) * 0.45, h * 0.008, "#d4a017"); ln(x - hw * 1.2, tb - h * 0.005, x + hw * 1.2, tb - h * 0.005, h * 0.012, "#d4a017"); }
-        if (o.top === "saree" && !back) { poly([x - sw / 2, sy, x - sw * 0.2, sy, x + hw, hip, x + hw * 0.6, hip + h * 0.03], "rgba(255,255,255,0.25)"); ln(x - sw * 0.35, sy, x + hw * 0.8, hip + h * 0.015, h * 0.01, "#d4a017"); }
+        var SR6 = o.top === "saree" && window.MM126 && window.MM126.torso2d(ctx, o, { x: x, sy: sy, hip: hip, sw: sw, hw: hw, h: h, ankle: ankle, side: side, back: back, skin: skin }); // v126: blouse (its own colour) + pallu over her left shoulder
+        if (o.top === "saree" && !back && !SR6) { poly([x - sw / 2, sy, x - sw * 0.2, sy, x + hw, hip, x + hw * 0.6, hip + h * 0.03], "rgba(255,255,255,0.25)"); ln(x - sw * 0.35, sy, x + hw * 0.8, hip + h * 0.015, h * 0.01, "#d4a017"); }
         if (o.top === "dress") ln(x - hw * 0.95, hip - h * 0.02, x + hw * 0.95, hip - h * 0.02, h * 0.012, "rgba(0,0,0,0.35)");
         if (o.top === "suit") { ln(x - hw * 1.02, hip - h * 0.012, x + hw * 1.02, hip - h * 0.012, h * 0.022, o.suitAcc || "#c62828"); if (!back && o.emblem && HR) HR.emblem(ctx, o.emblem, x + (side ? sw * 0.22 : 0), sy + (hip - sy) * 0.32, sw * (side ? 0.2 : 0.24), o.embCol, o.suitCol, o.embTxt); }
         if (E3) window.MM123.torso2d(ctx, o, E3); // v123: sash, necklace, belt, Karna's armour (+ tail / quiver / wings seen from the back)
@@ -3501,7 +3503,16 @@ fade out last 3 seconds
           h += grp(g[0], g[2].map(function (v) { return btn('data-k="' + g[1] + '" data-v="' + v[0] + '"', v[1]); }).join(""), g[1] === "bottom" ? "pbot" : "");
           if (gi === 1) h += grp("Skin", SK.map(function (c) { return btn('data-k="skin" data-v="' + c + '"', "", c); }).join("")) + grp("Hair colour", HC.map(function (c) { return btn('data-k="hairCol" data-v="' + c + '"', "", c); }).join(""));
         });
-        h += grp("Clothing colour", btn('data-tg="topCol"', "Top") + btn('data-tg="botCol"', "Bottom") + CC.map(function (c) { return btn('data-cc="' + c + '"', "", c); }).join(""));
+        h += grp("Clothing colour", btn('data-tg="topCol"', "Top") + btn('data-tg="botCol"', "Bottom") + CC.map(function (c) { return btn('data-cc="' + c + '"', "", c); }).join(""), "pclr");
+        /* v126 (owner "changes kuda cheyyochu face body dress saree etc all edits"): the saree's own edits, shown only for a saree
+           (then it takes the place of Clothing colour: the saree colour is the top colour) */
+        var M6 = { SAREE: ["#d81b60", "#b71c1c", "#00897b", "#f5f5f5", "#ffb300", "#1565c0", "#6a1b9a", "#2e7d32"], BLOUSE: ["#7b1020", "#1b5e20", "#4a148c", "#8e1b3a", "#d4a017", "#0d47a1", "#e65100", "#fafafa"],
+          PALLU: ["#ff8f00", "#ffb300", "#6a1b9a", "#f5f5f5", "#d81b60", "#b71c1c", "#00897b", "#1b5e20"], ZARI: ["#d4a017", "#c0c0c0", "#b87333", "#fafafa"] }; // v126 palettes (v126.js loads later)
+        function sw6(k, L) { return L.map(function (c) { return btn('data-k="' + k + '" data-v="' + c + '"', "", c); }).join(""); }
+        h += '<div id="psaree"><p class="x-pill">Saree</p>' + hsub6("Saree colour", sw6("topCol", M6.SAREE)) + hsub6("Blouse colour", sw6("blouseCol", M6.BLOUSE)) +
+          hsub6("Pallu", btn('data-k="pallu" data-v="on"', "Pallu: On") + btn('data-k="pallu" data-v="off"', "Pallu: Off")) + hsub6("Pallu colour", sw6("palluCol", M6.PALLU)) +
+          hsub6("Pleats", btn('data-k="pleats" data-v="on"', "Pleats: On") + btn('data-k="pleats" data-v="off"', "Pleats: Off")) + hsub6("Zari border", sw6("zariCol", M6.ZARI)) + "</div>";
+        function hsub6(label, inner) { return '<p class="x-note" style="margin:10px 0 0">' + label + '</p><div class="x-row" style="flex-wrap:wrap;margin-top:4px">' + inner + "</div>"; }
         TG.forEach(function (g) { h += grp(g[0], g[1].map(function (t) { return btn('data-t="' + t[0] + '"', t[1]); }).join("")); });
         /* v62 hero costume (free): suit + chest emblem, cape, mask; same in 2D, 3D, preview and export */
         var HCOL = ["#1565c0", "#c62828", "#2e7d32", "#111111", "#6a1b9a", "#f9a825", "#ef6c00", "#eceff1"];
@@ -3540,12 +3551,14 @@ fade out last 3 seconds
             if (b.dataset.sp) on = (o.shapePreset || "normal") === b.dataset.sp;
             if (b.dataset.of != null) on = (o.outfit || "") === b.dataset.of;
             if (b.dataset.hk) on = (o[b.dataset.hk] || "") === b.dataset.hv;
+            if (b.dataset.k && window.MM126) { var pr6 = window.MM126.pressed(o, b.dataset.k, b.dataset.v); if (pr6 != null) on = pr6; } // v126: saree defaults (epic blouse / pallu / pleats on)
             b.setAttribute("aria-pressed", on ? "true" : "false");
           });
           Array.prototype.forEach.call($("popts").querySelectorAll("input[data-shs]"), function (r) { var v = (o.shape && +o.shape[r.dataset.shs]) || 0; r.value = v; r.nextElementSibling.textContent = (v > 0 ? "+" : "") + Math.round(v * 100); });
           var et = $("popts").querySelector("input[data-hktxt]"); if (et && document.activeElement !== et) et.value = o.embTxt || "H";
           locks();
           $("pbot").hidden = o.top === "saree" || o.top === "dress";
+          if ($("psaree")) { $("psaree").hidden = o.top !== "saree"; $("pclr").hidden = o.top === "saree"; } // v126
           var c = $("pcv"), x = c.getContext("2d");
           paSync(); live();
         }
@@ -3566,7 +3579,7 @@ fade out last 3 seconds
             if (!of || payOk("outfits")) doOf(); else window.MMPay.need("pro", doOf);
             return;
           }
-          if (b.dataset.k) o[b.dataset.k] = b.dataset.v;
+          if (b.dataset.k) { o[b.dataset.k] = b.dataset.v; if (o.top === "saree" && (b.dataset.k === "topCol" || b.dataset.k === "top")) o.botCol = o.topCol; } // v126: the saree covers the legs
           else if (b.dataset.t) o[b.dataset.t] = !o[b.dataset.t];
           else if (b.dataset.tg) tgt = b.dataset.tg;
           else if (b.dataset.cc) o[tgt] = b.dataset.cc;
@@ -10098,6 +10111,7 @@ if(document.readyState==="complete")setTimeout(go,0);else window.addEventListene
 <script src="v122.js"></script>
 <script src="v123.js"></script>
 <script src="v125.js"></script>
+<script src="v126.js"></script>
 <script>
 /* 3D Studio: full-screen 3D creation space in studio/ (its own page, shown in an overlay frame) */
 (function () {

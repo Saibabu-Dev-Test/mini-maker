@@ -139,6 +139,8 @@ function bodyMat(src) {
     // v113: colour-block tops (hoodie): left / right sleeve colours (a = on), a lower band (a = on) from the hem up to uBandY.x (torso)
     // and over the hips above uBandY.y
     uSl: { value: new THREE.Vector4(1, 1, 1, 0) }, uSr: { value: new THREE.Vector4(1, 1, 1, 0) }, uBand: { value: new THREE.Vector4(1, 1, 1, 0) }, uBandY: { value: new THREE.Vector4(0.6, 0.5, 0, 0) },
+    // v126: saree blouse zari (rgb, a = on): a gold line round the torso at uZrY.x (± uZrY.y, body height) and, when uZrY.z, at the sleeve ends (upper / lower arm boundary)
+    uZr: { value: new THREE.Vector4(1, 1, 1, 0) }, uZrY: { value: new THREE.Vector4(0.655, 0.006, 0, 0) },
     // v117: the top's hem follows her hips (x / z sway m, twist rad, flare 0..1) + breathing chest swell (m)
     uHem: { value: new THREE.Vector4(0, 0, 0, 0) }, uBr: { value: new THREE.Vector4(0, 0, 0, 0) },
     // v118: baggy clothes: uBag = (hoodie hem height 0..1, hoodie box on, how much a curve outside the box is pulled in, oversize),
@@ -178,7 +180,7 @@ function bodyMat(src) {
         "float hemW = max(rgA.y * (1.0 - smoothstep(0.53, 0.645, hy)), hbW * (1.0 - smoothstep(0.53, 0.645, hy)));",
         "if (hemW > 0.0) { vec2 hq = transformed.xz; float tw = uHem.z * hemW; float ct = cos(tw), st = sin(tw); transformed.x = hq.x * ct - hq.y * st; transformed.z = hq.x * st + hq.y * ct; transformed.xz += (uHem.xy * hemW + normalize(hq + vec2(1e-5)) * uHem.w * 0.035 * hemW) * uGeo.z; }"
       ].join("\n"));
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uSkin; uniform vec3 uRef; uniform vec4 uG[8]; uniform vec4 uEmo; uniform vec4 uCamo; uniform vec4 uSl; uniform vec4 uSr; uniform vec4 uBand; uniform vec4 uBandY; varying vec4 vA; varying vec4 vB; varying vec3 vP; varying float vS; varying float vHy;\n" +
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uSkin; uniform vec3 uRef; uniform vec4 uG[8]; uniform vec4 uEmo; uniform vec4 uCamo; uniform vec4 uSl; uniform vec4 uSr; uniform vec4 uBand; uniform vec4 uBandY; uniform vec4 uZr; uniform vec4 uZrY; varying vec4 vA; varying vec4 vB; varying vec3 vP; varying float vS; varying float vHy;\n" +
         "float mmH(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }\n" +
         "float mmN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(mmH(i), mmH(i + vec3(1,0,0)), f.x), mix(mmH(i + vec3(0,1,0)), mmH(i + vec3(1,1,0)), f.x), f.y), mix(mix(mmH(i + vec3(0,0,1)), mmH(i + vec3(1,0,1)), f.x), mix(mmH(i + vec3(0,1,1)), mmH(i + vec3(1,1,1)), f.x), f.y), f.z); }")
       .replace("#include <map_fragment>", [
@@ -190,6 +192,7 @@ function bodyMat(src) {
         "float ca = 0.0; vec3 cc = vec3(0.0); vec3 g0[8]; float a0[8]; for (int i = 0; i < 8; i++) { g0[i] = uG[i].rgb; a0[i] = uG[i].a; }",
         "if (uSl.a > 0.5) { vec3 sc = vS > 0.0 ? uSl.rgb : uSr.rgb; g0[2] = sc; g0[3] = sc; }",
         "if (uBand.a > 0.5) { if (vHy < uBandY.x) g0[1] = uBand.rgb; if (vHy > uBandY.y) { g0[5] = uBand.rgb; a0[5] = 1.0; } }",
+        "if (uZr.a > 0.5) { if (abs(vHy - uZrY.x) < uZrY.y) g0[1] = uZr.rgb; if (uZrY.z > 0.5 && w[2] > 0.12 && w[3] > 0.04) g0[2] = uZr.rgb; }", // v126: blouse zari
         "for (int i = 0; i < 8; i++) { ca += w[i] * a0[i]; cc += w[i] * a0[i] * g0[i]; }",
         "cc /= max(ca, 1e-3); vec3 cl = cc * clamp(0.9 + 0.9 * (tl - rl), 0.65, 1.15);",
         // military camouflage on the clothes (not on shoes/boots), fixed to the body so it moves with it

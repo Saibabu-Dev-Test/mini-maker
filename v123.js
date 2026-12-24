@@ -39,7 +39,7 @@
   var CAST = [
     ch("Rama", "రాముడు", R, "man", { skin: "#4a76b5", bare: 1, botCol: "#f2b705", shapePreset: "muscular", epic: { crown: "tall", jewel: 1, sash: "#e65100", tilak: "#d50000", weapon: "bow", quiver: 1 } }, ["energy"], "#ffd54f",
       ["ram", "sri rama", "sriram", "srirama", "ramudu", "raamudu", "ramudi", "ramachandra", "రామ", "రాముడి", "శ్రీరాముడు", "శ్రీరామ", "శ్రీ రాముడు", "రామచంద్ర"]),
-    ch("Sita", "సీత", R, "woman", { skin: "#f1c79e", top: "saree", topCol: "#d81b60", hairCol: "#1b1b1b", epic: { pallu: "#ff8f00", crown: "band", jewel: 1 } }, ["shield"], "#f8bbd0",
+    ch("Sita", "సీత", R, "woman", { skin: "#f1c79e", top: "saree", topCol: "#d81b60", hairCol: "#1b1b1b", epic: { pallu: "#ff8f00", blouse: "#7b1020", crown: "band", jewel: 1 } }, ["shield"], "#f8bbd0",
       ["seeta", "seetha", "sitha", "janaki", "sitamma", "seethamma", "sita devi", "సీతమ్మ", "జానకి", "సీతాదేవి", "సీతను", "సీతకు"]),
     ch("Lakshmana", "లక్ష్మణుడు", R, "man", { skin: "#efc08c", bare: 1, botCol: "#ef6c00", shapePreset: "muscular", epic: { crown: "tall", jewel: 1, sash: "#fdd835", tilak: "#d50000", weapon: "bow", quiver: 1 } }, ["energy"], "#ff8a65",
       ["lakshman", "laxman", "laxmana", "lakshmanudu", "lakshmanudi", "లక్ష్మణ", "లక్ష్మణుడి"]),
@@ -51,7 +51,7 @@
       ["bharat", "bharathudu", "bharatudu", "భరత", "భరతుడి"]),
     ch("Dasharatha", "దశరథుడు", R, "oldman", { skin: "#e0ac7e", hairCol: "#eeeeee", beard: true, mustache: true, beardCol: "#eeeeee", top: "kurta", topCol: "#6a1b9a", botCol: "#fff3e0", epic: { crown: "tall", jewel: 1, sash: "#fdd835" } }, [], "#e1bee7",
       ["dasaratha", "dasharath", "dasarath", "dasarathudu", "dasaradhudu", "దశరథ", "దశరథ మహారాజు"]),
-    ch("Kaikeyi", "కైకేయి", R, "woman", { skin: "#efc59a", top: "saree", topCol: "#00897b", epic: { pallu: "#6a1b9a", crown: "band", jewel: 1 } }, [], "#80cbc4",
+    ch("Kaikeyi", "కైకేయి", R, "woman", { skin: "#efc59a", top: "saree", topCol: "#00897b", epic: { pallu: "#6a1b9a", blouse: "#4a148c", crown: "band", jewel: 1 } }, [], "#80cbc4",
       ["kaikei", "kaika", "kaikeyi devi", "కైక"]),
     ch("Vibhishana", "విభీషణుడు", R, "man", { skin: "#7b5a44", top: "kurta", topCol: "#1565c0", botCol: "#fafafa", mustache: true, epic: { crown: "tall", jewel: 1, tilak: "#fafafa" } }, ["shield"], "#90caf9",
       ["vibheeshana", "vibhishan", "vibhishanudu", "vibheeshanudu", "విభీషణ"]),
@@ -73,7 +73,7 @@
       ["nakul", "nakuludu", "నకుల"]),
     ch("Sahadeva", "సహదేవుడు", MB, "man", { skin: "#dcae80", bare: 1, botCol: "#5e35b1", epic: { crown: "band", jewel: 1, weapon: "sword" } }, ["speed"], "#b39ddb",
       ["sahadev", "sahadevudu", "సహదేవ"]),
-    ch("Draupadi", "ద్రౌపది", MB, "woman", { skin: "#8d5a3b", top: "saree", topCol: "#b71c1c", epic: { pallu: "#ffb300", crown: "band", jewel: 1 } }, ["fire"], "#ff6d00",
+    ch("Draupadi", "ద్రౌపది", MB, "woman", { skin: "#8d5a3b", top: "saree", topCol: "#b71c1c", epic: { pallu: "#ffb300", blouse: "#1b5e20", crown: "band", jewel: 1 } }, ["fire"], "#ff6d00",
       ["droupadi", "draupathi", "panchali", "krishnaa", "పాంచాలి", "ద్రౌపదిని"]),
     ch("Karna", "కర్ణుడు", MB, "man", { skin: "#e2b07a", bare: 1, botCol: "#ff8f00", shapePreset: "muscular", epic: { crown: "tall", jewel: 1, armour: 1, earrings: 1, weapon: "bow", quiver: 1 } }, ["shield", "energy"], "#ffca28",
       ["karn", "karnudu", "radheya", "angaraja", "కర్ణ", "కర్ణుడి"]),
@@ -85,7 +85,7 @@
       ["dronacharya", "dronudu", "dronacharyudu", "ద్రోణ", "ద్రోణాచార్యుడు"]),
     ch("Shakuni", "శకుని", MB, "man", { skin: "#caa077", top: "kurta", topCol: "#1b5e20", botCol: "#33691e", mustache: true, beard: true, epic: { crown: "band", jewel: 1, weapon: "dice" } }, ["portals"], "#7cb342",
       ["sakuni", "shakuni mama", "sakuni mama", "శకుని మామ"], true),
-    ch("Kunti", "కుంతి", MB, "oldwoman", { skin: "#e8bd92", top: "saree", topCol: "#f5f5f5", epic: { pallu: "#f5f5f5", jewel: 1 } }, [], "#fff9c4",
+    ch("Kunti", "కుంతి", MB, "oldwoman", { skin: "#e8bd92", top: "saree", topCol: "#f5f5f5", epic: { pallu: "#f5f5f5", blouse: "#8e1b3a", jewel: 1 } }, [], "#fff9c4",
       ["kunthi", "kunti devi", "kunthi devi", "కుంతీదేవి", "కుంతీ"])
   ];
   function norm(n) { return String(n || "").toLowerCase().replace(/[^a-z\u0C00-\u0C7F\u0900-\u097F ]+/g, " ").replace(/\s+/g, " ").trim(); }
@@ -355,13 +355,15 @@
       on("e_crown_tall", e && e.crown === "tall" && !FM); on("e_crown_band", e && (e.crown === "band" || e.crown === "feather") && !FM); on("e_feather", e && e.crown === "feather" && !FM); on("e_jata", e && e.crown === "jata" && !FM);
       on("e_ear", e && e.jewel && !e.earrings && !FM); on("e_ear_big", e && e.earrings && !FM); on("e_muzzle", e && e.muzzle && !FM); on("e_beak", e && e.beak && !FM); on("e_heads", e && e.heads > 1 && !FM);
       on("e_neck", e && e.jewel && !HS0); on("e_sash", e && e.sash && !HS0); on("e_belt", e && (e.jewel || e.armour) && !HS0 && o.top !== "saree" && o.top !== "dress"); on("e_armour", e && e.armour && !HS0);
-      on("e_pallu", o.top === "saree" && !HS0 && !FM && !!(e || o.pallu)); // v124: saree pallu (epic women; o.pallu = any saree)
+      var SR = window.MM126 ? window.MM126.sareeOf(o) : null; // v126: one place says what the saree wears (pallu on / off, colours)
+      on("e_pallu", o.top === "saree" && !HS0 && !FM && (SR ? SR.pallu : !!(e || o.pallu))); // v124: saree pallu (epic women; o.pallu = any saree)
+      if (SR && X.pallu) { X.pallu.color.copy(hexC(SR.palluCol, "#ffb300")); X.zari.color.copy(hexC(SR.zari, GOLD)); }
       on("e_tail", e && e.tail); on("e_wings", e && e.wings); on("e_quiver", e && e.quiver);
       ["gada", "sword", "spear", "flute", "chakra", "dice", "bow"].forEach(function (w) { on("e_w_" + w, e && e.weapon === w); });
       if (!e) return;
       if (e.crownCol) X.gold.color.copy(hexC(e.crownCol, GOLD)); else X.gold.color.copy(hexC(GOLD, GOLD));
       if (e.sash) X.sash.color.copy(hexC(e.sash, "#e65100"));
-      if (X.pallu) { if (e.pallu) X.pallu.color.copy(hexC(e.pallu, "#ffb300")); else X.pallu.color.copy(hexC(o.topCol, "#d81b60")).multiplyScalar(0.7); X.zari.color.copy(hexC(e.zari || GOLD, GOLD)); }
+      if (X.pallu && !SR) { if (e.pallu) X.pallu.color.copy(hexC(e.pallu, "#ffb300")); else X.pallu.color.copy(hexC(o.topCol, "#d81b60")).multiplyScalar(0.7); X.zari.color.copy(hexC(e.zari || GOLD, GOLD)); }
       X.tail.color.copy(skin).multiplyScalar(0.82); X.skin.color.copy(skin).multiplyScalar(0.95);
       if (e.muzzle) X.muzzle.color.copy(hexC(e.muzzle, "#f5d6a8"));
       if (e.wings) X.wing.color.copy(hexC(e.wings, "#6d4c41"));

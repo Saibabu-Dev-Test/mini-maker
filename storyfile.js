@@ -146,6 +146,9 @@
     s = s.replace(/aa$/, "a");
     return s.charAt(0).toUpperCase() + s.slice(1);
   }
+  // v126: a Telugu name of a known character maps to that character's own name (సీత → Sita, not "Seeta"), so the cast is the
+  // same in every language; other names keep the plain transliteration
+  function nameOf(w) { var M = window.MM123, e = M && M.find && (M.find(w) || M.find(translit(w))); return e && e.name ? e.name : translit(w); }
   // pronouns, time words, fillers: never a name
   var TE_STOP = ("అతను అతడు ఆమె ఆయన వాడు ఆమెకు అతనికి వాళ్ళు వారు అందరూ మేము మనం నేను నువ్వు మీరు ఒక ఒకరోజు ఒకసారి ఒక్కసారిగా అప్పుడు ఇప్పుడు ఆ ఈ ఆ రోజు కానీ మరియు వెంటనే తర్వాత తరువాత " +
     "చివరికి చివరకు రాత్రి ఉదయం సాయంత్రం మధ్యాహ్నం అక్కడ ఇక్కడ అది ఇది అలా ఇలా ఎందుకంటే కాబట్టి అయితే కూడా మళ్ళీ ఎవరో ఏమి ఏం సడన్గా అకస్మాత్తుగా నగరం ఊరు రోడ్డు పార్క్ ఇల్లు స్కూల్ ఆఫీసు " +
@@ -172,7 +175,7 @@
       names = Object.keys(strong).filter(function (k) { return Array.from(k).length >= 2 && (strong[k] >= 2 || (strong[k] >= 1 && cnt[k] >= 2) || strong[k] >= 3); })
         .sort(function (a, b) { return (strong[b] + cnt[b]) - (strong[a] + cnt[a]); }).slice(0, 6);
       if (names.length) {
-        var map = {}; names.forEach(function (n) { map[n] = translit(n); });
+        var map = {}; names.forEach(function (n) { map[n] = nameOf(n); });
         t = t.replace(/[\u0C00-\u0C7F]+/g, function (w) { var s = teStem(w); return map[s[0]] ? map[s[0]] + (s[1] ? " " + s[1] : "") : w; });
       }
     }
@@ -187,7 +190,7 @@
       t = t.replace(/(^|[.!?]\s+|\n)([a-z])/g, function (m, a, b) { return a + b.toUpperCase(); });
       return { text: t, names: nl.map(function (n) { return n.charAt(0).toUpperCase() + n.slice(1); }) };
     }
-    return { text: t, names: names.map(translit) };
+    return { text: t, names: names.map(nameOf) };
   }
 
   window.MMStory = { read: read, prep: function (t) { return prep(t).text; }, names: function (t) { return prep(t).names; }, translit: translit, kindOf: kindOf };
