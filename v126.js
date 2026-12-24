@@ -157,6 +157,7 @@
             U.uBand.value.set(sc.r, sc.g, sc.b, 1); U.uBandY.value.set(BY, 9, 0, 0); // the saree wraps the body below the blouse
             U.uZr.value.set(Z.r, Z.g, Z.b, 1); U.uZrY.value.set(BY, BW, 1, 0); // zari at the blouse hem + the sleeve ends
           } else U.uZr.value.set(1, 1, 1, 0);
+          if (U.uLg) U.uLg.value.x = S ? 1 : 0; // v126 WIP 3: the legs stay inside the saree (owner "ala kanapadakunda undali leg bayatiki")
         });
       } catch (er) { st.err = String(er && er.message || er); }
     };

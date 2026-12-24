@@ -3,7 +3,7 @@
 <!-- V126-START -->
 _Updated 2026-12-24: **v126 WIP 2 = tested, on branch `v126` (not merged; main stays v125.1).** Saree: blouse 2nd colour + short sleeves with zari edge, front pleats + zari hem border (2D + 3D), Seeta→Sita name map (storyfile.js nameOf), Characters editor Saree group (#psaree: saree / blouse / pallu / pleats / zari)._
 - Tests 2026-12-24 (MM_MOBILE=1 MM_UA=android): new `t60_v126.js` PASS 412x915; t57 PASS 412x915; t58 PASS 915x412 + 412x915 (version check now accepts v125-v129); t59_sheet contact sheet (4 women, front + side, 2D + 3D) renders, MM126.stat err null, 0 console errors.
-- Seen on the sheet, not changed: 3D side view the back leg shows outside the saree cone (from v123/v124 skirt cone).
+- WIP 3 (owner "ala kanapadakunda undali leg bayatiki"): 3D legs under a saree are not drawn between the hem and the hips (mm3d body shader `uLg`, set by MM126 dress for any saree; feet stay) → a leg stepping back no longer pokes out of the saree cone. Sheet re-checked front + side, 0 errors.
 - NEXT (owner 2026-12-24 23:02): v127 "A looks towards B" in a scene → A turns / looks at B; GTA 5 style actions in every scene.
 <!-- V126-END -->
 <!-- V125.1-START -->
