@@ -510,12 +510,106 @@
   }, true);
 
   /* ====================================================================================================================
+     4. ONE tool rail on the right (owner 2026-12-24: "kudi vaipu okate tool rail, 7 groups (Project, Add, Animate, Edit,
+        Scene, Story, Export). Play, Undo, Redo eppudu kanipistayi. Options anni unnayi, okkokkati okka chotlo matrame.")
+        The rail lives inside #top (so it turns with the app at 412x915). Play / Undo / Redo are the app's own buttons,
+        moved into the rail. Every other control stays where it was in the page and is shown only while its group is on:
+        one control, one group, no copies.
+     ==================================================================================================================== */
+  var GROUPS = [
+    { k: "project", ic: "📁", t: "Project", sel: ["#home", "#proj"] },
+    { k: "add", ic: "＋", t: "Add", sel: [".x-right > .x-row:not(#v3row):not(#tlsheet)", "#tab-people", "#tab-objects"] },
+    { k: "animate", ic: "◆", t: "Animate", sel: ["#tlkey", "#tab-prompt", "#tab-draw", "#mmprobtn", "#mmpro"] },
+    { k: "edit", ic: "✂", t: "Edit", sel: ["#zout", "#zoomv", "#zin", "#xsmany", "#tldel", "#tldup", "#tlsplit", "#tlrev", "#mmrbar", "#tab-edit", "#tab-colour"] },
+    { k: "scene", ic: "🎥", t: "Scene", sel: ["#v3row", "#st3top", "#tab-studio3d", "#tab-music"] },
+    { k: "story", ic: "🎬", t: "Story", sel: ["#tab-script", "#tab-director"] },
+    { k: "export", ic: "📤", t: "Export", sel: ["#tab-export", "#appshare"] }];
+  var rail = { cur: null };
+  function grpOf(el) { var g = el && el.getAttribute && el.getAttribute("data-g125"); return g || null; }
+  function tagAll() {
+    GROUPS.forEach(function (g) { g.sel.forEach(function (s) { document.querySelectorAll(s).forEach(function (el) { if (el.getAttribute("data-g125") !== g.k) el.setAttribute("data-g125", g.k); }); }); });
+  }
+  function railCss() {
+    if ($("mm125railcss")) return;
+    var s = document.createElement("style"); s.id = "mm125railcss";
+    s.textContent = [
+      "#mmrail{display:none}",
+      "body.x-land #mmrail{position:absolute;top:0;right:0;bottom:0;width:60px;z-index:30;display:flex;flex-direction:column;gap:3px;padding:6px 4px;box-sizing:border-box;background:#0b0b0d;border-left:1px solid #2c2c2e;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}",
+      "body.x-land #mmrail::-webkit-scrollbar{display:none}",
+      "html body.x-land .x-app#top{padding-right:68px !important}",
+      "#mmrail .mmr-g{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;width:52px;min-height:36px;height:36px;padding:0;border:0;border-radius:10px;background:#1c1c1e;color:#fff;font:600 9.5px/1.1 system-ui,sans-serif;cursor:pointer}",
+      "#mmrail .mmr-g b{font-size:15px;line-height:17px;font-weight:400}",
+      "#mmrail .mmr-g[aria-pressed=\"true\"]{background:#ffd60a;color:#000}",
+      "#mmrail .mmr-g:focus-visible,#mmrail .mmr-a>*:focus-visible{outline:3px solid #0a84ff}",
+      "#mmrail .mmr-a{flex:none;display:flex;flex-direction:column;gap:3px;padding-bottom:4px;margin-bottom:2px;border-bottom:1px solid #2c2c2e}",
+      "html body #mmrail .mmr-a > #play,html body #mmrail .mmr-a > #tlundo,html body #mmrail .mmr-a > #tlredo{display:flex !important;visibility:visible !important;align-items:center;justify-content:center;width:52px !important;min-width:52px !important;height:32px !important;min-height:32px !important;margin:0 !important;padding:0 !important;border-radius:10px !important;font:700 11px/1 system-ui,sans-serif !important;position:static !important;opacity:1}",
+      "html body #mmrail .mmr-a > #play{background:#30d158 !important;color:#000 !important;font-size:15px !important}",
+      "html body #mmrail .mmr-a > #tlundo:disabled,html body #mmrail .mmr-a > #tlredo:disabled{opacity:.45}",
+      "html body #top#top#top .mm125off,html body #top#top#top.x-app .mm125off.mm125off{display:none !important}",
+      "html body.mm125nopanel #top#top#top .x-panels{display:none !important}",
+      "#mm125rhint{display:none;margin:4px 0;font-size:13px;color:#c7c7cc}body.x-land #mm125rhint.is-on{display:block}"
+    ].join("\n");
+    document.head.appendChild(s);
+  }
+  function mountRail() {
+    var top = $("top"); if (!top) return false;
+    railCss(); tagAll();
+    var r = $("mmrail");
+    if (!r) {
+      r = document.createElement("nav"); r.id = "mmrail"; r.setAttribute("aria-label", "Tools");
+      r.innerHTML = '<div class="mmr-a" id="mmrail-a"></div>' + GROUPS.map(function (g) {
+        return '<button class="mmr-g" type="button" data-rail="' + g.k + '" aria-pressed="false" aria-label="' + g.t + '" title="' + g.t + '"><b>' + g.ic + '</b>' + g.t + '</button>';
+      }).join("");
+      top.appendChild(r);
+      r.addEventListener("click", function (e) { var b = e.target.closest("[data-rail]"); if (b) setGroup(b.dataset.rail, true); });
+      var tabs = document.querySelector(".x-tabs");
+      if (tabs) new MutationObserver(function (ms) {
+        ms.forEach(function (m) { if (m.attributeName === "aria-selected" && m.target.getAttribute("aria-selected") === "true") { var g = grpOf(m.target); if (g && g !== rail.cur) setGroup(g, false); } });
+      }).observe(tabs, { attributes: true, subtree: true, attributeFilter: ["aria-selected"] });
+      var hint = document.createElement("p"); hint.id = "mm125rhint"; hint.className = "x-note";
+      var xr = document.querySelector(".x-right"); if (xr) xr.insertBefore(hint, xr.firstChild);
+    } else if (r.parentNode !== top) top.appendChild(r);
+    // Play / Undo / Redo: the app's own buttons, always on the rail (also on an empty project)
+    var a = $("mmrail-a");
+    ["play", "tlundo", "tlredo"].forEach(function (id) { var b = $(id); if (b && b.parentNode !== a) a.appendChild(b); });
+    if (!rail.cur) { var g0 = null; try { g0 = localStorage.getItem("mm-v125-rail"); } catch (e) {} setGroup(GROUPS.some(function (g) { return g.k === g0; }) ? g0 : "add", false); }
+    else apply();
+    return true;
+  }
+  function apply() {
+    tagAll();
+    var cur = rail.cur;
+    document.querySelectorAll("[data-g125]").forEach(function (el) { el.classList.toggle("mm125off", el.getAttribute("data-g125") !== cur); });
+    document.querySelectorAll("#mmrail [data-rail]").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.rail === cur ? "true" : "false"); });
+    var tabIn = [].slice.call(document.querySelectorAll('.x-tabs [role="tab"][data-g125="' + cur + '"]')).filter(function (t) { return vis(t); });
+    document.body.classList.toggle("mm125nopanel", !tabIn.length);
+    var n = [].slice.call(document.querySelectorAll('[data-g125="' + cur + '"]')).filter(vis).length;
+    var h = $("mm125rhint");
+    if (h) { h.classList.toggle("is-on", !n); h.textContent = n ? "" : "Nothing here yet · add a scene, a character or a video first (＋ Add)."; }
+    return tabIn;
+  }
+  function setGroup(k, user) {
+    rail.cur = k; try { localStorage.setItem("mm-v125-rail", k); } catch (e) {}
+    var tabIn = apply();
+    if (user && tabIn.length) {
+      var sel = document.querySelector('.x-tabs [role="tab"][aria-selected="true"]');
+      if (!sel || grpOf(sel) !== k) tabIn[0].click();
+    }
+    if (user) { var xr = document.querySelector(".x-right"); if (xr) try { xr.scrollTop = 0; } catch (e) {} }
+  }
+  function railInfo() {
+    var groups = {};
+    GROUPS.forEach(function (g) { groups[g.k] = [].slice.call(document.querySelectorAll('[data-g125="' + g.k + '"]')).map(function (el) { return el.id || (el.className || el.tagName); }); });
+    return { cur: rail.cur, groups: groups, rail: [].slice.call(document.querySelectorAll("#mmrail [data-rail]")).map(function (b) { return b.dataset.rail; }) };
+  }
+
+  /* ====================================================================================================================
      boot
      ==================================================================================================================== */
   function boot() {
-    css125(); mountBox(); mountBack();
+    css125(); mountBox(); mountBack(); mountRail();
     new MutationObserver(queue).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "class", "style", "aria-pressed"] });
-    setInterval(function () { mountBox(); mountBack(); queue(); }, 1500);
+    setInterval(function () { mountBox(); mountBack(); mountRail(); queue(); }, 1500);
     // the 3D Studio frame: its popups get "✕ Close" and Esc there closes the top one
     setInterval(function () {
       var d = frameDoc(); if (!d || d.__mm125) return; d.__mm125 = 1;
@@ -541,7 +635,7 @@
     ["Clip tools Split / Duplicate / Delete / Reverse (#csplit #cdup #cdel #crev)", "Timeline toolbar Split / Duplicate / Delete / Reverse"],
     ["Character / object tools Delete + Reverse (data-ce=del, data-oe=del, #cerev, #oerev)", "Timeline toolbar Delete / Reverse"],
     ["Video ready: Download (alt) + Open in new tab", "Video ready: Download (the Android app saves it to Downloads/MiniMaker), Share / Save to gallery, Save in app"]];
-  window.MM125 = { VERSION: VERSION, norm: norm, langOf: langOf, devTranslit: devTranslit, hindiNames: hindiNames, stage: stage, cleanCast: cleanCast, build: build, scenes: function () { return st.scenes.slice(); },
+  window.MM125 = { VERSION: VERSION, norm: norm, langOf: langOf, devTranslit: devTranslit, hindiNames: hindiNames, stage: stage, cleanCast: cleanCast, GROUPS: GROUPS, setGroup: setGroup, rail: railInfo, mountRail: mountRail, build: build, scenes: function () { return st.scenes.slice(); },
     goScene: goScene, curScene: curScene, refresh: function () { st.scenes = scenesNow(); drawList(); return st.scenes.length; }, SAMPLES: SAMPLES, REMOVED: REMOVED,
     OVERLAYS: OVERLAYS.map(function (o) { return o.name + " (" + o.sel + ")"; }), scan: scan, top: top, open: openList, closeTop: function () { var el = top(); if (el) closeOne(el); return !!el; }, state: function () { return st; } };
 })();
