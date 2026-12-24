@@ -1,5 +1,11 @@
 <!-- RESUME-START -->
 ## ▶ RESUME HERE
+<!-- V126-START -->
+_Updated 2026-12-24: **v126 WIP 2 = tested, on branch `v126` (not merged; main stays v125.1).** Saree: blouse 2nd colour + short sleeves with zari edge, front pleats + zari hem border (2D + 3D), Seeta→Sita name map (storyfile.js nameOf), Characters editor Saree group (#psaree: saree / blouse / pallu / pleats / zari)._
+- Tests 2026-12-24 (MM_MOBILE=1 MM_UA=android): new `t60_v126.js` PASS 412x915; t57 PASS 412x915; t58 PASS 915x412 + 412x915 (version check now accepts v125-v129); t59_sheet contact sheet (4 women, front + side, 2D + 3D) renders, MM126.stat err null, 0 console errors.
+- Seen on the sheet, not changed: 3D side view the back leg shows outside the saree cone (from v123/v124 skirt cone).
+- NEXT (owner 2026-12-24 23:02): v127 "A looks towards B" in a scene → A turns / looks at B; GTA 5 style actions in every scene.
+<!-- V126-END -->
 <!-- V125.1-START -->
 _Updated 2026-12-24: **v125.1 on main, live `mm-v125.1`** = the post-merge regression pass of v125 (owner screenshot: "after merge t45 (free user paywall test) failed. Probably a button hidden behind a rail group")._
 - **t45 cause:** the test taps the locked ⭐ Pro button (`#mmprobtn`) with a real finger touch at its centre. Since v125 that button belongs to the rail's **Animate** group and the app opens on **Add**, so it was `display:none` (`.mm125off`), its box was 0×0 and the tap landed on the top-left corner → no pay sheet → `tapOpensSheet` failed and `sheetOnScreen` threw (`$('mmpay').firstElementChild` null). The app itself was right: Pro is one rail tap away (Animate), and the pay sheet (`#mmpay`) is not in any rail group, so it is never hidden. **Fix (test only, like a real user):** t45 `railTo(el)` taps the element's rail group button (`#mmrail [data-rail=…]`, real touch) before `tapAt` when the element is hidden by its group. No app code changed apart from the label (v125.1) and sw `mm-v125.1`.
