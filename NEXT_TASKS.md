@@ -1,5 +1,12 @@
 <!-- RESUME-START -->
 ## ▶ RESUME HERE
+<!-- V127-START -->
+_Updated 2026-12-24: **v127 on branch `v127` (built on v126, not merged).** Owner: "every scene lo like A looks towards B ani text chesi add cheste, dani prakatam thiragali. GTA 5 laga undali all actions"._
+- `v127.js` (`window.MM127`, after v126.js) + script.js partsOf hooks (action items → `MM127.stage`, dialogue → `MM127.lineLook`), label v127, sw `mm-v127`.
+- Script directions now stage the people: LOOK / TURN ("A looks at / towards B", turns to, faces, glances, stares; "look at each other"; Tenglish "A B vaipu chusthadu"; Telugu "వైపు చూ") → `c.looks` [{from, to uid, away}], A faces B (3/4 at the start of the turn, side on when near) and keeps following B while B moves; TURN AWAY ("A turns away from B", "looks away"); GO TO ("A walks / runs / rushes to(wards) B", "B daggaraku nadustadu") → `c.segs` walk / run to beside B (0.18 frame away) + a stay seg, A then faces B and B turns to A; dialogue "(to B)" turns the speaker. Playback: window.charAt wrap (pure function of t → 2D, 3D, export same); not while walking.
+- Test `t61_v127.js` PASS 412x915 + 915x412 (look, turn, walk + stay, away, line look, Tenglish, no false hit on "walks towards the cardboard box"); t60, t58 pass; 0 errors. Frames: /workspace/work/v127/s_look.png.
+- Not done (bigger GTA-style ask, next): hand-to-hand actions aimed at B (punch / push / hug / handshake reaching B), smooth turn animation in 3D (face is still a step between 6 views), path around people.
+<!-- V127-END -->
 <!-- V126-START -->
 _Updated 2026-12-24: **v126 WIP 2 = tested, on branch `v126` (not merged; main stays v125.1).** Saree: blouse 2nd colour + short sleeves with zari edge, front pleats + zari hem border (2D + 3D), Seeta→Sita name map (storyfile.js nameOf), Characters editor Saree group (#psaree: saree / blouse / pallu / pleats / zari)._
 - Tests 2026-12-24 (MM_MOBILE=1 MM_UA=android): new `t60_v126.js` PASS 412x915; t57 PASS 412x915; t58 PASS 915x412 + 412x915 (version check now accepts v125-v129); t59_sheet contact sheet (4 women, front + side, 2D + 3D) renders, MM126.stat err null, 0 console errors.

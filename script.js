@@ -1008,6 +1008,7 @@
           if (it.mod) ln.mod = JSON.parse(JSON.stringify(it.mod));
           if (vo) { if (!vo.own) ln.vfx = false; out.voices.push([ln, vo.blob, vo.own]); }
           out.lines.push(ln);
+          if (j === 0 && window.MM127) window.MM127.lineLook(it, sp, map, cur, d); // v127: "(to Sita)" turns the speaker
           // Legs (if picked) drive the body; Hands / Head / Body are layered on top for the whole line (c.bp)
           var B = it.body || {}, main = B.legs || it.act, HA = { Wave: "wave", Hi: "wave", Point: "point", Clap: "clap" };
           if (main) c.acts.push({ act: main, dir: "lr", from: +cur.toFixed(2), to: +(cur + Math.max(Math.min(d, 2.6), actDur(main, 0))).toFixed(2) });
@@ -1017,6 +1018,7 @@
           if (j === 0 && it.cam) out.cams.push([+(t0 + cur).toFixed(2), +(t0 + cur + Math.max(d, 1.2)).toFixed(2), it.cam, c]);
         });
         cur += Math.max(d, it.act ? actDur(it.act, 0) : 0) + 0.35;
+      } else if (it.kind === "action" && window.MM127 && (function () { var d7 = window.MM127.stage(it, map, t0, cur); if (d7) { cur += d7; return true; } return false; })()) { // v127: "A looks towards B", "A walks to B" move the people
       } else if (it.act) {
         heroFx(it, cur);
         // v63: a stage direction plays only the action it actually writes (no default wave)
