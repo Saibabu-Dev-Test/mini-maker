@@ -1,5 +1,10 @@
 <!-- RESUME-START -->
 ## ▶ RESUME HERE
+<!-- V125-START -->
+_Updated 2026-12-24: **v125 IN PROGRESS on branch `v125`** (main = v124 live mm-v124). Owner: "kudi vaipu okate tool rail, 7 groups (Project, Add, Animate, Edit, Scene, Story, Export). Play, Undo, Redo eppudu kanipistayi. Options anni unnayi, okkokkati okka chotlo matrame."_
+- DONE: WIP1 v125.js (Story → Animation box, 🎬 Build Animation, En/Te/Tenglish/Hindi, staging, scene player, duplicates hidden, ✕/Esc/Back on popups); WIP2 script parsing fixes.
+- PENDING: (1) Hindi speaker tag bug + "Cut"/"Ready" in cast; (2) right-side tool rail, 7 groups, Play/Undo/Redo always visible, each option in one place, 412x915 + 915x412; (3) t58_v125 + regressions (t57 t56 t54 t53 t52 t51 t49 t45 t36 t30 t0); contact sheet /workspace/work/v125/sheet.jpg; (4) merge + Pages check.
+<!-- V125-END -->
 _Updated 2026-12-23: **v124 MERGED to main, live `mm-v124`** = saree for the epic women (owner 2026-12-23 "seeta ki saree undali as indian treditional wears undali andariki all leadies girls ki in Mahabharatam ramayanam")._
 - In v123.js (no new file): 3D `e_pallu` part (spine_03): a ribbon from the right hip across the chest, over the left shoulder and down the back, gold zari tubes on both edges + a wide zari at the end; on for `o.top === "saree"` with o.epic (or o.pallu); colour `e.pallu` (Sita #ff8f00, Kaikeyi #6a1b9a, Draupadi #ffb300, Kunti #f5f5f5) else the saree colour × 0.7. look(): a saree sets botCol = topCol (the yellow default bottom showed at the legs). Label v124, sw mm-v124. t57 passes. Not done: blouse in a second colour, front pleats.
 
