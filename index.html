@@ -373,7 +373,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v124</p>
+        <p class="x-note" id="appver">Mini Maker v125</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -9186,8 +9186,8 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
       var url = URL.createObjectURL(blob), a = clickA(url, name);
       setTimeout(function () { try { a.remove(); } catch (e) {} try { URL.revokeObjectURL(url); } catch (e) {} }, 60000);
       say("Check Chrome ⋮ → Downloads");
-      if (inFrame) { msg("Download started — if nothing appears in Downloads, this frame blocks downloads. Try Download (alt), Share, or Save in app."); tip(); }
-      else msg("Download started: " + name + ". If nothing appears in Chrome ⋮ → Downloads, try Download (alt) or Share.");
+      if (inFrame) { msg("Download started — if nothing appears in Downloads, this frame blocks downloads. Try Share / Save to gallery, or Save in app."); tip(); }
+      else msg("Download started: " + name + ". If nothing appears in Chrome ⋮ → Downloads, try Share / Save to gallery.");
     } catch (e) { say("Download failed here"); msg("Download failed: " + ((e && (e.name + ": " + e.message)) || "error")); tip(); }
   }
   /* data-URL fallback for Android builds where blob downloads fail */
@@ -10097,6 +10097,7 @@ if(document.readyState==="complete")setTimeout(go,0);else window.addEventListene
 <script src="v121.js"></script>
 <script src="v122.js"></script>
 <script src="v123.js"></script>
+<script src="v125.js"></script>
 <script>
 /* 3D Studio: full-screen 3D creation space in studio/ (its own page, shown in an overlay frame) */
 (function () {
