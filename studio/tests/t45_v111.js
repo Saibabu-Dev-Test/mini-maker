@@ -17,7 +17,9 @@ ok('version', /v1(1[1-9]|[2-9]\d)/.test($('appver').textContent) && /mm-v1(1[1-9
 await P.ready; await HSdrafts.fresh(); await sleep(600); $('blank').click(); await sleep(900); MMLock.refresh(); // a scene, so the top bar shows Pro
 const stOpen=()=>!!(window.MMSTUDIO&&MMSTUDIO.isOpen()), stClose=async()=>{ if(stOpen()){ MMSTUDIO.cancel(); await sleep(400); } };
 const sheetOpen=()=>P.isOpen(), closeSheet=()=>{ if(P.isOpen()) $('mmclose')?$('mmclose').click():P.close(false); };
-const tapAt=async el=>{ const r=el.getBoundingClientRect(); const x=r.left+r.width/2, y=r.top+r.height/2; await __touch('touchStart',[{x,y}]); await sleep(40); await __touch('touchEnd',[]); await sleep(350); };
+// v125.1: since v125 a control shows only while its tool-rail group is on (#mmrail, .mm125off): like a user, tap the group on the rail first
+const railTo=async el=>{ const g=el&&el.closest&&el.closest('[data-g125]'); const off=g&&(g.classList.contains('mm125off')||!el.getClientRects().length); if(!off) return; const b=document.querySelector('#mmrail [data-rail="'+g.getAttribute('data-g125')+'"]'); if(!b) return; const r=b.getBoundingClientRect(); const x=r.left+r.width/2, y=r.top+r.height/2; await __touch('touchStart',[{x,y}]); await sleep(40); await __touch('touchEnd',[]); await sleep(400); };
+const tapAt=async el=>{ await railTo(el); const r=el.getBoundingClientRect(); const x=r.left+r.width/2, y=r.top+r.height/2; await __touch('touchStart',[{x,y}]); await sleep(40); await __touch('touchEnd',[]); await sleep(350); };
 // ---------- A: free user ----------
 ok('freeState', P.isTest() && !P.isPro() && !P.isOwner() && P.proUntil()===0);
 const lk=s=>{ const e=document.querySelector(s); return !!e && e.classList.contains('mm-lk'); };
