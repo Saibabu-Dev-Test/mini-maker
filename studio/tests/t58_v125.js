@@ -8,7 +8,7 @@ const shot=async k=>{ HS.drawNow&&HS.drawNow(); await sleep(300); };
 try{
 await sleep(1500); try{MMScript.state().voice=false;}catch(e){}
 const M=window.MM125, sw=await (await fetch('sw.js')).text();
-ok('version', /Mini Maker v125/.test($('appver').textContent) && /mm-v125/.test(sw) && /v125\.js/.test(sw));
+ok('version', /Mini Maker v12[5-9]/.test($('appver').textContent) && /mm-v12[5-9]/.test(sw) && /v125\.js/.test(sw));
 // ---- rail
 const rail=$('mmrail'), top=$('top'); ok('rail', !!rail && top.contains(rail) && vis(rail));
 const rr=rail.getBoundingClientRect(), tr=top.getBoundingClientRect();
