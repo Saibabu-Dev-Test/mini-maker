@@ -1,0 +1,109 @@
+/* v128 (owner 2026-12-25): "Cartoon 3D" style for the 3D people, an animated-film look that stays phone-friendly.
+   An EXTRA style next to the normal 3D look (never the default): 3D → Style: Normal / Cartoon 3D, saved per project in
+   S.v3.style ("normal" | "cartoon"). 3d/mm3d.js reads window.MM128 for the look (preview and export use the same render):
+   - big heads (Head bone × head, kids less), the neck and shoulders stay as they are
+   - big shiny eyes: bigger whites + iris, two highlights, lashes for women
+   - soft light: warm key, cool fill, cool rim, lighter shadow + a soft contact shadow under the feet, gentle toon shading
+   - painted backgrounds: a soft painted sky (paintSky) and a painted filter on the 3D sets (paintSet)
+   v127 Scene mode (3d/scene3d.js) follows the same switch (head, light, painted sky). */
+(function () {
+  "use strict";
+  var K = {
+    head: { adult: 1.42, kid: 1.22, baby: 1.06 }, // × the normal head scale
+    eye: 1.4, iris: 1.3, sep: 1.12,               // eye white size, iris size (x / y), eyes a little apart
+    key: 0xffcf96, fill: 0x9cc2ff, rim: 0xcfe6ff, fillI: 0.75, rimI: 1.7,
+    hemiSky: 0xd6e6ff, hemiGround: 0xa07c5c, shadow: 0.17, blob: 0.38,
+    toon: 1, lift: 1, hairLift: 0,
+    body: { thigh: 0.86, shin: 0.84, upper: 0.92, fore: 0.9, back: 0.93, neck: 0.8 } // chibi-ish: shorter legs / arms / back (bone lengths)
+  };
+  function S() { return window.HS && window.HS.S; }
+  function on() { var s = S(); return !!(s && s.v3 && s.v3.style === "cartoon"); }
+  function headFor(type) { return type === "baby" ? K.head.baby : type === "boy" || type === "girl" ? K.head.kid : K.head.adult; }
+  function hexA(h, a) { var c = String(h || "#888").replace("#", ""); if (c.length === 3) c = c.replace(/./g, "$&$&"); var n = parseInt(c, 16) || 0; return "rgba(" + (n >> 16 & 255) + "," + (n >> 8 & 255) + "," + (n & 255) + "," + a + ")"; }
+  function mix(a, b, k) {
+    var p = function (h) { var c = String(h).replace("#", ""); if (c.length === 3) c = c.replace(/./g, "$&$&"); var n = parseInt(c, 16) || 0; return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+    var x = p(a), y = p(b); return "rgb(" + x.map(function (v, i) { return Math.round(v + (y[i] - v) * k); }).join(",") + ")";
+  }
+  function rnd(i, k) { var x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); }
+  // a soft brush-stroke texture (made once), laid over skies and sets with a low alpha
+  var brush = null;
+  function brushTex() {
+    if (brush) return brush;
+    brush = document.createElement("canvas"); brush.width = 256; brush.height = 256; var x = brush.getContext("2d");
+    for (var i = 0; i < 260; i++) {
+      var px = rnd(i, 1) * 256, py = rnd(i, 2) * 256, l = 18 + rnd(i, 3) * 46, a = -0.5 + rnd(i, 4) * 0.4, w = 3 + rnd(i, 5) * 7, li = rnd(i, 6) > 0.5;
+      for (var ox = -256; ox <= 256; ox += 256) for (var oy = -256; oy <= 256; oy += 256) { // seamless tile
+        x.save(); x.translate(px + ox, py + oy); x.rotate(a); x.globalAlpha = 0.04 + rnd(i, 7) * 0.06; x.fillStyle = li ? "#fff" : "#000";
+        x.beginPath(); x.ellipse(0, 0, l, w, 0, 0, Math.PI * 2); x.fill(); x.restore(); }
+    }
+    return brush;
+  }
+  function strokes(ctx, W, H, a) {
+    var t = brushTex(), pat = ctx.createPattern(t, "repeat"); if (!pat) return;
+    var k = Math.max(1, H / 540); try { pat.setTransform(new DOMMatrix([k, 0, 0, k, 0, 0])); } catch (e) {}
+    ctx.save(); ctx.globalAlpha = a; ctx.globalCompositeOperation = "soft-light"; ctx.fillStyle = pat; ctx.fillRect(0, 0, W, H); ctx.restore();
+  }
+  // the painted sky (animated-film backdrop): warm gradient (blue → peach at the horizon), hazy layered mountains, big soft
+  // cumulus clouds, a warm glow, light brush strokes. Deterministic (same picture every frame = preview == export).
+  function cloud(ctx, cx, cy, r, night) {
+    var parts = [[0, 0, 1], [-0.9, 0.25, 0.72], [0.95, 0.22, 0.78], [-0.45, -0.45, 0.75], [0.4, -0.55, 0.8], [1.6, 0.45, 0.5], [-1.6, 0.45, 0.5], [0.05, 0.4, 0.85]];
+    parts.forEach(function (q) { var x = cx + q[0] * r, y = cy + q[1] * r, rr = q[2] * r, g = ctx.createRadialGradient(x - rr * 0.25, y - rr * 0.35, rr * 0.1, x, y, rr);
+      g.addColorStop(0, night ? "rgba(210,205,255,0.5)" : "rgba(255,255,255,0.97)"); g.addColorStop(0.65, night ? "rgba(170,165,230,0.35)" : "rgba(255,244,236,0.9)"); g.addColorStop(1, night ? "rgba(150,140,220,0)" : "rgba(255,226,210,0)");
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.fill(); });
+    // a warm shaded underside
+    var u = ctx.createLinearGradient(0, cy, 0, cy + r * 0.9); u.addColorStop(0, "rgba(255,190,150,0)"); u.addColorStop(1, night ? "rgba(90,70,140,0.25)" : "rgba(255,170,140,0.28)");
+    ctx.fillStyle = u; ctx.beginPath(); ctx.ellipse(cx, cy + r * 0.45, r * 1.9, r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  function range(ctx, W, H, base, amp, col, snow, seed) {
+    ctx.beginPath(); ctx.moveTo(0, H); var n = 9, pts = [];
+    for (var i = 0; i <= n; i++) pts.push([i / n * W, base - amp * (0.35 + 0.65 * rnd(i, seed)) * (i % 2 ? 1 : 0.55)]);
+    ctx.lineTo(0, pts[0][1]); for (i = 1; i <= n; i++) { var p = pts[i - 1], q = pts[i]; ctx.quadraticCurveTo(p[0] + (q[0] - p[0]) * 0.5, Math.min(p[1], q[1]) - amp * 0.08, q[0], q[1]); }
+    ctx.lineTo(W, H); ctx.closePath(); ctx.fillStyle = col; ctx.fill();
+    if (snow) { ctx.save(); ctx.clip(); var g = ctx.createLinearGradient(0, base - amp, 0, base - amp * 0.55); g.addColorStop(0, "rgba(255,250,245,0.85)"); g.addColorStop(1, "rgba(255,250,245,0)"); ctx.fillStyle = g; ctx.fillRect(0, base - amp * 1.1, W, amp * 0.6); ctx.restore(); }
+  }
+  function paintSky(ctx, W, H, st, op, night) {
+    ctx.save(); ctx.globalAlpha = op;
+    var g = ctx.createLinearGradient(0, 0, 0, H * 0.62);
+    if (night) { g.addColorStop(0, "#1b1d4a"); g.addColorStop(0.6, "#4a3f7a"); g.addColorStop(1, "#b27a8f"); }
+    else { g.addColorStop(0, mix(st[0], "#5f9fe6", 0.6)); g.addColorStop(0.5, mix(st[1], "#b9dcff", 0.6)); g.addColorStop(0.82, "#ffe1c2"); g.addColorStop(1, "#ffc99a"); }
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // warm sun glow near the horizon
+    var sg = ctx.createRadialGradient(W * 0.72, H * 0.5, 0, W * 0.72, H * 0.5, H * 0.6); sg.addColorStop(0, night ? "rgba(255,220,200,0.12)" : "rgba(255,236,190,0.55)"); sg.addColorStop(1, "rgba(255,236,190,0)");
+    ctx.fillStyle = sg; ctx.fillRect(0, 0, W, H);
+    for (var i = 0; i < 5; i++) cloud(ctx, (0.08 + i * 0.21 + rnd(i, 21) * 0.08) * W, (0.13 + rnd(i, 22) * 0.17) * H, H * (0.06 + rnd(i, 23) * 0.05), night);
+    // distant hazy mountains (behind the 3D set; its sky is see-through)
+    range(ctx, W, H, H * 0.56, H * 0.24, night ? "rgba(70,70,130,0.85)" : "rgba(150,170,210,0.9)", !night, 31);
+    range(ctx, W, H, H * 0.58, H * 0.15, night ? "rgba(50,55,100,0.9)" : "rgba(120,150,170,0.92)", false, 37);
+    var hz = ctx.createLinearGradient(0, H * 0.4, 0, H * 0.6); hz.addColorStop(0, "rgba(255,225,200,0)"); hz.addColorStop(1, night ? "rgba(140,110,160,0.45)" : "rgba(255,225,200,0.55)");
+    ctx.fillStyle = hz; ctx.fillRect(0, H * 0.4, W, H * 0.25);
+    strokes(ctx, W, H, 0.25);
+    ctx.restore();
+  }
+  // the painted filter on a rendered 3D set (cached with the set): softer edges, richer colour, warm haze, brush strokes
+  var tmp = null;
+  function paintSet(cv, night) {
+    var w = cv.width, h = cv.height, x = cv.getContext("2d");
+    if (!tmp) tmp = document.createElement("canvas");
+    if (tmp.width !== w || tmp.height !== h) { tmp.width = w; tmp.height = h; }
+    var tx = tmp.getContext("2d"); tx.clearRect(0, 0, w, h); tx.drawImage(cv, 0, 0);
+    x.clearRect(0, 0, w, h);
+    var hasF = typeof x.filter === "string";
+    if (hasF) x.filter = "blur(" + Math.max(0.6, h / 600).toFixed(2) + "px) saturate(1.18) contrast(0.94) brightness(1.03)";
+    x.drawImage(tmp, 0, 0); if (hasF) x.filter = "none";
+    // keep a little detail back on top (painted, not blurry)
+    x.save(); x.globalAlpha = 0.35; x.globalCompositeOperation = "source-atop"; x.drawImage(tmp, 0, 0); x.restore();
+    x.save(); x.globalCompositeOperation = "source-atop";
+    var g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, night ? "rgba(120,110,200,0.16)" : "rgba(255,230,190,0.18)"); g.addColorStop(0.55, "rgba(255,240,220,0.05)"); g.addColorStop(1, night ? "rgba(40,30,80,0.10)" : "rgba(255,200,150,0.08)");
+    x.fillStyle = g; x.fillRect(0, 0, w, h); x.restore();
+    x.save(); x.globalCompositeOperation = "source-atop"; strokes(x, w, h, 0.22); x.restore();
+  }
+  // the radial soft contact shadow (ambient-occlusion feel) under each person
+  var blob = null;
+  function blobTex() {
+    if (blob) return blob;
+    blob = document.createElement("canvas"); blob.width = blob.height = 128; var x = blob.getContext("2d"), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, "rgba(40,25,20,1)"); g.addColorStop(0.45, "rgba(40,25,20,0.55)"); g.addColorStop(1, "rgba(40,25,20,0)"); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+    return blob;
+  }
+  window.MM128 = { K: K, on: on, headFor: headFor, paintSky: paintSky, paintSet: paintSet, blobTex: blobTex, hexA: hexA };
+})();

@@ -373,7 +373,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v127</p>
+        <p class="x-note" id="appver">Mini Maker v128</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -406,6 +406,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <label class="x-lab">Zoom <input type="range" id="v3zoom" min="0.5" max="2.5" step="0.05" value="1" aria-label="3D camera zoom" /></label>
           <label class="x-lab">Height <input type="range" id="v3h" min="-1" max="4" step="0.1" value="0" aria-label="3D camera height" /></label>
           <label class="x-lab">Set <select id="v3env" aria-label="3D background for blank scenes"><option value="park">Park</option><option value="road">Road</option><option value="room">Room</option><option value="studio">Studio</option><option value="none">None (2D colour)</option></select></label>
+          <label class="x-lab">Style <select id="v3style" aria-label="3D character style"><option value="normal">Normal</option><option value="cartoon">Cartoon 3D</option></select></label>
           <button class="x-btn x-btn--small" id="v3reset" type="button">Reset camera</button>
         </span>
       </div>
@@ -9965,7 +9966,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
       if (!v) return;
       $("v3_2d").setAttribute("aria-pressed", String(!o)); $("v3_3d").setAttribute("aria-pressed", String(o));
       $("v3opts").hidden = !o;
-      $("v3ang").value = v.cam.angle || "front"; $("v3zoom").value = v.cam.zoom || 1; $("v3h").value = v.cam.height || 0; $("v3env").value = v.env || "park";
+      $("v3ang").value = v.cam.angle || "front"; $("v3zoom").value = v.cam.zoom || 1; $("v3h").value = v.cam.height || 0; $("v3env").value = v.env || "park"; if ($("v3style")) $("v3style").value = v.style === "cartoon" ? "cartoon" : "normal";
       $("v3_3d").textContent = o && !mod ? "3D …" : "3D";
     }
     function setOn(x) { var v = st(); if (!v) return; v.on = !!x; ui(); if (x) load().then(redraw, function () {}); redraw(); }
@@ -9975,6 +9976,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
     $("v3zoom").addEventListener("input", function () { st().cam.zoom = +this.value; redraw(); });
     $("v3h").addEventListener("input", function () { st().cam.height = +this.value; redraw(); });
     $("v3env").addEventListener("change", function () { st().env = this.value; redraw(); });
+    $("v3style").addEventListener("change", function () { st().style = this.value === "cartoon" ? "cartoon" : "normal"; redraw(); }); // v128: Normal / Cartoon 3D (saved with the project in S.v3)
     $("v3reset").addEventListener("click", function () { st().cam = { angle: "front", zoom: 1, height: 0 }; ui(); redraw(); });
     window.HS3D = {
       // v105: while the phone has taken the 3D context away (mm3d rebuilds it), 3D is not ready and the people are drawn in 2D
@@ -10099,6 +10101,7 @@ if(document.readyState==="complete")setTimeout(go,0);else window.addEventListene
 <script src="v123.js"></script>
 <script src="v125.js"></script>
 <script src="v127.js"></script>
+<script src="v128.js"></script>
 <script>
 /* 3D Studio: full-screen 3D creation space in studio/ (its own page, shown in an overlay frame) */
 (function () {
