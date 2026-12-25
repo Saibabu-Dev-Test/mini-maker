@@ -14,8 +14,25 @@
     key: 0xffbf6a, fill: 0xa8c4ff, rim: 0xffd9a0, fillI: 0.6, rimI: 2.1, glow: 0.55, hairVol: 0.007, setBlur: 1 / 260, leaves: 14, // v128 WIP 3: golden key + warm rim, skin glow, fuller hair, soft-focus set, flying leaves
     hemiSky: 0xd6e6ff, hemiGround: 0xa07c5c, shadow: 0.17, blob: 0.38,
     toon: 1, lift: 1, hairLift: 0,
+    slim: -0.55, hips: 0.2, lid: 0.24, smile: 0.55, flare: 1.1, skirtLen: 0.3, // v128 WIP 4 (owner: match the refs): slim women, soft lid over the iris top, a gentle smile, long flared skirt
     body: { thigh: 0.86, shin: 0.84, upper: 0.92, fore: 0.9, back: 0.93, neck: 0.8 } // chibi-ish: shorter legs / arms / back (bone lengths)
   };
+  // v128 WIP 4: the long skirt's folk pattern (refs: teal skirt, embroidered hem band, small flowers). A canvas texture that
+  // multiplies the skirt colour (white = the colour itself); v = 0 is the hem. Made once.
+  var skTex = null;
+  function skirtTex(THREE) {
+    if (skTex) return skTex;
+    var c = document.createElement("canvas"); c.width = 512; c.height = 256; var x = c.getContext("2d");
+    x.fillStyle = "#ffffff"; x.fillRect(0, 0, 512, 256);
+    var g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(1, "rgba(0,0,0,0.12)"); x.fillStyle = g; x.fillRect(0, 0, 512, 256);
+    for (var i = 0; i < 16; i++) { var fx = 16 + i * 32, fy = 70 + (i % 2) * 40; x.fillStyle = "rgba(255,236,170,0.9)"; for (var k = 0; k < 5; k++) { var a = k / 5 * 6.2832; x.beginPath(); x.arc(fx + Math.cos(a) * 5, fy + Math.sin(a) * 5, 3.5, 0, 6.2832); x.fill(); } x.fillStyle = "#e57373"; x.beginPath(); x.arc(fx, fy, 2.5, 0, 6.2832); x.fill(); }
+    x.fillStyle = "#b8862b"; x.fillRect(0, 196, 512, 6); x.fillRect(0, 246, 512, 6);
+    x.fillStyle = "#f3dca0"; x.fillRect(0, 202, 512, 44);
+    for (i = 0; i < 32; i++) { var dx = i * 16 + 8; x.fillStyle = i % 2 ? "#c0392b" : "#d4a017"; x.beginPath(); x.moveTo(dx, 206); x.lineTo(dx + 7, 224); x.lineTo(dx, 242); x.lineTo(dx - 7, 224); x.closePath(); x.fill(); }
+    x.fillStyle = "#b8862b"; for (i = 0; i < 64; i++) { x.beginPath(); x.arc(i * 8 + 4, 190, 2, 0, 6.2832); x.fill(); }
+    skTex = new THREE.CanvasTexture(c); skTex.wrapS = THREE.RepeatWrapping; skTex.repeat.set(3, 1); skTex.flipY = true; if (THREE.SRGBColorSpace) skTex.colorSpace = THREE.SRGBColorSpace;
+    return skTex;
+  }
   function S() { return window.HS && window.HS.S; }
   function on() { var s = S(); return !!(s && s.v3 && s.v3.style === "cartoon"); }
   function headFor(type) { return type === "baby" ? K.head.baby : type === "boy" || type === "girl" ? K.head.kid : K.head.adult; }
@@ -140,5 +157,5 @@
     c.fillStyle = "#fff"; c.beginPath(); c.ellipse(x + r * 0.38, y - r * 0.22, r * 0.24, r * 0.24, 0, 0, 6.2832); c.fill();
     c.beginPath(); c.ellipse(x - r * 0.05, y + r * 0.42, r * 0.11, r * 0.11, 0, 0, 6.2832); c.fill();
   }
-  window.MM128 = { K: K, on: on, eye2d: eye2d, skipSky: skipSky, painted: null, headFor: headFor, paintSky: paintSky, leaves: leaves, paintSet: paintSet, blobTex: blobTex, hexA: hexA };
+  window.MM128 = { K: K, skirtTex: skirtTex, on: on, eye2d: eye2d, skipSky: skipSky, painted: null, headFor: headFor, paintSky: paintSky, leaves: leaves, paintSet: paintSet, blobTex: blobTex, hexA: hexA };
 })();

@@ -156,7 +156,7 @@ function bodyMat(src) {
   m.userData.U = U;
   m.onBeforeCompile = function (sh) {
     Object.assign(sh.uniforms, U);
-    sh.fragmentShader = sh.fragmentShader.replace("#include <tonemapping_fragment>", "if (uToon.x > 0.0) { vec3 c9 = gl_FragColor.rgb; float l9 = dot(c9, vec3(0.2126,0.7152,0.0722)); float b9 = (floor(l9 * 3.0) + smoothstep(0.25, 0.75, fract(l9 * 3.0))) / 3.0; c9 *= mix(1.0, clamp(b9 / max(l9, 1e-3), 0.8, 1.3), 0.3 * uToon.x); c9 += uToon.y * vec3(0.05, 0.028, 0.02) * (1.0 - smoothstep(0.0, 0.6, l9)); if (uToon.z > 0.0) { float fr9 = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition))); c9 += uToon.z * pow(fr9, 2.6) * vec3(1.0, 0.66, 0.36); c9 += uToon.z * 0.035 * vec3(1.0, 0.45, 0.3); } float m9 = dot(c9, vec3(0.2126,0.7152,0.0722)); c9 = mix(vec3(m9), c9, 1.0 + 0.16 * uToon.x); gl_FragColor.rgb = max(c9, 0.0); }\n#include <tonemapping_fragment>"); // v128: Cartoon 3D soft toon shading
+    sh.fragmentShader = sh.fragmentShader.replace("#include <tonemapping_fragment>", "if (uToon.x > 0.0) { vec3 c9 = gl_FragColor.rgb; float l9 = dot(c9, vec3(0.2126,0.7152,0.0722)); float b9 = (floor(l9 * 3.0) + smoothstep(0.25, 0.75, fract(l9 * 3.0))) / 3.0; c9 *= mix(1.0, clamp(b9 / max(l9, 1e-3), 0.8, 1.3), 0.3 * uToon.x * (1.0 - 0.85 * mmSkW)); c9 += mmSkW * uToon.x * vec3(0.045, 0.02, 0.012) * (1.0 - smoothstep(0.2, 0.8, l9)); c9 += uToon.y * vec3(0.05, 0.028, 0.02) * (1.0 - smoothstep(0.0, 0.6, l9)); if (uToon.z > 0.0) { float fr9 = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition))); c9 += uToon.z * pow(fr9, 2.6) * vec3(1.0, 0.66, 0.36); c9 += uToon.z * 0.035 * vec3(1.0, 0.45, 0.3); } float m9 = dot(c9, vec3(0.2126,0.7152,0.0722)); c9 = mix(vec3(m9), c9, 1.0 + 0.16 * uToon.x); gl_FragColor.rgb = max(c9, 0.0); }\n#include <tonemapping_fragment>"); // v128: Cartoon 3D soft toon shading
     // advanced body shapes: push the skin out/in along the normal per body region (before skinning, so it moves with the bones)
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 rgA; attribute vec4 rgB; attribute float rgS; varying vec4 vA; varying vec4 vB; varying vec3 vP; varying float vS; varying float vHy;\nuniform vec4 uInfA; uniform vec4 uInfB; uniform vec4 uShp; uniform vec4 uGeo; uniform vec4 uHem; uniform vec4 uBr; uniform vec4 uBag; uniform vec4 uBox; uniform vec4 uLeg; uniform vec4 uLeg2; uniform vec4 uLeg3; uniform vec4 uLeg4; uniform vec4 uLeg5;")
       // v118: the baggy clothes' light follows their new shape (the box / tubes), not the body's curves under them; tilted a little up (cloth hanging from the shoulders catches the sky light: a flat sideways normal made her light-blue hoodie read dark grey-blue)
@@ -188,13 +188,14 @@ function bodyMat(src) {
         "float hemW = max(rgA.y * (1.0 - smoothstep(0.53, 0.645, hy)), hbW * (1.0 - smoothstep(0.53, 0.645, hy)));",
         "if (hemW > 0.0) { vec2 hq = transformed.xz; float tw = uHem.z * hemW; float ct = cos(tw), st = sin(tw); transformed.x = hq.x * ct - hq.y * st; transformed.z = hq.x * st + hq.y * ct; transformed.xz += (uHem.xy * hemW + normalize(hq + vec2(1e-5)) * uHem.w * 0.035 * hemW) * uGeo.z; }"
       ].join("\n"));
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec4 uToon; uniform vec3 uSkin; uniform vec3 uRef; uniform vec4 uG[8]; uniform vec4 uEmo; uniform vec4 uCamo; uniform vec4 uSl; uniform vec4 uSr; uniform vec4 uBand; uniform vec4 uBandY; varying vec4 vA; varying vec4 vB; varying vec3 vP; varying float vS; varying float vHy;\n" +
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nfloat mmSkW = 0.0; uniform vec4 uToon; uniform vec3 uSkin; uniform vec3 uRef; uniform vec4 uG[8]; uniform vec4 uEmo; uniform vec4 uCamo; uniform vec4 uSl; uniform vec4 uSr; uniform vec4 uBand; uniform vec4 uBandY; varying vec4 vA; varying vec4 vB; varying vec3 vP; varying float vS; varying float vHy;\n" +
         "float mmH(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }\n" +
         "float mmN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(mmH(i), mmH(i + vec3(1,0,0)), f.x), mix(mmH(i + vec3(0,1,0)), mmH(i + vec3(1,1,0)), f.x), f.y), mix(mix(mmH(i + vec3(0,0,1)), mmH(i + vec3(1,0,1)), f.x), mix(mmH(i + vec3(0,1,1)), mmH(i + vec3(1,1,1)), f.x), f.y), f.z); }")
       .replace("#include <map_fragment>", [
         "#include <map_fragment>",
         "vec3 tx = diffuseColor.rgb; float tl = dot(tx, vec3(0.2126,0.7152,0.0722)); float rl = dot(uRef, vec3(0.2126,0.7152,0.0722));",
         "vec3 sk = uSkin * clamp(tx / uRef, 0.35, 1.8);",
+        "if (uToon.x > 0.0) sk = mix(sk, uSkin * clamp(0.92 + 0.5 * (tl - rl), 0.85, 1.08), 0.85 * uToon.x);", // v128 WIP 4: smooth cartoon skin (the photo texture's pores / blotches flattened)
         "float w[8]; w[0]=vA.x; w[1]=vA.y; w[2]=vA.z; w[3]=vA.w; w[4]=vB.x; w[5]=vB.y; w[6]=vB.z; w[7]=vB.w; float ws = 0.0;",
         "for (int i = 0; i < 8; i++) { w[i] = pow(w[i] + 0.02, 6.0); ws += w[i]; } for (int i = 0; i < 8; i++) w[i] /= ws;",
         "float ca = 0.0; vec3 cc = vec3(0.0); vec3 g0[8]; float a0[8]; for (int i = 0; i < 8; i++) { g0[i] = uG[i].rgb; a0[i] = uG[i].a; }",
@@ -206,7 +207,7 @@ function bodyMat(src) {
         "if (uCamo.x > 0.0) { float cn = mmN(vP * uCamo.y) * 0.65 + mmN(vP * uCamo.y * 2.3 + 7.0) * 0.35;",
         "  vec3 cm = cn < 0.4 ? vec3(0.36,0.42,0.21) : cn < 0.5 ? vec3(0.23,0.27,0.14) : cn < 0.6 ? vec3(0.43,0.34,0.22) : vec3(0.61,0.56,0.37);",
         "  cl = mix(cl, cm * clamp(0.9 + 0.9 * (tl - rl), 0.65, 1.15), uCamo.x * (1.0 - w[7]) * (1.0 - w[0]) * (1.0 - w[4])); }",
-        "diffuseColor.rgb = mix(sk, cl, clamp(ca, 0.0, 1.0));",
+        "diffuseColor.rgb = mix(sk, cl, clamp(ca, 0.0, 1.0)); mmSkW = 1.0 - clamp(ca, 0.0, 1.0);",
         "diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * uEmo.rgb, uEmo.a * w[0]);"
       ].join("\n"));
   };
@@ -318,7 +319,7 @@ function make(c) {
   var it = { rest: rest, key: key, holder: holder, root: root, bones: bones, mats: mats, meshes: meshes, mixer: new THREE.AnimationMixer(root), acts: {}, on: {}, seat: seat, h: B.h, look: "", geo: B.geo };
   root.updateMatrixWorld(true);
   it.restInv = {}; it.restPos = {}; it.rootInv = root.matrixWorld.clone().invert();
-  ["Head", "spine_03", "lowerarm_l", "pelvis", "thigh_l", "thigh_r", "foot_l", "foot_r", "hand_r", "hand_l", "lowerarm_r"].forEach(function (n) { if (bones[n]) it.restInv[n] = bones[n].matrixWorld.clone().invert(); }); // v114: + feet (3D sneakers)
+  ["Head", "spine_03", "lowerarm_l", "pelvis", "thigh_l", "thigh_r", "foot_l", "foot_r", "hand_r", "hand_l", "lowerarm_r", "upperarm_l", "upperarm_r"].forEach(function (n) { if (bones[n]) it.restInv[n] = bones[n].matrixWorld.clone().invert(); }); // v114: + feet (3D sneakers)
   ["upperarm_l", "upperarm_r", "thigh_l", "thigh_r"].forEach(function (n) { if (bones[n]) it.restPos[n] = bones[n].position.clone(); });
   it.bindW = {}; Object.keys(bones).forEach(function (n) { it.bindW[n] = bones[n].getWorldPosition(new THREE.Vector3()); }); // v117: bind-pose joint places (proportions, foot pitch)
   // v115: how high the foot / ball bones sit above the floor standing (model units): video people keep the lowest foot there
@@ -622,6 +623,12 @@ function accessories(it) {
     var t = mesh(o, new THREE.BoxGeometry(0.055, 0.28, 0.012), m, x, tb.max.y - 0.2, tb.max.z + 0.004); t.rotation.x = -0.12;
     mesh(o, new THREE.BoxGeometry(0.04, 0.035, 0.02), m, x, tb.max.y - 0.045, tb.max.z - 0.01);
   });
+  // v128 WIP 4 (Cartoon women, refs): puffy short sleeves on the blouse (tshirt / shirt / kurta / dress), carried by the upper arm bones
+  ["l", "r"].forEach(function (sd) { var ua = it.bones && it.bones["upperarm_" + sd], la = it.bones && it.bones["lowerarm_" + sd]; if (!ua || !la) return;
+    part("puff_" + sd, "upperarm_" + sd, function (o) { var S0 = ua.getWorldPosition(new THREE.Vector3()), E0 = la.getWorldPosition(new THREE.Vector3()), d = E0.clone().sub(S0), L = d.length(); d.normalize();
+      var m = A["puffMat_" + sd] = new THREE.MeshStandardMaterial({ color: 0xfafafa, roughness: 0.85 }), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
+      var b = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), m); b.scale.set(L * 0.36, L * 0.34, L * 0.34); b.position.copy(S0).addScaledVector(d, L * 0.24); b.quaternion.copy(q); o.add(b);
+      var r2 = new THREE.Mesh(new THREE.TorusGeometry(L * 0.2, L * 0.035, 8, 20), A.puffBand = A.puffBand || new THREE.MeshStandardMaterial({ color: 0xd4a017, roughness: 0.5, metalness: 0.4 })); r2.position.copy(S0).addScaledVector(d, L * 0.52); r2.quaternion.copy(q).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2)); o.add(r2); }); });
   if (window.MM3D123) try { window.MM3D123.parts({ THREE: THREE, part: part, mesh: mesh, M2: M2, g: g, tb: tb, hb: hb, eb: eb, r: r, cx: cx, cz: cz, top: top, hw: hw, hd: hd, A: A, it: it, profZ: profZ }); } catch (e) { if (window.console) console.warn("v123 parts", e); } // v123: crowns, jewellery, sash, armour, tail, wings, muzzle, weapons, ten heads
   return A;
 }
@@ -697,6 +704,7 @@ var SHAPE_PRESETS = {
 };
 function shapeOf(o) {
   var s = Object.assign({}, SHAPE_PRESETS[o.shapePreset] || {}, o.shape || {}), c = function (v) { return Math.max(-1, Math.min(1, +v || 0)); };
+  if (toonOn() && (o.type === "woman" || o.type === "girl") && (!o.shapePreset || o.shapePreset === "normal") && !(o.shape && Object.keys(o.shape).length)) s = { weight: window.MM128.K.slim, hips: window.MM128.K.hips }; // v128 WIP 4: slim cartoon women (refs)
   return { height: c(s.height), weight: c(s.weight), belly: Math.max(0, c(s.belly)), muscle: Math.max(0, c(s.muscle)), shoulders: c(s.shoulders), hips: c(s.hips), head: c(s.head) };
 }
 var OUTFITS = {
@@ -772,7 +780,7 @@ function dress(it, c) {
     // v108: frock / dress (top colour, to the knees), long dress / saree (to the ankles), skirt (bottom colour, to the knees)
     var SKa = !OF && !HS0 && (T === "dress" || T === "saree" || Bt === "skirt"), SK = it.acc.skirt;
     if (P.skirt) P.skirt.visible = SKa;
-    if (SKa && SK) { var sy = T === "saree" ? SK.ankle : SK.knee + (T === "dress" ? 0.02 : 0); SK.mesh.scale.y = Math.max(0.1, SK.wy - sy); SK.mat.color.copy(T === "dress" || T === "saree" ? top : bot); SK.mat.opacity = op; SK.mat.transparent = op < 1; }
+        if (SKa && SK) { var sy = T === "saree" ? SK.ankle : SK.knee + (T === "dress" ? 0.02 : 0); SK.mesh.scale.y = Math.max(0.1, SK.wy - sy); SK.mat.color.copy(T === "dress" || T === "saree" ? top : bot); SK.mat.opacity = op; SK.mat.transparent = op < 1; }
     if (P.mask) P.mask.visible = o.mask === "eye";
     if (it.acc.capeMat) it.acc.capeMat.color.copy(hexC(o.capeCol, "#c62828"));
     if (it.acc.maskMat) it.acc.maskMat.color.copy(hexC(o.maskCol, "#111111"));
@@ -801,6 +809,7 @@ function dress(it, c) {
     if (P.bag) P.bag.visible = !!o.bag;
     if (P.tie) P.tie.visible = !!(OF && OF.tie) && !HS0;
     if (it.acc.capMat) it.acc.capMat.color.copy(hexC(o.capCol, "#e53935"));
+    it.c8 = { puff: it.key === "f" && !OF && !HS0 && (T === "tshirt" || T === "shirt" || T === "kurta" || T === "dress") && !(o.epic && o.epic.bare), skirt: SKa && Bt === "skirt" && T !== "saree" && T !== "dress", flare: SKa && T !== "saree", sy: SK ? SK.mesh.scale.y : 1, top: top.clone() }; // v128 WIP 4: what the Cartoon look changes per frame (puff sleeves, long patterned skirt)
     if (window.MM3D123) try { window.MM3D123.dress(P, o, it, hexC, skin); } catch (e) { if (window.console) console.warn("v123 dress", e); } // v123: the epic pieces on / off + colours
     it.acc.group.traverse(function (x) { if (x.isMesh) { var mt = x.material; if (mt.userData.base == null) mt.userData.base = mt.opacity; mt.opacity = mt.userData.base * op; mt.transparent = mt.opacity < 1; } });
   }
@@ -1685,7 +1694,7 @@ function faceAnim(it, c, pp, t) {
   lx = Math.max(-0.6, Math.min(0.6, lx)); ly = Math.max(-0.55, Math.min(0.5, ly));
   var upC = Math.min(1, E[0] + bl * (1 - E[0])), loC = E[1] * (1 - bl * 0.3);
   if (w("Laughing")) upC = Math.min(1, upC + 0.12 * w("Laughing") * Math.abs(Math.sin(t * 18)));
-  var T8 = toonOn(), K8 = T8 ? window.MM128.K : null; if (T8) { lx *= 0.55; ly *= 0.55; } // v128: calmer gaze (iris near the middle)
+  var T8 = toonOn(), K8 = T8 ? window.MM128.K : null; if (T8) { lx *= 0.55; ly *= 0.55; upC = Math.max(upC, K8.lid); E[5] += K8.smile * (1 - w("Sad") - w("Crying") - w("Angry") - w("Scared")); } // v128: calmer gaze (iris near the middle); WIP 4: soft lid over the iris top + a gentle smile
   F.eyes.forEach(function (e) {
     var PW = it.pw || {}, pop = Math.max(0, PW.eyePop || 0), s = E[2] * (1 + 0.5 * pop) * (T8 ? K8.eye : 1); e.g.scale.set(er * s, er * 1.08 * s, er * 0.5 * s * (1 + pop));
     e.g.position.x = T8 ? F0x(e) : e.x; e.pg.scale.set(T8 ? K8.iris : 1, T8 ? K8.iris : 1, 1); e.hi.visible = !T8; e.iris.material.color.setHex(T8 ? K8.irisCol : 0x3b2414); e.hi1.visible = e.hi2.visible = T8; e.lash.visible = T8 && it.key === "f"; // v128
@@ -1760,6 +1769,12 @@ function frame(ctx, W, H, t) {
   INST.forEach(function (it) { // v128: toon shading + the soft contact shadow under each person
     var tv = T8 ? window.MM128.K.toon : 0, lv = T8 ? window.MM128.K.lift : 0; it.mats.body.forEach(function (m) { var U = m.userData.U; if (U && U.uToon) U.uToon.value.set(tv, lv, T8 ? window.MM128.K.glow : 0, 0); }); it.mats.hair.forEach(function (m) { var U = m.userData.U; if (U && U.uToon) U.uToon.value.set(tv * 0.6, 0, T8 ? window.MM128.K.glow * 0.6 : 0, T8 && it.key === "f" ? window.MM128.K.hairVol : 0); });
     if (it.acc && it.acc.parts && it.acc.parts.braid) { var cOn = T8 && it.key === "f" && !it.v120one && !(it.acc.parts.mask && it.acc.parts.mask.visible) && (it.c0hair !== "short"); it.acc.parts.braid.visible = cOn; it.acc.parts.jhumka.visible = cOn; if (cOn && it.acc.braidMat && it.mats.hair[0]) it.acc.braidMat.color.copy(it.mats.hair[0].userData.U.uHair.value).multiplyScalar(1.5).addScalar(0.03); } // v128: side braid + jhumkas (women, Cartoon 3D)
+    if (it.c8 && it.acc) { var C8 = it.c8, SK8 = it.acc.skirt, K8 = window.MM128 && window.MM128.K; // v128 WIP 4: puff sleeves + long flowing patterned skirt (Cartoon only; Normal = the dress() values)
+      ["l", "r"].forEach(function (sd) { var pf = it.acc.parts["puff_" + sd]; if (!pf) return; pf.visible = T8 && C8.puff; if (pf.visible && it.acc["puffMat_" + sd]) it.acc["puffMat_" + sd].color.copy(C8.top); });
+      if (SK8) { if (SK8.mesh.userData.sx0 == null) { SK8.mesh.userData.sx0 = SK8.mesh.scale.x; SK8.mesh.userData.sz0 = SK8.mesh.scale.z; }
+        var f8 = T8 && C8.flare ? K8.flare : 1; SK8.mesh.scale.x = SK8.mesh.userData.sx0 * f8; SK8.mesh.scale.z = SK8.mesh.userData.sz0 * f8;
+        SK8.mesh.scale.y = T8 && C8.skirt ? Math.max(0.1, SK8.wy - (SK8.ankle + (SK8.knee - SK8.ankle) * K8.skirtLen)) : C8.sy;
+        var mp8 = T8 && C8.skirt ? window.MM128.skirtTex(THREE) : null; if (SK8.mat.map !== mp8) { SK8.mat.map = mp8; SK8.mat.needsUpdate = true; } } }
     if (T8 && !it.blob) { if (!blobTexG) { blobTexG = new THREE.CanvasTexture(window.MM128.blobTex()); blobTexG.colorSpace = THREE.SRGBColorSpace; } it.blob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: blobTexG, transparent: true, depthWrite: false, opacity: window.MM128.K.blob })); it.blob.rotation.x = -Math.PI / 2; it.blob.renderOrder = -1; charScene.add(it.blob); }
     if (it.blob) { var bv = T8 && it.holder.visible && it.holder.position.y < 0.6 * it.holder.scale.y * it.h; it.blob.visible = bv; if (bv) { var p0 = it.bones.pelvis ? it.bones.pelvis.getWorldPosition(new THREE.Vector3()) : it.holder.position, sz = it.h * it.holder.scale.y * 0.42; it.blob.position.set(p0.x, 0.004, p0.z); it.blob.scale.set(sz, sz * 0.8, 1); } }
   });
