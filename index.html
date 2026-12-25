@@ -373,7 +373,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v125.1</p>
+        <p class="x-note" id="appver">Mini Maker v127</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -9944,7 +9944,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
   (function () {
     var $ = function (id) { return document.getElementById(id); };
     var mod = null, loading = null, errs = 0, failed = false;
-    var ASSETS = ["3d/mm3d.js", "3d/three.module.min.js", "3d/GLTFLoader.min.js", "3d/BufferGeometryUtils.min.js", "3d/SkeletonUtils.min.js", "3d/meshopt_decoder.module.js", "3d/body_m.glb", "3d/body_f.glb", "3d/anims.glb"];
+    var ASSETS = ["3d/mm3d.js", "3d/three.module.min.js", "3d/GLTFLoader.min.js", "3d/BufferGeometryUtils.min.js", "3d/SkeletonUtils.min.js", "3d/meshopt_decoder.module.js", "3d/body_m.glb", "3d/body_f.glb", "3d/anims.glb", "3d/scene_anims.glb", "3d/scene3d.js"];
     function S() { return window.HS && window.HS.S; }
     function toast(m) { try { window.HS.toast(m); } catch (e) {} }
     function st() { var s = S(); if (!s) return null; if (!s.v3) s.v3 = { on: false, env: "park", cam: { angle: "front", zoom: 1, height: 0 } }; if (!s.v3.cam) s.v3.cam = { angle: "front", zoom: 1, height: 0 }; return s.v3; }
@@ -10098,6 +10098,7 @@ if(document.readyState==="complete")setTimeout(go,0);else window.addEventListene
 <script src="v122.js"></script>
 <script src="v123.js"></script>
 <script src="v125.js"></script>
+<script src="v127.js"></script>
 <script>
 /* 3D Studio: full-screen 3D creation space in studio/ (its own page, shown in an overlay frame) */
 (function () {
