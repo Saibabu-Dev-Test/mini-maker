@@ -6716,7 +6716,7 @@ fade out last 3 seconds
           if (sh) { L(bl * 0.45, gy - a[11] * 0.5, bl * 0.45 + 0.9, gy - a[11] * 0.5, a[11], D); O(-bl * 0.5, by + bh * 0.55, bl * 0.35, bh * 0.5, B); }
           legs.slice(2).forEach(leg);
           // neck and head, with bob
-          var bob = mv ? S(ph * 2) * (p.run ? 0.1 : 0.12) : S(p.l * 1.1) * 0.05, nx = bl * 0.8, ny = by - a[5] * 0.2, hx = nx + a[7], hy2 = by - a[8] + bob, hr = a[6];
+          var bob = mv ? S(ph * 2) * (p.run ? 0.1 : 0.12) : S(p.l * 1.1) * 0.05, nx = bl * 0.8, ny = by - a[5] * 0.2, hx = nx + a[7], hy2 = by - a[8] + bob, hr = a[6] * (window.MM128 && window.MM128.on() ? 1.28 : 1); // v128: Cartoon style = bigger head
           if (p.act === "eat") { hx += 0.35; hy2 = -hr * 0.9 - Math.abs(S(p.l * 6)) * 0.12; }
           if (T === "lion") O(hx - 0.15, hy2, hr * 1.9, hr * 1.9, "#a8642a");
           L(nx, ny, hx, hy2, a[5] * (T === "horse" || T === "deer" ? 0.9 : 1.2), B);
@@ -6734,6 +6734,7 @@ fade out last 3 seconds
           if (/cow|buffalo|horse|goat|deer|monkey/.test(T)) O(hx - hr * 0.6, hy2 - hr * 0.6, hr * 0.35, hr * 0.18, D, -0.5);
           if (T === "goat") L(hx + hr * 0.9, hy2 + hr * 0.8, hx + hr * 0.8, hy2 + hr * 1.5, 0.12, "#bdb3a2");
           if (T === "elephant") { var sw = S(p.l * (mv ? 6 : 1.6)) * 0.25; Q(hx + hr * 0.7, hy2 + 0.2, hx + hr * 1.3 + sw, hy2 + 1.3, hx + hr * 0.9 + sw * 2, -0.4, 0.4, B); Q(hx + hr * 0.5, hy2 + 0.6, hx + hr * 1.1, hy2 + 1, hx + hr * 1.35, hy2 + 0.7, 0.14, "#f4efe2"); }
+          if (window.MM128 && window.MM128.on()) window.MM128.eye2d(c, hx + hr * 0.38, hy2 - hr * 0.18, hr * 0.3, bk(p), hx + hr * 0.15, hy2 + hr * 0.38, hr); else // v128: big glossy cartoon eye + rosy cheek
           O(hx + hr * 0.35, hy2 - hr * 0.2, hr * 0.12, hr * 0.12 * bk(p), "#111");
         }
         function bird(T, p) {
@@ -6755,6 +6756,7 @@ fade out last 3 seconds
           O(hx, hy, 0.38, 0.36, hen ? "#c8743a" : "#2fa84f");
           if (hen) P([hx + 0.3, hy - 0.05, hx + 0.6, hy + 0.05, hx + 0.3, hy + 0.12], "#f2b134");
           else { Q(hx + 0.25, hy - 0.1, hx + 0.65, hy, hx + 0.4, hy + 0.3, 0.16, "#f2b134"); O(hx + 0.05, hy, 0.14, 0.14, "#fff"); }
+          if (window.MM128 && window.MM128.on()) window.MM128.eye2d(c, hx + 0.1, hy - 0.05, 0.15, bk(p), hx - 0.05, hy + 0.18, 0.36); else // v128
           O(hx + 0.1, hy - 0.05, 0.07, 0.07 * bk(p), "#111");
         }
 
@@ -8020,6 +8022,7 @@ fade out last 3 seconds
         window.HSskyTod = function (t) { var I = info(t), A = atS(t, I); return A.f >= 0.5 ? A.b.tod : A.a.tod; };
         window.HSskyBack = function (ctx, W, Hh, t) {
           var I = info(t); if (!I.blank || I.full) return;
+          if (window.MM128 && window.MM128.skipSky(t)) return; // v128: Cartoon 3D painted sky already drawn (HS3D.bg) — do not overdraw it
           var p = look(atS(t, I)); if (p.a <= 0.001) return;
           drawSky(ctx, W, Hh, t, p);
         };

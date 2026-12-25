@@ -367,7 +367,7 @@ function accessories(it) {
       var ir = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 10), iris); ir.scale.set(1, 1, 0.5); ir.position.z = 0.78; pg.add(ir);
       var pu = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 8), pupil); pu.scale.set(1, 1, 0.5); pu.position.z = 0.93; pg.add(pu);
       var hi = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), white); hi.position.set(0.16, 0.18, 1.0); pg.add(hi);
-      var hiM = A.hiM || (A.hiM = new THREE.MeshBasicMaterial({ color: 0xffffff })), hi1 = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), hiM); hi1.scale.set(1, 1, 0.4); hi1.position.set(0.2, 0.22, 1.0); hi1.visible = false; pg.add(hi1); // v128: big + small glossy highlights
+      var hiM = A.hiM || (A.hiM = new THREE.MeshBasicMaterial({ color: 0xffffff })), hi1 = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 8), hiM); hi1.scale.set(1, 1, 0.4); hi1.position.set(0.22, 0.24, 1.02); hi1.visible = false; pg.add(hi1); // v128: big + small glossy highlights
       var hi2 = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), hiM); hi2.scale.set(1, 1, 0.4); hi2.position.set(-0.17, -0.15, 1.0); hi2.visible = false; pg.add(hi2);
       var up = new THREE.Mesh(new THREE.SphereGeometry(1.1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), lidM); g.add(up);
       var lo = new THREE.Mesh(new THREE.SphereGeometry(1.08, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), lidM); g.add(lo);
@@ -1663,7 +1663,7 @@ function faceAnim(it, c, pp, t) {
   var T8 = toonOn(), K8 = T8 ? window.MM128.K : null;
   F.eyes.forEach(function (e) {
     var PW = it.pw || {}, pop = Math.max(0, PW.eyePop || 0), s = E[2] * (1 + 0.5 * pop) * (T8 ? K8.eye : 1); e.g.scale.set(er * s, er * 1.08 * s, er * 0.5 * s * (1 + pop));
-    e.g.position.x = T8 ? F0x(e) : e.x; e.pg.scale.set(T8 ? K8.iris : 1, T8 ? K8.iris : 1, 1); e.hi.visible = !T8; e.hi1.visible = e.hi2.visible = T8; e.lash.visible = T8 && it.key === "f"; // v128
+    e.g.position.x = T8 ? F0x(e) : e.x; e.pg.scale.set(T8 ? K8.iris : 1, T8 ? K8.iris : 1, 1); e.hi.visible = !T8; e.iris.material.color.setHex(T8 ? K8.irisCol : 0x3b2414); e.hi1.visible = e.hi2.visible = T8; e.lash.visible = T8 && it.key === "f"; // v128
     e.g.position.z = e.z + pop * er * 4.5; if (pop) upC = 0;
     e.pg.position.set(lx * 0.45, ly * 0.42, 0); e.pg.rotation.set(-ly * 0.45, lx * 0.5, 0);
     e.up.rotation.x = -Math.PI / 2 + upC * Math.PI * 0.98;
@@ -1677,7 +1677,7 @@ function faceAnim(it, c, pp, t) {
       var q = ((t * 0.8 + k * 0.5 + (e.sd > 0 ? 0.25 : 0)) % 1); m.visible = true;
       m.position.set(e.x + e.sd * er * 0.3, e.y - er * 1.1 - q * er * 5, e.z + er * 0.25 - q * er * 0.8); m.material.opacity = 0.9 * (1 - q * 0.7) * w("Crying");
     });
-    e.blush.material.opacity = 0.55 * w("Shy") + 0.22 * (w("Laughing") + w("Happy")) + (T8 ? 0.38 : 0); // v128: rosy cheeks
+    e.blush.material.opacity = 0.55 * w("Shy") + 0.22 * (w("Laughing") + w("Happy")) + (T8 ? K8.blush : 0); // v128: rosy cheeks
     e.blush.visible = e.blush.material.opacity > 0;
   });
   // mouth: open = voice (lip-sync) + expression opening; curve = smile/frown line
@@ -1839,7 +1839,7 @@ function useSet(clip) { if (!clip || clip.kind !== "blank" || clip.bg === "green
 function bg(ctx, W, H, t, clip) {
   var k = useSet(clip); if (!k) return false;
   var st = k === "room" ? ["#2b2622", "#4a3f36"] : SKY[clip.bg] || SKY.sky, g = ctx.createLinearGradient(0, 0, 0, H);
-  if (toonOn()) { window.MM128.paintSky(ctx, W, H, st, clip.op == null ? 1 : Math.max(0, Math.min(1, +clip.op)), clip.bg === "night" || clip.bg === "black"); return true; } // v128: painted sky
+  if (toonOn()) { var tod8 = window.HSskyTod ? window.HSskyTod(t) : ""; window.MM128.paintSky(ctx, W, H, tod8 === "evening" && clip.bg === "sky" ? SKY.sunset : st, clip.op == null ? 1 : Math.max(0, Math.min(1, +clip.op)), clip.bg === "night" || clip.bg === "black" || tod8 === "night"); window.MM128.painted = t; return true; } // v128: painted sky
   g.addColorStop(0, st[0]); g.addColorStop(1, st[1]);
   ctx.save(); ctx.globalAlpha = clip.op == null ? 1 : Math.max(0, Math.min(1, +clip.op)); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore();
   return true;
