@@ -85,6 +85,15 @@ function lights(scene, sun) {
 }
 var envScene = new THREE.Scene(), charScene = new THREE.Scene();
 var envL = lights(envScene, false), chL = lights(charScene, true);
+// v128: Cartoon 3D fill (cool, front-left) + rim (cool, from behind) lights; intensity 0 in the normal look (= the same picture)
+function addFR(scene) { var f = new THREE.DirectionalLight(0x9cc2ff, 0); f.position.set(-6, 4, 5); scene.add(f); var r = new THREE.DirectionalLight(0xcfe6ff, 0); r.position.set(-3, 6, -8); scene.add(r); return { fill: f, rim: r }; }
+var chFR = addFR(charScene), envFR = addFR(envScene), blobTexG = null;
+function toonLights(L, FR, T, ch) {
+  var K = T && window.MM128.K, base = L.hemi.intensity / 1.25;
+  L.sun.color.set(T ? K.key : 0xfff3e0); L.hemi.color.set(T ? K.hemiSky : 0xdfefff); L.hemi.groundColor.set(T ? K.hemiGround : 0x6b5a45);
+  FR.fill.intensity = T ? K.fillI * base : 0; FR.rim.intensity = T ? K.rimI * base * (ch ? 1 : 0.4) : 0;
+  if (T) { FR.fill.target.position.copy(L.sun.target.position); FR.rim.target.position.copy(L.sun.target.position); FR.fill.position.set(L.sun.target.position.x - 6, 4, L.sun.target.position.z + 5); FR.rim.position.set(L.sun.target.position.x - 3, 6, L.sun.target.position.z - 8); FR.fill.target.updateMatrixWorld(); FR.rim.target.updateMatrixWorld(); }
+}
 var catcher = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.ShadowMaterial({ opacity: 0.32 }));
 catcher.rotation.x = -Math.PI / 2; catcher.receiveShadow = true; charScene.add(catcher);
 var seatMat = new THREE.MeshStandardMaterial({ color: 0x8a5a3a, roughness: 0.8 });
@@ -134,7 +143,7 @@ function bodyMat(src) {
   var m = new THREE.MeshStandardMaterial({ map: src.map, roughness: 0.82, metalness: 0 });
   var U = { uSkin: { value: new THREE.Color(1, 1, 1) }, uRef: { value: new THREE.Vector3(0.37, 0.17, 0.08) },
     uG: { value: [0, 1, 2, 3, 4, 5, 6, 7].map(function () { return new THREE.Vector4(1, 1, 1, 0); }) }, uEmo: { value: new THREE.Vector4(1, 1, 1, 0) },
-    uInfA: { value: new THREE.Vector4() }, uInfB: { value: new THREE.Vector4() }, uShp: { value: new THREE.Vector4() }, uGeo: { value: new THREE.Vector4(-1, 2, 1, 0) },
+    uInfA: { value: new THREE.Vector4() }, uInfB: { value: new THREE.Vector4() }, uShp: { value: new THREE.Vector4() }, uToon: { value: new THREE.Vector4() }, uGeo: { value: new THREE.Vector4(-1, 2, 1, 0) },
     uCamo: { value: new THREE.Vector4(0, 12, 0, 0) },
     // v113: colour-block tops (hoodie): left / right sleeve colours (a = on), a lower band (a = on) from the hem up to uBandY.x (torso)
     // and over the hips above uBandY.y
@@ -147,6 +156,7 @@ function bodyMat(src) {
   m.userData.U = U;
   m.onBeforeCompile = function (sh) {
     Object.assign(sh.uniforms, U);
+    sh.fragmentShader = sh.fragmentShader.replace("#include <tonemapping_fragment>", "if (uToon.x > 0.0) { vec3 c9 = gl_FragColor.rgb; float l9 = dot(c9, vec3(0.2126,0.7152,0.0722)); float b9 = (floor(l9 * 3.0) + smoothstep(0.25, 0.75, fract(l9 * 3.0))) / 3.0; c9 *= mix(1.0, clamp(b9 / max(l9, 1e-3), 0.8, 1.3), 0.3 * uToon.x); c9 += uToon.y * vec3(0.05, 0.028, 0.02) * (1.0 - smoothstep(0.0, 0.6, l9)); float m9 = dot(c9, vec3(0.2126,0.7152,0.0722)); c9 = mix(vec3(m9), c9, 1.0 + 0.16 * uToon.x); gl_FragColor.rgb = max(c9, 0.0); }\n#include <tonemapping_fragment>"); // v128: Cartoon 3D soft toon shading
     // advanced body shapes: push the skin out/in along the normal per body region (before skinning, so it moves with the bones)
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 rgA; attribute vec4 rgB; attribute float rgS; varying vec4 vA; varying vec4 vB; varying vec3 vP; varying float vS; varying float vHy;\nuniform vec4 uInfA; uniform vec4 uInfB; uniform vec4 uShp; uniform vec4 uGeo; uniform vec4 uHem; uniform vec4 uBr; uniform vec4 uBag; uniform vec4 uBox; uniform vec4 uLeg; uniform vec4 uLeg2; uniform vec4 uLeg3; uniform vec4 uLeg4; uniform vec4 uLeg5;")
       // v118: the baggy clothes' light follows their new shape (the box / tubes), not the body's curves under them; tilted a little up (cloth hanging from the shoulders catches the sky light: a flat sideways normal made her light-blue hoodie read dark grey-blue)
@@ -178,7 +188,7 @@ function bodyMat(src) {
         "float hemW = max(rgA.y * (1.0 - smoothstep(0.53, 0.645, hy)), hbW * (1.0 - smoothstep(0.53, 0.645, hy)));",
         "if (hemW > 0.0) { vec2 hq = transformed.xz; float tw = uHem.z * hemW; float ct = cos(tw), st = sin(tw); transformed.x = hq.x * ct - hq.y * st; transformed.z = hq.x * st + hq.y * ct; transformed.xz += (uHem.xy * hemW + normalize(hq + vec2(1e-5)) * uHem.w * 0.035 * hemW) * uGeo.z; }"
       ].join("\n"));
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uSkin; uniform vec3 uRef; uniform vec4 uG[8]; uniform vec4 uEmo; uniform vec4 uCamo; uniform vec4 uSl; uniform vec4 uSr; uniform vec4 uBand; uniform vec4 uBandY; varying vec4 vA; varying vec4 vB; varying vec3 vP; varying float vS; varying float vHy;\n" +
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec4 uToon; uniform vec3 uSkin; uniform vec3 uRef; uniform vec4 uG[8]; uniform vec4 uEmo; uniform vec4 uCamo; uniform vec4 uSl; uniform vec4 uSr; uniform vec4 uBand; uniform vec4 uBandY; varying vec4 vA; varying vec4 vB; varying vec3 vP; varying float vS; varying float vHy;\n" +
         "float mmH(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }\n" +
         "float mmN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(mmH(i), mmH(i + vec3(1,0,0)), f.x), mix(mmH(i + vec3(0,1,0)), mmH(i + vec3(1,1,0)), f.x), f.y), mix(mix(mmH(i + vec3(0,0,1)), mmH(i + vec3(1,0,1)), f.x), mix(mmH(i + vec3(0,1,1)), mmH(i + vec3(1,1,1)), f.x), f.y), f.z); }")
       .replace("#include <map_fragment>", [
@@ -205,10 +215,10 @@ function bodyMat(src) {
 }
 function hairMat(src) {
   var m = new THREE.MeshStandardMaterial({ map: src.map, roughness: 0.7, metalness: 0, alphaTest: src.alphaTest || 0, transparent: false, side: src.side });
-  var U = { uHair: { value: new THREE.Color(0.1, 0.1, 0.1) } }; m.userData.U = U;
+  var U = { uHair: { value: new THREE.Color(0.1, 0.1, 0.1) }, uToon: { value: new THREE.Vector4() } }; m.userData.U = U;
   m.onBeforeCompile = function (sh) {
     Object.assign(sh.uniforms, U);
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uHair;")
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uHair; uniform vec4 uToon;").replace("#include <tonemapping_fragment>", "if (uToon.x > 0.0) { vec3 c9 = gl_FragColor.rgb; float l9 = dot(c9, vec3(0.2126,0.7152,0.0722)); float b9 = (floor(l9 * 3.0) + smoothstep(0.25, 0.75, fract(l9 * 3.0))) / 3.0; c9 *= mix(1.0, clamp(b9 / max(l9, 1e-3), 0.8, 1.3), 0.3 * uToon.x); c9 += uToon.y * vec3(0.05, 0.028, 0.02) * (1.0 - smoothstep(0.0, 0.6, l9)); float m9 = dot(c9, vec3(0.2126,0.7152,0.0722)); c9 = mix(vec3(m9), c9, 1.0 + 0.16 * uToon.x); gl_FragColor.rgb = max(c9, 0.0); }\n#include <tonemapping_fragment>")
       .replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.rgb = uHair * clamp(diffuseColor.rgb / 0.27, 0.3, 2.2);");
   };
   m.customProgramCacheKey = function () { return "mm3d-hair"; };
@@ -321,7 +331,7 @@ function inst(c) {
   if (!it || it.key !== key) { if (it) drop(c); it = make(c); INST.set(c, it); charScene.add(it.holder); charScene.add(it.seat); charScene.add(it.acc.group); }
   return it;
 }
-function drop(c) { var it = INST.get(c); if (!it) return; charScene.remove(it.holder); charScene.remove(it.seat); if (it.acc) charScene.remove(it.acc.group); it.mixer.stopAllAction(); INST.delete(c); }
+function drop(c) { var it = INST.get(c); if (!it) return; if (it.blob) charScene.remove(it.blob); charScene.remove(it.holder); charScene.remove(it.seat); if (it.acc) charScene.remove(it.acc.group); it.mixer.stopAllAction(); INST.delete(c); }
 
 // v62: body profile lookups (z of the chest / back at a height, bind pose); NaN where the body has no vertex near the centre
 function profZ(g, y, back) {
@@ -357,14 +367,18 @@ function accessories(it) {
       var ir = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 10), iris); ir.scale.set(1, 1, 0.5); ir.position.z = 0.78; pg.add(ir);
       var pu = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 8), pupil); pu.scale.set(1, 1, 0.5); pu.position.z = 0.93; pg.add(pu);
       var hi = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), white); hi.position.set(0.16, 0.18, 1.0); pg.add(hi);
+      var hiM = A.hiM || (A.hiM = new THREE.MeshBasicMaterial({ color: 0xffffff })), hi1 = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 8), hiM); hi1.scale.set(1, 1, 0.4); hi1.position.set(0.22, 0.24, 1.02); hi1.visible = false; pg.add(hi1); // v128: big + small glossy highlights
+      var hi2 = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), hiM); hi2.scale.set(1, 1, 0.4); hi2.position.set(-0.17, -0.15, 1.0); hi2.visible = false; pg.add(hi2);
       var up = new THREE.Mesh(new THREE.SphereGeometry(1.1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), lidM); g.add(up);
       var lo = new THREE.Mesh(new THREE.SphereGeometry(1.08, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), lidM); g.add(lo);
+      var lash = new THREE.Group(), lashM = A.lashM || (A.lashM = new THREE.MeshStandardMaterial({ color: 0x150d0a, roughness: 0.6 })); lash.visible = false; up.add(lash); // v128: lashes on the upper lid edge (women)
+      for (var la = -4; la <= 4; la++) { var an = la / 4 * 1.05 * (-sd), ln = 0.36 + 0.22 * Math.max(0, la * -sd * sd * sd) / 4 + (la * sd >= 3 ? 0.12 : 0); var lm = new THREE.Mesh(new THREE.ConeGeometry(0.055, ln, 4), lashM); var rx = Math.sin(an) * 1.1, rz = Math.cos(an) * 1.1; lm.position.set(rx + Math.sin(an) * ln * 0.4, -ln * 0.25, rz + Math.cos(an) * ln * 0.4); lm.lookAt(rx * 3, -1.2, rz * 3); lm.rotateX(Math.PI / 2); lash.add(lm); }
       var tears = [0, 1].map(function () { var m = new THREE.Mesh(new THREE.SphereGeometry(er * 0.28, 8, 6), tearM.clone()); m.scale.set(1, 1.5, 0.7); m.visible = false; o.add(m); return m; });
       var bl = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), blushM); bl.scale.set(er * 1.4, er * 0.75, er * 0.3); bl.position.set(cx + sd * (sep + er * 0.4), ey - er * 2.1, ez - er * 0.35); o.add(bl);
       // brow: above the eye; height and tilt follow the expression
       var bw = new THREE.Mesh(new THREE.BoxGeometry(er * 2.5, er * 0.36, er * 0.5), browM); var BB = g.brows, hasB = BB && !BB.isEmpty(), by0 = hasB ? Math.max(ey + er * 1.5, (BB.min.y + BB.max.y) / 2) : ey + er * 1.75;
       bw.position.set(cx + sd * sep, by0, (hasB ? BB.max.z : ez + er * 0.6) + er * 0.12); o.add(bw);
-      F.eyes.push({ sd: sd, g: g, pg: pg, up: up, lo: lo, tears: tears, blush: bl, brow: bw, by0: by0, x: cx + sd * sep, y: ey, z: ez });
+      F.eyes.push({ cx0: cx, hi: hi, hi1: hi1, hi2: hi2, lash: lash, iris: ir, sd: sd, g: g, pg: pg, up: up, lo: lo, tears: tears, blush: bl, brow: bw, by0: by0, x: cx + sd * sep, y: ey, z: ez });
     });
     function g0b(sd) { var b = g.brows; return b && !b.isEmpty() ? (b.min.y + b.max.y) / 2 : -1; }
     // mouth: a dark opening (voice / laugh / shout) + a lip line that curves (smile, frown, flat)
@@ -1163,18 +1177,20 @@ function addModel(file, name) {
 }
 var envCv = document.createElement("canvas"), envCx = envCv.getContext("2d");
 function envDraw(W, H, kind, bg, z) {
-  var k = [kind, bg, W, H, Math.round(capFor(H, z)), JSON.stringify(camNow()), proLights(envScene), umPlace(kind), AF.on ? [AF.px, AF.py, AF.dz].join(",") : ""].join("|");
+  var T8 = toonOn(), k = [T8 ? "toon" : "", kind, bg, W, H, Math.round(capFor(H, z)), JSON.stringify(camNow()), proLights(envScene), umPlace(kind), AF.on ? [AF.px, AF.py, AF.dz].join(",") : ""].join("|");
   if (k === envKey) return envCv;
-  if (kind + bg !== envKey.split("|").slice(0, 2).join("")) buildEnv(kind, bg);
+  if (kind + bg !== envKey.split("|").slice(1, 3).join("")) buildEnv(kind, bg);
+  toonLights(envL, envFR, T8, false);
   envKey = k;
   var s = capFor(H, z) / H, w = Math.max(2, Math.round(W * s)), h = Math.max(2, Math.round(H * s));
   if (envCv.width !== w || envCv.height !== h) { envCv.width = w; envCv.height = h; }
   var st = kind === "room" ? ["#2b2622", "#4a3f36"] : SKY[bg] || SKY.sky;
   envCx.clearRect(0, 0, w, h);
   if (kind !== "none") {
-    envScene.fog = kind === "room" ? null : new THREE.Fog(new THREE.Color(st[1]), 25, 110);
+    envScene.fog = kind === "room" ? null : T8 ? new THREE.Fog(new THREE.Color(st[1]).lerp(new THREE.Color(0xffe2b8), 0.35), 14, 80) : new THREE.Fog(new THREE.Color(st[1]), 25, 110); // v128: softer distance haze in Cartoon 3D
     fitGL(w, h); setCam(W / H); R.shadowMap.enabled = false;
     R.render(envScene, cam); envCx.drawImage(cv, 0, 0, w, h, 0, 0, w, h); R.shadowMap.enabled = true;
+    if (T8) try { window.MM128.paintSet(envCv, bg === "night" || bg === "black"); } catch (e) {} // v128: painted look on the 3D set
     lastT = -1; // the shared WebGL canvas now holds the set, not the people
     if (glLost()) envKey = ""; // v105: a set drawn while the context is lost is empty: draw it again next time
   }
@@ -1235,12 +1251,13 @@ function pose(it, c, t, W, H) {
   it.root.position.y = ex.fly ? 1.1 : 0; // the swim clip is already face-down: lifted, it reads as flying
   // kids and babies: bigger heads; old: a little stoop
   var sh = it.shape || shapeOf(o);
-  var hb = it.bones.Head; if (hb) hb.scale.setScalar((o.type === "baby" ? 1.45 : o.type === "boy" || o.type === "girl" ? 1.18 : 1) * (1 + 0.16 * sh.head));
+  var T8 = toonOn(), hb = it.bones.Head; if (hb) hb.scale.setScalar((o.type === "baby" ? 1.45 : o.type === "boy" || o.type === "girl" ? 1.18 : 1) * (1 + 0.16 * sh.head) * (T8 ? window.MM128.headFor(o.type) : 1)); it.v128 = T8 ? { head: hb ? hb.scale.x : 1 } : null;
   it.holder.scale.y = sc * (1 + 0.1 * sh.height);
   ["upperarm_l", "upperarm_r"].forEach(function (n) { var b = it.bones[n], r0 = it.restPos[n]; if (b && r0) b.position.copy(r0).multiplyScalar(1 + 0.32 * sh.shoulders); });
   ["thigh_l", "thigh_r"].forEach(function (n) { var b = it.bones[n], r0 = it.restPos[n]; if (b && r0) b.position.copy(r0).multiplyScalar(1 + 0.18 * sh.hips + 0.08 * Math.max(0, sh.weight)); });
   if (window.MM117) { try { window.MM117.pre3d(it, c, lt); } catch (e) {} } // v117: her own shoulder / hip widths + limb lengths (video people)
   resetScales(it);
+  if (T8) chibi(it, ex);
   var size = hgt / 1.78; it.fxl = [];
   holderPowers(it, c, cur.ex, sc, size, yaw); it.ex = cur.ex;
   if (r.kq && Math.abs(r.kq - 1) > 1e-3) squash(it, sc, r.kq); // v71 squash & stretch key
@@ -1449,6 +1466,15 @@ function groundMocap(it, RT, w) {
   it.holder.position.y += dy; it.holder.updateMatrixWorld(true); it.v115g = [+low.toFixed(4), +want.toFixed(4)];
 }
 /* ---------- v57 powers: squash & stretch, jumps, superhero flying (pure functions of timeline time) ---------- */
+// v128: Cartoon 3D proportions: shorter legs / forearms / back (bone lengths, the mesh keeps its width = chunkier), feet kept on the
+// floor by lowering the body by what the legs lost. Every bone position is put back after the frame (it.sv), so nothing piles up.
+function chibi(it, ex) {
+  var K = window.MM128.K.body, B = it.bones, v = new THREE.Vector3(), low = function () { var m = Infinity; ["foot_l", "foot_r", "ball_l", "ball_r"].forEach(function (n) { if (B[n]) m = Math.min(m, B[n].getWorldPosition(v).y); }); return m; };
+  it.holder.updateMatrixWorld(true); var y0 = low();
+  [["calf_l", K.thigh], ["calf_r", K.thigh], ["foot_l", K.shin], ["foot_r", K.shin], ["hand_l", K.fore], ["hand_r", K.fore], ["lowerarm_l", K.upper], ["lowerarm_r", K.upper], ["spine_02", K.back], ["spine_03", K.back], ["neck_01", K.neck]].forEach(function (q) { var b = B[q[0]]; if (b) b.position.multiplyScalar(q[1]); });
+  it.holder.updateMatrixWorld(true); var y1 = low();
+  if (!ex.fly && isFinite(y0) && isFinite(y1) && y1 > y0) it.root.position.y -= (y1 - y0) / (it.holder.scale.y || 1);
+}
 function resetScales(it) {
   (it.scaled || []).forEach(function (b) { b.scale.set(1, 1, 1); }); it.scaled = [];
   it.root.rotation.set(0, 0, 0); it.root.position.z = 0; it.holder.rotation.order = "YXZ"; it.pw = null;
@@ -1615,6 +1641,8 @@ function photoAnim(it, c, pp, t) {
   if (U.key === k) return;
   window.MMFACE.paint(F, st, U.cv); U.tex.needsUpdate = true; U.key = k;
 }
+function toonOn() { return !!(window.MM128 && window.MM128.on()); } // v128: Cartoon 3D style on (S.v3.style)
+function F0x(e) { var K8 = window.MM128.K; return e.cx0 != null ? e.cx0 + (e.x - e.cx0) * K8.sep : e.x; }
 function faceAnim(it, c, pp, t) {
   var P = it.acc && it.acc.parts.face; if (!P || !P.visible) return;
   // v100: the face is the mix of the last moment's expressions (smooth change); every value is weighted by it
@@ -1632,8 +1660,10 @@ function faceAnim(it, c, pp, t) {
   lx = Math.max(-0.6, Math.min(0.6, lx)); ly = Math.max(-0.55, Math.min(0.5, ly));
   var upC = Math.min(1, E[0] + bl * (1 - E[0])), loC = E[1] * (1 - bl * 0.3);
   if (w("Laughing")) upC = Math.min(1, upC + 0.12 * w("Laughing") * Math.abs(Math.sin(t * 18)));
+  var T8 = toonOn(), K8 = T8 ? window.MM128.K : null;
   F.eyes.forEach(function (e) {
-    var PW = it.pw || {}, pop = Math.max(0, PW.eyePop || 0), s = E[2] * (1 + 0.5 * pop); e.g.scale.set(er * s, er * 1.08 * s, er * 0.5 * s * (1 + pop));
+    var PW = it.pw || {}, pop = Math.max(0, PW.eyePop || 0), s = E[2] * (1 + 0.5 * pop) * (T8 ? K8.eye : 1); e.g.scale.set(er * s, er * 1.08 * s, er * 0.5 * s * (1 + pop));
+    e.g.position.x = T8 ? F0x(e) : e.x; e.pg.scale.set(T8 ? K8.iris : 1, T8 ? K8.iris : 1, 1); e.hi.visible = !T8; e.iris.material.color.setHex(T8 ? K8.irisCol : 0x3b2414); e.hi1.visible = e.hi2.visible = T8; e.lash.visible = T8 && it.key === "f"; // v128
     e.g.position.z = e.z + pop * er * 4.5; if (pop) upC = 0;
     e.pg.position.set(lx * 0.45, ly * 0.42, 0); e.pg.rotation.set(-ly * 0.45, lx * 0.5, 0);
     e.up.rotation.x = -Math.PI / 2 + upC * Math.PI * 0.98;
@@ -1647,7 +1677,7 @@ function faceAnim(it, c, pp, t) {
       var q = ((t * 0.8 + k * 0.5 + (e.sd > 0 ? 0.25 : 0)) % 1); m.visible = true;
       m.position.set(e.x + e.sd * er * 0.3, e.y - er * 1.1 - q * er * 5, e.z + er * 0.25 - q * er * 0.8); m.material.opacity = 0.9 * (1 - q * 0.7) * w("Crying");
     });
-    e.blush.material.opacity = 0.55 * w("Shy") + 0.22 * (w("Laughing") + w("Happy"));
+    e.blush.material.opacity = 0.55 * w("Shy") + 0.22 * (w("Laughing") + w("Happy")) + (T8 ? K8.blush : 0); // v128: rosy cheeks
     e.blush.visible = e.blush.material.opacity > 0;
   });
   // mouth: open = voice (lip-sync) + expression opening; curve = smile/frown line
@@ -1674,7 +1704,7 @@ var lastSig = "";
 // length + a few samples; JSON of the whole people list was made 3x a frame (≈ 22 % of the phone's main thread while playing)
 function sigFp(v) { var n = v.length, f = function (x) { return x != null && typeof x === "object" ? JSON.stringify(x) : String(x); }; return "#" + n + ":" + f(v[0]) + ":" + f(v[n >> 2]) + ":" + f(v[n >> 1]) + ":" + f(v[(3 * n) >> 2]) + ":" + f(v[n - 1]); }
 function sigRep(k, v) { if (v && typeof v === "object" && (Array.isArray(v) || ArrayBuffer.isView(v)) && v.length > 48) return sigFp(v); if (k === "mocap") return v ? [v.n, v.a, v.w, v.fps] : v; if (k === "face" && v && typeof v === "object") return [v.id, window.MMFACE && window.MMFACE.ready(v) ? 1 : 0]; if (k === "fcap" && v) return [v.n, v.a, v.fps]; if (k === "el" || k === "thumb" || k === "buf") return undefined; return v; }
-function frameSig(cs, w, h) { var s = w + "x" + h; try { s += JSON.stringify(camNow()) + "|" + JSON.stringify(cs, sigRep); } catch (e) { s += Math.random(); } return s; }
+function frameSig(cs, w, h) { var s = w + "x" + h + (toonOn() ? "|toon" : ""); try { s += JSON.stringify(camNow()) + "|" + JSON.stringify(cs, sigRep); } catch (e) { s += Math.random(); } return s; }
 function frame(ctx, W, H, t) {
   var cs = window.chars || [], now = performance.now(), asp = W / H;
   var s = capFor(H, zoomOf(ctx)) / H, w = Math.max(2, Math.round(W * s)), h = Math.max(2, Math.round(H * s)), sig = frameSig(cs, w, h);
@@ -1701,6 +1731,12 @@ function frame(ctx, W, H, t) {
   if (n) { cx /= n; cz /= n; }
   chL.sun.position.set(cx + 4, 9, cz + 6); chL.sun.target.position.set(cx, 0, cz); chL.sun.target.updateMatrixWorld();
   catcher.position.set(cx, 0.001, cz);
+  var T8 = toonOn(); toonLights(chL, chFR, T8, true); catcher.material.opacity = T8 ? window.MM128.K.shadow : 0.32;
+  INST.forEach(function (it) { // v128: toon shading + the soft contact shadow under each person
+    var tv = T8 ? window.MM128.K.toon : 0, lv = T8 ? window.MM128.K.lift : 0; it.mats.body.forEach(function (m) { var U = m.userData.U; if (U && U.uToon) U.uToon.value.set(tv, lv, 0, 0); }); it.mats.hair.forEach(function (m) { var U = m.userData.U; if (U && U.uToon) U.uToon.value.set(tv * 0.6, 0, 0, 0); });
+    if (T8 && !it.blob) { if (!blobTexG) { blobTexG = new THREE.CanvasTexture(window.MM128.blobTex()); blobTexG.colorSpace = THREE.SRGBColorSpace; } it.blob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: blobTexG, transparent: true, depthWrite: false, opacity: window.MM128.K.blob })); it.blob.rotation.x = -Math.PI / 2; it.blob.renderOrder = -1; charScene.add(it.blob); }
+    if (it.blob) { var bv = T8 && it.holder.visible && it.holder.position.y < 0.6 * it.holder.scale.y * it.h; it.blob.visible = bv; if (bv) { var p0 = it.bones.pelvis ? it.bones.pelvis.getWorldPosition(new THREE.Vector3()) : it.holder.position, sz = it.h * it.holder.scale.y * 0.42; it.blob.position.set(p0.x, 0.004, p0.z); it.blob.scale.set(sz, sz * 0.8, 1); } }
+  });
   fitGL(w, h);
   setCam(asp);
   // v84: powers (jumps, flying, lifts) stay inside the frame (Sky jump is the one that leaves on purpose); then where each person is on screen
@@ -1803,6 +1839,7 @@ function useSet(clip) { if (!clip || clip.kind !== "blank" || clip.bg === "green
 function bg(ctx, W, H, t, clip) {
   var k = useSet(clip); if (!k) return false;
   var st = k === "room" ? ["#2b2622", "#4a3f36"] : SKY[clip.bg] || SKY.sky, g = ctx.createLinearGradient(0, 0, 0, H);
+  if (toonOn()) { var tod8 = window.HSskyTod ? window.HSskyTod(t) : ""; window.MM128.paintSky(ctx, W, H, tod8 === "evening" && clip.bg === "sky" ? SKY.sunset : st, clip.op == null ? 1 : Math.max(0, Math.min(1, +clip.op)), clip.bg === "night" || clip.bg === "black" || tod8 === "night"); window.MM128.painted = t; return true; } // v128: painted sky
   g.addColorStop(0, st[0]); g.addColorStop(1, st[1]);
   ctx.save(); ctx.globalAlpha = clip.op == null ? 1 : Math.max(0, Math.min(1, +clip.op)); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore();
   return true;
@@ -1829,7 +1866,8 @@ function probe(c) {
   // v118: where each limb joint lands on the picture (0..1 of the frame, y down) for the pose-accuracy test (t52_v118)
   var scr = {}; ["upperarm_l", "upperarm_r", "lowerarm_l", "lowerarm_r", "hand_l", "hand_r", "middle_01_l", "middle_01_r", "thigh_l", "thigh_r", "calf_l", "calf_r", "foot_l", "foot_r", "ball_l", "ball_r", "pelvis", "spine_01", "neck_01", "Head"].forEach(function (n) { var b = it.bones[n]; if (!b) return; b.getWorldPosition(_a).project(cam); scr[n] = [+((_a.x + 1) / 2).toFixed(4), +((1 - _a.y) / 2).toFixed(4)]; });
   var U8 = it.mats.body[0] && it.mats.body[0].userData.U, bag = U8 && U8.uBag ? { on: !!U8.v118, bag: U8.uBag.value.toArray(), box: U8.uBox.value.toArray().map(function (v) { return +v.toFixed(4); }), leg: U8.uLeg.value.toArray().map(function (v) { return +v.toFixed(4); }), leg2: U8.uLeg2.value.toArray(), geo: U8.uGeo.value.toArray() } : null;
-  return { scr: scr, bag: bag, shoe: sh, ball_l: f("ball_l"), ball_r: f("ball_r"), head: f("Head"), hand_r: f("hand_r"), hand_l: f("hand_l"), spine: f("spine_03"), pelvis: f("pelvis"), thigh_l: f("thigh_l"), thigh_r: f("thigh_r"), calf_l: f("calf_l"), calf_r: f("calf_r"), foot_l: f("foot_l"), foot_r: f("foot_r"), fl: it.fl || null, v109head: it.v109head || null, v109hand: it.v109hand || null, tip_l: f("index_03_l"), tip_r: f("index_03_r"), thumb_l: f("thumb_01_l"), thumb_r: f("thumb_01_r"), seat: !!it.seat.visible, yaw: +it.holder.rotation.y.toFixed(3), acts: Object.keys(it.on), face: fc, v117: it.v117 || null, v117k: it.v117k || null, clav_l: f("clavicle_l"), clav_r: f("clavicle_r"), up_l: f("upperarm_l"), up_r: f("upperarm_r"), mid_l: f("middle_01_l"), mid_r: f("middle_01_r"), hem: (function () { var U = it.mats.body[0] && it.mats.body[0].userData.U; return U && U.uHem ? U.uHem.value.toArray().map(function (v) { return +v.toFixed(4); }) : null; })(), br: (function () { var U = it.mats.body[0] && it.mats.body[0].userData.U; return U && U.uBr ? +U.uBr.value.x.toFixed(5) : null; })() };
+  var v128 = it.v128 ? Object.assign({ eye: FP && FP.userData.eyes ? +FP.userData.eyes[0].g.scale.x.toFixed(5) : 0, er: FP ? FP.userData.er : 0, lash: !!(FP && FP.userData.eyes && FP.userData.eyes[0].lash.visible), hi2: !!(FP && FP.userData.eyes && FP.userData.eyes[0].hi2.visible) }, it.v128) : null;
+  return { v128: v128, scr: scr, bag: bag, shoe: sh, ball_l: f("ball_l"), ball_r: f("ball_r"), head: f("Head"), hand_r: f("hand_r"), hand_l: f("hand_l"), spine: f("spine_03"), pelvis: f("pelvis"), thigh_l: f("thigh_l"), thigh_r: f("thigh_r"), calf_l: f("calf_l"), calf_r: f("calf_r"), foot_l: f("foot_l"), foot_r: f("foot_r"), fl: it.fl || null, v109head: it.v109head || null, v109hand: it.v109hand || null, tip_l: f("index_03_l"), tip_r: f("index_03_r"), thumb_l: f("thumb_01_l"), thumb_r: f("thumb_01_r"), seat: !!it.seat.visible, yaw: +it.holder.rotation.y.toFixed(3), acts: Object.keys(it.on), face: fc, v117: it.v117 || null, v117k: it.v117k || null, clav_l: f("clavicle_l"), clav_r: f("clavicle_r"), up_l: f("upperarm_l"), up_r: f("upperarm_r"), mid_l: f("middle_01_l"), mid_r: f("middle_01_r"), hem: (function () { var U = it.mats.body[0] && it.mats.body[0].userData.U; return U && U.uHem ? U.uHem.value.toArray().map(function (v) { return +v.toFixed(4); }) : null; })(), br: (function () { var U = it.mats.body[0] && it.mats.body[0].userData.U; return U && U.uBr ? +U.uBr.value.x.toFixed(5) : null; })() };
 }
 // v105: tests reach the live context (WEBGL_lose_context) through this
 function glCtx() { return R.getContext(); }

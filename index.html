@@ -373,7 +373,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v127</p>
+        <p class="x-note" id="appver">Mini Maker v128</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -406,6 +406,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <label class="x-lab">Zoom <input type="range" id="v3zoom" min="0.5" max="2.5" step="0.05" value="1" aria-label="3D camera zoom" /></label>
           <label class="x-lab">Height <input type="range" id="v3h" min="-1" max="4" step="0.1" value="0" aria-label="3D camera height" /></label>
           <label class="x-lab">Set <select id="v3env" aria-label="3D background for blank scenes"><option value="park">Park</option><option value="road">Road</option><option value="room">Room</option><option value="studio">Studio</option><option value="none">None (2D colour)</option></select></label>
+          <label class="x-lab">Style <select id="v3style" aria-label="3D character style"><option value="normal">Normal</option><option value="cartoon">Cartoon 3D</option></select></label>
           <button class="x-btn x-btn--small" id="v3reset" type="button">Reset camera</button>
         </span>
       </div>
@@ -6715,7 +6716,7 @@ fade out last 3 seconds
           if (sh) { L(bl * 0.45, gy - a[11] * 0.5, bl * 0.45 + 0.9, gy - a[11] * 0.5, a[11], D); O(-bl * 0.5, by + bh * 0.55, bl * 0.35, bh * 0.5, B); }
           legs.slice(2).forEach(leg);
           // neck and head, with bob
-          var bob = mv ? S(ph * 2) * (p.run ? 0.1 : 0.12) : S(p.l * 1.1) * 0.05, nx = bl * 0.8, ny = by - a[5] * 0.2, hx = nx + a[7], hy2 = by - a[8] + bob, hr = a[6];
+          var bob = mv ? S(ph * 2) * (p.run ? 0.1 : 0.12) : S(p.l * 1.1) * 0.05, nx = bl * 0.8, ny = by - a[5] * 0.2, hx = nx + a[7], hy2 = by - a[8] + bob, hr = a[6] * (window.MM128 && window.MM128.on() ? 1.28 : 1); // v128: Cartoon style = bigger head
           if (p.act === "eat") { hx += 0.35; hy2 = -hr * 0.9 - Math.abs(S(p.l * 6)) * 0.12; }
           if (T === "lion") O(hx - 0.15, hy2, hr * 1.9, hr * 1.9, "#a8642a");
           L(nx, ny, hx, hy2, a[5] * (T === "horse" || T === "deer" ? 0.9 : 1.2), B);
@@ -6733,6 +6734,7 @@ fade out last 3 seconds
           if (/cow|buffalo|horse|goat|deer|monkey/.test(T)) O(hx - hr * 0.6, hy2 - hr * 0.6, hr * 0.35, hr * 0.18, D, -0.5);
           if (T === "goat") L(hx + hr * 0.9, hy2 + hr * 0.8, hx + hr * 0.8, hy2 + hr * 1.5, 0.12, "#bdb3a2");
           if (T === "elephant") { var sw = S(p.l * (mv ? 6 : 1.6)) * 0.25; Q(hx + hr * 0.7, hy2 + 0.2, hx + hr * 1.3 + sw, hy2 + 1.3, hx + hr * 0.9 + sw * 2, -0.4, 0.4, B); Q(hx + hr * 0.5, hy2 + 0.6, hx + hr * 1.1, hy2 + 1, hx + hr * 1.35, hy2 + 0.7, 0.14, "#f4efe2"); }
+          if (window.MM128 && window.MM128.on()) window.MM128.eye2d(c, hx + hr * 0.38, hy2 - hr * 0.18, hr * 0.3, bk(p), hx + hr * 0.15, hy2 + hr * 0.38, hr); else // v128: big glossy cartoon eye + rosy cheek
           O(hx + hr * 0.35, hy2 - hr * 0.2, hr * 0.12, hr * 0.12 * bk(p), "#111");
         }
         function bird(T, p) {
@@ -6754,6 +6756,7 @@ fade out last 3 seconds
           O(hx, hy, 0.38, 0.36, hen ? "#c8743a" : "#2fa84f");
           if (hen) P([hx + 0.3, hy - 0.05, hx + 0.6, hy + 0.05, hx + 0.3, hy + 0.12], "#f2b134");
           else { Q(hx + 0.25, hy - 0.1, hx + 0.65, hy, hx + 0.4, hy + 0.3, 0.16, "#f2b134"); O(hx + 0.05, hy, 0.14, 0.14, "#fff"); }
+          if (window.MM128 && window.MM128.on()) window.MM128.eye2d(c, hx + 0.1, hy - 0.05, 0.15, bk(p), hx - 0.05, hy + 0.18, 0.36); else // v128
           O(hx + 0.1, hy - 0.05, 0.07, 0.07 * bk(p), "#111");
         }
 
@@ -8019,6 +8022,7 @@ fade out last 3 seconds
         window.HSskyTod = function (t) { var I = info(t), A = atS(t, I); return A.f >= 0.5 ? A.b.tod : A.a.tod; };
         window.HSskyBack = function (ctx, W, Hh, t) {
           var I = info(t); if (!I.blank || I.full) return;
+          if (window.MM128 && window.MM128.skipSky(t)) return; // v128: Cartoon 3D painted sky already drawn (HS3D.bg) — do not overdraw it
           var p = look(atS(t, I)); if (p.a <= 0.001) return;
           drawSky(ctx, W, Hh, t, p);
         };
@@ -9965,7 +9969,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
       if (!v) return;
       $("v3_2d").setAttribute("aria-pressed", String(!o)); $("v3_3d").setAttribute("aria-pressed", String(o));
       $("v3opts").hidden = !o;
-      $("v3ang").value = v.cam.angle || "front"; $("v3zoom").value = v.cam.zoom || 1; $("v3h").value = v.cam.height || 0; $("v3env").value = v.env || "park";
+      $("v3ang").value = v.cam.angle || "front"; $("v3zoom").value = v.cam.zoom || 1; $("v3h").value = v.cam.height || 0; $("v3env").value = v.env || "park"; if ($("v3style")) $("v3style").value = v.style === "cartoon" ? "cartoon" : "normal";
       $("v3_3d").textContent = o && !mod ? "3D …" : "3D";
     }
     function setOn(x) { var v = st(); if (!v) return; v.on = !!x; ui(); if (x) load().then(redraw, function () {}); redraw(); }
@@ -9975,6 +9979,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
     $("v3zoom").addEventListener("input", function () { st().cam.zoom = +this.value; redraw(); });
     $("v3h").addEventListener("input", function () { st().cam.height = +this.value; redraw(); });
     $("v3env").addEventListener("change", function () { st().env = this.value; redraw(); });
+    $("v3style").addEventListener("change", function () { st().style = this.value === "cartoon" ? "cartoon" : "normal"; redraw(); }); // v128: Normal / Cartoon 3D (saved with the project in S.v3)
     $("v3reset").addEventListener("click", function () { st().cam = { angle: "front", zoom: 1, height: 0 }; ui(); redraw(); });
     window.HS3D = {
       // v105: while the phone has taken the 3D context away (mm3d rebuilds it), 3D is not ready and the people are drawn in 2D
@@ -10099,6 +10104,7 @@ if(document.readyState==="complete")setTimeout(go,0);else window.addEventListene
 <script src="v123.js"></script>
 <script src="v125.js"></script>
 <script src="v127.js"></script>
+<script src="v128.js"></script>
 <script>
 /* 3D Studio: full-screen 3D creation space in studio/ (its own page, shown in an overlay frame) */
 (function () {
