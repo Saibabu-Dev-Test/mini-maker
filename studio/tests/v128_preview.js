@@ -15,6 +15,7 @@ const scenes={
   add('Tata',base('oldman',{top:'shirt',topCol:'#f5f5f5',bottom:'dhoti',botCol:'#fff8e1',mustache:true,glasses:true}),0.88);
   window.objs.push({type:'dog',x:50,y:99,s:55,a:0,b:10,act:'',mv:'',layer:'front'}); },
  sita:()=>{ MM123.addPerson('Sita',0.5); },
+ priya:()=>{ add('Priya',base('woman',{top:'kurta',topCol:'#2e9e8f',bottom:'pants',botCol:'#f2e6d0',bindi:true,hairCol:'#4a2a18'}),0.5); },
  hanuman:()=>{ MM123.addPerson('Hanuman',0.5); },
  krishna:()=>{ MM123.addPerson('Krishna',0.5); }
 };
