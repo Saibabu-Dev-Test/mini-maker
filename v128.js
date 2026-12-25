@@ -10,8 +10,8 @@
   "use strict";
   var K = {
     head: { adult: 1.42, kid: 1.22, baby: 1.06 }, // × the normal head scale
-    eye: 1.38, iris: 1.62, sep: 1.12, irisCol: 0x7a4422, blush: 0.3,               // eye white size, iris size (x / y), eyes a little apart
-    key: 0xffcf96, fill: 0x9cc2ff, rim: 0xcfe6ff, fillI: 0.75, rimI: 1.7,
+    eye: 1.34, iris: 1.85, sep: 1.12, irisCol: 0x7a4422, blush: 0.3,               // eye white size, iris size (x / y), eyes a little apart
+    key: 0xffbf6a, fill: 0xa8c4ff, rim: 0xffd9a0, fillI: 0.6, rimI: 2.1, glow: 0.55, hairVol: 0.007, setBlur: 1 / 260, leaves: 14, // v128 WIP 3: golden key + warm rim, skin glow, fuller hair, soft-focus set, flying leaves
     hemiSky: 0xd6e6ff, hemiGround: 0xa07c5c, shadow: 0.17, blob: 0.38,
     toon: 1, lift: 1, hairLift: 0,
     body: { thigh: 0.86, shin: 0.84, upper: 0.92, fore: 0.9, back: 0.93, neck: 0.8 } // chibi-ish: shorter legs / arms / back (bone lengths)
@@ -68,7 +68,7 @@
     else { g.addColorStop(0, mix(st[0], "#3f86e0", 0.55)); g.addColorStop(0.45, mix(st[1], "#8cc4f5", 0.55)); g.addColorStop(0.78, "#ffdcb8"); g.addColorStop(1, "#ffbf8a"); }
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
     // warm sun glow near the horizon
-    var sg = ctx.createRadialGradient(W * 0.72, H * 0.5, 0, W * 0.72, H * 0.5, H * 0.6); sg.addColorStop(0, night ? "rgba(255,220,200,0.12)" : "rgba(255,236,190,0.55)"); sg.addColorStop(1, "rgba(255,236,190,0)");
+    var sg = ctx.createRadialGradient(W * 0.72, H * 0.5, 0, W * 0.72, H * 0.5, H * 0.6); sg.addColorStop(0, night ? "rgba(255,220,200,0.12)" : "rgba(255,214,140,0.62)"); sg.addColorStop(1, "rgba(255,236,190,0)");
     ctx.fillStyle = sg; ctx.fillRect(0, 0, W, H);
     // a soft painted sun (the project sky with its sun is not drawn over the painted sky)
     if (!night) { var sx = W * 0.78, sy = H * 0.14, sr = H * 0.055, su = ctx.createRadialGradient(sx, sy, 0, sx, sy, sr * 4); su.addColorStop(0, "rgba(255,250,225,1)"); su.addColorStop(0.24, "rgba(255,244,205,0.95)"); su.addColorStop(0.3, "rgba(255,230,170,0.45)"); su.addColorStop(1, "rgba(255,220,160,0)"); ctx.fillStyle = su; ctx.fillRect(sx - sr * 4, sy - sr * 4, sr * 8, sr * 8); }
@@ -81,6 +81,7 @@
     ctx.fillStyle = hz; ctx.fillRect(0, H * 0.4, W, H * 0.25);
     strokes(ctx, W, H, 0.07);
     ctx.restore();
+    if (!night && window.MM128.t8 != null) leaves(ctx, W, H, window.MM128.t8, false);
   }
   // the painted filter on a rendered 3D set (cached with the set): softer edges, richer colour, warm haze, brush strokes
   var tmp = null;
@@ -91,14 +92,28 @@
     var tx = tmp.getContext("2d"); tx.clearRect(0, 0, w, h); tx.drawImage(cv, 0, 0);
     x.clearRect(0, 0, w, h);
     var hasF = typeof x.filter === "string";
-    if (hasF) x.filter = "blur(" + Math.max(0.35, h / 1100).toFixed(2) + "px) saturate(1.18) contrast(0.94) brightness(1.03)";
+    if (hasF) x.filter = "blur(" + Math.max(1.2, h * K.setBlur).toFixed(2) + "px) saturate(1.2) contrast(0.92) brightness(1.05)"; // v128 WIP 3: soft focus (depth of field feel)
     x.drawImage(tmp, 0, 0); if (hasF) x.filter = "none";
-    // keep a little detail back on top (painted, not blurry)
-    x.save(); x.globalAlpha = 0.35; x.globalCompositeOperation = "source-atop"; x.drawImage(tmp, 0, 0); x.restore();
+    if (!hasF) { x.save(); x.globalAlpha = 0.35; x.globalCompositeOperation = "source-atop"; x.drawImage(tmp, 0, 0); x.restore(); }
     x.save(); x.globalCompositeOperation = "source-atop";
     var g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, night ? "rgba(120,110,200,0.16)" : "rgba(255,230,190,0.18)"); g.addColorStop(0.55, "rgba(255,240,220,0.05)"); g.addColorStop(1, night ? "rgba(40,30,80,0.10)" : "rgba(255,200,150,0.08)");
     x.fillStyle = g; x.fillRect(0, 0, w, h); x.restore();
     x.save(); x.globalCompositeOperation = "source-atop"; strokes(x, w, h, 0.1); x.restore();
+  }
+  // v128 WIP 3: a few flying leaves drifting across the frame (deterministic in t: preview = export). far = small + soft
+  // (behind the people, drawn with the sky), near = bigger, blurred (in front of the people). Cheap: ~14 small paths.
+  function leaves(ctx, W, H, t, near) {
+    var n = near ? 4 : K.leaves - 4, u = H / 540; ctx.save();
+    for (var i = 0; i < n; i++) { var k = i + (near ? 50 : 0), sp = 0.035 + rnd(k, 1) * 0.04, ph = rnd(k, 2);
+      var f = (ph + t * sp) % 1, x = ((rnd(k, 3) + f * 0.9) % 1.1 - 0.05) * W, y = (0.05 + rnd(k, 4) * (near ? 0.8 : 0.55)) * H + Math.sin(t * (0.8 + rnd(k, 5)) + k) * 18 * u + f * H * 0.12;
+      var sz = (near ? 9 + rnd(k, 6) * 7 : 3.2 + rnd(k, 6) * 3) * u, a = t * (1 + rnd(k, 7) * 2) + k, fl = Math.cos(t * (2 + rnd(k, 8) * 2) + k);
+      var col = ["#e8b13a", "#f0c94e", "#c9d65a", "#e98a3a", "#9fc94a"][k % 5];
+      ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.scale(1, 0.35 + 0.65 * Math.abs(fl)); ctx.globalAlpha = near ? 0.85 : 0.75;
+      if (near && typeof ctx.filter === "string") ctx.filter = "blur(" + (1.6 * u).toFixed(1) + "px)";
+      ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(-sz, 0); ctx.quadraticCurveTo(0, -sz * 0.55, sz, 0); ctx.quadraticCurveTo(0, sz * 0.55, -sz, 0); ctx.fill();
+      ctx.strokeStyle = "rgba(120,80,20,0.45)"; ctx.lineWidth = Math.max(0.5, sz * 0.06); ctx.beginPath(); ctx.moveTo(-sz * 0.9, 0); ctx.lineTo(sz * 0.8, 0); ctx.stroke();
+      ctx.restore(); }
+    ctx.restore();
   }
   // the radial soft contact shadow (ambient-occlusion feel) under each person
   var blob = null;
@@ -125,5 +140,5 @@
     c.fillStyle = "#fff"; c.beginPath(); c.ellipse(x + r * 0.38, y - r * 0.22, r * 0.24, r * 0.24, 0, 0, 6.2832); c.fill();
     c.beginPath(); c.ellipse(x - r * 0.05, y + r * 0.42, r * 0.11, r * 0.11, 0, 0, 6.2832); c.fill();
   }
-  window.MM128 = { K: K, on: on, eye2d: eye2d, skipSky: skipSky, painted: null, headFor: headFor, paintSky: paintSky, paintSet: paintSet, blobTex: blobTex, hexA: hexA };
+  window.MM128 = { K: K, on: on, eye2d: eye2d, skipSky: skipSky, painted: null, headFor: headFor, paintSky: paintSky, leaves: leaves, paintSet: paintSet, blobTex: blobTex, hexA: hexA };
 })();

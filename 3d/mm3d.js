@@ -156,7 +156,7 @@ function bodyMat(src) {
   m.userData.U = U;
   m.onBeforeCompile = function (sh) {
     Object.assign(sh.uniforms, U);
-    sh.fragmentShader = sh.fragmentShader.replace("#include <tonemapping_fragment>", "if (uToon.x > 0.0) { vec3 c9 = gl_FragColor.rgb; float l9 = dot(c9, vec3(0.2126,0.7152,0.0722)); float b9 = (floor(l9 * 3.0) + smoothstep(0.25, 0.75, fract(l9 * 3.0))) / 3.0; c9 *= mix(1.0, clamp(b9 / max(l9, 1e-3), 0.8, 1.3), 0.3 * uToon.x); c9 += uToon.y * vec3(0.05, 0.028, 0.02) * (1.0 - smoothstep(0.0, 0.6, l9)); float m9 = dot(c9, vec3(0.2126,0.7152,0.0722)); c9 = mix(vec3(m9), c9, 1.0 + 0.16 * uToon.x); gl_FragColor.rgb = max(c9, 0.0); }\n#include <tonemapping_fragment>"); // v128: Cartoon 3D soft toon shading
+    sh.fragmentShader = sh.fragmentShader.replace("#include <tonemapping_fragment>", "if (uToon.x > 0.0) { vec3 c9 = gl_FragColor.rgb; float l9 = dot(c9, vec3(0.2126,0.7152,0.0722)); float b9 = (floor(l9 * 3.0) + smoothstep(0.25, 0.75, fract(l9 * 3.0))) / 3.0; c9 *= mix(1.0, clamp(b9 / max(l9, 1e-3), 0.8, 1.3), 0.3 * uToon.x); c9 += uToon.y * vec3(0.05, 0.028, 0.02) * (1.0 - smoothstep(0.0, 0.6, l9)); if (uToon.z > 0.0) { float fr9 = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition))); c9 += uToon.z * pow(fr9, 2.6) * vec3(1.0, 0.66, 0.36); c9 += uToon.z * 0.035 * vec3(1.0, 0.45, 0.3); } float m9 = dot(c9, vec3(0.2126,0.7152,0.0722)); c9 = mix(vec3(m9), c9, 1.0 + 0.16 * uToon.x); gl_FragColor.rgb = max(c9, 0.0); }\n#include <tonemapping_fragment>"); // v128: Cartoon 3D soft toon shading
     // advanced body shapes: push the skin out/in along the normal per body region (before skinning, so it moves with the bones)
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 rgA; attribute vec4 rgB; attribute float rgS; varying vec4 vA; varying vec4 vB; varying vec3 vP; varying float vS; varying float vHy;\nuniform vec4 uInfA; uniform vec4 uInfB; uniform vec4 uShp; uniform vec4 uGeo; uniform vec4 uHem; uniform vec4 uBr; uniform vec4 uBag; uniform vec4 uBox; uniform vec4 uLeg; uniform vec4 uLeg2; uniform vec4 uLeg3; uniform vec4 uLeg4; uniform vec4 uLeg5;")
       // v118: the baggy clothes' light follows their new shape (the box / tubes), not the body's curves under them; tilted a little up (cloth hanging from the shoulders catches the sky light: a flat sideways normal made her light-blue hoodie read dark grey-blue)
@@ -218,8 +218,9 @@ function hairMat(src) {
   var U = { uHair: { value: new THREE.Color(0.1, 0.1, 0.1) }, uToon: { value: new THREE.Vector4() } }; m.userData.U = U;
   m.onBeforeCompile = function (sh) {
     Object.assign(sh.uniforms, U);
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uHair; uniform vec4 uToon;").replace("#include <tonemapping_fragment>", "if (uToon.x > 0.0) { vec3 c9 = gl_FragColor.rgb; float l9 = dot(c9, vec3(0.2126,0.7152,0.0722)); float b9 = (floor(l9 * 3.0) + smoothstep(0.25, 0.75, fract(l9 * 3.0))) / 3.0; c9 *= mix(1.0, clamp(b9 / max(l9, 1e-3), 0.8, 1.3), 0.3 * uToon.x); c9 += uToon.y * vec3(0.05, 0.028, 0.02) * (1.0 - smoothstep(0.0, 0.6, l9)); float m9 = dot(c9, vec3(0.2126,0.7152,0.0722)); c9 = mix(vec3(m9), c9, 1.0 + 0.16 * uToon.x); gl_FragColor.rgb = max(c9, 0.0); }\n#include <tonemapping_fragment>")
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uHair; uniform vec4 uToon;").replace("#include <tonemapping_fragment>", "if (uToon.x > 0.0) { vec3 c9 = gl_FragColor.rgb; float l9 = dot(c9, vec3(0.2126,0.7152,0.0722)); float b9 = (floor(l9 * 3.0) + smoothstep(0.25, 0.75, fract(l9 * 3.0))) / 3.0; c9 *= mix(1.0, clamp(b9 / max(l9, 1e-3), 0.8, 1.3), 0.3 * uToon.x); c9 += uToon.y * vec3(0.05, 0.028, 0.02) * (1.0 - smoothstep(0.0, 0.6, l9)); if (uToon.z > 0.0) { float fr9 = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition))); c9 += uToon.z * pow(fr9, 2.6) * vec3(1.0, 0.66, 0.36); c9 += uToon.z * 0.035 * vec3(1.0, 0.45, 0.3); } float m9 = dot(c9, vec3(0.2126,0.7152,0.0722)); c9 = mix(vec3(m9), c9, 1.0 + 0.16 * uToon.x); gl_FragColor.rgb = max(c9, 0.0); }\n#include <tonemapping_fragment>")
       .replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.rgb = uHair * clamp(diffuseColor.rgb / 0.27, 0.3, 2.2);");
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform vec4 uToon;").replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed += objectNormal * uToon.w; // v128: fuller hair in Cartoon 3D");
   };
   m.customProgramCacheKey = function () { return "mm3d-hair"; };
   return m;
@@ -371,8 +372,11 @@ function accessories(it) {
       var hi2 = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), hiM); hi2.scale.set(1, 1, 0.4); hi2.position.set(-0.17, -0.15, 1.0); hi2.visible = false; pg.add(hi2);
       var up = new THREE.Mesh(new THREE.SphereGeometry(1.1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), lidM); g.add(up);
       var lo = new THREE.Mesh(new THREE.SphereGeometry(1.08, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), lidM); g.add(lo);
-      var lash = new THREE.Group(), lashM = A.lashM || (A.lashM = new THREE.MeshStandardMaterial({ color: 0x150d0a, roughness: 0.6 })); lash.visible = false; up.add(lash); // v128: lashes on the upper lid edge (women)
-      for (var la = -4; la <= 4; la++) { var an = la / 4 * 1.05 * (-sd), ln = 0.36 + 0.22 * Math.max(0, la * -sd * sd * sd) / 4 + (la * sd >= 3 ? 0.12 : 0); var lm = new THREE.Mesh(new THREE.ConeGeometry(0.055, ln, 4), lashM); var rx = Math.sin(an) * 1.1, rz = Math.cos(an) * 1.1; lm.position.set(rx + Math.sin(an) * ln * 0.4, -ln * 0.25, rz + Math.cos(an) * ln * 0.4); lm.lookAt(rx * 3, -1.2, rz * 3); lm.rotateX(Math.PI / 2); lash.add(lm); }
+      var lash = new THREE.Group(), lashM = A.lashM || (A.lashM = new THREE.MeshStandardMaterial({ color: 0x150d0a, roughness: 0.6 })); lash.visible = false; g.add(lash); // v128: lashes on the upper lid edge (women)
+      (function () { var pts = []; for (var k = 0; k <= 12; k++) { var an = (-1 + k / 6) * 1.35, x = Math.sin(an) * 0.99, y = Math.cos(an) * 0.5 + 0.12 * (1 - Math.abs(an) / 1.35), z = Math.sqrt(Math.max(0.02, 1.3 - x * x - y * y)); pts.push(new THREE.Vector3(x, y, z)); }
+        var cu = new THREE.CatmullRomCurve3(pts), tb2 = new THREE.TubeGeometry(cu, 24, 0.13, 5, false), pa = tb2.attributes.position; lash.add(new THREE.Mesh(tb2, lashM)); // v128: dark upper lash line (eyeliner)
+        for (var k2 = 0; k2 < 5; k2++) { var u = 0.62 + k2 * 0.09, q = cu.getPointAt(sd < 0 ? 1 - u : u), ln = 0.32 + k2 * 0.07, lm = new THREE.Mesh(new THREE.ConeGeometry(0.07, ln, 4), lashM); // flicked lashes at the outer corner
+          var dir = new THREE.Vector3(q.x * 1.2 * (sd < 0 ? 1 : 1), q.y + 0.9, 0.25).normalize(); lm.position.copy(q).addScaledVector(dir, ln * 0.45); lm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir); lash.add(lm); } })();
       var tears = [0, 1].map(function () { var m = new THREE.Mesh(new THREE.SphereGeometry(er * 0.28, 8, 6), tearM.clone()); m.scale.set(1, 1.5, 0.7); m.visible = false; o.add(m); return m; });
       var bl = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), blushM); bl.scale.set(er * 1.4, er * 0.75, er * 0.3); bl.position.set(cx + sd * (sep + er * 0.4), ey - er * 2.1, ez - er * 0.35); o.add(bl);
       // brow: above the eye; height and tilt follow the expression
@@ -537,6 +541,27 @@ function accessories(it) {
         if (Math.abs(sd) < 1) { xo = sd * hw * 0.3 + Math.sin(u * Math.PI * 3 + k) * 0.012; zo = hb.min.z - 0.01 - 0.02 * u; }
         pts.push(new THREE.Vector3(cx + xo, y, zo)); }
       var tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.024 - 0.002 * (k % 3), 7, false); mesh(o, tube, m, 0, 0, 0);
+    });
+  });
+  // v128 (Cartoon 3D, women): a thick side braid from behind the right ear down over the front of the shoulder, and gold
+  // jhumka earrings (stud, dome bell, bead fringe) on both ear lobes. Head-bone carried (follow the big cartoon head).
+  part("braid", "Head", function (o) {
+    var m = M2("#2b1d16", 0.62); A.braidMat = m; var sd = -1, hh = hb.max.y - hb.min.y;
+    var p0 = new THREE.Vector3(cx + sd * hw * 0.40, hb.min.y + hh * 0.42, cz - hd * 0.28), p1 = new THREE.Vector3(cx + sd * hw * 0.58, hb.min.y + hh * 0.05, cz - hd * 0.02),
+      p2 = new THREE.Vector3(cx + sd * hw * 0.62, hb.min.y - hh * 0.32, cz + hd * 0.30), p3 = new THREE.Vector3(cx + sd * hw * 0.52, hb.min.y - hh * 0.62, cz + hd * 0.46);
+    var cu = new THREE.CatmullRomCurve3([p0, p1, p2, p3]), N = 11, sg = new THREE.SphereGeometry(1, 14, 10);
+    for (var i = 0; i < N; i++) { var u = i / (N - 1), q = cu.getPointAt(u * 0.92), tg = cu.getTangentAt(u * 0.92), r0 = hw * (0.19 - 0.07 * u);
+      var b = mesh(o, sg, m, q.x, q.y, q.z); b.scale.set(r0 * 0.72, r0 * 1.15, r0 * 0.62); b.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tg); b.rotateZ((i % 2 ? 1 : -1) * 0.55); b.rotateY((i % 2 ? 1 : -1) * 0.4); }
+    var e = cu.getPointAt(0.95), tie = mesh(o, new THREE.TorusGeometry(hw * 0.07, hw * 0.025, 6, 12), M2("#d4423a", 0.5), e.x, e.y, e.z); tie.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), cu.getTangentAt(0.95));
+    var tf = mesh(o, new THREE.ConeGeometry(hw * 0.085, hh * 0.16, 10), m, p3.x, p3.y - hh * 0.02, p3.z); tf.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), cu.getTangentAt(1));
+  });
+  part("jhumka", "Head", function (o) {
+    var gold = new THREE.MeshStandardMaterial({ color: 0xffc24a, roughness: 0.28, metalness: 0.55, emissive: 0x6a3d00 }), gem = M2("#c2185b", 0.3), hh = hb.max.y - hb.min.y, s9 = hw * 0.07;
+    [-1, 1].forEach(function (sd) { var x = cx + sd * (hw * 0.56 + s9 * 0.3), y = hb.min.y + hh * 0.3, z = cz + hd * 0.04;
+      mesh(o, new THREE.SphereGeometry(s9 * 0.55, 10, 8), gold, x, y, z); mesh(o, new THREE.SphereGeometry(s9 * 0.3, 8, 6), gem, x, y, z + s9 * 0.42);
+      mesh(o, new THREE.CylinderGeometry(s9 * 0.12, s9 * 0.12, s9 * 0.8, 6), gold, x, y - s9 * 0.7, z);
+      var bell = mesh(o, new THREE.SphereGeometry(s9 * 1.15, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), gold, x, y - s9 * 2.3, z); bell.scale.y = 1.15; bell.material = gold; bell.material.side = THREE.DoubleSide;
+      for (var k = 0; k < 10; k++) { var a = k / 10 * Math.PI * 2; mesh(o, new THREE.SphereGeometry(s9 * 0.2, 6, 4), k % 2 ? gem : gold, x + Math.cos(a) * s9 * 0.98, y - s9 * 2.55, z + Math.sin(a) * s9 * 0.98); }
     });
   });
   // v115: long hair that moves: 13 strand tubes (flattened, tapering) whose points MM115.hair3d writes every frame from the
@@ -779,7 +804,7 @@ function dress(it, c) {
     if (window.MM3D123) try { window.MM3D123.dress(P, o, it, hexC, skin); } catch (e) { if (window.console) console.warn("v123 dress", e); } // v123: the epic pieces on / off + colours
     it.acc.group.traverse(function (x) { if (x.isMesh) { var mt = x.material; if (mt.userData.base == null) mt.userData.base = mt.opacity; mt.opacity = mt.userData.base * op; mt.transparent = mt.opacity < 1; } });
   }
-  var hair = hairFor(o, fem);
+  var hair = hairFor(o, fem); it.c0hair = o.hair || "short"; // v128: braid / jhumkas only with long hair
   it.meshes.forEach(function (x) {
     if (/^Hair_/.test(x.name)) x.visible = !FM && ((x.name === hair && !it.v120one) || (x.name === "Hair_Beard" && !!(o.beard || o.mustache) && !(o.face && o.face.img && !o.faceOff)));
     if (x.name === "Hair_Beard" && x.material && x.material.userData && x.material.userData.U) { // v110: its own beard colour (greying)
@@ -1660,7 +1685,7 @@ function faceAnim(it, c, pp, t) {
   lx = Math.max(-0.6, Math.min(0.6, lx)); ly = Math.max(-0.55, Math.min(0.5, ly));
   var upC = Math.min(1, E[0] + bl * (1 - E[0])), loC = E[1] * (1 - bl * 0.3);
   if (w("Laughing")) upC = Math.min(1, upC + 0.12 * w("Laughing") * Math.abs(Math.sin(t * 18)));
-  var T8 = toonOn(), K8 = T8 ? window.MM128.K : null;
+  var T8 = toonOn(), K8 = T8 ? window.MM128.K : null; if (T8) { lx *= 0.55; ly *= 0.55; } // v128: calmer gaze (iris near the middle)
   F.eyes.forEach(function (e) {
     var PW = it.pw || {}, pop = Math.max(0, PW.eyePop || 0), s = E[2] * (1 + 0.5 * pop) * (T8 ? K8.eye : 1); e.g.scale.set(er * s, er * 1.08 * s, er * 0.5 * s * (1 + pop));
     e.g.position.x = T8 ? F0x(e) : e.x; e.pg.scale.set(T8 ? K8.iris : 1, T8 ? K8.iris : 1, 1); e.hi.visible = !T8; e.iris.material.color.setHex(T8 ? K8.irisCol : 0x3b2414); e.hi1.visible = e.hi2.visible = T8; e.lash.visible = T8 && it.key === "f"; // v128
@@ -1733,7 +1758,8 @@ function frame(ctx, W, H, t) {
   catcher.position.set(cx, 0.001, cz);
   var T8 = toonOn(); toonLights(chL, chFR, T8, true); catcher.material.opacity = T8 ? window.MM128.K.shadow : 0.32;
   INST.forEach(function (it) { // v128: toon shading + the soft contact shadow under each person
-    var tv = T8 ? window.MM128.K.toon : 0, lv = T8 ? window.MM128.K.lift : 0; it.mats.body.forEach(function (m) { var U = m.userData.U; if (U && U.uToon) U.uToon.value.set(tv, lv, 0, 0); }); it.mats.hair.forEach(function (m) { var U = m.userData.U; if (U && U.uToon) U.uToon.value.set(tv * 0.6, 0, 0, 0); });
+    var tv = T8 ? window.MM128.K.toon : 0, lv = T8 ? window.MM128.K.lift : 0; it.mats.body.forEach(function (m) { var U = m.userData.U; if (U && U.uToon) U.uToon.value.set(tv, lv, T8 ? window.MM128.K.glow : 0, 0); }); it.mats.hair.forEach(function (m) { var U = m.userData.U; if (U && U.uToon) U.uToon.value.set(tv * 0.6, 0, T8 ? window.MM128.K.glow * 0.6 : 0, T8 && it.key === "f" ? window.MM128.K.hairVol : 0); });
+    if (it.acc && it.acc.parts && it.acc.parts.braid) { var cOn = T8 && it.key === "f" && !it.v120one && !(it.acc.parts.mask && it.acc.parts.mask.visible) && (it.c0hair !== "short"); it.acc.parts.braid.visible = cOn; it.acc.parts.jhumka.visible = cOn; if (cOn && it.acc.braidMat && it.mats.hair[0]) it.acc.braidMat.color.copy(it.mats.hair[0].userData.U.uHair.value).multiplyScalar(1.5).addScalar(0.03); } // v128: side braid + jhumkas (women, Cartoon 3D)
     if (T8 && !it.blob) { if (!blobTexG) { blobTexG = new THREE.CanvasTexture(window.MM128.blobTex()); blobTexG.colorSpace = THREE.SRGBColorSpace; } it.blob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: blobTexG, transparent: true, depthWrite: false, opacity: window.MM128.K.blob })); it.blob.rotation.x = -Math.PI / 2; it.blob.renderOrder = -1; charScene.add(it.blob); }
     if (it.blob) { var bv = T8 && it.holder.visible && it.holder.position.y < 0.6 * it.holder.scale.y * it.h; it.blob.visible = bv; if (bv) { var p0 = it.bones.pelvis ? it.bones.pelvis.getWorldPosition(new THREE.Vector3()) : it.holder.position, sz = it.h * it.holder.scale.y * 0.42; it.blob.position.set(p0.x, 0.004, p0.z); it.blob.scale.set(sz, sz * 0.8, 1); } }
   });
@@ -1757,6 +1783,7 @@ function chars(ctx, W, H, t) {
   var q = ctx.imageSmoothingQuality; try { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high"; } catch (e) {}
   ctx.drawImage(cv, 0, 0, lastW || cv.width, lastH || cv.height, 0, 0, W, H); // v119: the picture is the top-left lastW x lastH
   try { ctx.imageSmoothingQuality = q; } catch (e) {}
+  if (toonOn()) try { window.MM128.leaves(ctx, W, H, t, true); } catch (e) {} // v128: near flying leaves (in front, soft)
   drawFx(ctx, W, H, t);
 }
 // v84: pose the people before effects that follow them are drawn (effects behind the people come first)
@@ -1839,7 +1866,7 @@ function useSet(clip) { if (!clip || clip.kind !== "blank" || clip.bg === "green
 function bg(ctx, W, H, t, clip) {
   var k = useSet(clip); if (!k) return false;
   var st = k === "room" ? ["#2b2622", "#4a3f36"] : SKY[clip.bg] || SKY.sky, g = ctx.createLinearGradient(0, 0, 0, H);
-  if (toonOn()) { var tod8 = window.HSskyTod ? window.HSskyTod(t) : ""; window.MM128.paintSky(ctx, W, H, tod8 === "evening" && clip.bg === "sky" ? SKY.sunset : st, clip.op == null ? 1 : Math.max(0, Math.min(1, +clip.op)), clip.bg === "night" || clip.bg === "black" || tod8 === "night"); window.MM128.painted = t; return true; } // v128: painted sky
+  if (toonOn()) { window.MM128.t8 = t; var tod8 = window.HSskyTod ? window.HSskyTod(t) : ""; window.MM128.paintSky(ctx, W, H, tod8 === "evening" && clip.bg === "sky" ? SKY.sunset : st, clip.op == null ? 1 : Math.max(0, Math.min(1, +clip.op)), clip.bg === "night" || clip.bg === "black" || tod8 === "night"); window.MM128.painted = t; return true; } // v128: painted sky
   g.addColorStop(0, st[0]); g.addColorStop(1, st[1]);
   ctx.save(); ctx.globalAlpha = clip.op == null ? 1 : Math.max(0, Math.min(1, +clip.op)); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore();
   return true;

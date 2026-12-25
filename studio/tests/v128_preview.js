@@ -22,7 +22,7 @@ const scenes={
 const which=window.__scene||'group'; scenes[which]();
 window.chars.forEach(c=>{c.a=0;c.b=10;});
 window.chars.forEach(c=>{c.sz=which==='group'?(+window.__gsz||72):100; c.shot=which==='group'?'wide':(window.__shot||'close');});
-HS.S.v3.on=true; HS.S.v3.env=window.__env||'park'; HS.S.v3.cam=window.__cam||(which==='group'?{angle:'front',zoom:0.8,height:0}:{angle:'front',zoom:1,height:0}); HS.recompute(); await sleep(500);
+HS.S.v3.on=true; if(window.__hq!==0) HS.S.hq=true; HS.S.v3.env=window.__env||'park'; HS.S.v3.cam=window.__cam||(which==='group'?{angle:'front',zoom:0.8,height:0}:{angle:'front',zoom:1,height:0}); HS.recompute(); await sleep(500);
 const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const g=cv.getContext('2d');
 for(const st of (window.__styles||['normal','cartoon'])){ HS.S.v3.style=st; HS.render(g,W,H,1.0); await sleep(300); HS.render(g,W,H,1.0); await sleep(300); HS.render(g,W,H,1.0);
   __shots[which+'_'+st]=cv.toDataURL('image/png'); }
