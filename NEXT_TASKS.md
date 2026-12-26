@@ -1,5 +1,13 @@
 <!-- RESUME-START -->
 ## ▶ RESUME HERE
+<!-- V129-START -->
+### v129 DONE / PENDING (branch wip/v129 from main 842e6b1, NOT merged, no PR) — updated 2026-12-26 21:05 IST
+Scope (owner): 1 auto Lite mode for weak phones + manual toggle + remembered; 2 screen checks 360x800 412x915 915x412 768x1024 1024x768 1280x800; 3 MediaPipe latest test (fallback to 0.10.21). Label v129, sw mm-v129.
+DONE
+- branch created
+PENDING
+- 1 Lite mode (v129.js) · 2 screen sizes · 3 MediaPipe · t69_v129 · t58 both · t65 915x412 · t0
+<!-- V129-END -->
 <!-- V127.3-START -->
 ### v127.3 DONE / PENDING (PR #2 MERGED into main as f1f6ec7) — updated 2026-12-26 19:15 IST
 DONE
