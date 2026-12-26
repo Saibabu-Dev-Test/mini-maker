@@ -1,0 +1,48 @@
+/* Mini Maker Art Rig 2 · cast (2026-12-27). Every character is an Art Rig character: Meera is cut from her film picture
+   (art/rig2/meera/*.png), every other one is a LAYERED VECTOR character drawn by art/rig2/artrig2.js from the style below
+   (build, skin, hair, face, costume, colours, crown, jewellery, weapon). Looks of the epic cast follow v123.js (MM123),
+   so the Art Rig Krishna wears the same colours as the 3D / 2D Krishna. type: man | woman | boy | girl | oldman | oldwoman | baby.
+   build: slim | normal | muscular | bodybuilder | fat. hair: short | curly | long | bun | braid | bald | jata | tuft | wavy.
+   top: bare | kurta | saree | tshirt | frock | blouse. bottom: dhoti | pants | skirt | shorts. Group mb = Mahabharatam. */
+(function () {
+  "use strict";
+  function c(id, name, te, grp, type, s) { s.id = id; s.name = name; s.te = te; s.grp = grp; s.type = type; return s; }
+  window.MMRIG2_CAST = [
+    { id: "meera", name: "Meera", te: "మీరా", grp: "art", type: "woman", kind: "img" },
+    // ---- Mahabharatam (stories/mahabharatam.plan.json on wip/story-mahabharat): priority cast for the short film
+    c("krishna", "Krishna", "కృష్ణుడు", "mb", "man", { build: "slim", skin: "#3d6db5", hair: "curly", hairCol: "#141414", top: "bare", bottom: "dhoti", botCol: "#fbc02d", sash: "#f57f17", crown: "feather", jewel: 1, tilak: "#fafafa", weapon: "flute", eye: 1.08, smileBase: 0.35, earrings: 1 }),
+    c("arjuna", "Arjuna", "అర్జునుడు", "mb", "man", { build: "muscular", skin: "#d7a477", hair: "wavy", hairCol: "#1b1b1b", top: "bare", bottom: "dhoti", botCol: "#fafafa", sash: "#c62828", crown: "tall", jewel: 1, weapon: "bow", quiver: 1, mustache: "thin", jaw: 1.05 }),
+    c("bhima", "Bhima", "భీముడు", "mb", "man", { build: "bodybuilder", skin: "#a86f45", hair: "short", hairCol: "#151515", top: "bare", bottom: "dhoti", botCol: "#e65100", sash: "#5d4037", crown: "band", jewel: 1, weapon: "gada", mustache: "thick", jaw: 1.2, brow: 1.4, eye: 0.9 }),
+    c("yudhishthira", "Yudhishthira", "ధర్మరాజు", "mb", "man", { build: "normal", skin: "#d8a878", hair: "long", hairCol: "#2a1d14", top: "kurta", topCol: "#fafafa", bottom: "dhoti", botCol: "#fff8e1", sash: "#fdd835", crown: "tall", jewel: 1, beard: "short", mustache: "thin", weapon: "spear", eye: 0.95 }),
+    c("nakula", "Nakula", "నకులుడు", "mb", "man", { build: "slim", skin: "#e2b386", hair: "wavy", hairCol: "#2b1a10", top: "bare", bottom: "dhoti", botCol: "#00838f", sash: "#80deea", crown: "band", jewel: 1, weapon: "sword", eye: 1.05 }),
+    c("sahadeva", "Sahadeva", "సహదేవుడు", "mb", "man", { build: "slim", skin: "#dcae80", hair: "short", hairCol: "#1e140c", top: "bare", bottom: "dhoti", botCol: "#5e35b1", sash: "#b39ddb", crown: "band", jewel: 1, weapon: "sword", eye: 1.0, nose: 1.1 }),
+    c("draupadi", "Draupadi", "ద్రౌపది", "mb", "woman", { build: "slim", skin: "#8d5a3b", hair: "long", hairCol: "#0d0d0d", top: "saree", topCol: "#b71c1c", pallu: "#ffb300", crown: "band", jewel: 1, bindi: "#d50000", earrings: 1, eye: 1.12, lip: "#8e1b1b" }),
+    c("kunti", "Kunti", "కుంతి", "mb", "oldwoman", { build: "normal", skin: "#e8bd92", hair: "bun", hairCol: "#d6d6d6", top: "saree", topCol: "#f5f5f5", pallu: "#e0e0e0", jewel: 1, bindi: "#b71c1c", eye: 0.95, veil: 1 }),
+    c("duryodhana", "Duryodhana", "దుర్యోధనుడు", "mb", "man", { build: "muscular", skin: "#c58b5c", hair: "wavy", hairCol: "#120c08", top: "bare", bottom: "dhoti", botCol: "#4a148c", sash: "#ffd600", crown: "tall", jewel: 1, weapon: "gada", mustache: "curl", villain: 1, jaw: 1.15, brow: 1.3 }),
+    c("dushasana", "Dushasana", "దుశ్శాసనుడు", "mb", "man", { build: "muscular", skin: "#b98256", hair: "short", hairCol: "#1b1b1b", top: "bare", bottom: "dhoti", botCol: "#263238", sash: "#b71c1c", crown: "band", jewel: 1, weapon: "gada", mustache: "thick", villain: 1, jaw: 1.1, brow: 1.4, eye: 0.88 }),
+    c("shakuni", "Shakuni", "శకుని", "mb", "man", { build: "slim", skin: "#caa077", hair: "short", hairCol: "#3a2a1a", top: "kurta", topCol: "#1b5e20", bottom: "dhoti", botCol: "#33691e", crown: "band", jewel: 1, beard: "goatee", mustache: "thin", weapon: "dice", villain: 1, limp: 1, eye: 0.85, nose: 1.3, jaw: 0.9, brow: 1.2 }),
+    c("karna", "Karna", "కర్ణుడు", "mb", "man", { build: "muscular", skin: "#e2b07a", hair: "long", hairCol: "#2a1708", top: "bare", bottom: "dhoti", botCol: "#ff8f00", crown: "tall", jewel: 1, armour: "#ffca28", earrings: 1, weapon: "bow", quiver: 1, eye: 1.0, jaw: 1.08 }),
+    c("bhishma", "Bhishma", "భీష్ముడు", "mb", "oldman", { build: "normal", skin: "#e6b98e", hair: "long", hairCol: "#fafafa", top: "kurta", topCol: "#fafafa", bottom: "dhoti", botCol: "#fafafa", sash: "#bdbdbd", crown: "band", jewel: 1, beard: "long", beardCol: "#fafafa", mustache: "thick", weapon: "bow", eye: 0.9 }),
+    c("drona", "Drona", "ద్రోణుడు", "mb", "oldman", { build: "slim", skin: "#d9a877", hair: "jata", hairCol: "#9e9e9e", top: "kurta", topCol: "#ef6c00", bottom: "dhoti", botCol: "#fff3e0", tilak: "#fafafa", beard: "long", beardCol: "#bdbdbd", mustache: "thick", weapon: "bow", eye: 0.92 }),
+    // ---- Ramayana cast (v123 epics)
+    c("rama", "Rama", "రాముడు", "rm", "man", { build: "muscular", skin: "#4a76b5", hair: "wavy", hairCol: "#141414", top: "bare", bottom: "dhoti", botCol: "#f2b705", sash: "#e65100", crown: "tall", jewel: 1, tilak: "#d50000", weapon: "bow", quiver: 1, smileBase: 0.25 }),
+    c("sita", "Sita", "సీత", "rm", "woman", { build: "slim", skin: "#f1c79e", hair: "braid", hairCol: "#1b1b1b", top: "saree", topCol: "#d81b60", pallu: "#ff8f00", crown: "band", jewel: 1, bindi: "#d50000", earrings: 1, eye: 1.1 }),
+    c("lakshmana", "Lakshmana", "లక్ష్మణుడు", "rm", "man", { build: "muscular", skin: "#efc08c", hair: "short", hairCol: "#1b1b1b", top: "bare", bottom: "dhoti", botCol: "#ef6c00", sash: "#fdd835", crown: "tall", jewel: 1, tilak: "#d50000", weapon: "bow", quiver: 1 }),
+    c("hanuman", "Hanuman", "హనుమంతుడు", "rm", "man", { build: "bodybuilder", skin: "#d9822b", hair: "short", hairCol: "#a0521d", top: "bare", bottom: "dhoti", botCol: "#c62828", crown: "band", jewel: 1, muzzle: "#f5d6a8", tail: 1, weapon: "gada", tilak: "#d50000" }),
+    c("ravana", "Ravana", "రావణుడు", "rm", "man", { build: "muscular", skin: "#8d5a3b", hair: "long", hairCol: "#0d0d0d", top: "bare", bottom: "dhoti", botCol: "#6a1b1a", sash: "#212121", crown: "tall", jewel: 1, mustache: "curl", weapon: "sword", villain: 1, brow: 1.5, jaw: 1.2 }),
+    c("bharata", "Bharata", "భరతుడు", "rm", "man", { build: "normal", skin: "#c8956a", hair: "short", hairCol: "#1b1b1b", top: "kurta", topCol: "#ffb300", bottom: "dhoti", botCol: "#fff8e1", crown: "band", jewel: 1, tilak: "#d50000" }),
+    c("dasharatha", "Dasharatha", "దశరథుడు", "rm", "oldman", { build: "fat", skin: "#e0ac7e", hair: "short", hairCol: "#eeeeee", top: "kurta", topCol: "#6a1b9a", bottom: "dhoti", botCol: "#fff3e0", sash: "#fdd835", crown: "tall", jewel: 1, beard: "short", beardCol: "#eeeeee", mustache: "thick" }),
+    c("kaikeyi", "Kaikeyi", "కైకేయి", "rm", "woman", { build: "normal", skin: "#efc59a", hair: "bun", hairCol: "#1b1b1b", top: "saree", topCol: "#00897b", pallu: "#6a1b9a", crown: "band", jewel: 1, bindi: "#d50000", villain: 1, eye: 0.95 }),
+    c("vibhishana", "Vibhishana", "విభీషణుడు", "rm", "man", { build: "normal", skin: "#7b5a44", hair: "short", hairCol: "#1b1b1b", top: "kurta", topCol: "#1565c0", bottom: "dhoti", botCol: "#fafafa", crown: "tall", jewel: 1, tilak: "#fafafa", mustache: "thin" }),
+    c("sugriva", "Sugriva", "సుగ్రీవుడు", "rm", "man", { build: "muscular", skin: "#a8743f", hair: "short", hairCol: "#6d4c41", top: "bare", bottom: "dhoti", botCol: "#2e7d32", crown: "band", jewel: 1, muzzle: "#e8c9a0", tail: 1, weapon: "gada" }),
+    c("kumbhakarna", "Kumbhakarna", "కుంభకర్ణుడు", "rm", "man", { build: "fat", skin: "#6d4c41", hair: "wavy", hairCol: "#0d0d0d", top: "bare", bottom: "dhoti", botCol: "#33691e", crown: "tall", jewel: 1, mustache: "thick", weapon: "gada", villain: 1, eye: 0.8, jaw: 1.25 }),
+    // ---- the app's everyday 2D characters (script.js guessType: man / woman / boy / girl / oldman / oldwoman / baby)
+    c("man", "Man", "పురుషుడు", "app", "man", { build: "normal", skin: "#c68642", hair: "short", hairCol: "#1b1b1b", top: "tshirt", topCol: "#1e88e5", bottom: "pants", botCol: "#37474f", mustache: "thin" }),
+    c("woman", "Woman", "స్త్రీ", "app", "woman", { build: "slim", skin: "#e0ac69", hair: "braid", hairCol: "#1b1b1b", top: "saree", topCol: "#8e24aa", pallu: "#ffca28", bindi: "#d50000", earrings: 1 }),
+    c("boy", "Boy", "అబ్బాయి", "app", "boy", { build: "slim", skin: "#d1a072", hair: "short", hairCol: "#2b1a10", top: "tshirt", topCol: "#43a047", bottom: "shorts", botCol: "#1565c0", eye: 1.15 }),
+    c("girl", "Girl", "అమ్మాయి", "app", "girl", { build: "slim", skin: "#f1c27d", hair: "braid", hairCol: "#1b1b1b", top: "frock", topCol: "#ec407a", bottom: "skirt", botCol: "#ec407a", bindi: "#d50000", eye: 1.18 }),
+    c("oldman", "Grandpa", "తాత", "app", "oldman", { build: "slim", skin: "#c99a6e", hair: "bald", hairCol: "#e0e0e0", top: "kurta", topCol: "#fafafa", bottom: "dhoti", botCol: "#fafafa", mustache: "thick", beardCol: "#e0e0e0", glasses: 1, stick: 1 }),
+    c("oldwoman", "Grandma", "అమ్మమ్మ", "app", "oldwoman", { build: "normal", skin: "#d4a373", hair: "bun", hairCol: "#e0e0e0", top: "saree", topCol: "#6d4c41", pallu: "#ff8f00", bindi: "#b71c1c", glasses: 1 }),
+    c("baby", "Baby", "బేబీ", "app", "baby", { build: "fat", skin: "#f3c9a0", hair: "tuft", hairCol: "#3a2a1a", top: "tshirt", topCol: "#fff176", bottom: "shorts", botCol: "#4fc3f7", eye: 1.3 })
+  ];
+})();
