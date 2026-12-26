@@ -268,7 +268,7 @@
       part("e_beak", "Head", function (o) { var b = mesh(o, new T.ConeGeometry(r * 0.2, r * 0.6, 12), X.beak, cx, ey - r * 0.32, zf + r * 0.15); b.rotation.x = Math.PI / 2 + 0.35; });
       part("e_heads", "Head", function (o) { // Ravana: nine more heads beside his own, each with a small crown and eyes
         for (var i = 1; i <= 9; i++) {
-          var sd = i % 2 ? 1 : -1, k = Math.ceil(i / 2), rr = r * (0.82 - k * 0.04), x = cx + sd * k * r * 1.55, y = (hb.min.y + hb.max.y) / 2 + k * r * 0.04, z = cz - k * r * 0.18;
+          var sd = i % 2 ? 1 : -1, k = Math.ceil(i / 2), rr = r * (0.95 - k * 0.05), x = cx + sd * k * r * 1.7, y = (hb.min.y + hb.max.y) / 2 + k * r * 0.04, z = cz - k * r * 0.18;
           sph(o, V(x, y, z), rr, X.skin, 1, 1.12, 1);
           mesh(o, new T.CylinderGeometry(rr * 0.12, rr * 0.8, rr * 0.95, 14), X.gold, x, y + rr * 1.25, z);
           [-1, 1].forEach(function (s2) { sph(o, V(x + s2 * rr * 0.35, y + rr * 0.15, z + rr * 0.92), rr * 0.1, X.dark); });
@@ -283,7 +283,7 @@
         var yT = tb.max.y - 0.01, yB = tb.min.y + 0.05, yM = (yT + yB) / 2, pts = [V(x0 - tw * 0.36, yT, front(yT) + 0.005), V(x0 - tw * 0.12, yT - (yT - yB) * 0.3, front(yT - (yT - yB) * 0.3) + 0.02), V(x0 + tw * 0.18, yM - 0.03, front(yM) + 0.025), V(x0 + tw * 0.4, yB, front(yB) + 0.02), V(x0 + tw * 0.48, yB + 0.02, zc), V(x0 + tw * 0.2, yM, backZ(yM) - 0.025), V(x0 - tw * 0.36, yT, backZ(yT) - 0.01), V(x0 - tw * 0.45, yT + 0.02, zc)];
         var tube = mesh(o, new T.TubeGeometry(new T.CatmullRomCurve3(pts, true), 48, 0.022, 6, true), X.sash, 0, 0, 0); tube.scale.set(1, 1, 1);
       });
-      part("e_belt", "pelvis", function (o) { var y = tb.min.y + 0.01, t = mesh(o, new T.TorusGeometry(1, 0.035, 8, 32), X.gold, x0, y, zc); t.scale.set(tw * 0.5, td * 0.62, 0.35); t.rotation.x = Math.PI / 2; });
+      part("e_belt", "pelvis", function (o) { var y = tb.min.y + 0.01, t = mesh(o, new T.TorusGeometry(1, 0.035, 8, 32), X.gold, x0, y, zc); t.scale.set(tw * 0.44, td * 0.52, 0.35); t.rotation.x = Math.PI / 2; });
       part("e_armour", "spine_03", function (o) {
         var y0 = tb.min.y + 0.02, y1 = tb.max.y - 0.01, ym = (y0 + y1) / 2, s = mesh(o, new T.SphereGeometry(1, 28, 18, 0, Math.PI, Math.PI * 0.2, Math.PI * 0.62), X.gold, x0, ym, zc + 0.005);
         s.scale.set(tw * 0.55, (y1 - y0) * 0.62, Math.max(0.05, front(ym) - zc) + 0.02); s.material = X.gold;
@@ -349,6 +349,192 @@
   };
   var ENV3 = {}; // filled in step 3 (3D sets)
 
+  /* ---------------------------------------------------------------- 3. PROPS + 2D BACKDROPS (Objects panel, window.HSobjDefs, drawObj) */
+  var PNM = { ebow: "Bow (dhanush)", equiver: "Arrows + quiver", egada: "Gada (mace)", echakra: "Sudarshana chakra", econch: "Conch (shankham)", eflute: "Flute (murali)", ecrown: "Crown (kireetam)",
+    eratham: "Chariot (ratham)", evimana: "Pushpaka vimana", esetu: "Setu stones (Rama)", edeer: "Golden deer", eshivbow: "Shiva's bow", edeepam: "Deepam (lamp)", epillar: "Palace pillar",
+    eashram: "Ashram hut", elotus: "Lotus" };
+  var BNM = { bayodhya: "Ayodhya palace", bpanchavati: "Panchavati ashram", blanka: "Lanka", bkishkindha: "Kishkindha", bkuru: "Kurukshetra", bhastina: "Hastinapura court" };
+  var PDF = { ebow: [30, 92, 100], equiver: [35, 92, 100], egada: [40, 93, 100], echakra: [50, 60, 100], econch: [45, 92, 100], eflute: [50, 90, 100], ecrown: [50, 90, 100], eratham: [62, 93, 100],
+    evimana: [55, 35, 100], esetu: [50, 95, 100], edeer: [70, 93, 100], eshivbow: [50, 92, 100], edeepam: [20, 95, 100], epillar: [12, 96, 100], eashram: [75, 90, 100], elotus: [40, 96, 100],
+    bayodhya: [50, 70, 100], bpanchavati: [50, 70, 100], blanka: [50, 66, 100], bkishkindha: [50, 68, 100], bkuru: [50, 62, 100], bhastina: [50, 78, 100] };
+  var c2; // drawing context of the current object
+  function Pp(p, col) { P(c2, p, col); } function Ll(a, b, x, y, w, col) { L(c2, a, b, x, y, w, col); } function Cc(x, y, r, col) { C(c2, x, y, r, col); } function Ee(x, y, rx, ry, rot, col) { E(c2, x, y, rx, ry, rot, col); }
+  function Bx(x0, y0, x1, y1, col) { c2.fillStyle = col; c2.fillRect(x0, y0, x1 - x0, y1 - y0); }
+  function LGr(y0, y1, a, b) { var g = c2.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, a); g.addColorStop(1, b); return g; }
+  function rnd(a, b) { var v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); }
+  function horse(x, y, s, t, col) { // a simple horse facing right, legs trotting with t
+    var k = Math.sin(t * 9) * 0.25; col = col || "#fafafa"; var dk = shade(col, 0.8);
+    [[-0.9, k], [-0.6, -k], [0.6, -k], [0.9, k]].forEach(function (q) { Ll(x + q[0] * s, y - 1.5 * s, x + q[0] * s + q[1] * s, y, 0.18 * s, dk); });
+    Ee(x, y - 1.7 * s, 1.25 * s, 0.55 * s, 0, col); Pp([x + 0.9 * s, y - 2.0 * s, x + 1.5 * s, y - 3.0 * s, x + 1.8 * s, y - 2.9 * s, x + 1.3 * s, y - 1.8 * s], col);
+    Ee(x + 1.85 * s, y - 2.85 * s, 0.45 * s, 0.22 * s, 0.5, col); Pp([x + 1.3 * s, y - 3.0 * s, x + 1.0 * s, y - 2.2 * s, x + 1.15 * s, y - 2.1 * s], "#5d4037");
+    Ll(x - 1.2 * s, y - 1.9 * s, x - 1.7 * s, y - 1.2 * s, 0.2 * s, "#5d4037"); Ll(x + 0.2 * s, y - 2.2 * s, x + 0.6 * s, y - 2.25 * s, 0.12 * s, "#c62828");
+  }
+  function piece(T, ob, t) {
+    var k;
+    if (T === "ebow" || T === "eshivbow") {
+      var big = T === "eshivbow", Hb = big ? 3.2 : 4, Wb = big ? 7 : 1.2;
+      if (big) { Bx(-3, -1.2, 3, 0, "#795548"); Bx(-3.2, -1.4, 3.2, -1.2, "#5d4037"); Bx(-2.4, -1.9, -2.0, -1.4, "#5d4037"); Bx(2.0, -1.9, 2.4, -1.4, "#5d4037"); c2.save(); c2.translate(0, -2.2); c2.rotate(-Math.PI / 2); }
+      c2.beginPath(); c2.moveTo(-Wb * 0.08, -Hb); c2.quadraticCurveTo(Wb * 0.9, -Hb / 2, -Wb * 0.08, 0); c2.lineWidth = big ? 0.35 : 0.22; c2.strokeStyle = big ? "#455a64" : "#8d5524"; c2.stroke();
+      Ll(-Wb * 0.08, -Hb, -Wb * 0.08, 0, 0.05, "#eeeeee"); Cc(-Wb * 0.08, -Hb, big ? 0.25 : 0.14, GOLD); Cc(-Wb * 0.08, 0, big ? 0.25 : 0.14, GOLD); Cc(Wb * 0.33, -Hb / 2, big ? 0.3 : 0.14, GOLD);
+      if (big) { for (k = 0; k < 3; k++) Cc(Wb * 0.2 + k * 0.15, -Hb * (0.3 + k * 0.2), 0.12, "#4fc3f7"); c2.restore(); }
+    } else if (T === "equiver") {
+      c2.save(); c2.rotate(0.12); Bx(-0.45, -3.2, 0.45, 0, "#6d4c41"); Bx(-0.5, -3.3, 0.5, -3.0, GOLD); Bx(-0.5, -1.0, 0.5, -0.8, GOLD);
+      for (k = -2; k <= 2; k++) { Ll(k * 0.16, -3.2, k * 0.2, -4.4, 0.06, "#8d6e63"); Pp([k * 0.2 - 0.15, -4.2, k * 0.2, -4.7, k * 0.2 + 0.15, -4.2], "#e53935"); }
+      c2.restore();
+    } else if (T === "egada") {
+      c2.save(); c2.rotate(-0.25); Ll(0, 0, 0, -3, 0.28, "#8d6e63"); Ee(0, -3.6, 0.85, 1.0, 0, GOLD); Ll(-0.85, -3.6, 0.85, -3.6, 0.14, GOLD2); Ll(-0.6, -3.1, 0.6, -3.1, 0.1, GOLD2); Cc(0, -4.7, 0.2, GOLD); Cc(0, 0, 0.2, GOLD); c2.restore();
+    } else if (T === "echakra") chakra(c2, 0, 0, 1.0, t);
+    else if (T === "econch") {
+      Ee(0, -0.7, 1.2, 0.7, -0.2, "#fafafa"); Pp([0.9, -1.0, 1.7, -1.5, 1.6, -0.6], "#f5f5f5"); for (k = 0; k < 3; k++) { c2.beginPath(); c2.arc(-0.6 + k * 0.1, -0.7, 0.5 - k * 0.14, 0, Math.PI * 2); c2.lineWidth = 0.06; c2.strokeStyle = "#e0c9a6"; c2.stroke(); } Ee(1.1, -0.95, 0.25, 0.18, -0.4, "#f8bbd0");
+    } else if (T === "eflute") { Ll(-2, -0.5, 2, -0.5, 0.28, "#c8a45a"); for (k = 0; k < 6; k++) Cc(-0.6 + k * 0.4, -0.5, 0.07, "#4e342e"); Ll(-2, -0.5, -1.6, -0.5, 0.32, "#c62828"); Ll(1.7, -0.5, 2, -0.5, 0.32, GOLD); feather(c2, -1.8, -0.9, 1.2, -0.8); }
+    else if (T === "ecrown") { crownShape(c2, "tall", 0, 0.45, 1.0); }
+    else if (T === "eratham") {
+      horse(2.6, 0, 0.9, t, "#fafafa"); horse(3.6, 0, 0.9, t + 0.3, "#f5f5f5"); Ll(-0.6, -1.9, 2.6, -2.2, 0.15, "#5d4037");
+      Pp([-3.4, -1.0, 0.4, -1.0, 0.8, -2.6, -3.0, -2.6], "#c9a227"); Pp([-3.4, -2.6, 0.8, -2.6, 0.6, -3.0, -3.2, -3.0], "#8d6e63");
+      Ll(-2.9, -3.0, -2.9, -6.6, 0.12, "#5d4037"); Pp([-2.9, -6.6, -1.2, -6.2, -2.9, -5.7], "#ff8f00"); Cc(-2.2, -6.15, 0.18, "#c62828"); // flag (Hanuman's banner colour)
+      Ee(-1.4, -3.6, 1.6, 0.6, 0, "#b71c1c");
+      for (k = 0; k < 2; k++) { var wx = -2.6 + k * 2.4; Cc(wx, -1.0, 1.0, "#5d4037"); Cc(wx, -1.0, 0.75, "#8d6e63"); for (var sp = 0; sp < 8; sp++) { var an = sp / 8 * Math.PI * 2 + t * 4; Ll(wx, -1.0, wx + Math.cos(an) * 0.8, -1.0 + Math.sin(an) * 0.8, 0.08, "#4e342e"); } Cc(wx, -1.0, 0.2, GOLD); }
+    } else if (T === "evimana") {
+      var bob = Math.sin(t * 1.6) * 0.25; c2.save(); c2.translate(0, bob);
+      var g1 = c2.createRadialGradient(0, -1, 0.5, 0, -1, 6); g1.addColorStop(0, "rgba(255,236,179,0.5)"); g1.addColorStop(1, "rgba(255,236,179,0)"); c2.fillStyle = g1; c2.beginPath(); c2.arc(0, -1, 6, 0, Math.PI * 2); c2.fill();
+      Pp([-4.5, 0, 4.5, 0, 3.6, 1.0, -3.6, 1.0], "#c9a227"); Pp([-3.6, 0, 3.6, 0, 3.0, -1.6, -3.0, -1.6], "#ffd54f"); for (k = -2; k <= 2; k++) Bx(k * 1.2 - 0.25, -1.4, k * 1.2 + 0.25, -0.2, "#8d6e63");
+      Pp([-2.4, -1.6, 2.4, -1.6, 1.4, -3.6, -1.4, -3.6], "#ffca28"); Pp([-1.4, -3.6, 1.4, -3.6, 0, -5.4], GOLD); Cc(0, -5.5, 0.25, "#c62828");
+      Ee(-5, -0.4, 1.4, 0.35, -0.2, "rgba(255,255,255,0.9)"); Ee(5, -0.4, 1.4, 0.35, 0.2, "rgba(255,255,255,0.9)"); for (k = 0; k < 4; k++) Ee(-3 + k * 2, 1.4, 0.9, 0.35, 0, "rgba(255,255,255,0.75)");
+      c2.restore();
+    } else if (T === "esetu") {
+      for (k = 0; k < 5; k++) { var bx = -4 + k * 2, by = Math.sin(t * 1.4 + k) * 0.12; Ee(bx, -0.5 + by, 0.95, 0.6, 0, "#90a4ae"); Ee(bx - 0.2, -0.7 + by, 0.5, 0.25, 0, "#b0bec5"); c2.fillStyle = "#c62828"; c2.font = "bold 0.55px 'Noto Sans Telugu', system-ui"; c2.textAlign = "center"; c2.textBaseline = "middle"; c2.fillText("శ్రీరామ", bx, -0.45 + by); }
+      Bx(-5.2, -0.15, 5.2, 0.15, "rgba(41,121,255,0.35)");
+    } else if (T === "edeer") {
+      var gk = Math.sin(t * 8) * 0.2, gd = "#e6b422", gs = "#fff3c4";
+      [[-0.8, gk], [-0.5, -gk], [0.6, -gk], [0.9, gk]].forEach(function (q) { Ll(q[0], -1.4, q[0] + q[1], 0, 0.14, shade(gd, 0.8)); });
+      Ee(0, -1.6, 1.15, 0.5, 0, gd); Pp([0.8, -1.8, 1.3, -2.8, 1.6, -2.7, 1.2, -1.6], gd); Ee(1.6, -2.75, 0.38, 0.22, 0.3, gd);
+      Ll(1.45, -2.9, 1.2, -3.6, 0.07, "#8d6e63"); Ll(1.6, -2.95, 1.75, -3.65, 0.07, "#8d6e63"); Ll(1.3, -3.3, 1.1, -3.5, 0.05, "#8d6e63");
+      for (k = 0; k < 7; k++) Cc(-0.8 + k * 0.28, -1.6 + Math.sin(k * 2) * 0.22, 0.09, gs); Cc(1.75, -2.8, 0.05, "#222");
+      for (k = 0; k < 6; k++) { var sx = Math.sin(t * 3 + k * 1.3) * 1.6, sy = -2.2 + Math.cos(t * 2 + k) * 1.0, sa = 0.5 + 0.5 * Math.sin(t * 6 + k); c2.globalAlpha = sa; Cc(sx, sy, 0.07, "#fff59d"); } c2.globalAlpha = 1; // sparkle (a magic deer)
+    } else if (T === "edeepam") {
+      Ee(0, -0.25, 0.7, 0.25, 0, "#a1662f"); Pp([-0.7, -0.3, 0.7, -0.3, 0.45, -0.55, -0.45, -0.55], "#c47a3a"); var fl = 1 + Math.sin(t * 13) * 0.08 + Math.sin(t * 7.3) * 0.05;
+      var g2 = c2.createRadialGradient(0.35, -0.9, 0.05, 0.35, -0.9, 1.4); g2.addColorStop(0, "rgba(255,213,79,0.6)"); g2.addColorStop(1, "rgba(255,213,79,0)"); c2.fillStyle = g2; c2.beginPath(); c2.arc(0.35, -0.9, 1.4, 0, Math.PI * 2); c2.fill();
+      Ee(0.35, -0.85 * fl, 0.16, 0.36 * fl, 0, "#ff9800"); Ee(0.35, -0.78 * fl, 0.08, 0.2 * fl, 0, "#fff59d");
+    } else if (T === "epillar") {
+      Bx(-0.9, -0.6, 0.9, 0, "#d7ccc8"); Bx(-0.7, -11.4, 0.7, -0.6, LGr(-11, 0, "#fff8e1", "#e6d3a3")); for (k = -1; k <= 1; k++) Ll(k * 0.35, -11.2, k * 0.35, -0.8, 0.06, "rgba(0,0,0,0.12)");
+      Bx(-1.0, -12.2, 1.0, -11.4, "#d7ccc8"); Bx(-1.2, -12.5, 1.2, -12.2, GOLD); for (k = 0; k < 3; k++) Ll(-0.7, -3 - k * 3, 0.7, -3 - k * 3, 0.12, GOLD); Cc(0, -6, 0.25, "#c62828");
+    } else if (T === "eashram") {
+      Bx(-2.6, -2.6, 2.6, 0, "#b9824f"); Pp([-3.4, -2.4, 0, -5.2, 3.4, -2.4], "#c9a34a"); for (k = 1; k < 7; k++) Ll(0, -5.1, -3.4 + k * 0.97, -2.5, 0.08, "#a8842f");
+      Bx(-0.6, -1.9, 0.6, 0, "#5a3a1e"); Bx(1.2, -1.8, 2.1, -1.0, "#5a3a1e"); Ll(-2.6, -2.6, 2.6, -2.6, 0.12, "#8d6e63");
+      for (k = 0; k < 9; k++) Ll(-4 + k * 1.0, 0, -4 + k * 1.0, -1.1, 0.1, "#8d6e63"); Ll(-4.2, -0.8, 4.2, -0.8, 0.08, "#8d6e63"); // fence
+      Ee(3.6, -0.15, 0.5, 0.15, 0, "#cfd8dc"); Cc(-3.3, -0.3, 0.25, "#e53935"); // tulasi pot / kalash
+    } else if (T === "elotus") {
+      Ee(0, -0.08, 1.2, 0.18, 0, "#2e7d32"); for (k = 0; k < 7; k++) { var la = Math.PI * (1.1 + k * 0.13); Ee(Math.cos(la) * 0.45, -0.45 + Math.sin(la) * 0.25 + 0.3, 0.22, 0.55, la + Math.PI / 2, k % 2 ? "#f48fb1" : "#f06292"); } Ee(0, -0.5, 0.25, 0.4, 0, "#f8bbd0"); Cc(0, -0.35, 0.12, "#fdd835");
+    }
+  }
+  function backdrop(T, W, Hh, ob, t) {
+    var fy = Hh * Math.max(15, Math.min(95, +ob.y || PDF[T][1])) / 100, u = Hh / 100, k, x;
+    if (T === "bhastina") { // the Kuru royal court: tall pillars, red carpet, the throne on steps
+      Bx(0, 0, W, fy, LGr(0, fy, "#6d3b1f", "#a0522d")); for (k = 0; k < 9; k++) { x = W * (k + 0.5) / 9; Bx(x - u * 1.6, u * 6, x + u * 1.6, fy, LGr(0, fy, "#fff3e0", "#e6cc99")); Bx(x - u * 2.2, u * 4, x + u * 2.2, u * 6, GOLD); Bx(x - u * 2.2, fy - u * 1.5, x + u * 2.2, fy, "#d7ccc8"); }
+      for (k = 0; k < 12; k++) { c2.beginPath(); c2.arc(W * (k + 0.5) / 12, u * 4, W / 24, Math.PI, 0); c2.fillStyle = k % 2 ? "#8e24aa" : "#c62828"; c2.fill(); }
+      Bx(0, fy, W, Hh, LGr(fy, Hh, "#bcaaa4", "#8d6e63")); Pp([W * 0.42, fy, W * 0.58, fy, W * 0.75, Hh, W * 0.25, Hh], "#b71c1c"); Ll(W * 0.42, fy, W * 0.25, Hh, u * 0.5, GOLD); Ll(W * 0.58, fy, W * 0.75, Hh, u * 0.5, GOLD);
+      Bx(W * 0.4, fy - u * 2.5, W * 0.6, fy, "#d7ccc8"); Bx(W * 0.44, fy - u * 13, W * 0.56, fy - u * 2.5, "#c9a227"); Bx(W * 0.455, fy - u * 9, W * 0.545, fy - u * 4, "#b71c1c"); Cc(W * 0.5, fy - u * 13.5, u * 2.5, GOLD);
+      return;
+    }
+    var SKY = { bayodhya: ["#7ec8f5", "#fff2d6"], bpanchavati: ["#8fd0f5", "#e6f4fb"], blanka: ["#f7a65d", "#ffe0a8"], bkishkindha: ["#8fd0f5", "#e8f5e9"], bkuru: ["#f2c27a", "#fbe7c0"] }[T];
+    Bx(0, 0, W, fy, LGr(0, fy, SKY[0], SKY[1]));
+    if (T === "bayodhya") { // the golden palace of Ayodhya on the Sarayu: domes, towers, flags
+      Bx(0, fy - u * 22, W, fy, "#f3e0b5"); for (k = 0; k < 7; k++) { x = W * (k + 0.5) / 7; var hh = u * (k === 3 ? 34 : 24 + (k % 2) * 4); Bx(x - u * 4, fy - hh, x + u * 4, fy, k === 3 ? "#ffe082" : "#f6d27a"); c2.beginPath(); c2.arc(x, fy - hh, u * 4, Math.PI, 0); c2.fillStyle = GOLD; c2.fill(); Ll(x, fy - hh - u * 4, x, fy - hh - u * 9, u * 0.4, "#5d4037"); Pp([x, fy - hh - u * 9, x + u * 4, fy - hh - u * 8, x, fy - hh - u * 7], "#ff6f00"); for (var j = 0; j < 3; j++) { c2.beginPath(); c2.arc(x, fy - hh * (0.25 + j * 0.22), u * 1.2, Math.PI, 0); c2.lineTo(x + u * 1.2, fy - hh * (0.25 + j * 0.22) + u * 2); c2.lineTo(x - u * 1.2, fy - hh * (0.25 + j * 0.22) + u * 2); c2.fillStyle = "#8d6e63"; c2.fill(); } }
+      Bx(0, fy - u * 2.5, W, fy, "#e6cc99"); Bx(0, fy, W, Hh, LGr(fy, Hh, "#e8d9b5", "#cdb98a")); for (k = 0; k < 6; k++) Ll(0, fy + (Hh - fy) * k / 6, W, fy + (Hh - fy) * k / 6, 1, "rgba(0,0,0,0.08)");
+      Bx(W * 0.38, fy, W * 0.62, Hh, "rgba(183,28,28,0.75)");
+    } else if (T === "bpanchavati") { // the forest ashram by the Godavari: trees, hut, river
+      for (k = 0; k < 16; k++) { x = (k + rnd(k, 1)) * W / 15; Ee(x, fy - u * (9 + rnd(k, 2) * 8), u * (7 + rnd(k, 3) * 4), u * (8 + rnd(k, 4) * 5), 0, k % 2 ? "#2e7d32" : "#388e3c"); Bx(x - u * 0.8, fy - u * 6, x + u * 0.8, fy, "#5d4037"); }
+      Bx(0, fy, W, Hh, LGr(fy, Hh, "#8bc34a", "#689f38")); Pp([0, fy + (Hh - fy) * 0.15, W, fy + (Hh - fy) * 0.05, W, fy + (Hh - fy) * 0.3, 0, fy + (Hh - fy) * 0.4], "#4fc3f7");
+      c2.save(); c2.translate(W * 0.82, fy + u * 2); c2.scale(u * 1.6, u * 1.6); piece("eashram", ob, t); c2.restore();
+    } else if (T === "blanka") { // golden Lanka on its island: the sea, the fort wall, golden towers
+      Bx(0, fy - u * 2, W, fy + u * 6, LGr(fy - u * 2, fy + u * 6, "#1e88e5", "#64b5f6"));
+      for (k = 0; k < 9; k++) { x = W * (k + 0.5) / 9; var th = u * (14 + rnd(k, 5) * 18); Bx(x - u * 2.6, fy - th, x + u * 2.6, fy - u * 2, "#e0a800"); Pp([x - u * 3, fy - th, x, fy - th - u * 7, x + u * 3, fy - th], GOLD); Cc(x, fy - th - u * 7.5, u * 0.8, "#c62828"); for (var j2 = 1; j2 < 4; j2++) Bx(x - u * 0.8, fy - th * j2 / 4 - u, x + u * 0.8, fy - th * j2 / 4 + u * 0.5, "#6d4c41"); }
+      Bx(0, fy - u * 8, W, fy - u * 2, "#b8860b"); for (k = 0; k < 40; k++) Bx(k * W / 40, fy - u * 9.5, k * W / 40 + W / 80, fy - u * 8, "#b8860b");
+      Bx(0, fy + u * 6, W, Hh, LGr(fy, Hh, "#e6c27a", "#c9a05a")); for (k = 0; k < 8; k++) { x = (k + 0.3) * W / 8; Ee(x, fy + u * 9, u * 3, u * 1.2, 0, "#2e7d32"); } // Ashoka trees in front
+    } else if (T === "bkishkindha") { // rocky hills of the vanaras, caves and trees
+      for (k = 0; k < 6; k++) { x = W * (k + 0.2) / 5.5; Pp([x - u * 20, fy, x, fy - u * (22 + rnd(k, 6) * 14), x + u * 20, fy], k % 2 ? "#8d7b68" : "#a1887f"); }
+      Ee(W * 0.3, fy - u * 4, u * 5, u * 4, 0, "#3e2723"); Bx(0, fy, W, Hh, LGr(fy, Hh, "#9e9d24", "#827717"));
+      for (k = 0; k < 10; k++) { x = (k + rnd(k, 7)) * W / 10; Ee(x, fy + u * (2 + rnd(k, 8) * 8), u * 3, u * 1.8, 0, "#8d8d86"); }
+      for (k = 0; k < 5; k++) { x = (k + 0.5) * W / 5; Bx(x - u * 0.6, fy - u * 8, x + u * 0.6, fy, "#5d4037"); Ee(x, fy - u * 10, u * 5, u * 4, 0, "#33691e"); }
+    } else if (T === "bkuru") { // the field of Kurukshetra: two armies' flags far away, dust
+      Bx(0, fy, W, Hh, LGr(fy, Hh, "#d7b77a", "#b58e4c"));
+      for (k = 0; k < 30; k++) { x = (k + rnd(k, 9)) * W / 30; var side = x < W / 2, fh = u * (5 + rnd(k, 10) * 3); Ll(x, fy + u * 1, x, fy - fh, u * 0.3, "#5d4037"); Pp([x, fy - fh, x + u * 2.4, fy - fh + u * 0.8, x, fy - fh + u * 1.6], side ? "#ff8f00" : "#7b1fa2"); }
+      for (k = 0; k < 14; k++) { x = (k + 0.5) * W / 14; Pp([x - u * 2.5, fy + u * 1.5, x, fy - u * 2.2, x + u * 2.5, fy + u * 1.5], k % 2 ? "#f5f5f5" : "#ffe0b2"); }
+      c2.globalAlpha = 0.35; for (k = 0; k < 8; k++) Ee((k + 0.5) * W / 8 + Math.sin(t * 0.5 + k) * u * 3, fy + u * 3, u * 9, u * 2.5, 0, "#efd9a8"); c2.globalAlpha = 1;
+    }
+  }
+  function installProps() {
+    var defs = window.HSobjDefs || (window.HSobjDefs = {}); Object.keys(PDF).forEach(function (k) { defs[k] = PDF[k]; });
+    var NMall = {}; Object.keys(PNM).forEach(function (k) { NMall[k] = PNM[k]; }); Object.keys(BNM).forEach(function (k) { NMall[k] = BNM[k]; });
+    if (window.HSobjects) { Object.assign(window.HSobjects.names, NMall); var fw = {}; Object.keys(BNM).forEach(function (k) { fw[k] = 1; }); Object.assign(window.HSobjects.fullw, fw); }
+    var D1 = window.drawObj;
+    window.drawObj = function (ctx, W, Hh, ob, t) {
+      if (!ob || !(PNM[ob.type] || BNM[ob.type])) return D1 ? D1(ctx, W, Hh, ob, t) : undefined;
+      c2 = ctx; ctx.save();
+      try {
+        if (BNM[ob.type]) backdrop(ob.type, W, Hh, ob, t || 0);
+        else { var hu = Hh * 0.062 * ((+ob.s || 100) / 100); ctx.translate(W * ob.x / 100, Hh * ob.y / 100); if (ob.flip) ctx.scale(-1, 1); ctx.scale(hu, hu); ctx.lineCap = "round"; piece(ob.type, ob, t || 0); }
+        stat2.obj = (stat2.obj || 0) + 1;
+      } catch (e) { stat2.err = String(e && e.message || e); }
+      ctx.restore();
+    };
+    var $ = function (id) { return document.getElementById(id); }, at = $("obani") || $("obnat") || $("obveh") || $("obhome");
+    if (at && !$("obepic")) at.insertAdjacentHTML("afterend", '<div class="x-chips" id="obepic">' + Object.keys(BNM).concat(Object.keys(PNM)).map(function (k) { return '<button class="x-btn x-btn--small" type="button" data-ob="' + k + '" aria-pressed="false">' + (BNM[k] ? "🏛 " : "") + NMall[k] + "</button>"; }).join("") + '<button class="x-btn x-btn--small" type="button" data-cow="1">Cow (Animals)</button></div>');
+    var cw = $("obepic"); if (cw) cw.addEventListener("click", function (e) { if (e.target.closest("[data-cow]")) { var b = document.querySelector('#obani [data-ob="cow"]'); if (b) b.click(); } });
+    // the full-frame backdrops: the weather / sky layer treats them like the other Places backgrounds (index.html FULL)
+    if (window.HSweatherFull) Object.keys(BNM).forEach(function (k) { window.HSweatherFull[k] = 1; });
+  }
+  installProps();
+
+  /* ---------------------------------------------------------------- 3b. 3D SETS (window.MM3D123.env) */
+  function trees(K, n, zMin, zSpan, xSpan, cols) { var T = K.THREE, trunk = K.M("#6b4a2b"); for (var i = 0; i < n; i++) { var x = (K.rnd(i, 1) - 0.5) * xSpan, z = zMin - K.rnd(i, 2) * zSpan, s = 0.8 + K.rnd(i, 3) * 0.7; K.box(0.25 * s, 1.6 * s, 0.25 * s, trunk, x, 0, z); var cn = new T.Mesh(new T.IcosahedronGeometry(1.1 * s, 0), K.M(cols[i % cols.length])); cn.position.set(x, 2.2 * s, z); K.env.add(cn); } }
+  function meshAt(K, geo, mat, x, y, z) { var m = new K.THREE.Mesh(geo, mat); m.position.set(x, y, z); K.env.add(m); return m; }
+  function chariot3(K, x, z, ry) { var T = K.THREE, g = K.M("#c9a227", 0.5), w = K.M("#5d4037"), grp = new T.Group(); grp.position.set(x, 0, z); grp.rotation.y = ry || 0; K.env.add(grp);
+    var b = new T.Mesh(new T.BoxGeometry(1.6, 0.7, 1.2), g); b.position.set(0, 0.9, 0); grp.add(b);
+    [-0.7, 0.7].forEach(function (zz) { var wh = new T.Mesh(new T.TorusGeometry(0.55, 0.08, 8, 20), w); wh.position.set(0, 0.55, zz); grp.add(wh); });
+    var pole = new T.Mesh(new T.CylinderGeometry(0.04, 0.04, 3, 6), w); pole.position.set(-0.6, 2.2, 0); grp.add(pole);
+    var fl = new T.Mesh(new T.BoxGeometry(0.02, 0.5, 0.8), K.M("#ff8f00")); fl.position.set(-0.6, 3.4, 0.4); grp.add(fl);
+    [-0.35, 0.35].forEach(function (zz) { var hb = new T.Mesh(new T.BoxGeometry(1.3, 0.55, 0.4), K.M("#fafafa")); hb.position.set(1.9, 1.1, zz); grp.add(hb); var hn = new T.Mesh(new T.BoxGeometry(0.35, 0.7, 0.3), K.M("#fafafa")); hn.position.set(2.5, 1.55, zz); hn.rotation.z = -0.4; grp.add(hn);
+      [[1.4, -0.12], [1.4, 0.12], [2.4, -0.12], [2.4, 0.12]].forEach(function (q) { var lg = new T.Mesh(new T.BoxGeometry(0.1, 0.85, 0.1), K.M("#eeeeee")); lg.position.set(q[0], 0.42, zz + q[1]); grp.add(lg); }); });
+  }
+  function pillars3(K, n, x0, dx, z, h, col) { var T = K.THREE, m = K.M(col || "#f3e5c0", 0.6), gold = K.M(GOLD, 0.35); for (var i = 0; i < n; i++) { var x = x0 + i * dx, c = new T.Mesh(new T.CylinderGeometry(0.3, 0.34, h, 16), m); c.position.set(x, h / 2, z); K.env.add(c); K.box(0.9, 0.25, 0.9, gold, x, h, z); K.box(0.9, 0.2, 0.9, m, x, 0, z); } }
+  ENV3.palace = function (K) { var T = K.THREE, night = K.night;
+    K.plane(300, 300, K.M(night ? "#3e3a30" : "#e8d9b5", 0.8)); K.plane(3, 40, K.M("#b71c1c"), 0.006).position.z = -14;
+    K.box(30, 7, 6, K.M(night ? "#6d5f3b" : "#f6d27a", 0.7), 0, 0, -22); K.box(34, 1.2, 8, K.M("#e6cc99"), 0, 0, -19);
+    for (var i = -2; i <= 2; i++) { var hh = i === 0 ? 12 : 9; K.box(4, hh, 4, K.M(i === 0 ? "#ffe082" : "#f6d27a", 0.6), i * 6.5, 0, -21); meshAt(K, new T.SphereGeometry(2.1, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), K.M(GOLD, 0.35), i * 6.5, hh, -21); var fl = meshAt(K, new T.ConeGeometry(0.3, 1.6, 8), K.M("#ff6f00"), i * 6.5, hh + 2.9, -21); }
+    pillars3(K, 8, -10.5, 3, -9, 5); pillars3(K, 8, -10.5, 3, -15, 5);
+    trees(K, 10, -26, 14, 60, ["#3f8a3a", "#5aa548"]); };
+  ENV3.court = function (K) { var T = K.THREE, night = K.night;
+    K.plane(16, 14, K.M("#bcaaa4", 0.6)); K.plane(3, 14, K.M("#b71c1c"), 0.006);
+    K.box(16, 7, 0.3, K.M(night ? "#4e2a14" : "#8d4a26"), 0, 0, -6.5); K.box(0.3, 7, 14, K.M("#7a3e1e"), -8, 0, 0); K.box(0.3, 7, 14, K.M("#7a3e1e"), 8, 0, 0);
+    pillars3(K, 6, -6.5, 2.6, -3.5, 6.5, "#fff3e0");
+    K.box(3.2, 0.5, 2, K.M("#d7ccc8"), 0, 0, -5.4); K.box(1.6, 2.4, 0.3, K.M(GOLD, 0.35), 0, 0.5, -6.1); K.box(1.4, 0.6, 1.0, K.M("#b71c1c"), 0, 0.5, -5.6); meshAt(K, new T.SphereGeometry(0.5, 16, 10), K.M(GOLD, 0.3), 0, 3.2, -6.1);
+    for (var i = -1; i <= 1; i += 2) { K.box(1.0, 1.0, 0.8, K.M("#8d6e63"), i * 4.2, 0, -4.5); K.box(1.0, 0.15, 0.8, K.M(GOLD, 0.35), i * 4.2, 1.0, -4.5); }
+    var lampM = new T.MeshStandardMaterial({ color: 0xffcc66, emissive: 0xff9900, emissiveIntensity: 0.8 }); for (i = 0; i < 6; i++) meshAt(K, new T.SphereGeometry(0.12, 8, 6), lampM, -6.5 + i * 2.6, 1.6, -3.1); };
+  ENV3.ashram = function (K) { var T = K.THREE, night = K.night;
+    K.plane(300, 300, K.M(night ? "#1f3a22" : "#6aa84f")); K.plane(300, 5, K.M(night ? "#163a5c" : "#4fc3f7", 0.3), 0.01).position.z = -11;
+    K.box(3.4, 2, 2.6, K.M("#b9824f"), 3.2, 0, -5.5); var roof = meshAt(K, new T.ConeGeometry(2.8, 1.8, 4), K.M("#c9a34a"), 3.2, 2.9, -5.5); roof.rotation.y = Math.PI / 4; K.box(0.8, 1.4, 0.05, K.M("#5a3a1e"), 3.2, 0, -4.18);
+    for (var i = 0; i < 9; i++) K.box(0.08, 0.9, 0.08, K.M("#8d6e63"), -4 + i * 1.0, 0, -3.2); K.box(8.4, 0.06, 0.06, K.M("#8d6e63"), 0, 0.7, -3.2);
+    K.box(0.6, 0.6, 0.6, K.M("#a1887f"), -2.5, 0, -4.5); meshAt(K, new T.IcosahedronGeometry(0.35, 0), K.M("#2e7d32"), -2.5, 0.9, -4.5); // tulasi
+    trees(K, 22, -7, 26, 46, ["#2e7d32", "#388e3c", "#43a047"]); };
+  ENV3.lanka = function (K) { var T = K.THREE, night = K.night;
+    K.plane(300, 300, K.M(night ? "#5c4a2a" : "#e6c27a")); K.plane(300, 60, K.M(night ? "#0d2b4a" : "#1e88e5", 0.25), 0.01).position.z = -55;
+    K.box(40, 3, 1.2, K.M("#b8860b", 0.5), 0, 0, -16); for (var i = 0; i < 20; i++) K.box(0.9, 0.7, 1.3, K.M("#b8860b", 0.5), -19 + i * 2, 3, -16);
+    for (i = 0; i < 9; i++) { var x = -16 + i * 4, h = 6 + K.rnd(i, 4) * 8; var tw = meshAt(K, new T.CylinderGeometry(1.1, 1.4, h, 10), K.M(night ? "#8a6d1f" : "#e0a800", 0.4), x, h / 2, -20 - K.rnd(i, 5) * 4); meshAt(K, new T.ConeGeometry(1.5, 3, 10), K.M(GOLD, 0.3), x, h + 1.5, tw.position.z); }
+    trees(K, 8, -6, 6, 30, ["#2e7d32", "#c62828"]); };
+  ENV3.kishkindha = function (K) { var T = K.THREE, night = K.night;
+    K.plane(300, 300, K.M(night ? "#3a3a1a" : "#9e9d24"));
+    for (var i = 0; i < 7; i++) { var m = meshAt(K, new T.ConeGeometry(6 + K.rnd(i, 1) * 4, 9 + K.rnd(i, 2) * 8, 6), K.M(i % 2 ? "#8d7b68" : "#a1887f"), -24 + i * 8, 4.5, -26 - K.rnd(i, 3) * 6); m.position.y = m.geometry.parameters.height / 2; }
+    for (i = 0; i < 14; i++) { var r = meshAt(K, new T.IcosahedronGeometry(0.5 + K.rnd(i, 4) * 1.2, 0), K.M("#8d8d86"), (K.rnd(i, 5) - 0.5) * 30, 0.3, -5 - K.rnd(i, 6) * 12); r.scale.y = 0.7; }
+    meshAt(K, new T.SphereGeometry(2.2, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), K.M("#3e2723"), -6, 0, -12.5).scale.set(1, 1.2, 0.3);
+    trees(K, 14, -9, 16, 44, ["#33691e", "#558b2f"]); };
+  ENV3.kurukshetra = function (K) { var T = K.THREE, night = K.night;
+    K.plane(300, 300, K.M(night ? "#4a3d24" : "#d7b77a"));
+    for (var i = 0; i < 24; i++) { var left = i < 12, x = (left ? -1 : 1) * (6 + (i % 12) * 2.6), z = -14 - K.rnd(i, 1) * 10; K.box(0.08, 3.5, 0.08, K.M("#5d4037"), x, 0, z); K.box(0.04, 0.7, 1.0, K.M(left ? "#ff8f00" : "#7b1fa2"), x, 3.0, z + 0.5); }
+    for (i = 0; i < 10; i++) meshAt(K, new T.ConeGeometry(1.6, 2.4, 6), K.M(i % 2 ? "#f5f5f5" : "#ffe0b2"), -24 + i * 5.3, 1.2, -30 - K.rnd(i, 7) * 4);
+    chariot3(K, -5, -6, 0.3); chariot3(K, 6, -9, Math.PI - 0.3); };
+  // (the 3D sets above reuse simple shapes; 2D backdrops have the same names in BACK2D)
+
   var MM123 = window.MM123 = { v: 123, CAST: CAST, find: find, castIn: castIn, entry: entry, look: look, back2d: back2d, torso2d: torso2d, hand2d: hand2d, head2d: head2d, heads2d: heads2d, chakra: chakra, crown2d: crownShape, feather2d: feather,
-    stat: function () { return { d2: stat2, d3: stat3 }; }, ENV3: ENV3, shade: shade, GOLD: GOLD };
+    stat: function () { return { d2: stat2, d3: stat3 }; }, ENV3: ENV3, shade: shade, GOLD: GOLD, PROPS: PNM, BACKS: BNM, PDF: PDF };
 })();
