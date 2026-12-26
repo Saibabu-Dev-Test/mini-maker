@@ -1,16 +1,17 @@
 <!-- RESUME-START -->
 ## ▶ RESUME HERE
 <!-- V127.3-START -->
-### v127.3 DONE / PENDING (branch fix/stage-play-guide, PR #2 draft) — updated 2026-12-26 16:10 IST
+### v127.3 DONE / PENDING (branch fix/stage-play-guide, PR #2) — updated 2026-12-26 18:50 IST
 DONE
-- Timeline ▶ Play (#tlplay): t66 915x412 — visible + tappable in all 7 rail groups, play/pause, synced with rail Play. PASS
-- First-open tips: rail groups, all tabs, every tool button (≈50 tips), English + Telugu each, seen-once (localStorage), ✕/Esc/Back close, never on stage. t66 tip checks PASS 915x412
-- How to? on the rail (all groups) + guide player with 8 chapters, ✕/Esc/Back, replay, Show tips again. PASS (except video checks)
-- Recorder + composer scripts: guide/tools/record_guide.py, make_guide.py (first take 206 s recorded)
+- Stage-vanish fix, Advanced models fix (v127.1), timeline ▶ Play (#tlplay), first-open tips (En + Te, ~50, seen-once)
+- How to? guide: guide/guide_1080p.mp4 (1920x1080 H.264, 3:34, 9.9 MB, 8 chapters, Telugu + English captions), chapter times in guide.js
+- Art Rig (wip/art-rig merged): Meera, 13 layers, Idle/Walk/Run/Slap, + Key / 🗑 Key, Save, Reset; Telugu layer names in MM Te font
+- "Man walks and waves" prompt fix (t68_walkwave)
+- Tests PASS both orientations (915x412 + 412x915): t64, t65, t66, t67_artrig, t68_walkwave (t65/t66/t67 re-run 2026-12-26 18:35-18:50 IST, 0 errors)
+- Screenshots: docs/screens/v127.3/*.jpg (guide/tips/timeline Play, stage visible, Art Rig Meera; both orientations)
 PENDING
-- Guide video: frames came out 800x600 (headless capture size) → fix capture to 1920x1080, add character Done step, emoji font; encode H.264 <25 MB; chapter times into guide.js
-- t66 412x915; t65, t64 both sizes; regressions t58 t60 t57 t45(MM_FREE=1) t30 t0 t36
-- PR #2 body, NEXT_TASKS RESUME final, memory
+- PR #2 body; regressions t58 (both), t45 MM_FREE=1 412x915, t0; mark ready + merge to main; verify Pages (sw.js mm-v127.3, guide.js, art/artrig.js, guide mp4, vision_bundle.mjs 137689 B)
+- Branches: keep all (wip/art-rig fully contained in fix/stage-play-guide); PR #1 (wip/v128) untouched
 <!-- V127.3-END -->
 <!-- V127.2-START -->
 _Updated 2026-12-26: **v127.2 on branch `fix/stage-play-guide`** (based on `fix/advanced-models` = v127.1). NOT merged; owner decides. Draft PR to main._
