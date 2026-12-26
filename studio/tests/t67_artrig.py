@@ -70,6 +70,37 @@ try:
         tapsel("#play"); pg.wait_for_timeout(300); ok("rigPause", pg.evaluate("document.getElementById('play').textContent==='▶'"))
         tapsel("#add"); pg.wait_for_timeout(300); o["keys"] = [n0, pg.evaluate("document.querySelectorAll('#track .kd').length")]
         ok("rigKeyAdds", o["keys"][1] >= n0)
+        # --- owner 2026-12-26 screenshot: every piece of the wip/art-rig editor works (Telugu layer names, presets animate,
+        # keys add / delete, Save persists across a reload, Reset goes back to the default clip)
+        o["te"] = pg.evaluate("""()=>{const t=[...document.querySelectorAll('#layers .ly div')].map(d=>d.firstChild&&d.firstChild.textContent||'');
+            const te=t.filter(s=>/[\u0C00-\u0C7F]/.test(s)); return {n:t.length, te:te.length, font:document.fonts.check("13px 'MM Te'", te[0]||'\u0c24'),
+            fam:getComputedStyle(document.querySelector('#layers .ly div')).fontFamily, names:[...document.querySelectorAll('#layers .ly small')].map(e=>e.textContent)}}""")
+        ok("rigTeluguNames", o["te"]["te"] >= 13 and o["te"]["font"] is True and "MM Te" in o["te"]["fam"])
+        ok("rigEnglishNames", any("forearm" in n for n in o["te"]["names"]) and any("Braid" in n for n in o["te"]["names"]))
+        o["presets"] = pg.evaluate("""()=>{const out={}; for(const k of ['idle','walk','run','slap']){const L=MMRIG.CLIPS[k].len; const a=JSON.stringify(MMRIG.pose(k,0)), b=JSON.stringify(MMRIG.pose(k,L*0.37)); out[k]=a!==b;} return out}""")
+        ok("rigPresetsAnimate", all(o["presets"].values()))
+        tapsel("#clips button:nth-child(3)"); pg.wait_for_timeout(200)
+        if pg.evaluate("document.getElementById('play').textContent==='▶'"): tapsel("#play")
+        f1 = pg.evaluate("()=>document.getElementById('c').toDataURL('image/jpeg',0.6)")
+        pg.wait_for_timeout(350)
+        f2 = pg.evaluate("()=>document.getElementById('c').toDataURL('image/jpeg',0.6)")
+        ok("rigRunPlays", f1 != f2)
+        tapsel("#play"); pg.wait_for_timeout(200)
+        def kcount(): return pg.evaluate("document.querySelectorAll('#track .kd').length")
+        def track_at(fr):
+            r = pg.evaluate("()=>{const r=document.getElementById('track').getBoundingClientRect();return [r.left,r.top,r.width,r.height]}")
+            touch(r[0] + r[2] * fr, r[1] + r[3] / 2)
+        k0 = kcount(); track_at(0.37); tapsel("#add"); pg.wait_for_timeout(250); k1 = kcount()
+        tapsel("#del"); pg.wait_for_timeout(250); k2 = kcount()
+        o["keyAddDel"] = [k0, k1, k2]
+        ok("rigKeyAddDelete", k1 == k0 + 1 and k2 == k0)
+        track_at(0.37); tapsel("#add"); pg.wait_for_timeout(250); tapsel("#save"); pg.wait_for_timeout(300)
+        ok("rigSaveLabel", pg.evaluate("/Saved/.test(document.getElementById('save').textContent)"))
+        pg.reload(); pg.wait_for_timeout(2500); tapsel("#clips button:nth-child(3)"); pg.wait_for_timeout(300)
+        o["afterReload"] = kcount(); ok("rigSavePersists", o["afterReload"] == k0 + 1)
+        tapsel("#reset"); pg.wait_for_timeout(300); pg.reload(); pg.wait_for_timeout(2500); tapsel("#clips button:nth-child(3)"); pg.wait_for_timeout(300)
+        o["afterReset"] = kcount(); ok("rigResetPersists", o["afterReset"] == k0)
+        o["info"] = pg.evaluate("document.getElementById('info').textContent")
         if os.path.isdir("/workspace/work/v1273"):   # a picture of the rig editor (the editor redraws every frame: may be slow)
             try: pg.screenshot(path="/workspace/work/v1273/artrig_editor_%dx%d.png" % (W, H), timeout=60000)
             except Exception as e: o["shotErr"] = str(e)[:80]
