@@ -65,6 +65,8 @@
     "addvideo": ["+ Add Video: your own video or photo from the phone.", "ఫోన్ నుండి వీడియో / ఫోటో జోడించండి"],
     "blank": ["+ Blank Scene: an empty scene to put characters in.", "ఖాళీ సీన్ జోడించండి"],
     "addchar": ["+ Character: puts a person on the stage; drag it to move it.", "స్టేజ్ మీద క్యారెక్టర్ జోడించండి"],
+    "addobj": ["+ Object: props, places and backdrops for the scene (Objects tab).", "వస్తువులు, ప్రదేశాలు జోడించండి"],
+    "artrig": ["+ Art Rig: opens the Meera rig editor — Idle / Walk / Run / Slap, layers, keys. ← Mini Maker brings you back. Tap again to open.", "మీరా రిగ్ ఎడిటర్: లేయర్లు, కీలు. మళ్ళీ నొక్కితే ఓపెన్ అవుతుంది"],
     "v2aadd": ["🎞 Video → Animation: pick a video of a person and the moves are copied to a 3D character.", "వ్యక్తి వీడియో ఎంచుకోండి, మూవ్స్ క్యారెక్టర్‌కి కాపీ అవుతాయి"],
     // Animate
     "mmprobtn": ["⭐ Pro studio: keyframes, body sliders and camera moves for each character.", "కీఫ్రేమ్‌లు, బాడీ స్లైడర్లు, కెమెరా మూవ్స్"],
@@ -257,6 +259,16 @@
     var anchor = el;
     setTimeout(function () { if (anchor.isConnected) showTip(k, anchor); }, 120);
   }
+  // + Art Rig leaves the editor (location.href = art/rigedit.html), so a tip after the tap would never be seen: the FIRST
+  // tap on it only shows its tip (capture phase, before the button's own onclick); the next tap opens the rig editor.
+  var LEAVE = { artrig: 1 };
+  function onClickCapture(e) {
+    var t = e.target; if (!t || !t.closest) return;
+    var el = t.closest("button"); if (!el || !LEAVE[el.id]) return;
+    var k = el.id; if (!TIPS[k] || seen()[k] || tipsOff()) return;
+    e.preventDefault(); e.stopPropagation(); if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+    showTip(k, el);
+  }
   // Esc closes the tip when no other popup is open (v125 also does it, the tip is a role=dialog)
   function onKey(e) { if ((e.key === "Escape" || e.key === "Esc") && cur && !(window.MM125 && MM125.top && MM125.top())) hideTip(); }
 
@@ -333,6 +345,7 @@
   function mount() { css(); mountPlay(); mountHowto(); }
   function boot() {
     mount(); setInterval(mount, 1500);
+    document.addEventListener("click", onClickCapture, true);
     document.addEventListener("click", onClick, false);
     window.addEventListener("keydown", onKey, false);
     window.addEventListener("resize", function () { if (cur) hideTip(); });
