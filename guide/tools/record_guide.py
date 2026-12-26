@@ -9,6 +9,7 @@ from playwright.async_api import async_playwright
 OUT = sys.argv[1] if len(sys.argv) > 1 else "/tmp/guide_rec"
 os.makedirs(OUT + "/frames", exist_ok=True)
 W, H = 915, 412
+PORT = os.environ.get("MM_PORT", "8767")   # not the tests' 8766, so a test can run while the guide records
 DPR = 1920 / W
 UA = "Mozilla/5.0 (Linux; Android 14; RMX5116) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
 frames = []      # (wall, file)
@@ -22,16 +23,19 @@ def vt(t):  # wall time -> video time
 async def main():
     global T0
     root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-    srv = subprocess.Popen([sys.executable, os.path.join(root, "studio/tests/srv.py"), "8766"], cwd=root,
+    srv = subprocess.Popen([sys.executable, os.path.join(root, "studio/tests/srv.py"), PORT], cwd=root,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     await asyncio.sleep(1)
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist",
-                                              "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required"])
+                                              "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required", "--window-size=%d,%d" % (W, H)])
             ctx = await b.new_context(viewport={"width": W, "height": H}, has_touch=True, is_mobile=True, device_scale_factor=DPR, user_agent=UA)
             pg = await ctx.new_page()
             cdp = await ctx.new_cdp_session(pg)
+            # the headless screencast follows the WINDOW (800x600 by default), not the page viewport: pin both to 915x412
+            await cdp.send("Emulation.setDeviceMetricsOverride", {"width": W, "height": H, "deviceScaleFactor": DPR, "mobile": True,
+                                                                "screenOrientation": {"type": "landscapePrimary", "angle": 90}})
 
             async def on_frame(ev):
                 try: await cdp.send("Page.screencastFrameAck", {"sessionId": ev["sessionId"]})
@@ -82,7 +86,7 @@ async def main():
 
             # ---------------------------------------------------------------- start (left out of the video)
             state["cut"] = True
-            await pg.goto("http://localhost:8766/index.html"); await asyncio.sleep(4)
+            await pg.goto("http://localhost:%s/index.html" % PORT); await asyncio.sleep(4)
             await pg.evaluate("async()=>{ try{MMScript.state().voice=false;}catch(e){} try{ MMGuide.resetTips(); await HSdrafts.fresh(); }catch(e){} }")
             await asyncio.sleep(2)
             await pg.evaluate("()=>{ const t=MMGuide.tip&&MMGuide.tip(); if(t) MMGuide.hideTip(); }")
@@ -106,7 +110,9 @@ async def main():
             cap("Tap ＋ Add on the rail. Start with a Blank Scene.", "＋ Add నొక్కి Blank Scene తో మొదలు పెట్టండి")
             await rail("add", 1.4); await tap("#blank", 1.8); await hold(1.5)
             cap("＋ Character puts a person on the stage.", "＋ Character తో స్టేజ్ మీద వ్యక్తి వస్తారు")
-            await tap("#addchar", 2.5); await hold(2.5)
+            await tap("#addchar", 2.5); await hold(2.0)
+            cap("Pick a look (or 🎲 Random) and tap Done: the character stands on the stage.", "లుక్ ఎంచుకుని Done నొక్కండి: క్యారెక్టర్ స్టేజ్ మీదకి వస్తుంది")
+            await hold(1.5); await tap("#padd", 2.5); await hold(2.0)
             for i in range(3):
                 if await pg.evaluate("!!(window.MM125&&MM125.top&&MM125.top())"): await esc()
             st = await (await pg.query_selector("#stage")).bounding_box()

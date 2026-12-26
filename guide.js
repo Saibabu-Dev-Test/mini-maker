@@ -203,13 +203,27 @@
       { s: "above", left: cx - w / 2, top: r.top - h - gap },
       { s: "right", left: r.left + r.width + gap, top: cy - h / 2 }];
     var best = null;
-    for (var pass = 0; pass < 2 && !best; pass++) for (var i = 0; i < cand.length; i++) {
+    for (var pass = 0; pass < 1 && !best; pass++) for (var i = 0; i < cand.length; i++) {
       var c = cand[i];
       var L = Math.max(m, Math.min(A.w - w - m, c.left)), T = Math.max(m, Math.min(A.h - h - m, c.top));
       var box = { left: L, top: T, width: w, height: h };
       if (overlap(box, r)) continue;                              // never on its own button
       if (pass === 0 && S && overlap(box, S)) continue;            // never on the video stage
       best = { s: c.s, left: L, top: T }; break;
+    }
+    if (!best && S) {
+      // no side of the button is free of the stage (a button right under / beside the video): the free spot nearest to it
+      var bd = 1e9;
+      for (var yy = m; yy <= A.h - h - m; yy += 16) for (var xx = m; xx <= A.w - w - m; xx += 16) {
+        var bx = { left: xx, top: yy, width: w, height: h };
+        if (overlap(bx, S) || overlap(bx, r)) continue;
+        var dd = Math.hypot(xx + w / 2 - cx, yy + h / 2 - cy);
+        if (dd < bd) { bd = dd; best = { s: "near", left: xx, top: yy }; }
+      }
+    }
+    if (!best) for (var i2 = 0; i2 < cand.length && !best; i2++) {   // a tiny screen: anywhere off its own button
+      var c2 = cand[i2], L2 = Math.max(m, Math.min(A.w - w - m, c2.left)), T2 = Math.max(m, Math.min(A.h - h - m, c2.top));
+      if (!overlap({ left: L2, top: T2, width: w, height: h }, r)) best = { s: c2.s, left: L2, top: T2 };
     }
     if (!best) best = { s: "below", left: Math.max(m, A.w - w - 70), top: m };
     tip.style.left = Math.round(best.left) + "px"; tip.style.top = Math.round(best.top) + "px";
@@ -219,6 +233,7 @@
       if (best.s === "left") { ar.style.right = "-6px"; ar.style.top = Math.max(8, Math.min(h - 20, cy - best.top - 6)) + "px"; }
       else if (best.s === "right") { ar.style.left = "-6px"; ar.style.top = Math.max(8, Math.min(h - 20, cy - best.top - 6)) + "px"; }
       else if (best.s === "below") { ar.style.top = "-6px"; ar.style.left = Math.max(10, Math.min(w - 22, cx - best.left - 6)) + "px"; }
+      else if (best.s === "near") { ar.style.display = "none"; }
       else { ar.style.bottom = "-6px"; ar.style.left = Math.max(10, Math.min(w - 22, cx - best.left - 6)) + "px"; }
     }
     return best.s;
@@ -341,6 +356,45 @@
   // a hidden player (closed by v125's fallback) must stop its sound too
   setInterval(function () { var g = $("mmguide"), v = vid(); if (g && g.hidden && v && !v.paused) try { v.pause(); } catch (e) {} }, 700);
 
+
+  /* ------------------------------------------------------------------------------------------------ 4. Prompt → character actions */
+  // The Prompt tab only knew effects (titles, fades, rain, colour looks, music): "Man walks and waves" was "didn't understand"
+  // and nothing moved, although the tips and the guide say the prompt turns into actions. promptActs(line) finds the
+  // character (by name / type word, else the one being edited, else the last one added) and appends one step per action word,
+  // in the order written (Walk / Run go left→right, 4 s; others 3 s), after its own steps; its span grows to fit.
+  var ACT_WORDS = [
+    [/\bwalk(s|ed|ing)?\b|\bnadu(stu|chu|st|v)|నడ/i, "Walk"], [/\brun(s|ning)?\b|\bran\b|\bparigett|\bperigett|పరుగ|పరిగెత్త/i, "Run"],
+    [/\bjump(s|ed|ing)?\b|\begur|ఎగుర|దూక/i, "Jump"], [/\bdanc(e|es|ed|ing)\b|\bstep(s)? vey|డాన్స|నాట్య/i, "Dance"],
+    [/\bwav(e|es|ed|ing)\b|\btata\b|\bcheyyi oop|చేయి ఊప/i, "Wave"], [/\bclap(s|ped|ping)?\b|చప్పట్ల/i, "Clap"],
+    [/\bpoint(s|ed|ing)?\b|చూపి/i, "Point"], [/\bnod(s|ded|ding)?\b/i, "Nod"], [/\bsit(s|ting)?( down)?\b|\bsat\b|\bkoorch|కూర్చ/i, "Sit down"],
+    [/\bstand(s|ing)?( up)?\b|\bstood\b|\bnilabad|నిలబడ/i, "Stand"], [/\bthink(s|ing)?\b|ఆలోచ/i, "Think"], [/\blaugh(s|ed|ing)?\b|\bnavv|నవ్వ/i, "Laugh"],
+    [/\bcr(y|ies|ied|ying)\b|\bedu(stu|ch)|ఏడ/i, "Cry"], [/\bpunch(es|ed|ing)?\b/i, "Punch"], [/\bkick(s|ed|ing)?\b|\bthann|తన్న/i, "Kick"],
+    [/\bfl(y|ies|ying|ew)\b/i, "Fly"], [/\bcelebrat(e|es|ed|ing)\b/i, "Celebrate"], [/\bphone\b/i, "Phone call"], [/\bhi\b|\bhello\b|\bnamaste\b/i, "Hi"]];
+  function promptActs(line) {
+    var L = window.chars, txt = String(line || "").trim(); if (!txt || !L || !L.length) return 0;
+    var found = [];
+    ACT_WORDS.forEach(function (w) { var re = new RegExp(w[0].source, "gi"), m; while ((m = re.exec(txt))) found.push({ i: m.index, act: w[1] }); });
+    if (!found.length) return 0;
+    found.sort(function (a, b) { return a.i - b.i; });
+    var seq = []; found.forEach(function (f) { if (!seq.length || seq[seq.length - 1] !== f.act) seq.push(f.act); });
+    var people = L.filter(function (c) { return c && c.type === "person"; }); if (!people.length) return 0;
+    var low = txt.toLowerCase(), c = null;
+    people.forEach(function (p) { var nm = String(p.name || "").toLowerCase(), first = nm.split(/\s+/)[0]; if (!c && nm && (low.indexOf(nm) >= 0 || (first.length > 1 && new RegExp("\\b" + first.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b").test(low)))) c = p; });
+    if (!c) { try { var st = window.HSpeople && HSpeople.st && HSpeople.st(); if (st && st[2] >= 0 && L[st[2]] && L[st[2]].type === "person") c = L[st[2]]; } catch (e) {} }
+    if (!c) c = people[people.length - 1];
+    c.acts = c.acts || [];
+    var at = 0; c.acts.forEach(function (s) { at = Math.max(at, +s.to || 0); });
+    seq.forEach(function (a) {
+      var d = a === "Walk" || a === "Run" ? 4 : 3;
+      c.acts.push({ act: a, dir: a === "Walk" || a === "Run" || a === "Fly" ? (c.dir === "rl" ? "rl" : "lr") : "in", from: +at.toFixed(2), to: +(at + d).toFixed(2) });
+      at += d;
+    });
+    c.b = Math.max(+c.b || 0, (+c.a || 0) + at);
+    try { if (window.HSpeople) { HSpeople.list(); HSpeople.refresh(); } } catch (e) {}
+    try { if (window.HS && HS.drawNow) HS.drawNow(); } catch (e) {}
+    return seq.length;
+  }
+
   /* ------------------------------------------------------------------------------------------------ boot */
   function mount() { css(); mountPlay(); mountHowto(); }
   function boot() {
@@ -354,5 +408,5 @@
 
   window.MMGuide = { VERSION: VERSION, URL: GUIDE_URL, CHAPTERS: CHAPTERS, TIPS: TIPS, open: open, close: close, isOpen: isOpen, seek: seek,
     showTip: showTip, hideTip: hideTip, tip: function () { return cur; }, seen: seen, resetTips: function () { try { localStorage.removeItem(SEEN_KEY); } catch (e) {} },
-    syncPlay: syncPlay, mount: mount, chapterOn: chapterOn };
+    syncPlay: syncPlay, mount: mount, chapterOn: chapterOn, promptActs: promptActs };
 })();

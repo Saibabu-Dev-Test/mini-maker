@@ -2111,16 +2111,18 @@ fade out last 3 seconds
           });
         }
         $("apply").addEventListener("click", function () {
-          var lines = $("prompt").value.split(/\n|;/), added = 0, bad = [];
+          var lines = $("prompt").value.split(/\n|;/), added = 0, acts = 0, bad = [];
           lines.forEach(function (l) {
             var f = parseLine(l);
             if (!f) return;
-            if (f.error) bad.push(f.error.trim());
+            // v127.3: a line about a character ("Man walks and waves") becomes action steps of that character (guide.js)
+            if (f.error) { var na = window.MMGuide && MMGuide.promptActs ? MMGuide.promptActs(l) : 0; if (na > 0) { acts += na; added += na; } else bad.push(f.error.trim()); }
             else if (f.type === "music") { var r = rangeOf(f); addMood(f.mood, 0, r[0], r[1]); added++; }
             else { S.fx.push(f); added++; }
           });
           listFx();
-          toast(added + " effect" + (added === 1 ? "" : "s") + " added" + (bad.length ? " · didn't understand: " + bad[0] : ""));
+          var nfx = added - acts;
+          toast((acts ? acts + " action" + (acts === 1 ? "" : "s") + (nfx ? " + " : "") : "") + (nfx || !acts ? nfx + " effect" + (nfx === 1 ? "" : "s") : "") + " added" + (bad.length ? " · didn't understand: " + bad[0] : ""));
           if (added) $("prompt").value = bad.join("\n");
         });
 

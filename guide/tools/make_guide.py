@@ -55,7 +55,7 @@ with open(WORK + "/caps.txt", "w") as o:
     o.write("file '%s'\n" % capf[-1])
 out = OUTD + "/guide_1080p.mp4"
 cmd = ["ffmpeg", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", WORK + "/screen.txt", "-f", "concat", "-safe", "0", "-i", WORK + "/caps.txt",
-       "-filter_complex", "[0:v]scale=1920:865:force_original_aspect_ratio=decrease,pad=1920:865:(ow-iw)/2:(oh-ih)/2:color=0x111113,fps=24,pad=1920:1080:0:75:color=0x111113,format=yuv420p[a];"
+       "-filter_complex", "[0:v]scale=1920:865:force_original_aspect_ratio=decrease:flags=lanczos,pad=1920:865:(ow-iw)/2:(oh-ih)/2:color=0x111113,fps=24,pad=1920:1080:0:75:color=0x111113,format=yuv420p[a];"
        "[1:v]fps=24,format=rgba[c];[a][c]overlay=0:0:format=auto,format=yuv420p[v]",
        "-map", "[v]", "-t", "%.2f" % END, "-c:v", "libx264", "-preset", "faster", "-crf", CRF, "-tune", "animation", "-profile:v", "high", "-level", "4.0",
        "-g", "48", "-movflags", "+faststart", "-pix_fmt", "yuv420p", out]
