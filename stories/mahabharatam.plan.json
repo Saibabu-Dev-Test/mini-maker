@@ -1,0 +1,862 @@
+{
+ "title": "మహాభారతం · Mahabharatam",
+ "mode": "3d",
+ "music": "epic",
+ "cast": [
+  "Krishna",
+  "Arjuna",
+  "Bhima",
+  "Yudhishthira",
+  "Draupadi",
+  "Kunti",
+  "Duryodhana",
+  "Shakuni",
+  "Karna",
+  "Bhishma",
+  "Drona",
+  {
+   "name": "Dushasana",
+   "type": "man",
+   "villain": 1,
+   "look": {
+    "type": "man",
+    "skin": "#b98256",
+    "hair": "short",
+    "hairCol": "#1b1b1b",
+    "top": "tshirt",
+    "bottom": "dhoti",
+    "shoes": "sandals",
+    "topCol": "#b98256",
+    "botCol": "#263238",
+    "shapePreset": "muscular",
+    "shape": {},
+    "outfit": "",
+    "beard": false,
+    "mustache": true,
+    "glasses": false,
+    "bindi": false,
+    "cap": false,
+    "watch": false,
+    "bag": false,
+    "epic": {
+     "bare": 1,
+     "crown": "band",
+     "jewel": 1,
+     "sash": "#b71c1c",
+     "weapon": "gada"
+    }
+   }
+  }
+ ],
+ "scenes": [
+  {
+   "title_en": "1 · Hastinapura: the oath of Bhishma",
+   "title_te": "1 · హస్తినాపురం: భీష్మ ప్రతిజ్ఞ",
+   "narr_en": "Long ago, in Hastinapura, Prince Devavrata promised never to marry or take the throne. The world called him Bhishma.",
+   "narr_te": "చాలా కాలం క్రితం హస్తినాపురంలో దేవవ్రతుడు పెళ్ళి, సింహాసనం వద్దని ప్రతిజ్ఞ చేశాడు. అందుకే ఆయన భీష్ముడు అయ్యాడు.",
+   "place": "hastinapura",
+   "time": "day",
+   "music": "epic",
+   "positions": {
+    "Bhishma": 0.5
+   },
+   "shots": [
+    {
+     "who": "Bhishma",
+     "expression": "Normal",
+     "camera": "push_in",
+     "say": "నేను జీవితాంతం బ్రహ్మచారిగా ఉంటాను. హస్తినాపుర సింహాసనాన్ని కాపాడుతాను.",
+     "action": "Hi",
+     "shot": "mid"
+    },
+    {
+     "who": "Bhishma",
+     "expression": "Angry",
+     "camera": "low_angle",
+     "say": "ఇది నా ప్రతిజ్ఞ! ఎప్పటికీ మారదు.",
+     "shot": "full",
+     "vfx": [
+      "aura"
+     ]
+    },
+    {
+     "who": "Bhishma",
+     "expression": "Normal",
+     "camera": "crane_up",
+     "action": "Nod",
+     "shot": "wide"
+    },
+    {
+     "who": "Bhishma",
+     "expression": "Normal",
+     "camera": "static",
+     "say": "కురు వంశం పిల్లలు ధర్మంగా పెరగాలి. అదే నా కోరిక.",
+     "action": "Think",
+     "shot": "mid"
+    }
+   ]
+  },
+  {
+   "title_en": "2 · Pandavas and Kauravas grow up",
+   "title_te": "2 · పాండవులు, కౌరవులు పెరిగారు",
+   "narr_en": "Kunti's sons, the five Pandavas, and Duryodhana with his hundred Kaurava brothers grew up together in the palace.",
+   "narr_te": "కుంతి కొడుకులు పంచ పాండవులు, దుర్యోధనుడు, అతని వంద మంది కౌరవ సోదరులు రాజభవనంలో కలిసి పెరిగారు.",
+   "place": "ayodhya",
+   "time": "day",
+   "music": "happy",
+   "positions": {
+    "Kunti": 0.22,
+    "Yudhishthira": 0.4,
+    "Bhima": 0.58,
+    "Arjuna": 0.76
+   },
+   "shots": [
+    {
+     "who": "Kunti",
+     "expression": "Happy",
+     "camera": "push_in",
+     "say": "నా బిడ్డలారా, ఎప్పుడూ ధర్మం తప్పకండి.",
+     "action": "Hi",
+     "shot": "mid"
+    },
+    {
+     "who": "Yudhishthira",
+     "expression": "Happy",
+     "camera": "static",
+     "say": "అమ్మా, మేము ఎప్పుడూ నిజమే చెబుతాము.",
+     "action": "Nod",
+     "shot": "mid"
+    },
+    {
+     "who": "Bhima",
+     "expression": "Laughing",
+     "camera": "static",
+     "say": "నాకు ఆకలి వేస్తోంది అమ్మా! మళ్ళీ లడ్డూలు కావాలి!",
+     "action": "Laugh",
+     "shot": "mid"
+    },
+    {
+     "who": "Arjuna",
+     "expression": "Happy",
+     "camera": "low_angle",
+     "say": "నేను గొప్ప విలుకాడిని అవుతాను అమ్మా.",
+     "action": "Point",
+     "shot": "mid"
+    },
+    {
+     "who": "Kunti",
+     "expression": "Laughing",
+     "camera": "pull_out",
+     "action": "Celebrate",
+     "shot": "wide"
+    }
+   ]
+  },
+  {
+   "title_en": "3 · Guru Drona's lesson: the bird's eye",
+   "title_te": "3 · ద్రోణాచార్యుని పాఠం: పక్షి కన్ను",
+   "narr_en": "Guru Drona taught the princes archery. He asked each one what he could see. Only Arjuna saw just the bird's eye.",
+   "narr_te": "ద్రోణాచార్యుడు రాకుమారులకు విలువిద్య నేర్పాడు. ఏమి కనిపిస్తోందని అడిగాడు. అర్జునుడికి పక్షి కన్ను మాత్రమే కనిపించింది.",
+   "place": "forest",
+   "time": "day",
+   "music": "suspense",
+   "positions": {
+    "Drona": 0.25,
+    "Yudhishthira": 0.45,
+    "Duryodhana": 0.62,
+    "Arjuna": 0.8
+   },
+   "shots": [
+    {
+     "who": "Drona",
+     "expression": "Normal",
+     "camera": "push_in",
+     "say": "చెట్టు మీద ఉన్న పక్షిని చూడండి. మీకు ఏమి కనిపిస్తోంది?",
+     "action": "Point",
+     "shot": "mid"
+    },
+    {
+     "who": "Yudhishthira",
+     "expression": "Normal",
+     "camera": "static",
+     "say": "గురువుగారూ, చెట్టు, ఆకులు, పక్షి అన్నీ కనిపిస్తున్నాయి.",
+     "action": "Think",
+     "shot": "mid"
+    },
+    {
+     "who": "Duryodhana",
+     "expression": "Happy",
+     "camera": "static",
+     "say": "నాకు మీరు, చెట్టు, ఆకాశం కనిపిస్తున్నాయి!",
+     "action": "Laugh",
+     "shot": "mid"
+    },
+    {
+     "who": "Arjuna",
+     "expression": "Normal",
+     "camera": "push_in",
+     "say": "గురువుగారూ, నాకు పక్షి కన్ను మాత్రమే కనిపిస్తోంది.",
+     "shot": "close"
+    },
+    {
+     "who": "Drona",
+     "expression": "Happy",
+     "camera": "static",
+     "say": "శభాష్ అర్జునా! బాణం వదులు!",
+     "action": "Clap",
+     "shot": "mid"
+    },
+    {
+     "who": "Arjuna",
+     "expression": "Angry",
+     "camera": "orbit_right",
+     "action": "Stretch punch",
+     "shot": "full",
+     "vfx": [
+      "blast"
+     ],
+     "impact": "ZING!"
+    }
+   ]
+  },
+  {
+   "title_en": "4 · Draupadi's swayamvaram",
+   "title_te": "4 · ద్రౌపది స్వయంవరం",
+   "narr_en": "King Drupada set a great test for his daughter Draupadi: hit the spinning fish's eye by looking at its reflection.",
+   "narr_te": "ద్రుపద మహారాజు కూతురు ద్రౌపది కోసం పెద్ద పరీక్ష పెట్టాడు: నీటిలో ప్రతిబింబం చూసి తిరిగే చేప కన్ను కొట్టాలి.",
+   "place": "ayodhya",
+   "time": "evening",
+   "music": "love",
+   "positions": {
+    "Draupadi": 0.2,
+    "Krishna": 0.4,
+    "Karna": 0.6,
+    "Arjuna": 0.8
+   },
+   "shots": [
+    {
+     "who": "Draupadi",
+     "expression": "Shy",
+     "camera": "push_in",
+     "say": "ఈ చేప కన్ను కొట్టిన వీరుడినే నేను పెళ్ళి చేసుకుంటాను.",
+     "action": "Hi",
+     "shot": "mid"
+    },
+    {
+     "who": "Karna",
+     "expression": "Angry",
+     "camera": "low_angle",
+     "say": "ఈ పరీక్ష నాకు చాలా సులభం!",
+     "action": "Point",
+     "shot": "mid"
+    },
+    {
+     "who": "Krishna",
+     "expression": "Happy",
+     "camera": "static",
+     "say": "అర్జునా, ఇప్పుడు నీ వంతు. నీ గురి మీద నమ్మకం ఉంచు.",
+     "shot": "mid"
+    },
+    {
+     "who": "Arjuna",
+     "expression": "Angry",
+     "camera": "orbit_left",
+     "action": "Stretch punch",
+     "shot": "full",
+     "vfx": [
+      "blast",
+      "impact"
+     ],
+     "impact": "ZING!"
+    },
+    {
+     "who": "Draupadi",
+     "expression": "Happy",
+     "camera": "push_in",
+     "say": "అర్జునుడు గెలిచాడు! ఈ పూలమాల నీకే.",
+     "action": "Celebrate",
+     "shot": "mid",
+     "vfx": [
+      "confetti"
+     ]
+    },
+    {
+     "who": "Kunti",
+     "expression": "Happy",
+     "camera": "static",
+     "say": "మీరు తెచ్చినది ఐదుగురూ పంచుకోండి నాయనా.",
+     "action": "Hi",
+     "shot": "mid"
+    }
+   ]
+  },
+  {
+   "title_en": "5 · Indraprastha and Duryodhana's jealousy",
+   "title_te": "5 · ఇంద్రప్రస్థం, దుర్యోధనుని అసూయ",
+   "narr_en": "The Pandavas built the shining city of Indraprastha. Duryodhana slipped in its magic hall, Draupadi laughed, and he burned with anger.",
+   "narr_te": "పాండవులు అద్భుతమైన ఇంద్రప్రస్థాన్ని కట్టారు. మయసభలో దుర్యోధనుడు జారిపడ్డాడు, ద్రౌపది నవ్వింది, అతనికి కోపం రగిలింది.",
+   "place": "hastinapura",
+   "time": "day",
+   "music": "comedy",
+   "positions": {
+    "Yudhishthira": 0.2,
+    "Draupadi": 0.4,
+    "Duryodhana": 0.62,
+    "Shakuni": 0.84
+   },
+   "shots": [
+    {
+     "who": "Yudhishthira",
+     "expression": "Happy",
+     "camera": "push_in",
+     "say": "ఇంద్రప్రస్థానికి స్వాగతం సోదరా!",
+     "action": "Hi",
+     "shot": "mid"
+    },
+    {
+     "who": "Duryodhana",
+     "expression": "Surprised",
+     "camera": "high_angle",
+     "action": "Fall down",
+     "shot": "full",
+     "vfx": [
+      "dizzy"
+     ]
+    },
+    {
+     "who": "Draupadi",
+     "expression": "Laughing",
+     "camera": "static",
+     "say": "అయ్యో! నీళ్ళు అనుకోలేదా?",
+     "action": "Laugh",
+     "shot": "mid"
+    },
+    {
+     "who": "Duryodhana",
+     "expression": "Angry",
+     "camera": "low_angle",
+     "say": "నన్ను చూసి నవ్వుతారా? దీనికి బదులు తీర్చుకుంటాను!",
+     "action": "Angry stomp",
+     "shot": "close"
+    },
+    {
+     "who": "Shakuni",
+     "expression": "Happy",
+     "camera": "push_in",
+     "say": "మేనల్లుడా, కోపం వద్దు. పాచికలతో అన్నీ గెలుద్దాం.",
+     "action": "Laugh",
+     "shot": "mid"
+    }
+   ]
+  },
+  {
+   "title_en": "6 · The game of dice",
+   "title_te": "6 · మాయా జూదం",
+   "narr_en": "Shakuni invited Yudhishthira to a game of dice. With loaded dice he won the kingdom, the brothers, and even Draupadi.",
+   "narr_te": "శకుని యుధిష్ఠిరుడిని జూదానికి పిలిచాడు. మాయ పాచికలతో రాజ్యం, తమ్ముళ్ళు, చివరకు ద్రౌపదిని కూడా గెలిచాడు.",
+   "place": "hastinapura",
+   "time": "night",
+   "music": "suspense",
+   "positions": {
+    "Yudhishthira": 0.2,
+    "Bhima": 0.38,
+    "Shakuni": 0.6,
+    "Duryodhana": 0.8
+   },
+   "shots": [
+    {
+     "who": "Shakuni",
+     "expression": "Happy",
+     "camera": "push_in",
+     "say": "రండి ధర్మరాజా, ఒక్క ఆట ఆడదాం.",
+     "action": "Hi",
+     "shot": "mid"
+    },
+    {
+     "who": "Yudhishthira",
+     "expression": "Sad",
+     "camera": "static",
+     "say": "సరే. నా రాజ్యాన్ని పందెం పెడుతున్నాను.",
+     "action": "Think",
+     "shot": "mid"
+    },
+    {
+     "who": "Shakuni",
+     "expression": "Laughing",
+     "camera": "push_in",
+     "say": "పాచికలు చూడండి... నేనే గెలిచాను!",
+     "action": "Laugh",
+     "shot": "close",
+     "vfx": [
+      "magic"
+     ]
+    },
+    {
+     "who": "Bhima",
+     "expression": "Angry",
+     "camera": "low_angle",
+     "say": "అన్నయ్యా, ఆపండి! ఇది మోసం!",
+     "action": "Angry stomp",
+     "shot": "mid"
+    },
+    {
+     "who": "Duryodhana",
+     "expression": "Angry",
+     "camera": "low_angle",
+     "say": "ఇప్పుడు అన్నీ నావే! ద్రౌపదిని సభకు తీసుకురండి!",
+     "action": "Laugh",
+     "shot": "mid"
+    },
+    {
+     "who": "Yudhishthira",
+     "expression": "Crying",
+     "camera": "high_angle",
+     "action": "Cry",
+     "shot": "mid"
+    }
+   ]
+  },
+  {
+   "title_en": "7 · Draupadi calls Krishna",
+   "title_te": "7 · ద్రౌపది కృష్ణుని పిలిచింది",
+   "narr_en": "Dushasana dragged Draupadi into the court and pulled her saree. She prayed to Krishna, and the saree never ended.",
+   "narr_te": "దుశ్శాసనుడు ద్రౌపదిని సభకు లాక్కొచ్చి చీర లాగాడు. ఆమె కృష్ణుని ప్రార్థించింది, చీర అంతులేకుండా పెరుగుతూనే ఉంది.",
+   "place": "hastinapura",
+   "time": "night",
+   "music": "sad",
+   "positions": {
+    "Bhishma": 0.18,
+    "Draupadi": 0.42,
+    "Dushasana": 0.62,
+    "Krishna": 0.84
+   },
+   "shots": [
+    {
+     "who": "Draupadi",
+     "expression": "Angry",
+     "camera": "push_in",
+     "say": "పెద్దలారా, ఇది అధర్మం! భీష్మ పితామహా, మీరు మౌనంగా ఉన్నారా?",
+     "action": "Point",
+     "shot": "mid"
+    },
+    {
+     "who": "Bhishma",
+     "expression": "Sad",
+     "camera": "static",
+     "say": "అమ్మా... ధర్మం చాలా సూక్ష్మమైనది.",
+     "action": "Shake head",
+     "shot": "mid"
+    },
+    {
+     "who": "Dushasana",
+     "expression": "Angry",
+     "camera": "low_angle",
+     "say": "ఇప్పుడు ఎవరు కాపాడతారో చూద్దాం!",
+     "action": "Laugh",
+     "shot": "mid"
+    },
+    {
+     "who": "Draupadi",
+     "expression": "Crying",
+     "camera": "high_angle",
+     "say": "కృష్ణా! గోవిందా! నన్ను కాపాడు!",
+     "action": "Cry",
+     "shot": "close"
+    },
+    {
+     "who": "Krishna",
+     "expression": "Happy",
+     "camera": "crane_up",
+     "action": "Hover",
+     "shot": "wide",
+     "vfx": [
+      "aura",
+      "magic"
+     ]
+    },
+    {
+     "who": "Draupadi",
+     "expression": "Normal",
+     "camera": "orbit_left",
+     "action": "Hover",
+     "shot": "full",
+     "vfx": [
+      "shield",
+      "magic"
+     ]
+    },
+    {
+     "who": "Dushasana",
+     "expression": "Scared",
+     "camera": "high_angle",
+     "say": "ఈ చీర అంతం లేదా?! నేను అలసిపోయాను...",
+     "action": "Fall down",
+     "shot": "mid",
+     "vfx": [
+      "dizzy"
+     ]
+    }
+   ]
+  },
+  {
+   "title_en": "8 · Twelve years in the forest",
+   "title_te": "8 · పన్నెండేళ్ళ అరణ్యవాసం",
+   "narr_en": "The Pandavas lost again and went to the forest for twelve years, and one more year in hiding. Krishna visited them.",
+   "narr_te": "పాండవులు మళ్ళీ ఓడిపోయి పన్నెండేళ్ళు అరణ్యవాసం, ఒక ఏడాది అజ్ఞాతవాసం చేశారు. కృష్ణుడు వాళ్ళను చూడటానికి వచ్చాడు.",
+   "place": "ashram",
+   "time": "evening",
+   "music": "sad",
+   "positions": {
+    "Draupadi": 0.2,
+    "Yudhishthira": 0.4,
+    "Bhima": 0.6,
+    "Krishna": 0.82
+   },
+   "shots": [
+    {
+     "who": "Yudhishthira",
+     "expression": "Sad",
+     "camera": "push_in",
+     "say": "అడవిలో కూడా ధర్మాన్ని వదలం.",
+     "action": "Sit",
+     "shot": "mid"
+    },
+    {
+     "who": "Bhima",
+     "expression": "Angry",
+     "camera": "low_angle",
+     "say": "ఒక రోజు దుర్యోధనుడి తొడ విరగ్గొడతాను! ఇది నా ప్రతిజ్ఞ!",
+     "action": "Angry stomp",
+     "shot": "close"
+    },
+    {
+     "who": "Draupadi",
+     "expression": "Sad",
+     "camera": "static",
+     "say": "కృష్ణా, మా కష్టాలు ఎప్పుడు తీరుతాయి?",
+     "action": "Think",
+     "shot": "mid"
+    },
+    {
+     "who": "Krishna",
+     "expression": "Happy",
+     "camera": "push_in",
+     "say": "ఓర్పుగా ఉండండి. ధర్మం ఆలస్యం అయినా గెలుస్తుంది.",
+     "action": "Hi",
+     "shot": "mid"
+    },
+    {
+     "who": "Krishna",
+     "expression": "Happy",
+     "camera": "pull_out",
+     "action": "Celebrate",
+     "shot": "wide",
+     "vfx": [
+      "magic"
+     ]
+    }
+   ]
+  },
+  {
+   "title_en": "9 · Krishna's peace mission",
+   "title_te": "9 · కృష్ణ రాయబారం",
+   "narr_en": "After thirteen years Krishna went to Hastinapura as a messenger of peace and asked for just five villages.",
+   "narr_te": "పదమూడేళ్ళ తర్వాత కృష్ణుడు శాంతి దూతగా హస్తినాపురం వెళ్ళి కేవలం ఐదు ఊళ్ళు మాత్రమే అడిగాడు.",
+   "place": "hastinapura",
+   "time": "day",
+   "music": "suspense",
+   "positions": {
+    "Bhishma": 0.2,
+    "Krishna": 0.45,
+    "Duryodhana": 0.7,
+    "Karna": 0.88
+   },
+   "shots": [
+    {
+     "who": "Krishna",
+     "expression": "Normal",
+     "camera": "push_in",
+     "say": "దుర్యోధనా, పాండవులకు ఐదు ఊళ్ళు ఇవ్వు. యుద్ధం వద్దు.",
+     "action": "Hi",
+     "shot": "mid"
+    },
+    {
+     "who": "Bhishma",
+     "expression": "Sad",
+     "camera": "static",
+     "say": "నాయనా, కృష్ణుడి మాట విను. శాంతే మంచిది.",
+     "action": "Nod",
+     "shot": "mid"
+    },
+    {
+     "who": "Duryodhana",
+     "expression": "Angry",
+     "camera": "low_angle",
+     "say": "సూది మొన మోపేంత నేల కూడా ఇవ్వను!",
+     "action": "Angry stomp",
+     "shot": "close"
+    },
+    {
+     "who": "Karna",
+     "expression": "Normal",
+     "camera": "static",
+     "say": "మిత్రమా, నేను నీతోనే ఉంటాను.",
+     "action": "Nod",
+     "shot": "mid"
+    },
+    {
+     "who": "Krishna",
+     "expression": "Angry",
+     "camera": "low_angle",
+     "say": "అయితే యుద్ధమే! కురుక్షేత్రంలో కలుద్దాం.",
+     "shot": "full",
+     "vfx": [
+      "aura",
+      "shock"
+     ]
+    }
+   ]
+  },
+  {
+   "title_en": "10 · Kurukshetra: Arjuna's doubt",
+   "title_te": "10 · కురుక్షేత్రం: అర్జునుని సందేహం",
+   "narr_en": "On the field of Kurukshetra, Arjuna saw his grandfather, his guru and his cousins. His bow slipped from his hands.",
+   "narr_te": "కురుక్షేత్రంలో అర్జునుడు తాత, గురువు, బంధువులను చూశాడు. గాండీవం అతని చేతిలోంచి జారిపోయింది.",
+   "place": "kurukshetra",
+   "time": "day",
+   "music": "sad",
+   "positions": {
+    "Krishna": 0.35,
+    "Arjuna": 0.6
+   },
+   "shots": [
+    {
+     "who": "Arjuna",
+     "expression": "Sad",
+     "camera": "push_in",
+     "say": "కృష్ణా, అక్కడ భీష్మ తాత, ద్రోణ గురువు ఉన్నారు.",
+     "action": "Point",
+     "shot": "mid"
+    },
+    {
+     "who": "Arjuna",
+     "expression": "Crying",
+     "camera": "high_angle",
+     "say": "నా వాళ్ళను నేను చంపలేను. నేను యుద్ధం చేయను.",
+     "action": "Sit on floor",
+     "shot": "mid"
+    },
+    {
+     "who": "Krishna",
+     "expression": "Normal",
+     "camera": "static",
+     "say": "అర్జునా, ఈ బలహీనత నీకు తగదు. లేచి నిలబడు.",
+     "shot": "mid"
+    }
+   ]
+  },
+  {
+   "title_en": "11 · The Bhagavad Gita",
+   "title_te": "11 · భగవద్గీత ఉపదేశం",
+   "narr_en": "Krishna taught Arjuna the Gita: do your duty without wanting the fruit. Then he showed his universal form, the Vishwaroopam.",
+   "narr_te": "కృష్ణుడు అర్జునుడికి గీత ఉపదేశించాడు: ఫలితం ఆశించకుండా నీ కర్తవ్యం చెయ్యి. తర్వాత విశ్వరూపం చూపించాడు.",
+   "place": "kurukshetra",
+   "time": "day",
+   "music": "epic",
+   "positions": {
+    "Krishna": 0.38,
+    "Arjuna": 0.62
+   },
+   "shots": [
+    {
+     "who": "Krishna",
+     "expression": "Normal",
+     "camera": "push_in",
+     "say": "ఆత్మకు చావు లేదు. దాన్ని ఆయుధం నరకదు, అగ్ని కాల్చదు.",
+     "action": "Hi",
+     "shot": "mid"
+    },
+    {
+     "who": "Krishna",
+     "expression": "Happy",
+     "camera": "static",
+     "say": "కర్మణ్యేవాధికారస్తే మా ఫలేషు కదాచన.",
+     "shot": "close"
+    },
+    {
+     "who": "Krishna",
+     "expression": "Normal",
+     "camera": "static",
+     "say": "నీ పని నువ్వు చెయ్యి, ఫలితం నాకు వదిలెయ్యి.",
+     "action": "Point",
+     "shot": "mid"
+    },
+    {
+     "who": "Krishna",
+     "expression": "Happy",
+     "camera": "crane_up",
+     "action": "Hover",
+     "shot": "wide",
+     "vfx": [
+      "aura",
+      "magic",
+      "shock"
+     ]
+    },
+    {
+     "who": "Arjuna",
+     "expression": "Surprised",
+     "camera": "low_angle",
+     "say": "ఇది విశ్వరూపం! ప్రభూ, నా సందేహం తీరిపోయింది.",
+     "action": "Kneel",
+     "shot": "mid"
+    },
+    {
+     "who": "Arjuna",
+     "expression": "Angry",
+     "camera": "low_angle",
+     "say": "ధర్మం కోసం నేను యుద్ధం చేస్తాను!",
+     "action": "Stand",
+     "shot": "full",
+     "vfx": [
+      "aura"
+     ]
+    }
+   ]
+  },
+  {
+   "title_en": "12 · The great war",
+   "title_te": "12 · మహా యుద్ధం",
+   "narr_en": "For eighteen days the war raged. Bhishma fell on a bed of arrows, Karna fought bravely, and Bhima kept his oath.",
+   "narr_te": "పద్దెనిమిది రోజులు యుద్ధం జరిగింది. భీష్ముడు అంపశయ్య మీద పడ్డాడు, కర్ణుడు వీరంగా పోరాడాడు, భీముడు ప్రతిజ్ఞ నెరవేర్చాడు.",
+   "place": "kurukshetra",
+   "time": "evening",
+   "music": "epic",
+   "positions": {
+    "Bhima": 0.18,
+    "Arjuna": 0.36,
+    "Krishna": 0.5,
+    "Karna": 0.68,
+    "Duryodhana": 0.86
+   },
+   "shots": [
+    {
+     "who": "Krishna",
+     "expression": "Angry",
+     "camera": "low_angle",
+     "say": "శంఖం ఊదండి! యుద్ధం మొదలైంది!",
+     "shot": "full",
+     "vfx": [
+      "shock"
+     ]
+    },
+    {
+     "who": "Arjuna",
+     "expression": "Angry",
+     "camera": "orbit_right",
+     "action": "Stretch punch",
+     "shot": "full",
+     "vfx": [
+      "blast",
+      "impact"
+     ],
+     "impact": "ZING!"
+    },
+    {
+     "who": "Karna",
+     "expression": "Angry",
+     "camera": "static",
+     "say": "అర్జునా, నాతో యుద్ధం చెయ్యి!",
+     "action": "Block",
+     "shot": "mid",
+     "vfx": [
+      "shield"
+     ]
+    },
+    {
+     "who": "Bhima",
+     "expression": "Angry",
+     "camera": "push_in",
+     "say": "దుర్యోధనా, నా ప్రతిజ్ఞ గుర్తుందా?",
+     "action": "Point",
+     "shot": "mid"
+    },
+    {
+     "who": "Bhima",
+     "expression": "Angry",
+     "camera": "low_angle",
+     "action": "Super jump",
+     "shot": "full",
+     "vfx": [
+      "shock",
+      "crack",
+      "impact"
+     ],
+     "impact": "BOOM!"
+    },
+    {
+     "who": "Duryodhana",
+     "expression": "Scared",
+     "camera": "high_angle",
+     "say": "కాదు... ఇది జరగదు!",
+     "action": "Fall down",
+     "shot": "mid",
+     "vfx": [
+      "dizzy"
+     ]
+    }
+   ]
+  },
+  {
+   "title_en": "13 · Dharma wins",
+   "title_te": "13 · ధర్మమే గెలిచింది",
+   "narr_en": "The war ended. Yudhishthira became king and ruled with dharma. Where Krishna is, there victory and dharma are.",
+   "narr_te": "యుద్ధం ముగిసింది. యుధిష్ఠిరుడు రాజై ధర్మంగా పాలించాడు. కృష్ణుడు ఉన్న చోట విజయం, ధర్మం ఉంటాయి.",
+   "place": "hastinapura",
+   "time": "day",
+   "music": "happy",
+   "positions": {
+    "Kunti": 0.18,
+    "Yudhishthira": 0.36,
+    "Krishna": 0.52,
+    "Draupadi": 0.68,
+    "Arjuna": 0.84
+   },
+   "shots": [
+    {
+     "who": "Yudhishthira",
+     "expression": "Happy",
+     "camera": "push_in",
+     "say": "ఈ విజయం మనది కాదు, ధర్మానిది. కృష్ణా, నీకు కృతజ్ఞతలు.",
+     "action": "Hi",
+     "shot": "mid"
+    },
+    {
+     "who": "Kunti",
+     "expression": "Happy",
+     "camera": "static",
+     "say": "నా బిడ్డలారా, ప్రజలను ప్రేమతో పాలించండి.",
+     "action": "Nod",
+     "shot": "mid"
+    },
+    {
+     "who": "Krishna",
+     "expression": "Happy",
+     "camera": "static",
+     "say": "ధర్మాన్ని కాపాడేవాళ్ళను ధర్మమే కాపాడుతుంది.",
+     "shot": "mid"
+    },
+    {
+     "who": "Krishna",
+     "expression": "Happy",
+     "camera": "pull_out",
+     "action": "Celebrate",
+     "shot": "wide",
+     "vfx": [
+      "confetti"
+     ]
+    }
+   ]
+  }
+ ]
+}

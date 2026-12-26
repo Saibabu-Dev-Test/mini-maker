@@ -1,5 +1,17 @@
 <!-- RESUME-START -->
 ## ▶ RESUME HERE
+<!-- STORY-START -->
+### STORY (Mahabharatam 10 min + 3D edit video) DONE / PENDING — branch wip/story-mahabharat — 2026-12-26 21:15 IST
+DONE
+- Story plan draft: stories/tools/mahabharatam_plan.py -> stories/mahabharatam.plan.json (13 scenes, 68 shots, Telugu dialogue, En+Te titles; 12-char limit: no Nakula/Sahadeva)
+- App's own 1-min Mahabharata 3D episode builds headless fine (~11 s, no errors)
+- Existing guide/guide_1080p.mp4 has only ~30 s of 3D
+PENDING (in order)
+1. guide/edit3d_1080p.mp4 (~3 min, 8 chapters): copy guide/tools/record_guide.py + make_guide.py -> record_edit3d.py/make_edit3d.py; chapters: 3D switch (#v3_3d), add Krishna+Arjuna, Face left/right, Action, Shot (Wide/Mid/Close/Zoom), timeline (Duplicate/Undo/zoom/Play), 3D Scene Script (#mm127open) lines + Play/Pause/Replay, Export 720p Render
+2. Story: MMDIR.build(plan,"replace"); check ~10 min; save HSproj.snapshot() -> stories/mahabharatam.json; render per scene with app Render (nohup), ffmpeg stitch + captions -> stories/mahabharatam_720p.mp4 (>50 MB keep out of git)
+3. Sample frames check, STORY block update, push
+NOTES: run.py fixed port 8766 clashes; use a copy with MM_PORT. No TTS headless (captions only). Dialogue shots: characters 3/4 to camera, not facing each other.
+<!-- STORY-END -->
 <!-- V127.3-START -->
 ### v127.3 DONE / PENDING (PR #2 MERGED into main as f1f6ec7) — updated 2026-12-26 19:15 IST
 DONE
