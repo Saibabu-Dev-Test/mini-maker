@@ -1,7 +1,7 @@
 <!-- RESUME-START -->
 ## ▶ RESUME HERE
 <!-- V127.3-START -->
-### v127.3 DONE / PENDING (branch fix/stage-play-guide, PR #2) — updated 2026-12-26 18:50 IST
+### v127.3 DONE / PENDING (branch fix/stage-play-guide, PR #2) — updated 2026-12-26 19:05 IST
 DONE
 - Stage-vanish fix, Advanced models fix (v127.1), timeline ▶ Play (#tlplay), first-open tips (En + Te, ~50, seen-once)
 - How to? guide: guide/guide_1080p.mp4 (1920x1080 H.264, 3:34, 9.9 MB, 8 chapters, Telugu + English captions), chapter times in guide.js
@@ -9,8 +9,12 @@ DONE
 - "Man walks and waves" prompt fix (t68_walkwave)
 - Tests PASS both orientations (915x412 + 412x915): t64, t65, t66, t67_artrig, t68_walkwave (t65/t66/t67 re-run 2026-12-26 18:35-18:50 IST, 0 errors)
 - Screenshots: docs/screens/v127.3/*.jpg (guide/tips/timeline Play, stage visible, Art Rig Meera; both orientations)
+- PR #2 body updated (English summary + screenshot links)
+- Regressions PASS, 0 errors: t58 915x412 + 412x915, t45 MM_FREE=1 412x915, t0 412x915
+- PR #2 marked ready and merged into main (this commit is the last on the branch)
 PENDING
-- PR #2 body; regressions t58 (both), t45 MM_FREE=1 412x915, t0; mark ready + merge to main; verify Pages (sw.js mm-v127.3, guide.js, art/artrig.js, guide mp4, vision_bundle.mjs 137689 B)
+- Verify Pages after merge (sw.js mm-v127.3, guide.js, art/artrig.js, guide mp4, vision_bundle.mjs 137689 B)
+- Not re-run this round: t60, t57, t30, t36, t45 915x412
 - Branches: keep all (wip/art-rig fully contained in fix/stage-play-guide); PR #1 (wip/v128) untouched
 <!-- V127.3-END -->
 <!-- V127.2-START -->
