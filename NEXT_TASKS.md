@@ -1,5 +1,29 @@
 <!-- RESUME-START -->
 ## ▶ RESUME HERE
+<!-- V127.3-START -->
+### v127.3 DONE / PENDING (branch fix/stage-play-guide, PR #2) — updated 2026-12-26 19:05 IST
+DONE
+- Stage-vanish fix, Advanced models fix (v127.1), timeline ▶ Play (#tlplay), first-open tips (En + Te, ~50, seen-once)
+- How to? guide: guide/guide_1080p.mp4 (1920x1080 H.264, 3:34, 9.9 MB, 8 chapters, Telugu + English captions), chapter times in guide.js
+- Art Rig (wip/art-rig merged): Meera, 13 layers, Idle/Walk/Run/Slap, + Key / 🗑 Key, Save, Reset; Telugu layer names in MM Te font
+- "Man walks and waves" prompt fix (t68_walkwave)
+- Tests PASS both orientations (915x412 + 412x915): t64, t65, t66, t67_artrig, t68_walkwave (t65/t66/t67 re-run 2026-12-26 18:35-18:50 IST, 0 errors)
+- Screenshots: docs/screens/v127.3/*.jpg (guide/tips/timeline Play, stage visible, Art Rig Meera; both orientations)
+- PR #2 body updated (English summary + screenshot links)
+- Regressions PASS, 0 errors: t58 915x412 + 412x915, t45 MM_FREE=1 412x915, t0 412x915
+- PR #2 marked ready and merged into main (this commit is the last on the branch)
+PENDING
+- Verify Pages after merge (sw.js mm-v127.3, guide.js, art/artrig.js, guide mp4, vision_bundle.mjs 137689 B)
+- Not re-run this round: t60, t57, t30, t36, t45 915x412
+- Branches: keep all (wip/art-rig fully contained in fix/stage-play-guide); PR #1 (wip/v128) untouched
+<!-- V127.3-END -->
+<!-- V127.2-START -->
+_Updated 2026-12-26: **v127.2 on branch `fix/stage-play-guide`** (based on `fix/advanced-models` = v127.1). NOT merged; owner decides. Draft PR to main._
+- **Stage (video screen) vanished "in Edit", scrolling did not bring it back — REAL CAUSE (reproduced headless, both orientations):** v125's popup manager (`v125.js` §3) registers the full-screen video as a popup (`body.mm-vfull #stage`). When the video left full screen through its own ✕/⛶ the selector stopped matching but the record stayed in `seen` (still "visible"). The ✕ calls `history.back()`; v125's popstate handler took that stale record as the top-most popup, found no OVERLAYS entry for it any more and ran `genericClose(#stage)` → `#stage.remove()`. The stage was deleted from the page (every rail group, both orientations). It was NOT the Pro studio (open/close of the Pro studio + Advanced models were tested: fine). Repro: Edit group → tap the video → ⛶ → ✕ → `#stage` is null.
+- **Fix (v125.js):** `scan()` drops records whose element no longer matches any popup selector; `closeOne()` never "closes" an element with no entry unless it is a real `[role=dialog]`; `genericClose()` never closes/removes core boxes (`#stage #preview #tlbox #top .x-sticky .x-left .x-right #mmrail`); safety net `MM125.keepStage()` (every 1.5 s + after Back) puts the stage back at the top of `.x-sticky` if anything moves it out (not while the Pro studio has it).
+- **Test:** `studio/tests/t65_stage_visible.js` — stage in page, shown, on screen, not covered, ≥80×60, above the timeline, in all 7 rail groups after: blank, character added, Advanced models open, Pro studio open+close, full screen off by ✕ / Back / Esc, extra Backs, safety net. `MM_MOBILE=1 MM_UA=android python3 studio/tests/run.py index.html studio/tests/t65_stage_visible.js shot.png 915 412` (and 412 915). Takes ~4 min on this box.
+- Label v127.2, sw `mm-v127.2`.
+<!-- V127.2-END -->
 <!-- V127-START -->
 _Updated 2026-12-24 22:40 IST: **v127 = 3D SCENE SCRIPT mode, WIP on branch `wip/v123`** (owner asked it as "v123"; v123/v124/v125 were already used on main for epics / saree / tool rail and `origin/v126` is another WIP, so the files are v127: `v127.js`, `window.MM127`, label v127, sw `mm-v127`, test `studio/tests/t60_v127.js`). NOT merged; owner decides. Owner: "A turn towards B, B turn towards C, D C vaipu finger chupinchi warning ivvali … GTA 5 laga, no breaking, perfect bodies, run, walking, steps, turning, sit, kick". Small Play/Pause toggle (standard video control, always visible), small Replay/Stop. The hair / hoodie look fixes planned before = **v128** (plan in `/workspace/work/v123/`), not now._
 - PLAN: `3d/scene3d.js` (ES module, own renderer/scene, loads `3d/body_m.glb` / `body_f.glb` + `anims.glb` + new `3d/scene_anims.glb`), `v127.js` = Scene screen (rail Scene group button "🎭 3D Scene", full-screen overlay: 3D view, script box, ▶/❚❚ toggle + ⟲ Replay + ■ Stop, inline errors), parser (English + romanized Telugu), timeline of actions → per-character state machine with AnimationMixer crossfades, turn = Turn90/180 clips + yaw blend, look-at / point = bone aim on top of clips.
@@ -674,3 +698,16 @@ Owner: "When a normal video is uploaded, the animation characters must do exactl
 - [x] t40a / t40b / t40c pass (0 console errors), t36–t39 re-run (see commit)
 - [ ] real phone (Realme RMX5116): speed of a 30 s video with faces, a real selfie / group photo, 3D face on head turns, APK WebView webp
 - v87 items (tap gap delete, New project name popup + Save draft / Delete, fewer top options) are all in main since v87 (t20_v87); only their real-phone check is open.
+
+## wip/art-rig (2026-12-26) — Art characters with a studio rig
+Owner: people must look exactly like the animated reference pictures, never drift, and be rigged like a 3D studio
+(elbow, knee, every step editable, arrows + rotate ring on every part, side Layers list showing which part is which).
+- art/meera.png: one finished film-style picture (made once, no AI in the app).
+- art/cut_meera.py: cuts it into 13 layers (art/meera/*.png: shins, feet, body+skirt with the area behind arms filled,
+  upper arms, forearms, hands, head, braid) + art/meera/rig.json bones (neck, braid, shoulder, elbow, wrist, hip, knee, ankle).
+- art/artrig.js (window.MMRIG): bone chain draw, keyframe clips idle / walk / run / slap (each key = one step), skirt sway,
+  pivot() for the gizmo. art/artchar.js (window.MMART): older single-picture puppet (blink, mouth) kept for reference.
+- art/rigedit.html: editor. Layers list (tick = hide, tap = pick), gizmo (red X arrow, green Y arrow, yellow free move,
+  blue rotate ring), timeline (play, scrub, + Key, delete key, Save on the phone, Reset). Opened from "+ Art Rig" in the editor.
+NEXT: put an Art Rig character into a Scene / the timeline and export; lip-sync mouth shapes; more characters.
+Limits: front view only; knees are under the long skirt so a knee turn shows as shin + foot moving.

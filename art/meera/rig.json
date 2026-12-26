@@ -1,0 +1,246 @@
+{
+ "w": 688,
+ "h": 1505,
+ "feet": 1405,
+ "cx": 348,
+ "layers": {
+  "body": [
+   115,
+   398,
+   467,
+   903
+  ],
+  "armUL": [
+   174,
+   412,
+   103,
+   229
+  ],
+  "armUR": [
+   420,
+   405,
+   102,
+   238
+  ],
+  "armLL": [
+   154,
+   628,
+   86,
+   144
+  ],
+  "armLR": [
+   460,
+   628,
+   80,
+   140
+  ],
+  "braid": [
+   242,
+   372,
+   81,
+   264
+  ],
+  "head": [
+   236,
+   142,
+   221,
+   256
+  ],
+  "handL": [
+   150,
+   760,
+   55,
+   113
+  ],
+  "handR": [
+   502,
+   756,
+   46,
+   106
+  ],
+  "footL": [
+   254,
+   1300,
+   74,
+   104
+  ],
+  "shinL": [
+   278,
+   1250,
+   46,
+   60
+  ],
+  "footR": [
+   368,
+   1300,
+   78,
+   104
+  ],
+  "shinR": [
+   372,
+   1250,
+   48,
+   60
+  ]
+ },
+ "order": [
+  "shinL",
+  "footL",
+  "shinR",
+  "footR",
+  "body",
+  "armUL",
+  "armLL",
+  "handL",
+  "armUR",
+  "armLR",
+  "handR",
+  "head",
+  "braid"
+ ],
+ "extra": [
+  "thighL",
+  "thighR"
+ ],
+ "names": {
+  "shinL": "Left shin (knee)",
+  "footL": "Left foot (ankle)",
+  "shinR": "Right shin (knee)",
+  "footR": "Right foot (ankle)",
+  "thighL": "Left thigh (hip)",
+  "thighR": "Right thigh (hip)",
+  "body": "Body + skirt",
+  "armUL": "Left upper arm (shoulder)",
+  "armLL": "Left forearm (elbow)",
+  "handL": "Left hand (wrist)",
+  "armUR": "Right upper arm (shoulder)",
+  "armLR": "Right forearm (elbow)",
+  "handR": "Right hand (wrist)",
+  "head": "Head + hair (neck)",
+  "braid": "Braid"
+ },
+ "te": {
+  "shinL": "\u0c0e\u0c21\u0c2e \u0c2e\u0c4b\u0c15\u0c3e\u0c32\u0c41 \u0c15\u0c3f\u0c02\u0c26",
+  "footL": "\u0c0e\u0c21\u0c2e \u0c2a\u0c3e\u0c26\u0c02",
+  "shinR": "\u0c15\u0c41\u0c21\u0c3f \u0c2e\u0c4b\u0c15\u0c3e\u0c32\u0c41 \u0c15\u0c3f\u0c02\u0c26",
+  "footR": "\u0c15\u0c41\u0c21\u0c3f \u0c2a\u0c3e\u0c26\u0c02",
+  "thighL": "\u0c0e\u0c21\u0c2e \u0c24\u0c4a\u0c21",
+  "thighR": "\u0c15\u0c41\u0c21\u0c3f \u0c24\u0c4a\u0c21",
+  "body": "\u0c2c\u0c3e\u0c21\u0c40 + \u0c38\u0c4d\u0c15\u0c30\u0c4d\u0c1f\u0c4d",
+  "armUL": "\u0c0e\u0c21\u0c2e \u0c2d\u0c41\u0c1c\u0c02",
+  "armLL": "\u0c0e\u0c21\u0c2e \u0c2e\u0c4b\u0c1a\u0c47\u0c2f\u0c3f",
+  "handL": "\u0c0e\u0c21\u0c2e \u0c1a\u0c47\u0c2f\u0c3f (\u0c2e\u0c23\u0c3f\u0c15\u0c1f\u0c4d\u0c1f\u0c41)",
+  "armUR": "\u0c15\u0c41\u0c21\u0c3f \u0c2d\u0c41\u0c1c\u0c02",
+  "armLR": "\u0c15\u0c41\u0c21\u0c3f \u0c2e\u0c4b\u0c1a\u0c47\u0c2f\u0c3f",
+  "handR": "\u0c15\u0c41\u0c21\u0c3f \u0c1a\u0c47\u0c2f\u0c3f (\u0c2e\u0c23\u0c3f\u0c15\u0c1f\u0c4d\u0c1f\u0c41)",
+  "head": "\u0c24\u0c32 + \u0c1c\u0c41\u0c1f\u0c4d\u0c1f\u0c41",
+  "braid": "\u0c1c\u0c21"
+ },
+ "bones": {
+  "body": {
+   "p": [
+    348,
+    600
+   ],
+   "parent": null
+  },
+  "head": {
+   "p": [
+    348,
+    392
+   ],
+   "parent": "body"
+  },
+  "braid": {
+   "p": [
+    282,
+    380
+   ],
+   "parent": "head"
+  },
+  "armUL": {
+   "p": [
+    245,
+    450
+   ],
+   "parent": "body"
+  },
+  "armLL": {
+   "p": [
+    212,
+    632
+   ],
+   "parent": "armUL"
+  },
+  "handL": {
+   "p": [
+    180,
+    760
+   ],
+   "parent": "armLL"
+  },
+  "armUR": {
+   "p": [
+    452,
+    450
+   ],
+   "parent": "body"
+  },
+  "armLR": {
+   "p": [
+    486,
+    632
+   ],
+   "parent": "armUR"
+  },
+  "handR": {
+   "p": [
+    512,
+    756
+   ],
+   "parent": "armLR"
+  },
+  "thighL": {
+   "p": [
+    305,
+    820
+   ],
+   "parent": null
+  },
+  "shinL": {
+   "p": [
+    298,
+    1120
+   ],
+   "parent": "thighL"
+  },
+  "footL": {
+   "p": [
+    292,
+    1312
+   ],
+   "parent": "shinL"
+  },
+  "thighR": {
+   "p": [
+    395,
+    820
+   ],
+   "parent": null
+  },
+  "shinR": {
+   "p": [
+    405,
+    1120
+   ],
+   "parent": "thighR"
+  },
+  "footR": {
+   "p": [
+    410,
+    1312
+   ],
+   "parent": "shinR"
+  }
+ }
+}

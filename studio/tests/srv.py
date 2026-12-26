@@ -39,6 +39,30 @@ class H(http.server.SimpleHTTPRequestHandler):
             if "swtag" in q: ST["swtag"] = q["swtag"][0]
             b = b"ok"; self.send_response(200); self.send_header("Content-Type", "text/plain"); self.send_header("Content-Length", "2"); self.end_headers(); self.wfile.write(b); return
         if self._empty(u, p) or self._sw(u, p): return
+        if self._range(p): return
         self.path = "/" + p + ("?" + u.query if u.query else ""); return super().do_GET()
+    # v127.3: byte ranges for media (the guide video seeks like on GitHub Pages: 206 Partial Content)
+    def _range(self, p):
+        rg = self.headers.get("Range")
+        if not rg or not rg.startswith("bytes=") or not os.path.isfile(p): return False
+        size = os.path.getsize(p); a, _, b = rg[6:].split(",")[0].partition("-")
+        try:
+            if a == "": s0 = max(0, size - int(b)); e0 = size - 1
+            else: s0 = int(a); e0 = min(size - 1, int(b)) if b else size - 1
+        except ValueError: return False
+        if s0 >= size or s0 > e0:
+            self.send_response(416); self.send_header("Content-Range", "bytes */%d" % size); self.send_header("Content-Length", "0"); self.end_headers(); return True
+        n = e0 - s0 + 1
+        self.send_response(206); self.send_header("Content-Type", mimetypes.guess_type(p)[0] or "application/octet-stream")
+        self.send_header("Accept-Ranges", "bytes"); self.send_header("Content-Range", "bytes %d-%d/%d" % (s0, e0, size)); self.send_header("Content-Length", str(n)); self.end_headers()
+        try:
+            with open(p, "rb") as f:
+                f.seek(s0); left = n
+                while left > 0:
+                    c = f.read(min(65536, left))
+                    if not c: break
+                    self.wfile.write(c); left -= len(c)
+        except (BrokenPipeError, ConnectionResetError): pass
+        return True
 class S(socketserver.ThreadingMixIn, http.server.HTTPServer): daemon_threads = True; allow_reuse_address = True
 S(("", int(sys.argv[1]) if len(sys.argv) > 1 else 8766), H).serve_forever()

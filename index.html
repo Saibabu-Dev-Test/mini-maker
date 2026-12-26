@@ -373,7 +373,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
           <p class="x-note">Drafts (saved automatically on this device)</p>
           <ul class="x-sv__list" id="drlist"></ul>
         </div>
-        <p class="x-note" id="appver">Mini Maker v127</p>
+        <p class="x-note" id="appver">Mini Maker v127.3</p>
         <div class="x-sv" id="svwrap" hidden>
           <p class="x-note">Saved videos</p>
           <ul class="x-sv__list" id="svlist"></ul>
@@ -414,6 +414,8 @@ body{overflow-x:clip;overscroll-behavior-x:none;max-width:100%}
         <button class="x-btn" id="blank" type="button">+ Blank Scene</button>
         <button class="x-btn" id="addchar" type="button">+ Character</button>
         <button class="x-btn" id="addobj" type="button">+ Object</button>
+        <!-- 2026-12-26 Art Rig: film-style character cut into layers, bones, keys, move/rotate gizmo (art/rigedit.html) -->
+        <button class="x-btn" id="artrig" type="button" onclick="location.href='art/rigedit.html'">+ Art Rig</button>
       </div>
 
       <div class="x-tlbox" id="tlbox" aria-label="Timeline">
@@ -2109,16 +2111,18 @@ fade out last 3 seconds
           });
         }
         $("apply").addEventListener("click", function () {
-          var lines = $("prompt").value.split(/\n|;/), added = 0, bad = [];
+          var lines = $("prompt").value.split(/\n|;/), added = 0, acts = 0, bad = [];
           lines.forEach(function (l) {
             var f = parseLine(l);
             if (!f) return;
-            if (f.error) bad.push(f.error.trim());
+            // v127.3: a line about a character ("Man walks and waves") becomes action steps of that character (guide.js)
+            if (f.error) { var na = window.MMGuide && MMGuide.promptActs ? MMGuide.promptActs(l) : 0; if (na > 0) { acts += na; added += na; } else bad.push(f.error.trim()); }
             else if (f.type === "music") { var r = rangeOf(f); addMood(f.mood, 0, r[0], r[1]); added++; }
             else { S.fx.push(f); added++; }
           });
           listFx();
-          toast(added + " effect" + (added === 1 ? "" : "s") + " added" + (bad.length ? " · didn't understand: " + bad[0] : ""));
+          var nfx = added - acts;
+          toast((acts ? acts + " action" + (acts === 1 ? "" : "s") + (nfx ? " + " : "") : "") + (nfx || !acts ? nfx + " effect" + (nfx === 1 ? "" : "s") : "") + " added" + (bad.length ? " · didn't understand: " + bad[0] : ""));
           if (added) $("prompt").value = bad.join("\n");
         });
 
@@ -3521,10 +3525,13 @@ fade out last 3 seconds
           if (k === "cape" && v && !o.capeCol) o.capeCol = HDEF.capeCol;
           if (k === "mask" && v && !o.maskCol) o.maskCol = v === "full" ? "#c62828" : "#111111";
         }
-        h += '<div id="padv"><p class="x-pill" style="margin-top:10px">Advanced models · best in 3D</p></div>';
-        h += grp('Body shape<span data-lock="shapes"></span>', SHP.map(function (v) { return btn('data-sp="' + v[0] + '"', v[1]); }).join(""));
-        h += '<div id="pshs">' + SHS.map(function (v) { return '<label class="x-slider" style="margin-top:6px"><span>' + v[1] + '</span><input type="range" min="-1" max="1" step="0.05" value="0" data-shs="' + v[0] + '" /><output></output></label>'; }).join("") + "</div>";
-        h += grp('Pro outfits<span data-lock="outfits"></span>', OFS.map(function (v) { return btn('data-of="' + v[0] + '"', v[1]); }).join(""));
+        /* v128 fix (owner 2026-12-26): the side-panel accordion makes ONE group per top-level <div><p class="x-pill">, so Body shape,
+           the shape sliders and Pro outfits must sit INSIDE #padv; before, #padv held only its title and opened empty */
+        h += '<div id="padv"><p class="x-pill" style="margin-top:10px">Advanced models · best in 3D</p>' +
+          '<p class="x-note" id="padvhint" style="margin:6px 0 0">Select a character first to change it. With none selected, your pick is used for the next character you add.</p>' +
+          grp('Body shape<span data-lock="shapes"></span>', SHP.map(function (v) { return btn('data-sp="' + v[0] + '"', v[1]); }).join("")) +
+          '<div id="pshs">' + SHS.map(function (v) { return '<label class="x-slider" style="margin-top:6px"><span>' + v[1] + '</span><input type="range" min="-1" max="1" step="0.05" value="0" data-shs="' + v[0] + '" /><output></output></label>'; }).join("") + "</div>" +
+          grp('Pro outfits<span data-lock="outfits"></span>', OFS.map(function (v) { return btn('data-of="' + v[0] + '"', v[1]); }).join("")) + "</div>";
         $("popts").innerHTML = h;
         function locks() { Array.prototype.forEach.call($("popts").querySelectorAll("[data-lock]"), function (x) { x.textContent = lockTxt(x.dataset.lock); }); }
         if (window.MMPay) window.MMPay.onChange(locks);
@@ -3674,6 +3681,7 @@ fade out last 3 seconds
           return a + e;
         }
         function paSync() {
+          var ah = $("padvhint"); if (ah) ah.hidden = editIdx >= 0 && !!chars[editIdx]; // v128 fix: hint only while no character is selected
           var ss = steps[sel], va = ss ? ss.act : pa, vd = ss ? ss.dir : pd, vf = ss ? ss.face || pf : pf;
           Array.prototype.forEach.call($("pact").querySelectorAll("button[data-pa],button[data-pd],button[data-ps],button[data-pf]"), function (b) {
             b.setAttribute("aria-pressed", (b.dataset.pa ? b.dataset.pa === va : b.dataset.pd ? b.dataset.pd === vd : b.dataset.pf ? b.dataset.pf === vf : b.dataset.ps === ps) ? "true" : "false");
@@ -10099,6 +10107,7 @@ if(document.readyState==="complete")setTimeout(go,0);else window.addEventListene
 <script src="v123.js"></script>
 <script src="v125.js"></script>
 <script src="v127.js"></script>
+<script src="guide.js"></script>
 <script>
 /* 3D Studio: full-screen 3D creation space in studio/ (its own page, shown in an overlay frame) */
 (function () {

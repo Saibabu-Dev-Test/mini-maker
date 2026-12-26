@@ -1,0 +1,79 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name=viewport content="width=device-width,initial-scale=1,user-scalable=no"><title>Mini Maker · Art Rig</title><style>
+@font-face{font-family:'MM Te';src:url('../fonts/NotoSansTelugu.woff2') format('woff2');unicode-range:U+0C00-0C7F,U+200C-200D}
+*{box-sizing:border-box}body{margin:0;font-family:'MM Te',sans-serif;background:#15161c;color:#eee;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+#main{flex:1;display:flex;min-height:0}#st{flex:1;position:relative;touch-action:none}canvas{width:100%;height:100%;display:block}
+#side{width:250px;background:#1f2029;padding:8px;overflow:auto;font-size:13px}
+h3{margin:4px 0 6px;font-size:14px}.ly{display:flex;align-items:center;gap:6px;padding:6px;border-radius:8px;margin:2px 0;background:#2a2b36}
+.ly.on{background:#5a2440;outline:1px solid #ff3d7f}.ly img{width:28px;height:28px;object-fit:contain;background:#444;border-radius:4px}.ly .bone{width:50px;text-align:center}
+.ly small{color:#aab;display:block}.btns{display:flex;gap:4px;margin:6px 0;flex-wrap:wrap}.btns button,#tl button{flex:1;padding:7px;border:0;border-radius:8px;background:#333647;color:#fff;font-size:13px}
+.btns button.on{background:#ff3d7f}#ed{background:#2a2b36;border-radius:8px;padding:8px;margin:6px 0;font-size:12px}
+#tl{height:86px;background:#1b1c24;border-top:1px solid #333;padding:6px 10px;display:flex;flex-direction:column;gap:6px}
+#tlb{display:flex;gap:6px}#tlb button{flex:none;padding:6px 12px}#track{position:relative;height:30px;background:#262838;border-radius:6px;touch-action:none}
+.kd{position:absolute;top:5px;width:20px;height:20px;margin-left:-10px;transform:rotate(45deg);background:#8a8fb0;border-radius:3px}.kd.on{background:#ff3d7f}
+#ph{position:absolute;top:0;bottom:0;width:2px;background:#ffd166}#info{color:#aab;font-size:12px;align-self:center;margin-left:auto}
+#hint{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.45);padding:5px 8px;border-radius:6px;font-size:12px;pointer-events:none}</style></head><body>
+<div id=main><div id=st><canvas id=c></canvas><div id=hint></div></div>
+<div id=side><h3>Animation</h3><div class=btns id=clips></div><div id=ed></div><h3>Layers · పొరలు</h3><div id=layers></div></div></div>
+<div id=tl><div id=tlb><button onclick="location.href='../index.html'">← Mini Maker</button><button id=play>⏸</button><button id=add>+ Key</button><button id=del>🗑 Key</button><button id=save>Save</button><button id=reset>Reset</button><span id=info></span></div><div id=track><div id=ph></div></div></div>
+<script src="artrig.js"></script><script>
+/* Owner 2026-12-26: rig every step like a 3D studio. Every part (and the hidden hip / knee bones) has a GIZMO on the picture:
+   red arrow = move left/right, green arrow = move up/down, yellow square = move free, blue ring = rotate on its joint.
+   Using a gizmo while playing pauses and writes a key at that time (auto key). Keys save on this phone (localStorage). */
+var c=document.getElementById('c'),x=c.getContext('2d'),clip='walk',sel='armUR',hide={},playing=true,T=0,last=performance.now(),key=-1;
+var DEF=JSON.parse(JSON.stringify(MMRIG.CLIPS)),LS='mm-rig-clips-meera',CL={idle:'Idle',walk:'Walk',run:'Run',slap:'Slap'};
+try{var sv=JSON.parse(localStorage.getItem(LS)||'null');if(sv)for(var k in sv)MMRIG.CLIPS[k]=sv[k];}catch(e){}
+function C(){return MMRIG.CLIPS[clip]}
+function dpr(){return c.width/c.getBoundingClientRect().width||1}
+function fit(){var r=c.getBoundingClientRect();c.width=r.width*devicePixelRatio;c.height=r.height*devicePixelRatio}
+var R=MMRIG.load('meera',function(){fit();ui();});addEventListener('resize',fit);
+function place(){var W=c.width,H=c.height;return{x:W/2,y:H*0.95,h:H*0.88}}
+function sync(K){var cl=C(),ks=cl.keys,n=ks.length;if(cl.loop&&n>1){if(K===ks[0])ks[n-1].p=JSON.parse(JSON.stringify(K.p));if(K===ks[n-1])ks[0].p=JSON.parse(JSON.stringify(K.p));}}
+function keyAt(t){var cl=C(),ks=cl.keys,i=0;for(;i<ks.length&&ks[i].t<t-0.005;i++);if(ks[i]&&Math.abs(ks[i].t-t)<0.01)return i;
+  ks.splice(i,0,{t:+t.toFixed(3),name:'Step',p:MMRIG.pose(clip,t)});return i}
+function ui(){var cl=document.getElementById('clips');cl.innerHTML='';Object.keys(CL).forEach(function(n){var b=document.createElement('button');b.textContent=CL[n];b.className=n==clip?'on':'';b.onclick=function(){clip=n;key=-1;T=0;playing=true;ui()};cl.appendChild(b)});
+ var L=document.getElementById('layers');L.innerHTML='';R.order.slice().reverse().concat(R.extra||[]).forEach(function(n){var d=document.createElement('div');d.className='ly'+(sel==n?' on':'');
+ d.innerHTML=(R.layers[n]?'<input type=checkbox '+(hide[n]?'':'checked')+'><img src="meera/'+n+'.png">':'<span class=bone>🦴</span>')+'<div>'+R.te[n]+'<small>'+R.names[n]+'</small></div>';
+ var ip=d.querySelector('input');if(ip)ip.onclick=function(e){e.stopPropagation();hide[n]=!this.checked};d.onclick=function(){sel=sel==n?null:n;ui()};L.appendChild(d)});
+ var tr=document.getElementById('track');[].slice.call(tr.querySelectorAll('.kd')).forEach(function(e){e.remove()});
+ C().keys.forEach(function(K,i){var d=document.createElement('div');d.className='kd'+(i==key?' on':'');d.style.left=(K.t/C().len*100)+'%';d.title=K.name||'';
+  d.onpointerdown=function(e){e.stopPropagation();key=i;T=K.t;playing=false;ui()};tr.appendChild(d)});
+ document.getElementById('play').textContent=playing?'⏸':'▶';info()}
+function info(){var K=C().keys[key],q=K&&sel?(K.p[sel]||{}):null;
+ document.getElementById('ed').innerHTML=sel?('<b>'+R.names[sel]+'</b><br>'+(q?'Step '+(key+1)+(K.name?' · '+K.name:'')+'<br>Turn '+(q.r||0).toFixed(1)+'° · Move '+(q.x||0).toFixed(0)+', '+(q.y||0).toFixed(0):'Bomma paina arrows / ring tho marchandi: aa time ki key auto ga padutundi.')):'Oka part select cheyyandi.';
+ document.getElementById('hint').textContent=(K?'Step '+(key+1):playing?'Playing':'Paused')+(sel?' · '+R.names[sel]:'')}
+var tr=document.getElementById('track');
+tr.onpointerdown=tr.onpointermove=function(e){if(e.type=='pointermove'&&!e.buttons)return;var r=tr.getBoundingClientRect();T=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*C().len;playing=false;key=-1;ui()};
+document.getElementById('play').onclick=function(){playing=!playing;key=-1;ui()};
+document.getElementById('add').onclick=function(){key=keyAt(T);playing=false;ui()};
+document.getElementById('del').onclick=function(){var ks=C().keys;if(key>0&&key<ks.length-1){ks.splice(key,1);key=-1;ui()}};
+document.getElementById('save').onclick=function(){localStorage.setItem(LS,JSON.stringify(MMRIG.CLIPS));this.textContent='Saved ✓';var b=this;setTimeout(function(){b.textContent='Save'},1200)};
+document.getElementById('reset').onclick=function(){MMRIG.CLIPS[clip]=JSON.parse(JSON.stringify(DEF[clip]));localStorage.setItem(LS,JSON.stringify(MMRIG.CLIPS));key=-1;ui()};
+// ---- gizmo
+var G={ring:46,arrow:62};
+function giz(){if(!sel||!R.ok)return null;var pl=place(),P=MMRIG.pose(clip,T),pv=MMRIG.pivot(R,pl.x,pl.y,pl.h,P,sel),s=dpr();return{x:pv.x,y:pv.y,s:s,pv:pv}}
+function drawGiz(){var g=giz();if(!g)return;var s=g.s,x0=g.x,y0=g.y,a=(g.pv.parent+g.pv.r)*Math.PI/180;x.save();x.lineCap='round';
+ x.lineWidth=5*s;x.strokeStyle='rgba(60,150,255,.9)';x.beginPath();x.arc(x0,y0,G.ring*s,0,7);x.stroke();
+ x.strokeStyle='#fff';x.lineWidth=2*s;x.beginPath();x.moveTo(x0,y0);x.lineTo(x0-Math.sin(a)*G.ring*s,y0+Math.cos(a)*G.ring*s);x.stroke();
+ function arr(dx,dy,col){x.strokeStyle=col;x.fillStyle=col;x.lineWidth=4*s;var ex=x0+dx*G.arrow*s,ey=y0+dy*G.arrow*s;x.beginPath();x.moveTo(x0+dx*14*s,y0+dy*14*s);x.lineTo(ex,ey);x.stroke();
+  x.beginPath();x.moveTo(ex+dx*12*s,ey+dy*12*s);x.lineTo(ex-dy*8*s,ey+dx*8*s);x.lineTo(ex+dy*8*s,ey-dx*8*s);x.fill()}
+ arr(1,0,'#ff4d4d');arr(0,-1,'#3ddc84');x.fillStyle='#ffd166';x.fillRect(x0-8*s,y0-8*s,16*s,16*s);x.restore()}
+function hit(px,py){var g=giz();if(!g)return null;var s=g.s,dx=(px-g.x)/s,dy=(py-g.y)/s,d=Math.hypot(dx,dy);
+ if(Math.abs(dx)<12&&Math.abs(dy)<12)return'free';if(dx>14&&dx<G.arrow+16&&Math.abs(dy)<12)return'x';if(-dy>14&&-dy<G.arrow+16&&Math.abs(dx)<12)return'y';
+ if(Math.abs(d-G.ring)<14)return'rot';return null}
+var st=document.getElementById('st'),dr=null;
+function cpt(e){var r=c.getBoundingClientRect(),s=dpr();return{x:(e.clientX-r.left)*s,y:(e.clientY-r.top)*s}}
+st.onpointerdown=function(e){var p=cpt(e),m=hit(p.x,p.y);if(!m)return;playing=false;key=keyAt(T);var K=C().keys[key];K.p[sel]=K.p[sel]||{};
+ var g=giz();dr={m:m,p:p,g:g,q:JSON.parse(JSON.stringify(K.p[sel])),a0:Math.atan2(p.y-g.y,p.x-g.x)};st.setPointerCapture(e.pointerId);ui()};
+st.onpointermove=function(e){if(!dr)return;var p=cpt(e),K=C().keys[key],q=K.p[sel],g=dr.g;
+ if(dr.m=='rot'){var a=Math.atan2(p.y-g.y,p.x-g.x),d=(a-dr.a0)*180/Math.PI;if(d>180)d-=360;if(d<-180)d+=360;q.r=+((dr.q.r||0)+d).toFixed(1)}
+ else{var dx=(p.x-dr.p.x)/g.pv.k,dy=(p.y-dr.p.y)/g.pv.k,pa=-g.pv.parent*Math.PI/180,lx=dx*Math.cos(pa)-dy*Math.sin(pa),ly=dx*Math.sin(pa)+dy*Math.cos(pa);
+  if(dr.m!='y')q.x=Math.round((dr.q.x||0)+(dr.m=='x'?lx:lx));if(dr.m!='x')q.y=Math.round((dr.q.y||0)+ly);if(dr.m=='x')q.y=dr.q.y||0;if(dr.m=='y')q.x=dr.q.x||0}
+ sync(K);info()};
+st.onpointerup=st.onpointercancel=function(){if(dr){dr=null;ui()}};
+window.frame=function(t){var W=c.width,H=c.height;var g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#f6d9a8');g.addColorStop(1,'#8fb7a0');x.fillStyle=g;x.fillRect(0,0,W,H);
+ x.fillStyle='rgba(0,0,0,.18)';x.beginPath();x.ellipse(W/2,H*0.95,H*0.16,H*0.02,0,0,7);x.fill();var pl=place();
+ MMRIG.draw(x,R,pl.x,pl.y,pl.h,MMRIG.pose(clip,t),{sel:sel,hide:hide});if(!playing||dr)drawGiz();
+ var L=C().len;document.getElementById('ph').style.left=(Math.min(t,L)/L*100)+'%';document.getElementById('info').textContent=Math.min(t,L).toFixed(2)+' / '+L+' s';};
+window.TEST={at:function(t){T=t;frame(t)},set:function(cn,k,s){clip=cn;key=k;sel=s;playing=false;T=k>=0?C().keys[k].t:0;ui()},hit:hit,giz:giz};
+(function loop(){var n=performance.now();if(playing){T+=(n-last)/1000;var L=C().len;if(T>L+(C().loop?0:0.6))T=0;else if(C().loop)T%=L}last=n;if(R.ok)frame(T);requestAnimationFrame(loop)})();
+</script></body></html>
