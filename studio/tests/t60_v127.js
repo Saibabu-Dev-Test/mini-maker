@@ -10,7 +10,7 @@ const ang=(a,b)=>{ let d=((a-b)%360+540)%360-180; return Math.abs(d); };
 try{
 await sleep(1500);
 const sw=await (await fetch('sw.js')).text();
-ok('version', /Mini Maker v127/.test($('appver').textContent) && /mm-v127/.test(sw) && /v127\.js/.test(sw) && /scene3d\.js/.test(sw));
+ok('version', /Mini Maker v12[7-9]/.test($('appver').textContent) && /mm-v12[7-9]/.test(sw) && /v127\.js/.test(sw) && /scene3d\.js/.test(sw));
 // ---- reach it from the app: rail → Scene → 🎭 3D Scene Script
 const rb=document.querySelector('#mmrail [data-rail=scene]'); if(rb){ rb.click(); await sleep(300); }
 const ob=$('mm127open'); ok('entryVisible', vis(ob) && ob.getAttribute('data-g125')==='scene');

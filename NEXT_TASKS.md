@@ -1,5 +1,18 @@
 <!-- RESUME-START -->
 ## ▶ RESUME HERE
+<!-- V129-START -->
+### v129 DONE / PENDING (branch wip/v129 from main 842e6b1, NOT merged, no PR) — updated 2026-12-26 21:05 IST
+Scope (owner): 1 auto Lite mode for weak phones + manual toggle + remembered; 2 screen checks 360x800 412x915 915x412 768x1024 1024x768 1280x800; 3 MediaPipe latest test (fallback to 0.10.21). Label v129, sw mm-v129.
+DONE
+- 1 Lite mode: v129.js (MM129, MM_LITE, Project → ⚡ Lite mode Auto/On/Off, localStorage mm-v129-lite + mm-v129-probe; auto = RAM ≤3 GB / ≤4 cores / median frame >40 ms); mm3d.js live 3D cap 360/480 + no shadows in lite; scene3d.js pixel ratio 1, no AA, no shadows in lite; v113 keeps lite pose model in lite; CSS no animations/blur in lite
+- 2 Screens: 360x800 rail overflowed (Export off screen, 11 rail buttons > 360 px) → compact rail CSS under 400 px app height (v129.js); other sizes OK
+- run.py: tests < t69 run with Lite OFF (this 2-core box would turn it on); MM_LITE=auto|on|off forces
+- t69_v129 PASS 915x412 + 412x915 (lite auto/manual/remembered, 3D cap, 6 screen sizes), 0 errors
+- t60/t66 version regex accept v129
+NOTE: port 8766 may be taken by another account's srv.py; local copy studio/tests/run_v129local.py (port 8779, git-excluded) = `sed s/8766/8779/g run.py`
+PENDING
+- 3 MediaPipe latest (1.5.0) test + fallback · t58 both · t65 915x412 · t0
+<!-- V129-END -->
 <!-- V127.3-START -->
 ### v127.3 DONE / PENDING (PR #2 MERGED into main as f1f6ec7) — updated 2026-12-26 19:15 IST
 DONE
