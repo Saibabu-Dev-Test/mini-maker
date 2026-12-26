@@ -13,7 +13,8 @@ var CAP_H = MOBILE ? 540 : 720;          // internal WebGL height cap for the li
 var EXP_CAP = window.__mm3dExpCap || 2160; // v107: 4K export renders 3D at 2160 on phones too (was 1440 → upscaled, soft); the GL context-loss rebuild (v105) covers a phone that runs out of GPU memory
 var STILL_CAP = 720;                      // v84: a paused phone preview draws 3D sharper (720p); while playing it stays at CAP_H for speed      // v61: export renders 3D at the export size (up to this), so 4K and close-ups stay sharp
 // v61: pixel height to render 3D at: the frame height times any zoom on the 2D canvas (close-up shots), capped
-function capFor(H, z) { var S0 = window.HS && window.HS.S, cap = S0 && (S0.recording || S0.hq) && !S0.draft ? EXP_CAP : MOBILE && S0 && !S0.playing ? STILL_CAP : CAP_H; /* v62: Quick draft keeps 3D at preview resolution */ return Math.min(cap, H * Math.max(1, z || 1)); }
+function LITE() { return !!window.MM_LITE; } // v129: Lite mode (v129.js) for weak phones: smaller live 3D, no shadows
+function capFor(H, z) { var S0 = window.HS && window.HS.S, cap = S0 && (S0.recording || S0.hq) && !S0.draft ? EXP_CAP : LITE() ? (S0 && !S0.playing ? 480 : 360) : MOBILE && S0 && !S0.playing ? STILL_CAP : CAP_H; /* v62: Quick draft keeps 3D at preview resolution */ return Math.min(cap, H * Math.max(1, z || 1)); }
 function zoomOf(ctx) { try { var m = ctx.getTransform(); return Math.max(1, Math.hypot(m.a, m.b)); } catch (e) { return 1; } }
 var SHADOW = MOBILE ? 512 : 1024;
 var REF = { y: 1.27, d: 3.88, fov: 40 }; // reference camera: an adult (1.78 m) at the 2D default spot is ~62% of frame height
@@ -1174,7 +1175,7 @@ function envDraw(W, H, kind, bg, z) {
   if (kind !== "none") {
     envScene.fog = kind === "room" ? null : new THREE.Fog(new THREE.Color(st[1]), 25, 110);
     fitGL(w, h); setCam(W / H); R.shadowMap.enabled = false;
-    R.render(envScene, cam); envCx.drawImage(cv, 0, 0, w, h, 0, 0, w, h); R.shadowMap.enabled = true;
+    R.render(envScene, cam); envCx.drawImage(cv, 0, 0, w, h, 0, 0, w, h); R.shadowMap.enabled = !LITE();
     lastT = -1; // the shared WebGL canvas now holds the set, not the people
     if (glLost()) envKey = ""; // v105: a set drawn while the context is lost is empty: draw it again next time
   }
@@ -1708,6 +1709,7 @@ function frame(ctx, W, H, t) {
   if (window.__mm3dCutProbe) cutProbe();
   proLights(charScene);
   FXL = []; cs.forEach(function (c) { var it = INST.get(c); if (it && it.holder.visible) collectFx(it); });
+  R.shadowMap.enabled = !LITE(); // v129
   R.render(charScene, cam);
   if (window.__mm3dProbe) { window.__mm3dProbeLive = 1; cs.forEach(function (c) { var it = INST.get(c); if (it) { it.pr = null; it.pr = probe(c); } }); window.__mm3dProbeLive = 0; }
   INST.forEach(function (it) { if (it.sv) it.bl.forEach(function (b, i) { b.quaternion.fromArray(it.sv, i * 7); b.position.fromArray(it.sv, i * 7 + 4); }); });
@@ -1817,7 +1819,7 @@ function set(ctx, W, H, t, clip) {
 function invalidate() { lastT = -1; lastSig = ""; envKey = ""; }
 // v79: Studio models still loading (the HQ export waits for them before frame 1)
 function pending() { var n = 0; UM.forEach(function (r) { if (r.state === "loading") n++; }); return n; }
-function info() { return { approx: APPROX, clips: Object.keys(CLIPS.m || {}), mobile: MOBILE, cap: CAP_H, still: STILL_CAP, capNow: function (H) { return capFor(H, 1); }, gl: !!R.getContext(), lost: glLost(), gen: glGen }; }
+function info() { return { approx: APPROX, clips: Object.keys(CLIPS.m || {}), mobile: MOBILE, cap: CAP_H, still: STILL_CAP, lite: LITE(), shadows: !!R.shadowMap.enabled, capNow: function (H) { return capFor(H, 1); }, gl: !!R.getContext(), lost: glLost(), gen: glGen }; }
 // debug: world-space feet/head of a character (for tests)
 function probe(c) {
   var it = INST.get(c); if (!it) return null; if (it.pr && !window.__mm3dProbeLive) return it.pr; it.holder.updateMatrixWorld(true);
