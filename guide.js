@@ -17,13 +17,13 @@
   // chapters (seconds) of guide/guide_1080p.mp4 — one per scene of the guide video
   var CHAPTERS = [
     { t: 0, k: "intro", en: "Welcome · the screen", te: "స్వాగతం · స్క్రీన్" },
-    { t: 13, k: "add", en: "＋ Add a character", te: "క్యారెక్టర్ జోడించండి" },
-    { t: 48, k: "animate", en: "◆ Animate: actions & steps", te: "యాక్షన్లు" },
-    { t: 84, k: "edit", en: "✂ Edit the timeline", te: "టైమ్‌లైన్ ఎడిట్" },
-    { t: 116, k: "scene", en: "🎥 Scene · 3D view & 3D Scene", te: "3D సీన్" },
-    { t: 158, k: "story", en: "🎬 Story → Build Animation", te: "కథ → యానిమేషన్" },
-    { t: 196, k: "export", en: "📤 Export your video", te: "వీడియో ఎగుమతి" },
-    { t: 222, k: "howto", en: "❓ How to? · watch again", te: "మళ్ళీ చూడండి" }];
+    { t: 15.6, k: "add", en: "＋ Add a character", te: "క్యారెక్టర్ జోడించండి" },
+    { t: 56.8, k: "animate", en: "◆ Animate: actions & steps", te: "యాక్షన్లు" },
+    { t: 85, k: "edit", en: "✂ Edit the timeline", te: "టైమ్‌లైన్ ఎడిట్" },
+    { t: 117.8, k: "scene", en: "🎥 Scene · 3D view & 3D Scene", te: "3D సీన్" },
+    { t: 148.7, k: "story", en: "🎬 Story → Build Animation", te: "కథ → యానిమేషన్" },
+    { t: 176.4, k: "export", en: "📤 Export your video", te: "వీడియో ఎగుమతి" },
+    { t: 197.2, k: "howto", en: "❓ How to? · watch again", te: "మళ్ళీ చూడండి" }];
 
   /* ------------------------------------------------------------------------------------------------ tips text */
   var TIPS = {
