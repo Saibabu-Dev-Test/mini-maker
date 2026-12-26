@@ -13,17 +13,19 @@
   "use strict";
   var VERSION = "v127.3";
   var $ = function (id) { return document.getElementById(id); };
-  var GUIDE_URL = "guide/guide_1080p.mp4", POSTER = "guide/poster.jpg";
+  var GUIDE_URL = "guide/guide_1080p.mp4?v=129", POSTER = "guide/poster.jpg?v=129"; // v129: ?v= so phones never play the old cached guide
   // chapters (seconds) of guide/guide_1080p.mp4 — one per scene of the guide video
+  // v129 (2026-12-27): guide re-recorded English-only (4:15) with a new "Multiple scenes" chapter
   var CHAPTERS = [
     { t: 0, k: "intro", en: "Welcome · the screen", te: "స్వాగతం · స్క్రీన్" },
-    { t: 15.6, k: "add", en: "＋ Add a character", te: "క్యారెక్టర్ జోడించండి" },
-    { t: 56.8, k: "animate", en: "◆ Animate: actions & steps", te: "యాక్షన్లు" },
-    { t: 85, k: "edit", en: "✂ Edit the timeline", te: "టైమ్‌లైన్ ఎడిట్" },
-    { t: 117.8, k: "scene", en: "🎥 Scene · 3D view & 3D Scene", te: "3D సీన్" },
-    { t: 148.7, k: "story", en: "🎬 Story → Build Animation", te: "కథ → యానిమేషన్" },
-    { t: 176.4, k: "export", en: "📤 Export your video", te: "వీడియో ఎగుమతి" },
-    { t: 197.2, k: "howto", en: "❓ How to? · watch again", te: "మళ్ళీ చూడండి" }];
+    { t: 15.3, k: "add", en: "＋ Add a character", te: "క్యారెక్టర్ జోడించండి" },
+    { t: 55.8, k: "animate", en: "◆ Animate: actions & steps", te: "యాక్షన్లు" },
+    { t: 84.5, k: "edit", en: "✂ Edit the timeline", te: "టైమ్‌లైన్ ఎడిట్" },
+    { t: 117.3, k: "scene", en: "🎥 Scene · 3D view & 3D Scene", te: "3D సీన్" },
+    { t: 147.3, k: "story", en: "🎬 Story → Build Animation", te: "కథ → యానిమేషన్" },
+    { t: 174.6, k: "scenes", en: "🎞 Multiple scenes", te: "చాలా సీన్లు" },
+    { t: 215.8, k: "export", en: "📤 Export your video", te: "వీడియో ఎగుమతి" },
+    { t: 237.4, k: "howto", en: "❓ How to? · watch again", te: "మళ్ళీ చూడండి" }];
 
   /* ------------------------------------------------------------------------------------------------ tips text */
   var TIPS = {
