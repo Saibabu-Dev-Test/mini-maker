@@ -383,7 +383,12 @@
   function clickIt(el) { if (el) { el.click(); return true; } return false; }
   function backdrop(el) { el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); }
   function findBtn(el, re) { var bs = el.querySelectorAll("button"); for (var i = 0; i < bs.length; i++) if (!bs[i].classList.contains("mm125x") && re.test(bs[i].textContent.trim()) && vis(bs[i])) return bs[i]; return null; }
+  // v127.2 fix (owner 2026-12-26 "Edit lo stage poorthiga daagipothondi"): the app's own core boxes (video stage, timeline,
+  // app frame) are never closed / hidden / removed as a "popup", whatever matched them
+  var CORE = "#stage,#preview,#tlbox,#top,.x-sticky,.x-left,.x-right,#mmrail";
+  function isCore(el) { try { return !!(el && el.matches && (el.matches(CORE) || el.querySelector("#stage,#preview,#tlbox"))); } catch (e) { return false; } }
   function genericClose(el) {
+    if (isCore(el)) return;
     var b = findBtn(el, /^(✕\s*Close|Close|Cancel|Done|←|✕)$/i);
     if (b) { b.click(); return; }
     backdrop(el);
@@ -450,6 +455,9 @@
   }
   function closeOne(el) {
     var ov = entryFor(el) || null;
+    // v127.2: a record left from a popup that already closed another way (its selector no longer matches, e.g. the
+    // full-screen video "body.mm-vfull #stage" after its own ✕) is dropped, never "closed" again: that removed #stage
+    if (!ov && !el.matches(GENERIC)) { seen.delete(el); return; }
     try { if (ov) ov.close(el); else genericClose(el); } catch (e) { try { genericClose(el); } catch (e2) {} }
     setTimeout(scan, 0);
   }
@@ -480,6 +488,9 @@
         if (rec.pushed && history.state && history.state.mm125 === rec.pushed) { ignorePop++; try { history.back(); } catch (e) { ignorePop--; } }
       }
     });
+    // v127.2: an element that no longer matches any popup selector (closed by its own code, e.g. full-screen video off)
+    // is closed: forget it (it used to stay "open" for ever, so the next Back / Esc removed the video stage)
+    seen.forEach(function (rec, el) { if (el.isConnected && L.indexOf(el) < 0) { seen.delete(el); if (rec.pushed && history.state && history.state.mm125 === rec.pushed) { ignorePop++; try { history.back(); } catch (e) { ignorePop--; } } } });
     seen.forEach(function (rec, el) { if (!el.isConnected) { seen.delete(el); if (rec.pushed && history.state && history.state.mm125 === rec.pushed) { ignorePop++; try { history.back(); } catch (e) { ignorePop--; } } } });
     return open;
   }
@@ -597,6 +608,19 @@
     }
     if (user) { var xr = document.querySelector(".x-right"); if (xr) try { xr.scrollTop = 0; } catch (e) {} }
   }
+  // v127.2 safety net: the video stage is always in the editor, above the timeline, in every rail group and orientation.
+  // If anything takes it out of the page (or a rail group hides it), it is put back at the top of the left column.
+  var stageRef = null;
+  function keepStage() {
+    var st = $("stage") || stageRef; if (!st) return false; stageRef = st;
+    var sticky = document.querySelector(".x-sticky"); if (!sticky) return false;
+    var parked = document.body.classList.contains("mm-studio"); // the Pro studio shows the stage in its own view
+    var fixed = false;
+    if (!st.isConnected || (!parked && st.parentNode !== sticky && !st.closest(".mm-st"))) { sticky.insertBefore(st, sticky.firstChild); fixed = true; }
+    st.classList.remove("mm125off"); st.removeAttribute("data-g125"); if (st.hidden) { st.hidden = false; fixed = true; }
+    if (fixed) { try { window.dispatchEvent(new Event("resize")); window.HS && window.HS.drawNow && window.HS.drawNow(); } catch (e) {} }
+    return fixed;
+  }
   function railInfo() {
     var groups = {};
     GROUPS.forEach(function (g) { groups[g.k] = [].slice.call(document.querySelectorAll('[data-g125="' + g.k + '"]')).map(function (el) { return el.id || (el.className || el.tagName); }); });
@@ -609,7 +633,8 @@
   function boot() {
     css125(); mountBox(); mountBack(); mountRail();
     new MutationObserver(queue).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "class", "style", "aria-pressed"] });
-    setInterval(function () { mountBox(); mountBack(); mountRail(); queue(); }, 1500);
+    setInterval(function () { mountBox(); mountBack(); mountRail(); queue(); keepStage(); }, 1500);
+    window.addEventListener("popstate", function () { setTimeout(keepStage, 60); });
     // the 3D Studio frame: its popups get "✕ Close" and Esc there closes the top one
     setInterval(function () {
       var d = frameDoc(); if (!d || d.__mm125) return; d.__mm125 = 1;
@@ -635,7 +660,7 @@
     ["Clip tools Split / Duplicate / Delete / Reverse (#csplit #cdup #cdel #crev)", "Timeline toolbar Split / Duplicate / Delete / Reverse"],
     ["Character / object tools Delete + Reverse (data-ce=del, data-oe=del, #cerev, #oerev)", "Timeline toolbar Delete / Reverse"],
     ["Video ready: Download (alt) + Open in new tab", "Video ready: Download (the Android app saves it to Downloads/MiniMaker), Share / Save to gallery, Save in app"]];
-  window.MM125 = { VERSION: VERSION, norm: norm, langOf: langOf, devTranslit: devTranslit, hindiNames: hindiNames, stage: stage, cleanCast: cleanCast, GROUPS: GROUPS, setGroup: setGroup, rail: railInfo, mountRail: mountRail, build: build, scenes: function () { return st.scenes.slice(); },
+  window.MM125 = { VERSION: VERSION, keepStage: keepStage, norm: norm, langOf: langOf, devTranslit: devTranslit, hindiNames: hindiNames, stage: stage, cleanCast: cleanCast, GROUPS: GROUPS, setGroup: setGroup, rail: railInfo, mountRail: mountRail, build: build, scenes: function () { return st.scenes.slice(); },
     goScene: goScene, curScene: curScene, refresh: function () { st.scenes = scenesNow(); drawList(); return st.scenes.length; }, SAMPLES: SAMPLES, REMOVED: REMOVED,
     OVERLAYS: OVERLAYS.map(function (o) { return o.name + " (" + o.sel + ")"; }), scan: scan, top: top, open: openList, closeTop: function () { var el = top(); if (el) closeOne(el); return !!el; }, state: function () { return st; } };
 })();
