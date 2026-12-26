@@ -25,6 +25,11 @@ try:
     _leg = _os.environ.get("MM_LEGACY")
     if (_leg == "1") or (_leg != "0" and _m and int(_m.group(1)) < 51):
       ctx.add_init_script("window.__v117Legacy=1;")
+    # v127.3: first-open tips (guide.js) are off for tests written before them (t0 … t65), so a tip bubble never lands
+    # under their taps; t66+ test the tips. MM_TIPS=1 / 0 forces them on / off for any test.
+    _tp = _os.environ.get("MM_TIPS")
+    if (_tp == "0") or (_tp != "1" and _m and int(_m.group(1)) < 66):
+      ctx.add_init_script("window.__mmNoTips=1;")
     pg = ctx.new_page(); pg.set_default_timeout(to)
     pg.on("console", lambda m: (errs.append("console."+m.type+": "+m.text) if m.type in ("error","warning") else logs.append(m.text)))
     pg.on("pageerror", lambda e: errs.append("pageerror: "+str(e)))
