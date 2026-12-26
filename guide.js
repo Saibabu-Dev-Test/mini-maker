@@ -77,7 +77,7 @@
       "#mmtiplayer{position:fixed;inset:0;pointer-events:none;z-index:9000}",
       "body.x-rot #mmtiplayer{inset:auto;top:0;left:0;width:100vh;width:100dvh;height:100vw;transform-origin:top left;transform:rotate(90deg) translateY(-100%)}",
       ".mmtip{position:absolute;pointer-events:auto;box-sizing:border-box;width:236px;max-width:calc(100% - 16px);padding:9px 34px 9px 11px;border-radius:12px;background:#ffd60a;color:#000;font:600 13px/1.35 system-ui,sans-serif;box-shadow:0 6px 22px rgba(0,0,0,.45)}",
-      ".mmtip small{display:block;margin-top:3px;font:500 12px/1.3 'Noto Sans Telugu',system-ui,sans-serif;color:#3a3a3c}",
+      ".mmtip small{display:block;margin-top:3px;font:500 12px/1.3 system-ui,'MM Indic',sans-serif;color:#3a3a3c}",
       ".mmtip .mmtipx{position:absolute;top:4px;right:4px;width:26px;height:26px;min-width:26px;padding:0;border:0;border-radius:8px;background:rgba(0,0,0,.12);color:#000;font:700 14px/26px system-ui,sans-serif;cursor:pointer}",
       ".mmtip i{position:absolute;width:12px;height:12px;background:#ffd60a;transform:rotate(45deg)}",
       // guide player
