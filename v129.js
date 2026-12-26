@@ -86,7 +86,9 @@
     "html.mm-lite .x-btn, html.mm-lite .x-panel, html.mm-lite #mmrail { box-shadow: none !important; }",
     // screens 360 px … tablets: never a side scroll; rail buttons may shrink but stay tappable
     "#mm129lite { align-items: center; gap: 6px; flex-wrap: wrap; } #mm129sel { min-height: 32px; }",
-    "#mmrail { max-height: 100%; } #mmrail [data-rail] { min-width: 0; min-height: 0; }"
+    // short rail (app height under ~400 px: 360 px phones turned, small landscape): the 10 rail buttons fit without scrolling
+    "@media (max-height: 400px) { html body.x-land:not(.x-rot) #mmrail { gap: 2px !important; padding: 4px !important; } html body.x-land:not(.x-rot) #mmrail .mmr-g { height: 28px !important; min-height: 28px !important; } html body.x-land:not(.x-rot) #mmrail .mmr-a { gap: 2px !important; padding-bottom: 2px !important; } html body.x-land:not(.x-rot) #mmrail .mmr-a > *, html body.x-land:not(.x-rot) #mmrail .mmr-a > #play, html body.x-land:not(.x-rot) #mmrail .mmr-a > #tlundo, html body.x-land:not(.x-rot) #mmrail .mmr-a > #tlredo { height: 26px !important; min-height: 26px !important; } }",
+    "@media (max-width: 400px) { html body.x-rot #mmrail { gap: 2px !important; padding: 4px !important; } html body.x-rot #mmrail .mmr-g { height: 28px !important; min-height: 28px !important; } html body.x-rot #mmrail .mmr-a { gap: 2px !important; padding-bottom: 2px !important; } html body.x-rot #mmrail .mmr-a > *, html body.x-rot #mmrail .mmr-a > #play, html body.x-rot #mmrail .mmr-a > #tlundo, html body.x-rot #mmrail .mmr-a > #tlredo { height: 26px !important; min-height: 26px !important; } }"
   ].join("\n");
   (document.head || document.documentElement).appendChild(css);
 
