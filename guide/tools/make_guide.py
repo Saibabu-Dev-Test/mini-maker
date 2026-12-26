@@ -8,7 +8,10 @@ from playwright.async_api import async_playwright
 REC = sys.argv[1]; CRF = sys.argv[2] if len(sys.argv) > 2 else "30"
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUTD = os.path.join(ROOT, "guide"); WORK = os.path.join(REC, "comp"); os.makedirs(WORK, exist_ok=True)
-FONT = "file://" + os.path.join(ROOT, "fonts/NotoSansTelugu.woff2")
+import base64
+# the font as a data: URL (a file:// URL is blocked on the about:blank page set_content uses -> Telugu came out as boxes)
+FONT = "data:font/woff2;base64," + base64.b64encode(open(os.path.join(ROOT, "fonts/NotoSansTelugu.woff2"), "rb").read()).decode()
+FW = lambda s: s.replace("\uff0b", "+")   # full-width plus: no glyph in the headless fonts
 fr = json.load(open(REC + "/frames.json")); caps = json.load(open(REC + "/captions.json"))
 END = fr["end"]
 ORDER = ["intro", "add", "animate", "edit", "scene", "story", "export", "howto"]
@@ -32,8 +35,9 @@ async def render():
         for i, c in enumerate(caps):
             ci = [x["k"] for x in chap].index(c["k"]) + 1
             body = '<div class="top"><b>%d / %d</b><span>%s</span><i>Mini Maker · How to?</i></div><div class="bot"><div class="en">%s</div><div class="te">%s</div></div>' % (
-                ci, len(chap), html.escape(c["title"]), html.escape(c["en"]), html.escape(c["te"]))
+                ci, len(chap), html.escape(FW(c["title"])), html.escape(FW(c["en"])), html.escape(FW(c["te"])))
             await pg.set_content("<style>%s</style>%s" % (CSS, body)); await pg.evaluate("document.fonts.ready")
+            if i == 0: assert await pg.evaluate("document.fonts.check('31px Te', '\u0c24\u0c46\u0c32\u0c41\u0c17\u0c41')"), "Telugu font not loaded"
             f = WORK + "/cap%02d.png" % i; await pg.screenshot(path=f, omit_background=True); outs.append(f)
         await pg.set_content('<style>%s</style><div class="card"><h1>🎬 Mini Maker</h1><p>How to use the app · యాప్ ఎలా వాడాలి</p><small>%d chapters · %d:%02d</small></div>' % (CSS, len(chap), int(END) // 60, int(END) % 60))
         await pg.evaluate("document.fonts.ready"); await pg.screenshot(path=OUTD + "/poster_full.png")
@@ -55,7 +59,7 @@ with open(WORK + "/caps.txt", "w") as o:
     o.write("file '%s'\n" % capf[-1])
 out = OUTD + "/guide_1080p.mp4"
 cmd = ["ffmpeg", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", WORK + "/screen.txt", "-f", "concat", "-safe", "0", "-i", WORK + "/caps.txt",
-       "-filter_complex", "[0:v]scale=1920:865:force_original_aspect_ratio=decrease:flags=lanczos,pad=1920:865:(ow-iw)/2:(oh-ih)/2:color=0x111113,fps=24,pad=1920:1080:0:75:color=0x111113,format=yuv420p[a];"
+       "-filter_complex", "[0:v]scale=1920:865:flags=lanczos,setsar=1,fps=24,pad=1920:1080:0:75:color=0x111113,format=yuv420p[a];"
        "[1:v]fps=24,format=rgba[c];[a][c]overlay=0:0:format=auto,format=yuv420p[v]",
        "-map", "[v]", "-t", "%.2f" % END, "-c:v", "libx264", "-preset", "faster", "-crf", CRF, "-tune", "animation", "-profile:v", "high", "-level", "4.0",
        "-g", "48", "-movflags", "+faststart", "-pix_fmt", "yuv420p", out]
