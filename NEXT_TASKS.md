@@ -1,5 +1,17 @@
 <!-- RESUME-START -->
 ## ▶ RESUME HERE
+<!-- V127.3-START -->
+### v127.3 DONE / PENDING (branch fix/stage-play-guide, PR #2 draft) — updated 2026-12-26 16:10 IST
+DONE
+- Timeline ▶ Play (#tlplay): t66 915x412 — visible + tappable in all 7 rail groups, play/pause, synced with rail Play. PASS
+- First-open tips: rail groups, all tabs, every tool button (≈50 tips), English + Telugu each, seen-once (localStorage), ✕/Esc/Back close, never on stage. t66 tip checks PASS 915x412
+- How to? on the rail (all groups) + guide player with 8 chapters, ✕/Esc/Back, replay, Show tips again. PASS (except video checks)
+- Recorder + composer scripts: guide/tools/record_guide.py, make_guide.py (first take 206 s recorded)
+PENDING
+- Guide video: frames came out 800x600 (headless capture size) → fix capture to 1920x1080, add character Done step, emoji font; encode H.264 <25 MB; chapter times into guide.js
+- t66 412x915; t65, t64 both sizes; regressions t58 t60 t57 t45(MM_FREE=1) t30 t0 t36
+- PR #2 body, NEXT_TASKS RESUME final, memory
+<!-- V127.3-END -->
 <!-- V127.2-START -->
 _Updated 2026-12-26: **v127.2 on branch `fix/stage-play-guide`** (based on `fix/advanced-models` = v127.1). NOT merged; owner decides. Draft PR to main._
 - **Stage (video screen) vanished "in Edit", scrolling did not bring it back — REAL CAUSE (reproduced headless, both orientations):** v125's popup manager (`v125.js` §3) registers the full-screen video as a popup (`body.mm-vfull #stage`). When the video left full screen through its own ✕/⛶ the selector stopped matching but the record stayed in `seen` (still "visible"). The ✕ calls `history.back()`; v125's popstate handler took that stale record as the top-most popup, found no OVERLAYS entry for it any more and ran `genericClose(#stage)` → `#stage.remove()`. The stage was deleted from the page (every rail group, both orientations). It was NOT the Pro studio (open/close of the Pro studio + Advanced models were tested: fine). Repro: Edit group → tap the video → ⛶ → ✕ → `#stage` is null.

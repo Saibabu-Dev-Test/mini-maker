@@ -27,6 +27,7 @@
 
   /* ------------------------------------------------------------------------------------------------ tips text */
   var TIPS = {
+    // the 7 rail groups
     "rail-project": ["📁 Project: name, save, open and start a new project. Your drafts are kept on this phone.", "ప్రాజెక్ట్ సేవ్ / ఓపెన్ / కొత్తది"],
     "rail-add": ["＋ Add: a blank scene, a character, an object or your own video / photo. Start here.", "ఇక్కడ నుండి మొదలు పెట్టండి"],
     "rail-animate": ["◆ Animate: give a character actions (walk, wave, dance…), keyframes ◆ and the Pro studio.", "క్యారెక్టర్‌కి యాక్షన్లు ఇవ్వండి"],
@@ -34,24 +35,61 @@
     "rail-scene": ["🎥 Scene: 2D / 3D view, camera, set, music, the 3D Studio and 🎭 3D Scene Script.", "3D వ్యూ, కెమెరా, మ్యూజిక్"],
     "rail-story": ["🎬 Story: paste or type a story (English / తెలుగు / Tenglish / Hindi) and tap 🎬 Build Animation.", "కథ రాసి Build Animation నొక్కండి"],
     "rail-export": ["📤 Export: pick the size and tap Render to make your MP4 video, then save or share it.", "Render నొక్కి వీడియో సేవ్ చేయండి"],
-    "tab-edit": ["Edit tab: size, position, speed and effects of the picked bar.", ""],
-    "tab-colour": ["Colour tab: brightness, contrast and colour looks for the picked clip.", ""],
-    "tab-prompt": ["Prompt tab: write what should happen (\"Man walks and waves\") and it is turned into actions.", ""],
-    "tab-script": ["Script tab: your story → scenes, people, voices. Then 🎬 Build Animation.", ""],
-    "tab-director": ["Director: the plan of shots, camera and takes made from your story.", ""],
-    "tab-draw": ["Draw tab: draw on the video with your finger.", ""],
-    "tab-music": ["Music tab: add music, sounds and voices; mute all voices here.", ""],
-    "tab-people": ["People tab: make a character (look, clothes, hair), then tap Done to put it on the stage.", ""],
-    "tab-objects": ["Objects tab: props, places and backdrops (also Ramayana & Mahabharata).", ""],
-    "tab-export": ["Export tab: size 720p / 1080p, 16:9 or 9:16 Reels, then Render.", ""],
-    "tab-studio3d": ["3D Studio: build a full 3D set and film it.", ""],
+    // always-visible rail buttons
+    "play": ["▶ Play / ❚❚ Pause the video from the playhead.", "వీడియో ప్లే / పాజ్"],
+    "tlundo": ["Undo: takes back your last change.", "చివరి మార్పు వెనక్కి"],
+    "tlredo": ["Redo: brings back what Undo took away.", "Undo చేసింది మళ్ళీ తెస్తుంది"],
+    "howto": ["❓ How to? opens the guide video any time. Watch it as many times as you like.", "గైడ్ వీడియో ఎప్పుడైనా చూడండి"],
+    // tabs
+    "tab-edit": ["Edit tab: size, position, speed and effects of the picked bar.", "ఎంచుకున్న బార్ సైజ్, పొజిషన్, స్పీడ్, ఎఫెక్ట్స్"],
+    "tab-colour": ["Colour tab: brightness, contrast and colour looks for the picked clip.", "బ్రైట్‌నెస్, కాంట్రాస్ట్, రంగులు"],
+    "tab-prompt": ["Prompt tab: write what should happen (\"Man walks and waves\") and it is turned into actions.", "ఏం జరగాలో రాయండి, అది యాక్షన్లుగా మారుతుంది"],
+    "tab-script": ["Script tab: your story → scenes, people, voices. Then 🎬 Build Animation.", "మీ కథ → సీన్లు, పాత్రలు, వాయిస్‌లు"],
+    "tab-director": ["Director: the plan of shots, camera and takes made from your story.", "కథ నుండి షాట్లు, కెమెరా ప్లాన్"],
+    "tab-draw": ["Draw tab: draw on the video with your finger.", "వేలితో వీడియో మీద గీయండి"],
+    "tab-music": ["Music tab: add music, sounds and voices; mute all voices here.", "మ్యూజిక్, సౌండ్స్, వాయిస్‌లు జోడించండి"],
+    "tab-people": ["People tab: make a character (look, clothes, hair), then tap Done to put it on the stage.", "క్యారెక్టర్ తయారు చేసి Done నొక్కండి"],
+    "tab-objects": ["Objects tab: props, places and backdrops (also Ramayana & Mahabharata).", "వస్తువులు, ప్రదేశాలు, బ్యాక్‌డ్రాప్‌లు"],
+    "tab-export": ["Export tab: size 720p / 1080p, 16:9 or 9:16 Reels, then Render.", "సైజ్ ఎంచుకుని Render నొక్కండి"],
+    "tab-studio3d": ["3D Studio: build a full 3D set and film it.", "పూర్తి 3D సెట్ తయారు చేసి షూట్ చేయండి"],
+    // Project
+    "pjchip": ["Tap the project name to rename it.", "పేరు మార్చడానికి ట్యాప్ చేయండి"],
+    "pjnew1": ["＋ New project: starts fresh; the open one stays in Drafts.", "కొత్త ప్రాజెక్ట్; పాతది డ్రాఫ్ట్స్‌లో ఉంటుంది"],
+    "godrafts": ["Drafts: your saved projects on this phone. Tap one to open it.", "ఈ ఫోన్‌లో సేవ్ అయిన ప్రాజెక్ట్‌లు"],
+    // stage + timeline (every group)
+    "vfull": ["⛶ Full screen video. ✕ or Back brings you back to the editor.", "ఫుల్ స్క్రీన్; ✕ / Back తో వెనక్కి"],
     "tlplay": ["▶ Play / ❚❚ Pause right on the timeline. Same as the green Play on the rail.", "టైమ్‌లైన్ మీదే Play / Pause"],
-    "mm127open": ["🎭 3D Scene Script: write \"A turn to B, B walks to C\" and press ▶ to act it out in 3D.", ""],
-    "mm125build": ["🎬 Build Animation makes the whole animation from your story: people, places, moves and voices.", ""],
-    "render": ["Render makes the MP4. Keep the app open until it says “Your video is ready”.", ""],
-    "mmprobtn": ["⭐ Pro studio: keyframes, body sliders and camera moves for each character.", ""],
-    "v2aadd": ["🎞 Video → Animation: pick a video of a person and the moves are copied to a 3D character.", ""],
-    "howto": ["❓ How to? opens the guide video any time. Watch it as many times as you like.", "గైడ్ వీడియో ఎప్పుడైనా చూడండి"]
+    "clipbar": ["Tap a bar to pick it, drag it to move it, drag its ends to trim it.", "బార్ ట్యాప్ చేసి ఎంచుకోండి, చివర్లు లాగి ట్రిమ్ చేయండి"],
+    "addmusic": ["♪ Add music: pick a song or a sound for the video.", "వీడియోకి మ్యూజిక్ జోడించండి"],
+    // Add
+    "addvideo": ["+ Add Video: your own video or photo from the phone.", "ఫోన్ నుండి వీడియో / ఫోటో జోడించండి"],
+    "blank": ["+ Blank Scene: an empty scene to put characters in.", "ఖాళీ సీన్ జోడించండి"],
+    "addchar": ["+ Character: puts a person on the stage; drag it to move it.", "స్టేజ్ మీద క్యారెక్టర్ జోడించండి"],
+    "v2aadd": ["🎞 Video → Animation: pick a video of a person and the moves are copied to a 3D character.", "వ్యక్తి వీడియో ఎంచుకోండి, మూవ్స్ క్యారెక్టర్‌కి కాపీ అవుతాయి"],
+    // Animate
+    "mmprobtn": ["⭐ Pro studio: keyframes, body sliders and camera moves for each character.", "కీఫ్రేమ్‌లు, బాడీ స్లైడర్లు, కెమెరా మూవ్స్"],
+    "tlkey": ["◆ Key: saves the character's pose at the playhead (a keyframe).", "ఈ క్షణంలో పోజ్ సేవ్ అవుతుంది (కీఫ్రేమ్)"],
+    "apply": ["Apply: turns your prompt into actions on the timeline.", "ప్రాంప్ట్‌ని యాక్షన్లుగా మార్చండి"],
+    // Edit
+    "zout": ["− zooms the timeline out. You can also pinch.", "టైమ్‌లైన్ జూమ్ అవుట్"],
+    "zin": ["+ zooms the timeline in. You can also pinch.", "టైమ్‌లైన్ జూమ్ ఇన్"],
+    "xsmany": ["👥 Group on stage: pick many characters / objects and move them together.", "చాలా వాటిని ఎంచుకుని కలిపి కదపండి"],
+    "tlsplit": ["✂ Split: cuts the picked bar in two at the playhead.", "ప్లేహెడ్ దగ్గర బార్‌ని రెండుగా కట్ చేయండి"],
+    "tldel": ["Delete: removes the picked bar. Undo brings it back.", "ఎంచుకున్న బార్ తొలగించండి"],
+    "tldup": ["Duplicate: makes a copy of the picked bar.", "ఎంచుకున్న బార్ కాపీ"],
+    "edopen": ["Show edit tools: Split, Speed, Reverse and more for the picked bar.", "మరిన్ని ఎడిట్ టూల్స్"],
+    "slowmo": ["Slow-mo: mark where the slow motion starts and ends.", "స్లో మోషన్ మొదలు / ముగింపు"],
+    // Scene
+    "st3top": ["🧊 3D Studio: a full 3D set; it opens in landscape.", "పూర్తి 3D స్టూడియో"],
+    "mm127open": ["🎭 3D Scene Script: write \"A turn to B, B walks to C\" and press ▶ to act it out in 3D.", "స్క్రిప్ట్ రాసి ▶ నొక్కండి, 3Dలో నటిస్తారు"],
+    "v3_2d": ["2D: see the characters flat, like a cartoon.", "2D వ్యూ"],
+    "v3_3d": ["3D: see the characters in 3D.", "3D వ్యూ"],
+    // Story
+    "mm125build": ["🎬 Build Animation makes the whole animation from your story: people, places, moves and voices.", "కథ నుండి పూర్తి యానిమేషన్ తయారవుతుంది"],
+    // Export
+    "render": ["Render makes the MP4. Keep the app open until it says “Your video is ready”.", "వీడియో రెడీ అయ్యే వరకు యాప్ ఓపెన్‌లో ఉంచండి"],
+    "stop": ["Stop: stops the render.", "రెండర్ ఆపండి"],
+    "appshare": ["Share: send the Mini Maker app to a friend.", "యాప్‌ని ఫ్రెండ్స్‌కి పంపండి"]
   };
   var SEEN_KEY = "mm-tips-seen";
   function seen() { try { return JSON.parse(localStorage.getItem(SEEN_KEY) || "{}") || {}; } catch (e) { return {}; } }
@@ -200,19 +238,24 @@
     curTimer = setTimeout(hideTip, 9000);
     return d;
   }
-  // which tip a tap opens: rail group buttons, tabs and the main tools
-  var TOOL_IDS = ["tlplay", "mm127open", "mm125build", "render", "mmprobtn", "v2aadd", "howto"];
+  // which tip a tap opens: the rail groups, every tab and every tool button that has a tip (by id), and a few buttons
+  // without an id (by their words: + Add Video, ♪ Add music, Slow-mo, a clip bar on the timeline)
+  var BY_TEXT = [[/^\+\s*Add Video/i, "addvideo"], [/Add music/i, "addmusic"], [/^Slow-mo/i, "slowmo"]];
   function onClick(e) {
     var t = e.target; if (!t || !t.closest) return;
-    if (t.closest("#mmtip,#mmguide")) return;
+    if (t.closest("#mmtip,#mmguide,#mmtiplayer")) return;
     var el, k;
     if ((el = t.closest("#mmrail [data-rail]"))) k = "rail-" + el.dataset.rail;
     else if ((el = t.closest('.x-tabs [role="tab"]'))) { k = el.id; if (Date.now() - lastTip < 700 && cur) return; }  // the rail just opened its first tab
-    else { for (var i = 0; i < TOOL_IDS.length && !k; i++) { var b = t.closest("#" + TOOL_IDS[i]); if (b) { el = b; k = TOOL_IDS[i]; } } }
+    else if ((el = t.closest("button,[role=button],label.x-btn"))) {
+      if (el.id && TIPS[el.id]) k = el.id;
+      else if (/^Clip \d/.test(el.getAttribute("aria-label") || "")) k = "clipbar";
+      else { var tx = (el.textContent || "").trim(); for (var i = 0; i < BY_TEXT.length && !k; i++) if (BY_TEXT[i][0].test(tx)) k = BY_TEXT[i][1]; }
+    }
     if (!k || !TIPS[k] || seen()[k] || tipsOff()) return;
     if (k === "howto") { mark(k); return; }   // the player itself explains it
     var anchor = el;
-    setTimeout(function () { showTip(k, anchor); }, 120);
+    setTimeout(function () { if (anchor.isConnected) showTip(k, anchor); }, 120);
   }
   // Esc closes the tip when no other popup is open (v125 also does it, the tip is a role=dialog)
   function onKey(e) { if ((e.key === "Escape" || e.key === "Esc") && cur && !(window.MM125 && MM125.top && MM125.top())) hideTip(); }
