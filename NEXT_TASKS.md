@@ -1,7 +1,7 @@
 <!-- RESUME-START -->
 ## ▶ RESUME HERE
 <!-- V127.3-START -->
-### v127.3 DONE / PENDING (branch fix/stage-play-guide, PR #2) — updated 2026-12-26 19:05 IST
+### v127.3 DONE / PENDING (PR #2 MERGED into main as f1f6ec7) — updated 2026-12-26 19:15 IST
 DONE
 - Stage-vanish fix, Advanced models fix (v127.1), timeline ▶ Play (#tlplay), first-open tips (En + Te, ~50, seen-once)
 - How to? guide: guide/guide_1080p.mp4 (1920x1080 H.264, 3:34, 9.9 MB, 8 chapters, Telugu + English captions), chapter times in guide.js
@@ -12,9 +12,11 @@ DONE
 - PR #2 body updated (English summary + screenshot links)
 - Regressions PASS, 0 errors: t58 915x412 + 412x915, t45 MM_FREE=1 412x915, t0 412x915
 - PR #2 marked ready and merged into main (this commit is the last on the branch)
+- LIVE on Pages (verified 19:10 IST): sw.js mm-v127.3, index.html "Mini Maker v127.3", guide.js 36039 B, art/artrig.js 8041 B, art/rigedit.html + art/meera/*, guide/guide_1080p.mp4 10359917 B, lib/mediapipe/vision_bundle.mjs 137689 B
+- Branches kept: wip/art-rig (fc9060c, ancestor of main), fix/stage-play-guide; PR #1 (wip/v128) untouched, still draft
 PENDING
-- Verify Pages after merge (sw.js mm-v127.3, guide.js, art/artrig.js, guide mp4, vision_bundle.mjs 137689 B)
 - Not re-run this round: t60, t57, t30, t36, t45 915x412
+- Next: PR #1 / v128 (owner decides)
 - Branches: keep all (wip/art-rig fully contained in fix/stage-play-guide); PR #1 (wip/v128) untouched
 <!-- V127.3-END -->
 <!-- V127.2-START -->
