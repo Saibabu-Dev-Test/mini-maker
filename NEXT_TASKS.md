@@ -693,3 +693,16 @@ Owner: "When a normal video is uploaded, the animation characters must do exactl
 - [x] t40a / t40b / t40c pass (0 console errors), t36–t39 re-run (see commit)
 - [ ] real phone (Realme RMX5116): speed of a 30 s video with faces, a real selfie / group photo, 3D face on head turns, APK WebView webp
 - v87 items (tap gap delete, New project name popup + Save draft / Delete, fewer top options) are all in main since v87 (t20_v87); only their real-phone check is open.
+
+## wip/art-rig (2026-12-26) — Art characters with a studio rig
+Owner: people must look exactly like the animated reference pictures, never drift, and be rigged like a 3D studio
+(elbow, knee, every step editable, arrows + rotate ring on every part, side Layers list showing which part is which).
+- art/meera.png: one finished film-style picture (made once, no AI in the app).
+- art/cut_meera.py: cuts it into 13 layers (art/meera/*.png: shins, feet, body+skirt with the area behind arms filled,
+  upper arms, forearms, hands, head, braid) + art/meera/rig.json bones (neck, braid, shoulder, elbow, wrist, hip, knee, ankle).
+- art/artrig.js (window.MMRIG): bone chain draw, keyframe clips idle / walk / run / slap (each key = one step), skirt sway,
+  pivot() for the gizmo. art/artchar.js (window.MMART): older single-picture puppet (blink, mouth) kept for reference.
+- art/rigedit.html: editor. Layers list (tick = hide, tap = pick), gizmo (red X arrow, green Y arrow, yellow free move,
+  blue rotate ring), timeline (play, scrub, + Key, delete key, Save on the phone, Reset). Opened from "+ Art Rig" in the editor.
+NEXT: put an Art Rig character into a Scene / the timeline and export; lip-sync mouth shapes; more characters.
+Limits: front view only; knees are under the long skirt so a knee turn shows as shin + foot moving.
