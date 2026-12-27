@@ -97,7 +97,32 @@ function costume(bones, L, h) {
   if (L.weapon === "bow") { const m = 0.375 * Math.PI, bg = new THREE.TorusGeometry(0.5, 0.013, 6, 32, Math.PI * 0.75); bg.rotateZ(-m + Math.PI / 2); bg.translate(0, -0.4, 0);
     attach(bones, "spine_02", new THREE.Mesh(bg, new THREE.MeshStandardMaterial({ color: "#6d3b1a", roughness: 0.6 })), [0, 0.15, -0.17], [0, 0, 0.7]); }
 }
-/* actor(id, {x, z, yaw}) -> { root, play(t, clip, {once}), pose(t), headOf(), talk(t0, t1) } */
+// Mouth for lip sync: the bodies have no jaw bone / morph targets, so a small mouth (dark opening + lips) is fitted on the
+// face surface below the eyes (measured from the mesh in its rest pose) and parented to the Head bone; open(0..1) scales it.
+function mouth(root, bones, L, fsign) {
+  let eyes = null, body = null; root.traverse(n => { if (n.isMesh && n.name === "Eyes") eyes = n; if (n.isSkinnedMesh && n.geometry.getAttribute("cw")) body = n; });
+  if (!eyes || !body || !bones.Head) return null;
+  const v = new THREE.Vector3(), pts = m => { const P = [], n = m.geometry.getAttribute("position").count; for (let i = 0; i < n; i++) { (m.getVertexPosition ? m.getVertexPosition(i, v) : v.fromBufferAttribute(m.geometry.attributes.position, i)); P.push(m.localToWorld(v.clone())); } return P; };
+  const E = pts(eyes); let cx = 0, ey = 0, ez = -1e9; E.forEach(p => { cx += p.x; ey += p.y; ez = Math.max(ez, p.z * fsign); }); cx /= E.length; ey /= E.length;
+  const eyeW = E.reduce((a, p) => Math.max(a, Math.abs(p.x - cx)), 0);           // half distance between the eyes' outer edges
+  const B = pts(body), my = ey - eyeW * 1.45;                                     // mouth height below the eye line (face proportion)
+  let fz = -1e9; B.forEach(p => { if (Math.abs(p.x - cx) < eyeW * 0.25 && Math.abs(p.y - my) < eyeW * 0.12) fz = Math.max(fz, p.z * fsign); });
+  if (fz < -1e8) fz = ez - eyeW * 0.2;
+  const wp = new THREE.Vector3(cx, my, (fz + eyeW * 0.03) * fsign), H = bones.Head, g = new THREE.Group();
+  const s = 1 / H.getWorldScale(new THREE.Vector3()).x, mw = eyeW * 0.42;
+  const lipC = new THREE.Color(L.skin || SKIN).multiplyScalar(0.62); lipC.r = Math.min(1, lipC.r * 1.18);
+  const lips = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshStandardMaterial({ color: lipC, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2 }));
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshBasicMaterial({ color: "#2a0707", polygonOffset: true, polygonOffsetFactor: -4 }));
+  const teeth = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.35), new THREE.MeshBasicMaterial({ color: "#efe9dc", polygonOffset: true, polygonOffsetFactor: -6 }));
+  hole.position.z = mw * 0.02; teeth.position.set(0, mw * 0.34, mw * 0.03); hole.add(teeth); g.add(lips); g.add(hole);
+  H.add(g); H.updateMatrixWorld(true); g.position.copy(H.worldToLocal(wp.clone()));
+  const qH = H.getWorldQuaternion(new THREE.Quaternion()), qF = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), fsign > 0 ? 0 : Math.PI);
+  g.quaternion.copy(qH.invert().multiply(qF)); g.scale.setScalar(s);
+  const set = (o, k) => { const op = Math.max(0, Math.min(1, o)); lips.scale.set(mw * (1 - 0.18 * op * k), mw * (0.2 + 0.42 * op), 1);
+    hole.scale.set(mw * (0.86 - 0.22 * op * k) + 1e-4, mw * (0.035 + 0.5 * op) + 1e-4, 1); teeth.visible = op > 0.25; teeth.scale.set(1, 1 / Math.max(0.3, 0.035 + 0.5 * op) * 0.18, 1); };
+  set(0, 0); return { g, set, wp };
+}
+/* actor(id, {x, z, yaw}) -> { root, play(t, clip, {once}), pose(t), headOf(), talk(t0, t1, env?, hz?), open(t), mouth } */
 export function actor(id, o = {}) {
   const L = CAST3D[id] || CAST3D.yudhishthira, B = BODY[L.key], root = skClone(B.g.scene), bones = {};
   root.traverse(n => { if (n.isBone) bones[n.name] = n;
@@ -107,6 +132,7 @@ export function actor(id, o = {}) {
     if (n.isMesh && /^Hair_/.test(n.name)) n.visible = L.hair.indexOf(n.name) >= 0; });
   root.updateMatrixWorld(true);
   const fa = bones.foot_l.getWorldPosition(new THREE.Vector3()), ba = bones.ball_l.getWorldPosition(new THREE.Vector3());
+  const MO = mouth(root, bones, L, ba.z - fa.z >= 0 ? 1 : -1);   // measured before the actor is parented (root space)
   const holder = new THREE.Group(), inner = new THREE.Group(); inner.add(root); holder.add(inner); inner.rotation.y = ba.z - fa.z >= 0 ? 0 : Math.PI;
   if (L.big) holder.scale.setScalar(L.big);
   holder.position.set(o.x || 0, 0, o.z || 0); holder.rotation.y = o.yaw || 0;
@@ -115,7 +141,14 @@ export function actor(id, o = {}) {
   const A = { id, te: L.te, L, holder, bones, tl: [{ t: -99, c: "Idle_Loop", once: false }], talks: [], seed: (id.length * 1.37) % 2,
     act(name) { if (!acts[name]) { const c = CLIPS[L.key][name] || CLIPS[L.key].Idle_Loop; acts[name] = mixer.clipAction(c); acts[name].play(); acts[name].setEffectiveWeight(0); } return acts[name]; },
     play(t, c, op = {}) { this.tl.push({ t, c, once: !!op.once }); this.tl.sort((a, b) => a.t - b.t); this.act(c); return this; },
-    talk(t0, t1) { this.talks.push([t0, t1]); },
+    talk(t0, t1, env, hz) { this.talks.push([t0, t1, env || null, hz || 50]); },
+    // mouth opening 0..1 at time t: amplitude envelope of the line's voice (sampled, lightly smoothed); 0 when silent
+    open(t) { for (const [a, b, env, hz] of this.talks) if (t >= a && t < b) {
+        if (!env) return 0.35 + 0.35 * Math.sin(t * 17);
+        const x = (t - a) * hz, i = Math.floor(x), f = x - i, e = k => env[Math.max(0, Math.min(env.length - 1, k))] || 0;
+        const v = (e(i - 1) * 0.25 + e(i) * (1 - f) + e(i + 1) * f + e(i + 2) * 0.25) / 1.5; return Math.max(0, Math.min(1, (v - 0.1) / 0.55)); }
+      return 0; },
+    mouth: MO,
     pose(t) {
       let i = 0; while (i + 1 < this.tl.length && this.tl[i + 1].t <= t) i++;
       const cur = this.tl[i], prev = this.tl[i - 1], FADE = 0.35, w = prev ? Math.min(1, (t - cur.t) / FADE) : 1;
@@ -125,8 +158,9 @@ export function actor(id, o = {}) {
       if (prev && w < 1) set(prev, 1 - w); set(cur, w);
       mixer.update(0);
       // speaking: small head nods + jaw-like bob of the head on top of the clip (bones only rotate)
-      const sp = this.talks.some(([a, b]) => t >= a && t < b);
-      if (sp && bones.Head) { bones.Head.rotateX(Math.sin(t * 9) * 0.05); bones.Head.rotateZ(Math.sin(t * 3.1) * 0.03); }
+      const sp = this.talks.find(([a, b]) => t >= a && t < b), op = sp ? this.open(t) : 0;
+      if (sp && bones.Head) { const u = t - sp[0]; bones.Head.rotateX(-0.07 * op + Math.sin(u * 2.4) * 0.035); bones.Head.rotateY(Math.sin(u * 1.3 + this.seed) * 0.05); bones.Head.rotateZ(Math.sin(u * 0.9) * 0.02); }
+      if (MO) MO.set(op, Math.floor(t * 6 + this.seed * 3) % 3 === 0 ? 1 : 0.2);
       holder.updateMatrixWorld(true);
     },
     headOf(v = new THREE.Vector3()) { return bones.Head.getWorldPosition(v); },

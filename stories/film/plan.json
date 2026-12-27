@@ -67,7 +67,8 @@
      "camera": "push_in",
      "say": "నేను జీవితాంతం బ్రహ్మచారిగా ఉంటాను. హస్తినాపుర సింహాసనాన్ని కాపాడుతాను.",
      "action": "Hi",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "I will stay unmarried all my life. I will protect the throne of Hastinapura."
     },
     {
      "who": "Bhishma",
@@ -77,7 +78,8 @@
      "shot": "full",
      "vfx": [
       "aura"
-     ]
+     ],
+     "say_en": "This is my vow! It will never change."
     },
     {
      "who": "Bhishma",
@@ -92,7 +94,8 @@
      "camera": "static",
      "say": "కురు వంశం పిల్లలు ధర్మంగా పెరగాలి. అదే నా కోరిక.",
      "action": "Think",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "The children of the Kuru family must grow up in dharma. That is my wish."
     }
    ]
   },
@@ -117,7 +120,8 @@
      "camera": "push_in",
      "say": "నా బిడ్డలారా, ఎప్పుడూ ధర్మం తప్పకండి.",
      "action": "Hi",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "My children, never leave the path of dharma."
     },
     {
      "who": "Yudhishthira",
@@ -125,7 +129,8 @@
      "camera": "static",
      "say": "అమ్మా, మేము ఎప్పుడూ నిజమే చెబుతాము.",
      "action": "Nod",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "Mother, we will always speak the truth."
     },
     {
      "who": "Bhima",
@@ -133,7 +138,8 @@
      "camera": "static",
      "say": "నాకు ఆకలి వేస్తోంది అమ్మా! మళ్ళీ లడ్డూలు కావాలి!",
      "action": "Laugh",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "I am hungry, Mother! I want more laddus!"
     },
     {
      "who": "Arjuna",
@@ -141,7 +147,8 @@
      "camera": "low_angle",
      "say": "నేను గొప్ప విలుకాడిని అవుతాను అమ్మా.",
      "action": "Point",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "I will become a great archer, Mother."
     },
     {
      "who": "Kunti",
