@@ -21,10 +21,15 @@ fc = []
 for k, c in enumerate(cues):
   ms = int(round(c['t'] * 1000)); fc.append(f'[{k + 2}:a]aresample=48000,aformat=channel_layouts=stereo,adelay={ms}|{ms}[v{k}]')
 fc.append(''.join(f'[v{k}]' for k in range(len(cues))) + f'amix=inputs={len(cues)}:normalize=0:duration=longest,apad,atrim=0:{dur:.3f},asplit=2[voice][sc]')
-fc.append(f'[1:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:{dur:.3f},volume=-6dB[mus]')
-fc.append('[mus][sc]sidechaincompress=threshold=0.02:ratio=8:attack=40:release=600:makeup=1[duck]')
+fc.append(f'[1:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:{dur:.3f},volume=-15dB[mus]')
+fc.append('[mus][sc]sidechaincompress=threshold=0.015:ratio=6:attack=30:release=500:makeup=1[duck]')
 fc.append('[voice][duck]amix=inputs=2:normalize=0,alimiter=limit=0.95[a]')
 args += ['-i', srt, '-filter_complex', ';'.join(fc), '-map', '0:v', '-map', '[a]', '-map', f'{len(cues) + 2}:s',
          '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-ar', '48000',
          '-c:s', 'mov_text', '-metadata:s:s:0', 'language=eng', '-disposition:s:0', '0', '-t', f'{dur:.3f}', '-movflags', '+faststart', out]
+STEM = os.environ.get('MUX_STEM')  # 'music' or 'voice': write only that stem to out (wav) for level checks
+if STEM:
+  fc[-1] = '[voice]anullsink' if STEM == 'music' else '[duck]anullsink'
+  args = [x for x in args[:args.index('-filter_complex')] if True]
+  args = args[:args.index(srt) - 1] + ['-filter_complex', ';'.join(fc), '-map', '[duck]' if STEM == 'music' else '[voice]', '-t', f'{dur:.3f}', out]
 os.makedirs(os.path.dirname(out), exist_ok=True); subprocess.run(args, check=True); print('wrote', out, srt)

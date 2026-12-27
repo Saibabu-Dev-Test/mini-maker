@@ -1,5 +1,19 @@
 <!-- RESUME-START -->
 ## ▶ RESUME HERE
+<!-- FILM3D-START -->
+### FILM 3D part 1 RENDERED WITH AUDIO (branch wip/art-rig2, NOT merged) — updated 2026-12-28 00:35 IST
+Owner: English voice, own English voice per character (Bhishma deep, Kunti, Yudhishthira, Bhima, Arjuna, narrator), English subtitles = the voice, mouth moves only while speaking, background music.
+DONE
+- docs/film/film3d_part1.mp4: scenes 1-2, 1280x720 24 fps H.264 + AAC 48 kHz stereo + soft English mov_text track (off by default), faststart, 67.76 s, 14.9 MB; subtitles burnt in by film3d.html; docs/film/film3d_part1.en.srt
+- voices stories/film/audio/*.mp3 (gen_voice.py, edge-tts; 9 lines) placed at their line times; music bed audio/music.mp3 (gen_music.py 68) at -15 dB + sidechain duck: music ~16-25 dB under each voice line (~-40 dBFS under speech, ~-34 between lines), voice lines -19..-25 dBFS, integrated ~-19 LUFS
+- lip sync check (FILM.mouths every 0.1 s): mouth open only inside the speaker's own line (174 open samples in lines, 0 outside)
+- how: FILM_PAGE=film3d.html python3 stories/film/record_frames.py 0,1 (resumable JPEG frames + timeline.json in out/frames_film3d_part1, ~0.26 s/frame, ~7 min; out/ is git-ignored) then python3 stories/film/mux_film.py (MUX_STEM=music|voice writes one stem for level checks). Needs pip playwright numpy + playwright chromium; LD_LIBRARY_PATH=/workspace/work/libs/root/usr/lib/aarch64-linux-gnu
+- frames: docs/screens/artrig3d/film3d_part1_audio_{bhishma_15s,kunti_49s,bhima_58s}.jpg
+PENDING (in order)
+1 owner review of part 1 (voices, music level, subtitles, look, pacing)
+2 scenes 3-13: gen_voice.py 2,3,... -> record_frames.py <scenes> out/frames_partN -> mux_film.py out/frames_partN docs/film/film3d_partN.mp4 (gen_music.py <secs> per part)
+3 not re-run: t60, t57, t30, t36, t45; merges to main = owner decides
+<!-- FILM3D-END -->
 <!-- ART-RIG2-START -->
 ### ART RIG 2 DONE / PENDING (branch wip/art-rig2, based on wip/v129 1e15733, NOT merged) — updated 2026-12-27 21:15 IST
 Owner goals: correct joints (limbs rotate on the real joint, no gaps at shoulder / elbow / hip / knee, bone lengths constant); every
