@@ -2,7 +2,8 @@
 // v129 · owner 2026-12-26: "MediaPipe latest test (fallback to 0.10.21)". Latest 1.5.0 is an OPTION (Project → 🧠 Body reader),
 // default stays 0.10.21. Checks: default = Standard, the Project row exists, Standard loads + reads a frame; Latest loads
 // 1.5.0 (jsDelivr) + reads a frame; a broken Latest falls back to 0.10.21; Lite mode / no choice never tries Latest.
-//  MM_MOBILE=1 MM_UA=android MM_LITE=off python3 studio/tests/run.py index.html studio/tests/t70_mediapipe.js shot.png 915 412
+//  MM_MOBILE=1 MM_UA=android python3 studio/tests/run.py index.html studio/tests/t70_mediapipe.js shot.png 915 412
+//  (run.py keeps Lite OFF for t70; no internet in headless Chromium: MM_MP_LATEST=http://localhost:8766/studio/tests/_mp150/ = local copy of 1.5.0)
 const fails=[]; const ok=(k,v)=>{ o[k]=v; if(v!==true) fails.push(k); }; const $=id=>document.getElementById(id);
 const read=async X=>{ const MU=await X.model('pose_landmarker_lite.task'); const lm=await X.V.PoseLandmarker.createFromOptions(X.fs,{baseOptions:{modelAssetPath:MU,delegate:'CPU'},runningMode:'IMAGE',numPoses:1});
   const c=document.createElement('canvas'); c.width=256; c.height=256; const g=c.getContext('2d'); g.fillStyle='#888'; g.fillRect(0,0,256,256); const r=lm.detect(c); lm.close(); return !!r&&Array.isArray(r.landmarks); };
