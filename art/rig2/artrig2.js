@@ -61,7 +61,7 @@
   function vecRig(S) {
     var T = TYPE[S.type] || TYPE.man, H = T[0], bw = BUILD[S.build] || 1, fem = /woman|girl/.test(S.type), kid = /boy|girl|baby/.test(S.type);
     var top = FEET - H, hr = T[1] * H, headCy = top + hr * 1.08, chinY = headCy + hr * 0.98, neckY = chinY + hr * 0.14;
-    var shY = neckY + 0.045 * H, hipY = FEET - T[2] * H, waistY = hipY - 0.075 * H, ankleY = FEET - 0.042 * H, kneeY = hipY + (ankleY - hipY) * 0.5;
+    var shY = neckY + 0.036 * H, hipY = FEET - T[2] * H, waistY = hipY - 0.075 * H, ankleY = FEET - 0.042 * H, kneeY = hipY + (ankleY - hipY) * 0.5;
     var sw = T[3] * H * (1 + (bw - 1) * 0.55), hx = 0.05 * H * (1 + (bw - 1) * 0.5) * (fem ? 1.05 : 1);
     var ua = (S.type === "baby" ? .13 : .168) * H, fa = (S.type === "baby" ? .12 : .148) * H, hd = .066 * H;
     var W = { ua: .05 * H * bw, fa: .042 * H * (1 + (bw - 1) * .8), th: .078 * H * (1 + (bw - 1) * .7), sh: .058 * H * (1 + (bw - 1) * .6) };
@@ -126,7 +126,7 @@
       ctx.fillStyle = S.pallu || shade(col, .7); ctx.fillRect(CX - hw - 2 + sx, hem - .025 * H, hw * 2 + 4, .02 * H); }
     function dTorso(ctx) { var wW = sw * (S.build === "bodybuilder" ? .66 : S.build === "fat" ? .98 : fem ? .7 : .78), hW = sw * (fem ? .9 : .82), shT = shY - .012 * H, bare = S.top === "bare";
       // neck stub (the head draws its own neck over it: overlap, no gap on a head turn)
-      seg(ctx, [CX, shY], [CX, neckY - .2 * hr], hr * .42, skinD);
+      seg(ctx, [CX, shY], [CX, neckY - .2 * hr], hr * .5, skinD);
       var col = bare ? skin : topc, hemY = S.top === "kurta" ? hipY + .1 * H : S.top === "tshirt" ? hipY - .01 * H : waistY + 6;
       ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(CX - sw - W.ua * .2, shT + W.ua * .3); ctx.quadraticCurveTo(CX - sw, shT - 6, CX - sw * .5, shT - 4); ctx.lineTo(CX + sw * .5, shT - 4); ctx.quadraticCurveTo(CX + sw, shT - 6, CX + sw + W.ua * .2, shT + W.ua * .3);
       if (S.build === "fat") ctx.quadraticCurveTo(CX + wW * 1.25, (shY + waistY) / 2 + .04 * H, CX + wW, waistY); else ctx.lineTo(CX + wW, waistY);
@@ -180,7 +180,7 @@
       if (S.hair === "bun") { ctx.beginPath(); ctx.ellipse(CX, headCy, hr * 1.05, hr * 1.05, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.arc(CX + hr * .9, headCy + hr * .45, hr * .45, 0, 7); ctx.fill(); }
       if (S.hair === "braid") { ctx.beginPath(); ctx.ellipse(CX, headCy, hr * 1.06, hr * 1.06, 0, 0, Math.PI * 2); ctx.fill(); ctx.lineCap = "round"; ctx.strokeStyle = hc; for (var i = 0; i < 7; i++) { ctx.lineWidth = hr * (.42 - i * .025); ctx.beginPath(); ctx.moveTo(CX - hr * .75, headCy + hr * .8 + i * hr * .42); ctx.lineTo(CX - hr * .8, headCy + hr * 1.12 + i * hr * .42); ctx.stroke(); } ctx.fillStyle = "#e53935"; ctx.beginPath(); ctx.arc(CX - hr * .8, headCy + hr * 4.2, hr * .12, 0, 7); ctx.fill(); } }
     function dHead(ctx, P) { var fa = (P && P.face) || {}, blink = fa.blink || 0, smile = Math.max(F.smileBase, fa.smile || 0), talk = fa.talk || 0, hc = S.hairCol || "#1b1b1b", cy = headCy;
-      seg(ctx, [CX, neckY + .02 * H], [CX, chinY - .1 * hr], hr * .4, skin); // neck (overlaps the torso stub)
+      seg(ctx, [CX, neckY + .02 * H], [CX, chinY - .1 * hr], hr * .48, skin); // neck (overlaps the torso stub)
       if (S.hair === "jata") { ctx.fillStyle = hc; ctx.beginPath(); ctx.ellipse(CX, cy - hr * 1.25, hr * .45, hr * .55, 0, 0, Math.PI * 2); ctx.fill(); }
       // ears
       ctx.fillStyle = skinD; [-1, 1].forEach(function (k) { ctx.beginPath(); ctx.ellipse(CX + k * hr * .86 * F.jaw, cy + hr * .08, hr * .16, hr * .24, 0, 0, Math.PI * 2); ctx.fill(); });
@@ -278,9 +278,9 @@
     var P = Math.max, S = Math.sin, Co = Math.cos;
     C.idle = { len: 4, loop: 1, keys: [K(0, "Rest", {}), K(1, "Breathe in", { hy: -2, he: 1.5, aL: 1.5, aR: 1.5, bL: 3, bR: 3 }), K(1.9, "Rest", { he: .5 }), K(2.0, "Blink", { bl: 1, he: .5 }), K(2.12, "Open", { he: 0 }),
       K(3, "Breathe in", { hy: -2, he: -1.2, aL: 1, aR: 1, bL: 2, bR: 2 }), K(4, "Rest", {})] };
-    C.walk = { len: 1.0, loop: 1, keys: loop(1.0, 8, function (ph) { return { hx: 7 * S(ph), hy: 5 * Co(2 * ph), hr: -1.6 * S(ph), to: .8 * S(ph), he: 1.4 * S(ph), fL: [0, -40 * P(0, S(ph))], fR: [0, -40 * P(0, -S(ph))],
+    C.walk = { len: 1.0, loop: 1, keys: loop(1.0, 8, function (ph) { return { hx: 7 * S(ph), hy: 5 * Co(2 * ph), hr: -1.6 * S(ph), to: .8 * S(ph), he: 1.4 * S(ph), fL: [3 * P(0, S(ph)), -28 * P(0, S(ph))], fR: [-3 * P(0, -S(ph)), -28 * P(0, -S(ph))],
       aL: 4 - 7 * S(ph), aR: 4 + 7 * S(ph), bL: 10 + 8 * P(0, -S(ph)), bR: 10 + 8 * P(0, S(ph)), br: 3 * S(ph), sw: -1.2 * S(ph) }; }, ["R contact", "L lift", "L passing", "L down", "L contact", "R lift", "R passing", "R down"]) };
-    C.run = { len: 0.6, loop: 1, keys: loop(0.6, 8, function (ph) { return { hx: 9 * S(ph), hy: -8 + 12 * Co(2 * ph), hr: -2.5 * S(ph), to: -1.5 * S(ph), he: 2 * S(ph), fL: [0, -95 * P(0, S(ph))], fR: [0, -95 * P(0, -S(ph))],
+    C.run = { len: 0.6, loop: 1, keys: loop(0.6, 8, function (ph) { return { hx: 9 * S(ph), hy: -8 + 12 * Co(2 * ph), hr: -2.5 * S(ph), to: -1.5 * S(ph), he: 2 * S(ph), fL: [6 * P(0, S(ph)), -62 * P(0, S(ph))], fR: [-6 * P(0, -S(ph)), -62 * P(0, -S(ph))],
       aL: 10 - 10 * S(ph), aR: 10 + 10 * S(ph), bL: 70 + 25 * S(ph), bR: 70 - 25 * S(ph), wL: -8, wR: 8, br: 7 * S(ph), sw: -2.5 * S(ph) }; }) };
     C.jump = { len: 1.4, loop: 1, keys: [K(0, "Stand", {}), K(.3, "Crouch", { hy: 75, to: 3, he: 4, aL: -12, aR: -12, bL: 18, bR: 18, sw: .5 }), K(.48, "Push off", { hy: -30, he: -3, aL: 150, aR: 150, bL: 8, bR: 8 }),
       K(.68, "In the air", { hy: -190, he: -4, fL: [-12, -235], fR: [12, -235], aL: 165, aR: 165, bL: 20, bR: 20, sm: .7, br: -6, sw: -1 }), K(.86, "Come down", { hy: -70, fL: [0, -70], fR: [0, -70], aL: 120, aR: 120, bL: 10, bR: 10, sm: .5, sw: 1 }),

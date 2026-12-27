@@ -1,0 +1,15 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Art Rig 2 sheet</title>
+<style>@font-face{font-family:'MM Te';src:url('../../../fonts/NotoSansTelugu.woff2') format('woff2')}body{margin:0;background:#222}</style></head><body>
+<canvas id=c></canvas>
+<script src="../cast.js"></script><script src="../artrig2.js"></script><script>
+/* Contact sheet of Art Rig 2 characters: ?ids=a,b,c&acts=idle@0,walk@0.3&cell=200&bones=0  (window.SHEET_DONE when drawn) */
+var q=new URLSearchParams(location.search),ids=(q.get('ids')||'meera,'+MMRIG2.CAST.filter(function(c){return c.grp==='mb'}).map(function(c){return c.id}).join(',')).split(','),
+ acts=(q.get('acts')||'idle@0,walk@0.3').split(',').map(function(s){var a=s.split('@');return[a[0],+a[1]||0]}),cw=+(q.get('cell')||200),ch=Math.round(cw*1.45),cols=+(q.get('cols')||8);
+var n=ids.length*acts.length,rows=Math.ceil(n/cols),c=document.getElementById('c');c.width=cw*cols;c.height=ch*rows;var x=c.getContext('2d');
+var left=ids.length;ids.forEach(function(id){MMRIG2.load(id,function(){if(--left===0)go()})});
+function go(){document.fonts.load("16px 'MM Te'","కృ").then(function(){var i=0;x.fillStyle='#2b2d38';x.fillRect(0,0,c.width,c.height);
+ ids.forEach(function(id){var R=MMRIG2.load(id);acts.forEach(function(a){var cx=(i%cols)*cw,cy=Math.floor(i/cols)*ch;i++;
+  var g=x.createLinearGradient(0,cy,0,cy+ch);g.addColorStop(0,'#f6e2bf');g.addColorStop(1,'#a9c9b2');x.fillStyle=g;x.fillRect(cx+2,cy+2,cw-4,ch-4);
+  var P=MMRIG2.pose(R,a[0],a[1]);MMRIG2.draw(x,R,cx+cw/2,cy+ch-34,ch*0.78,P,{adult:true,bones:q.get('bones')==='1'});
+  x.fillStyle='#111';x.font="bold 13px 'MM Te',sans-serif";x.textAlign='center';x.fillText(R.cast.name+' '+R.cast.te+' · '+a[0],cx+cw/2,cy+ch-12)})});window.SHEET_DONE=1})}
+</script></body></html>
