@@ -74,6 +74,18 @@
       var av = $("appver"); if (av && av.parentNode === p) p.insertBefore(row, av.nextSibling); else p.appendChild(row);
       $("mm129sel").addEventListener("change", function (e) { setMode(e.target.value); });
     }
+    var mrow = $("mm129mp");
+    if (!mrow && window.MMMP && MMMP.setPref) {
+      mrow = document.createElement("div"); mrow.id = "mm129mp"; mrow.className = "x-row";
+      mrow.innerHTML = '<label class="x-lab" for="mm129mpsel">🧠 Body reader</label> <select id="mm129mpsel" aria-label="Body reader version"><option value="std">Standard 0.10.21</option><option value="latest">Latest 1.5.0 (+14 MB, newer phones)</option></select> <span class="x-note" id="mm129mpst"></span>';
+      row.parentNode.insertBefore(mrow, row.nextSibling);
+      $("mm129mpsel").addEventListener("change", function (e) { MMMP.setPref(e.target.value); ui(); });
+    }
+    if (mrow) {
+      $("mm129mpsel").value = MMMP.pref();
+      var wn = MMMP.latestWhyNot(), s2 = MMMP.stat || {};
+      $("mm129mpst").textContent = MMMP.pref() === "std" ? "small, works on every phone" : wn ? "uses Standard: " + wn : s2.ver === MMMP.LATEST ? "latest in use" : s2.fallback ? "uses Standard (" + s2.fallback + ")" : "loads when you read a video (falls back to Standard if it fails)";
+    }
     $("mm129sel").value = st.mode;
     $("mm129st").textContent = st.lite ? (st.mode === "on" ? "on (your choice)" : "on · weak phone" + (st.why.length ? " (" + st.why.join(", ") + ")" : "")) : (st.mode === "off" ? "off (your choice)" : "off · phone is fast enough");
   }
@@ -85,7 +97,7 @@
     "html.mm-lite *, html.mm-lite *::before, html.mm-lite *::after { animation-duration: 0s !important; animation-iteration-count: 1 !important; transition: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }",
     "html.mm-lite .x-btn, html.mm-lite .x-panel, html.mm-lite #mmrail { box-shadow: none !important; }",
     // screens 360 px … tablets: never a side scroll; rail buttons may shrink but stay tappable
-    "#mm129lite { align-items: center; gap: 6px; flex-wrap: wrap; } #mm129sel { min-height: 32px; }",
+    "#mm129lite, #mm129mp { align-items: center; gap: 6px; flex-wrap: wrap; } #mm129sel, #mm129mpsel { min-height: 32px; max-width: 100%; }",
     // short rail (app height under ~400 px: 360 px phones turned, small landscape): the 10 rail buttons fit without scrolling
     "@media (max-height: 400px) { html body.x-land:not(.x-rot) #mmrail { gap: 2px !important; padding: 4px !important; } html body.x-land:not(.x-rot) #mmrail .mmr-g { height: 28px !important; min-height: 28px !important; } html body.x-land:not(.x-rot) #mmrail .mmr-a { gap: 2px !important; padding-bottom: 2px !important; } html body.x-land:not(.x-rot) #mmrail .mmr-a > *, html body.x-land:not(.x-rot) #mmrail .mmr-a > #play, html body.x-land:not(.x-rot) #mmrail .mmr-a > #tlundo, html body.x-land:not(.x-rot) #mmrail .mmr-a > #tlredo { height: 26px !important; min-height: 26px !important; } }",
     "@media (max-width: 400px) { html body.x-rot #mmrail { gap: 2px !important; padding: 4px !important; } html body.x-rot #mmrail .mmr-g { height: 28px !important; min-height: 28px !important; } html body.x-rot #mmrail .mmr-a { gap: 2px !important; padding-bottom: 2px !important; } html body.x-rot #mmrail .mmr-a > *, html body.x-rot #mmrail .mmr-a > #play, html body.x-rot #mmrail .mmr-a > #tlundo, html body.x-rot #mmrail .mmr-a > #tlredo { height: 26px !important; min-height: 26px !important; } }"
