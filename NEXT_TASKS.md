@@ -1,5 +1,22 @@
 <!-- RESUME-START -->
 ## ▶ RESUME HERE
+<!-- ART-RIG2-START -->
+### ART RIG 2 DONE / PENDING (branch wip/art-rig2, based on wip/v129 1e15733, NOT merged) — updated 2026-12-27 18:20 IST
+Owner goals: correct joints (limbs rotate on the real joint, no gaps at shoulder / elbow / hip / knee, bone lengths constant); every
+character with own face / costume / crown / weapon; one-tap Walk, Run, Blink, Smile, Jump, Dance (+ Idle, Slap, Talk); then
+"Mahabharatam 14 ready first"; then a Mahabharatam film with Art Rig characters (plan: origin/wip/story-mahabharat
+stories/mahabharatam.plan.json, 13 scenes / 68 shots, Telugu dialogue).
+DONE
+- art/rig2/artrig2.js (window.MMRIG2: bone tree FK + 2-bone leg IK, round joint caps, clips idle/walk/run/blink/smile/jump/dance/talk/slap, actor() film API)
+- art/rig2/cast.js: 33 characters (Meera image-cut + 14 Mahabharatam + 11 Ramayana + 7 everyday), Telugu names
+- art/rig2/meera/*: Meera re-cut with joint discs (art/rig2/cut_meera2.py)
+- wip/v129 (1e15733) merged in
+PENDING (in order)
+1 wire Art Rig 2 into the app (picker of 33 grouped Mahabharatam / Ramayana / Everyday, Telugu names, action buttons); keep Art Rig v1 (Meera, art/rigedit.html, t67) working
+2 contact sheet out/mb14_sheet.jpg (14 Mahabharatam idle + mid-walk, + Meera); fix broken joints / gaps / ugly faces by eye
+3 tests one at a time on a free port: t71_artrig2 (33 load, every action, joint distances ±1px, no NaN, 915x412 + 412x915), t67_artrig, t65 915x412, t0
+4 film step 1: first 2 scenes of the plan via MMRIG2.actor -> out/film_part1.mp4 (720p) + 3 preview frames
+<!-- ART-RIG2-END -->
 <!-- V129-START -->
 ### v129 DONE / PENDING (branch wip/v129 from main 842e6b1, NOT merged, draft PR #3) — updated 2026-12-27 11:35 IST
 Scope (owner): 1 auto Lite mode for weak phones + manual toggle + remembered; 2 screen checks 360x800 412x915 915x412 768x1024 1024x768 1280x800; 3 MediaPipe latest test (fallback to 0.10.21); + guide English-only with a "Multiple scenes" chapter. Label v129, sw mm-v129.
