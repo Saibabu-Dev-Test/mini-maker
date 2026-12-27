@@ -180,7 +180,8 @@
      "camera": "push_in",
      "say": "చెట్టు మీద ఉన్న పక్షిని చూడండి. మీకు ఏమి కనిపిస్తోంది?",
      "action": "Point",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "Look at the bird on the tree. What do you see?"
     },
     {
      "who": "Yudhishthira",
@@ -188,7 +189,8 @@
      "camera": "static",
      "say": "గురువుగారూ, చెట్టు, ఆకులు, పక్షి అన్నీ కనిపిస్తున్నాయి.",
      "action": "Think",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "Gurudev, I see the tree, the leaves, the bird, everything."
     },
     {
      "who": "Duryodhana",
@@ -196,14 +198,16 @@
      "camera": "static",
      "say": "నాకు మీరు, చెట్టు, ఆకాశం కనిపిస్తున్నాయి!",
      "action": "Laugh",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "I see you, the tree and the sky!"
     },
     {
      "who": "Arjuna",
      "expression": "Normal",
      "camera": "push_in",
      "say": "గురువుగారూ, నాకు పక్షి కన్ను మాత్రమే కనిపిస్తోంది.",
-     "shot": "close"
+     "shot": "close",
+     "say_en": "Gurudev, I see only the eye of the bird."
     },
     {
      "who": "Drona",
@@ -211,7 +215,8 @@
      "camera": "static",
      "say": "శభాష్ అర్జునా! బాణం వదులు!",
      "action": "Clap",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "Well done, Arjuna! Let the arrow go!"
     },
     {
      "who": "Arjuna",
@@ -247,7 +252,8 @@
      "camera": "push_in",
      "say": "ఈ చేప కన్ను కొట్టిన వీరుడినే నేను పెళ్ళి చేసుకుంటాను.",
      "action": "Hi",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "I will marry only the hero who hits the eye of this fish."
     },
     {
      "who": "Karna",
@@ -255,14 +261,16 @@
      "camera": "low_angle",
      "say": "ఈ పరీక్ష నాకు చాలా సులభం!",
      "action": "Point",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "This test is very easy for me!"
     },
     {
      "who": "Krishna",
      "expression": "Happy",
      "camera": "static",
      "say": "అర్జునా, ఇప్పుడు నీ వంతు. నీ గురి మీద నమ్మకం ఉంచు.",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "Arjuna, now it is your turn. Trust your aim."
     },
     {
      "who": "Arjuna",
@@ -285,7 +293,8 @@
      "shot": "mid",
      "vfx": [
       "confetti"
-     ]
+     ],
+     "say_en": "Arjuna has won! This garland is for you."
     },
     {
      "who": "Kunti",
@@ -293,7 +302,8 @@
      "camera": "static",
      "say": "మీరు తెచ్చినది ఐదుగురూ పంచుకోండి నాయనా.",
      "action": "Hi",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "Whatever you have brought, share it among all five of you, my sons."
     }
    ]
   },
@@ -318,7 +328,8 @@
      "camera": "push_in",
      "say": "ఇంద్రప్రస్థానికి స్వాగతం సోదరా!",
      "action": "Hi",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "Welcome to Indraprastha, brother!"
     },
     {
      "who": "Duryodhana",
@@ -336,7 +347,8 @@
      "camera": "static",
      "say": "అయ్యో! నీళ్ళు అనుకోలేదా?",
      "action": "Laugh",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "Oh no! Did you not think it was water?"
     },
     {
      "who": "Duryodhana",
@@ -344,7 +356,8 @@
      "camera": "low_angle",
      "say": "నన్ను చూసి నవ్వుతారా? దీనికి బదులు తీర్చుకుంటాను!",
      "action": "Angry stomp",
-     "shot": "close"
+     "shot": "close",
+     "say_en": "You laugh at me? I will take revenge for this!"
     },
     {
      "who": "Shakuni",
@@ -352,7 +365,8 @@
      "camera": "push_in",
      "say": "మేనల్లుడా, కోపం వద్దు. పాచికలతో అన్నీ గెలుద్దాం.",
      "action": "Laugh",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "Nephew, do not be angry. We will win everything with dice."
     }
    ]
   },
@@ -377,7 +391,8 @@
      "camera": "push_in",
      "say": "రండి ధర్మరాజా, ఒక్క ఆట ఆడదాం.",
      "action": "Hi",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "Come, Dharmaraja, let us play one game."
     },
     {
      "who": "Yudhishthira",
@@ -385,7 +400,8 @@
      "camera": "static",
      "say": "సరే. నా రాజ్యాన్ని పందెం పెడుతున్నాను.",
      "action": "Think",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "All right. I bet my kingdom."
     },
     {
      "who": "Shakuni",
@@ -396,7 +412,8 @@
      "shot": "close",
      "vfx": [
       "magic"
-     ]
+     ],
+     "say_en": "Look at the dice... I have won!"
     },
     {
      "who": "Bhima",
@@ -404,7 +421,8 @@
      "camera": "low_angle",
      "say": "అన్నయ్యా, ఆపండి! ఇది మోసం!",
      "action": "Angry stomp",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "Brother, stop! This is cheating!"
     },
     {
      "who": "Duryodhana",
@@ -412,7 +430,8 @@
      "camera": "low_angle",
      "say": "ఇప్పుడు అన్నీ నావే! ద్రౌపదిని సభకు తీసుకురండి!",
      "action": "Laugh",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "Now everything is mine! Bring Draupadi to the court!"
     },
     {
      "who": "Yudhishthira",
@@ -444,7 +463,8 @@
      "camera": "push_in",
      "say": "పెద్దలారా, ఇది అధర్మం! భీష్మ పితామహా, మీరు మౌనంగా ఉన్నారా?",
      "action": "Point",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "Elders, this is adharma! Grandfather Bhishma, will you stay silent?"
     },
     {
      "who": "Bhishma",
@@ -452,7 +472,8 @@
      "camera": "static",
      "say": "అమ్మా... ధర్మం చాలా సూక్ష్మమైనది.",
      "action": "Shake head",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "My child... dharma is very subtle."
     },
     {
      "who": "Dushasana",
@@ -460,7 +481,8 @@
      "camera": "low_angle",
      "say": "ఇప్పుడు ఎవరు కాపాడతారో చూద్దాం!",
      "action": "Laugh",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "Now let us see who saves you!"
     },
     {
      "who": "Draupadi",
@@ -468,7 +490,8 @@
      "camera": "high_angle",
      "say": "కృష్ణా! గోవిందా! నన్ను కాపాడు!",
      "action": "Cry",
-     "shot": "close"
+     "shot": "close",
+     "say_en": "Krishna! Govinda! Save me!"
     },
     {
      "who": "Krishna",
@@ -501,7 +524,8 @@
      "shot": "mid",
      "vfx": [
       "dizzy"
-     ]
+     ],
+     "say_en": "Does this saree have no end?! I am tired..."
     }
    ]
   },
@@ -526,7 +550,8 @@
      "camera": "push_in",
      "say": "అడవిలో కూడా ధర్మాన్ని వదలం.",
      "action": "Sit",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "Even in the forest we will not leave dharma."
     },
     {
      "who": "Bhima",
@@ -534,7 +559,8 @@
      "camera": "low_angle",
      "say": "ఒక రోజు దుర్యోధనుడి తొడ విరగ్గొడతాను! ఇది నా ప్రతిజ్ఞ!",
      "action": "Angry stomp",
-     "shot": "close"
+     "shot": "close",
+     "say_en": "One day I will break Duryodhana's thigh! This is my vow!"
     },
     {
      "who": "Draupadi",
@@ -542,7 +568,8 @@
      "camera": "static",
      "say": "కృష్ణా, మా కష్టాలు ఎప్పుడు తీరుతాయి?",
      "action": "Think",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "Krishna, when will our troubles end?"
     },
     {
      "who": "Krishna",
@@ -550,7 +577,8 @@
      "camera": "push_in",
      "say": "ఓర్పుగా ఉండండి. ధర్మం ఆలస్యం అయినా గెలుస్తుంది.",
      "action": "Hi",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "Be patient. Even if it is late, dharma wins."
     },
     {
      "who": "Krishna",
@@ -585,7 +613,8 @@
      "camera": "push_in",
      "say": "దుర్యోధనా, పాండవులకు ఐదు ఊళ్ళు ఇవ్వు. యుద్ధం వద్దు.",
      "action": "Hi",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "Duryodhana, give the Pandavas five villages. No war."
     },
     {
      "who": "Bhishma",
@@ -593,7 +622,8 @@
      "camera": "static",
      "say": "నాయనా, కృష్ణుడి మాట విను. శాంతే మంచిది.",
      "action": "Nod",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "My son, listen to Krishna. Peace is best."
     },
     {
      "who": "Duryodhana",
@@ -601,7 +631,8 @@
      "camera": "low_angle",
      "say": "సూది మొన మోపేంత నేల కూడా ఇవ్వను!",
      "action": "Angry stomp",
-     "shot": "close"
+     "shot": "close",
+     "say_en": "I will not give them even as much land as a needle's point!"
     },
     {
      "who": "Karna",
@@ -609,7 +640,8 @@
      "camera": "static",
      "say": "మిత్రమా, నేను నీతోనే ఉంటాను.",
      "action": "Nod",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "My friend, I will stay with you."
     },
     {
      "who": "Krishna",
@@ -620,7 +652,8 @@
      "vfx": [
       "aura",
       "shock"
-     ]
+     ],
+     "say_en": "Then it is war! We will meet at Kurukshetra."
     }
    ]
   },
@@ -643,7 +676,8 @@
      "camera": "push_in",
      "say": "కృష్ణా, అక్కడ భీష్మ తాత, ద్రోణ గురువు ఉన్నారు.",
      "action": "Point",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "Krishna, there stand grandfather Bhishma and Guru Drona."
     },
     {
      "who": "Arjuna",
@@ -651,14 +685,16 @@
      "camera": "high_angle",
      "say": "నా వాళ్ళను నేను చంపలేను. నేను యుద్ధం చేయను.",
      "action": "Sit on floor",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "I cannot kill my own people. I will not fight."
     },
     {
      "who": "Krishna",
      "expression": "Normal",
      "camera": "static",
      "say": "అర్జునా, ఈ బలహీనత నీకు తగదు. లేచి నిలబడు.",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "Arjuna, this weakness does not suit you. Stand up."
     }
    ]
   },
@@ -681,14 +717,16 @@
      "camera": "push_in",
      "say": "ఆత్మకు చావు లేదు. దాన్ని ఆయుధం నరకదు, అగ్ని కాల్చదు.",
      "action": "Hi",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "The soul never dies. No weapon cuts it, no fire burns it."
     },
     {
      "who": "Krishna",
      "expression": "Happy",
      "camera": "static",
      "say": "కర్మణ్యేవాధికారస్తే మా ఫలేషు కదాచన.",
-     "shot": "close"
+     "shot": "close",
+     "say_en": "Karmanye vadhikaraste, ma phaleshu kadachana."
     },
     {
      "who": "Krishna",
@@ -696,7 +734,8 @@
      "camera": "static",
      "say": "నీ పని నువ్వు చెయ్యి, ఫలితం నాకు వదిలెయ్యి.",
      "action": "Point",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "Do your work, and leave the result to me."
     },
     {
      "who": "Krishna",
@@ -716,7 +755,8 @@
      "camera": "low_angle",
      "say": "ఇది విశ్వరూపం! ప్రభూ, నా సందేహం తీరిపోయింది.",
      "action": "Kneel",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "This is the cosmic form! Lord, my doubt is gone."
     },
     {
      "who": "Arjuna",
@@ -727,7 +767,8 @@
      "shot": "full",
      "vfx": [
       "aura"
-     ]
+     ],
+     "say_en": "I will fight for dharma!"
     }
    ]
   },
@@ -755,7 +796,8 @@
      "shot": "full",
      "vfx": [
       "shock"
-     ]
+     ],
+     "say_en": "Blow the conches! The war has begun!"
     },
     {
      "who": "Arjuna",
@@ -778,7 +820,8 @@
      "shot": "mid",
      "vfx": [
       "shield"
-     ]
+     ],
+     "say_en": "Arjuna, fight with me!"
     },
     {
      "who": "Bhima",
@@ -786,7 +829,8 @@
      "camera": "push_in",
      "say": "దుర్యోధనా, నా ప్రతిజ్ఞ గుర్తుందా?",
      "action": "Point",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "Duryodhana, do you remember my vow?"
     },
     {
      "who": "Bhima",
@@ -810,7 +854,8 @@
      "shot": "mid",
      "vfx": [
       "dizzy"
-     ]
+     ],
+     "say_en": "No... this cannot happen!"
     }
    ]
   },
@@ -836,7 +881,8 @@
      "camera": "push_in",
      "say": "ఈ విజయం మనది కాదు, ధర్మానిది. కృష్ణా, నీకు కృతజ్ఞతలు.",
      "action": "Hi",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "This victory is not ours, it belongs to dharma. Krishna, thank you."
     },
     {
      "who": "Kunti",
@@ -844,14 +890,16 @@
      "camera": "static",
      "say": "నా బిడ్డలారా, ప్రజలను ప్రేమతో పాలించండి.",
      "action": "Nod",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "My children, rule the people with love."
     },
     {
      "who": "Krishna",
      "expression": "Happy",
      "camera": "static",
      "say": "ధర్మాన్ని కాపాడేవాళ్ళను ధర్మమే కాపాడుతుంది.",
-     "shot": "mid"
+     "shot": "mid",
+     "say_en": "Dharma protects those who protect dharma."
     },
     {
      "who": "Krishna",
