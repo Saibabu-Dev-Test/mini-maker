@@ -1,5 +1,29 @@
 <!-- RESUME-START -->
 ## ▶ RESUME HERE
+<!-- MAKEFILM-START -->
+### v130 MAKE FILM (branch wip/make-film, NOT merged, draft PR) — updated 2026-12-28 IST
+Owner goal: 🎬 Make Film in the Story group: pick a Mahabharatam scene (text exists in English + Telugu; any other language reads the
+English words) or own story, Art Rig characters, a language and a voice per character; film gets voices, background music and
+subtitles, then preview and ⬇ Export MP4. Everything free / offline, real data only, no placeholders.
+DONE
+- WIP 1 voice engine v130 (tts.js + ttsvoices.js: Piper, 60 languages / 144 models, per-character voice pick/setVoice, envelope, cache "mm-tts-v1" kept across releases)
+- makefilm.js (window.MMFILM), script tag after guide.js, sw precache ./makefilm.js + ./stories/film/plan.json:
+  - 🎬 Make Film button (#mkfilm, row #mkfilmrow data-g125="story", inserted before .x-tabs) -> full-screen #mmfilm (role=dialog: v125 popup manager gives Esc / Back; own ✕ has class mm125x); turns with the app in x-rot
+  - Story: 13 Mahabharatam scenes (stories/film/plan.json) + "✍ My own story" (Name: line · other lines = narrator · # Title = new scene)
+  - plan.json: say_en added for scenes 3-13 (translated from the Telugu dialogue) -> every line has English + Telugu
+  - cast: each speaker -> Art Rig 2 character (33; name match, else free Meera / everyday) + voice select from MMTTS.voices(lang) (remembered via MMTTS.setVoice); speakers sharing one voice model get a pitch step each
+  - build: Piper voice per line (error if a voice fails, never a silent film) -> timeline (title card + narration, shots; mouth = the voice envelope, only inside own line) -> music made in JS (tanpura drone + plucked Mayamalavagowla notes + soft drum, 72 bpm) ducked ~-13 dB under voices -> 48 kHz stereo mix
+  - preview (canvas 1280x720 + AudioBufferSource, play / pause / seek), ⬇ Export MP4: frame by frame 24 fps, WebCodecs H.264 (VP9 fallback) + AAC (Opus fallback; headless Chromium here has no AAC) into MP4 with studio/lib/mp4.js, file MiniMaker-Film-<scene>-<lang>.mp4; MMFILM.last = result
+- studio/tests/t72_makefilm.js PASS 915x412 + 412x915, 0 errors (needs MM_TTS_LOCAL=1 MM_TIPS=0): scene 1 English 4 voice lines 29.5 s, lip sync 105 in / 0 out, music between lines rms .016 vs voice .034-.045, export 709 frames H.264 + Opus 3.9 MB in ~65-72 s, plays back 1280x720 29.56 s; Telugu words + te_IN voices + Bhishma=maya chosen and remembered; own story (Meera rig) 3 lines; ✕ / Esc / Back
+- local voice copies for tests: studio/tests/_tts/{ort,piper,hf} (git-ignored; re-download: ort 1.18.0 dist ort.wasm.min.js + ort-wasm*.wasm, piper-wasm 1.0.0 build piper_phonemize.{js,wasm,data}, HF rhasspy/piper-voices en_US hfc_male/hfc_female, te_IN venkatesh/maya .onnx + .onnx.json)
+- regressions 2026-12-28 on wip/make-film, both orientations (915x412 + 412x915), 0 console errors: t0_main_app PASS, t45_v111 (MM_FREE=1) PASS, t66_guide PASS, t71_artrig2 PASS, t67_artrig PASS
+- screenshots docs/makefilm/: story_button_915x412.jpg + story_button_412x915.jpg (button outlined red by the shot script), makefilm_screen_915x412.jpg, makefilm_screen_412x915.jpg, film_scene1_english.jpg, film_scene1_telugu.jpg, film_own_story.jpg
+PENDING (in order)
+1 owner review of Make Film on the phone (real voice download 63 MB per voice; export speed on the phone; AAC on phone Chrome)
+2 maybe: all 13 scenes as one film (now one scene at a time), more backdrops per place, own-story place picker
+3 merge / release / APK = owner decides (draft PR only)
+RESUME: git checkout wip/make-film; tests: MM_TIPS=0 MM_TTS_LOCAL=1 MM_MOBILE=1 MM_UA=android LD_LIBRARY_PATH=/workspace/work/libs/root/usr/lib/aarch64-linux-gnu python3 studio/tests/run.py index.html studio/tests/t72_makefilm.js shot.png 915 412 (and 412 915)
+<!-- MAKEFILM-END -->
 <!-- FILM3D-START -->
 ### FILM 3D part 1 RENDERED WITH AUDIO (branch wip/art-rig2, NOT merged) — updated 2026-12-28 00:35 IST
 Owner: English voice, own English voice per character (Bhishma deep, Kunti, Yudhishthira, Bhima, Arjuna, narrator), English subtitles = the voice, mouth moves only while speaking, background music.
