@@ -39,10 +39,10 @@
     var R = { id: "meera", kind: "img", top: 140, feet: FEET, cx: CX, img: {}, ok: false,
       boxes: { body: [115, 380, 467, 898], armUL: [174, 412, 103, 244], armUR: [420, 405, 102, 251], armLL: [154, 609, 86, 169], armLR: [460, 609, 80, 165], braid: [242, 372, 81, 264], head: [236, 142, 221, 277], handL: [150, 743, 55, 130], handR: [502, 739, 46, 123], footL: [254, 1295, 74, 109], shinL: [278, 1250, 46, 80], footR: [368, 1295, 78, 109], shinR: [372, 1250, 48, 80] },
       bones: { hip: { p: [350, 820], parent: null }, torso: { p: [348, 600], parent: "hip" }, head: { p: [348, 392], parent: "torso" }, braid: { p: [282, 380], parent: "head" },
-        armUL: { p: [245, 450], parent: "torso" }, armLL: { p: [212, 632], parent: "armUL" }, handL: { p: [180, 760], parent: "armLL" },
-        armUR: { p: [452, 450], parent: "torso" }, armLR: { p: [486, 632], parent: "armUR" }, handR: { p: [512, 756], parent: "armLR" },
-        thighL: { p: [305, 820], parent: "hip" }, shinL: { p: [298, 1120], parent: "thighL" }, footL: { p: [292, 1312], parent: "shinL" },
-        thighR: { p: [395, 820], parent: "hip" }, shinR: { p: [405, 1120], parent: "thighR" }, footR: { p: [410, 1312], parent: "shinR" } },
+        armUL: { p: [245, 450], parent: "torso" }, armLL: { p: [212, 632], parent: "armUL" }, handL: { p: [178, 760], parent: "armLL" },
+        armUR: { p: [452, 450], parent: "torso" }, armLR: { p: [486, 632], parent: "armUR" }, handR: { p: [518, 757], parent: "armLR" },
+        thighL: { p: [305, 820], parent: "hip" }, shinL: { p: [298, 1120], parent: "thighL" }, footL: { p: [297, 1311], parent: "shinL" },
+        thighR: { p: [395, 820], parent: "hip" }, shinR: { p: [405, 1120], parent: "thighR" }, footR: { p: [400, 1310], parent: "shinR" } },
       face: { eyes: [[313, 265, 18, 11.5], [385, 264, 18, 11.5]], mouth: [348, 318, 23, 6], skin: [230, 157, 116], lid: [196, 120, 90], lash: "#2a140c", lip: "#5a1d1a" },
       ends: { handL: [172, 860], handR: [522, 850], footL: [288, 1400], footR: [412, 1400], head: [348, 160] }, legBend: { L: 1, R: -1 } };
     R.order = ["shinL", "footL", "shinR", "footR", "body", "armUL", "armLL", "handL", "armUR", "armLR", "handR", "head", "braid"];
