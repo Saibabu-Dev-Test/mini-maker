@@ -1,0 +1,50 @@
+<!doctype html><meta charset=utf-8><title>Mahabharatam film · Art Rig 3D</title>
+<style>@font-face{font-family:'MM Te';src:url('../../fonts/NotoSansTelugu.woff2') format('woff2')}html,body{margin:0;background:#000}canvas{display:block}#gl{position:absolute;left:-9999px}</style>
+<canvas id=c width=1280 height=720></canvas><canvas id=gl width=1280 height=720></canvas>
+<script type=module>
+/* Mini Maker · Mahabharatam film in 3D (Art Rig 3D actors, art/rig3d/rig3d.js). Same API as film.html:
+   FILM.build(plan,[scene idx]) -> {dur}; FILM.frame(t). Deterministic (actor.pose(t)), so preview = export. */
+import {init,actor,palace,THREE} from "../../art/rig3d/rig3d.js";
+const W=1280,H=720,cv=document.getElementById('c'),g=cv.getContext('2d');
+const R=new THREE.WebGLRenderer({canvas:document.getElementById('gl'),antialias:true,preserveDrawingBuffer:true});
+R.setPixelRatio(1);R.setSize(W,H,false);R.outputColorSpace=THREE.SRGBColorSpace;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+const cam=new THREE.PerspectiveCamera(36,W/H,0.1,100);
+const ACT={Hi:'Idle_Talking_Loop',Nod:'Yes',Think:'Idle_FoldArms_Loop',Laugh:'Celebration',Point:'Spell_Simple_Shoot',Celebrate:'Celebration',Walk:'Walk_Loop',Run:'Jog_Fwd_Loop',Jump:'Jump_Loop'};
+const ACT_EXPR={Angry:'Counter_Angry'};
+let F=null,ok=false;Promise.all([init(),document.fonts.load('600 34px "MM Te"','అమ్మా'),document.fonts.load('700 54px "MM Te"','అ')]).then(()=>ok=true);
+function wrap(t,max){const w=t.split(/\s+/),L=[];let s='';for(const x of w){const n=s?s+' '+x:x;if(g.measureText(n).width>max&&s){L.push(s);s=x;}else s=n;}if(s)L.push(s);return L;}
+function sub(text,who){g.font='600 34px "MM Te",sans-serif';const L=wrap(text,1060);const h=L.length*46+24,y=H-30-h;g.fillStyle='rgba(0,0,0,.6)';g.fillRect(90,y,W-180,h);
+  g.fillStyle='#ffd54f';g.font='600 22px "MM Te",sans-serif';if(who){g.fillText(who,104,y-8);}g.fillStyle='#fff';g.font='600 34px "MM Te",sans-serif';g.textAlign='center';L.forEach((l,i)=>g.fillText(l,W/2,y+46+i*46-8));g.textAlign='left';}
+function title(s,a){g.fillStyle=`rgba(10,6,2,${.85*a})`;g.fillRect(0,0,W,H);g.globalAlpha=a;g.textAlign='center';g.fillStyle='#ffd54f';g.font='700 54px "MM Te",sans-serif';g.fillText(s.title_te,W/2,H/2-40);
+  g.fillStyle='#fff';g.font='500 30px sans-serif';g.fillText(s.title_en.replace(/^\d+ · /,''),W/2,H/2+10);g.font='500 28px "MM Te",sans-serif';g.fillStyle='#e0e0e0';wrap(s.narr_te,1000).forEach((l,i)=>g.fillText(l,W/2,H/2+80+i*42));g.textAlign='left';g.globalAlpha=1;}
+
+function build(plan,idx){const segs=[];let t=0;
+  idx.forEach(si=>{const s=plan.scenes[si];const scene=new THREE.Scene();palace(scene,s.place);const actors={};const names=Object.keys(s.positions);
+    names.forEach(n=>{const p=s.positions[n],x=(p-0.5)*(names.length>2?7:4);const A=actor(n.toLowerCase(),{x,z:0.6,yaw:-x*0.08});scene.add(A.holder);actors[n]=A;});
+    const T0=t;segs.push({k:'title',s,t0:t,t1:t+4.5});t+=4.5;
+    s.shots.forEach(sh=>{const A=actors[sh.who];const w=sh.say?sh.say.split(/\s+/).length:0;const d=Math.max(3,w*.5+1.4);const lt=t-T0;
+      if(A){const c=ACT_EXPR[sh.expression]||ACT[sh.action]||(sh.say?'Idle_Talking_Loop':'Idle_Loop');A.play(lt,c,{once:/Yes|Celebration|Counter_Angry|Spell/.test(c)});
+        if(sh.say){A.talk(lt+.3,lt+d-.3);if(c!=='Idle_Talking_Loop')A.play(lt+Math.min(2.4,d*.55),'Idle_Talking_Loop');}
+        A.play(lt+d-.2,'Idle_Loop');}
+      segs.push({k:'shot',s,sh,A,actors,scene,T0,t0:t,t1:t+d});t+=d;});
+  });F={segs,dur:t};return {dur:t};}
+const V=new THREE.Vector3(),V2=new THREE.Vector3();
+function camera(seg,f){const sh=seg.sh,A=seg.A;const ez=f*f*(3-2*f);
+  let dist={mid:2.4,full:4.2,wide:8}[sh.shot]||4,ty={mid:1.5,full:1.05,wide:1.1}[sh.shot]||1.2,cy=ty+0.1;
+  const tgt=new THREE.Vector3(A&&sh.shot!=='wide'?A.holder.position.x:0,ty,0.6);
+  if(A&&sh.shot==='mid'){A.headOf(V);tgt.y=V.y-0.08;}
+  if(sh.camera==='push_in')dist*=1.2-0.32*ez;if(sh.camera==='pull_out')dist*=0.8+0.4*ez;
+  if(sh.camera==='low_angle'){cy=0.45;}if(sh.camera==='crane_up'){cy=0.8+3.2*ez;}
+  const az=(sh.camera==='static'?-0.18+0.36*f:0.35*Math.sin(seg.t0*1.7)+0.22*(f-0.5));
+  cam.position.set(tgt.x+Math.sin(az)*dist,cy,tgt.z+Math.cos(az)*dist);cam.lookAt(tgt);}
+function frame(t){const seg=F.segs.find(s=>t>=s.t0&&t<s.t1)||F.segs[F.segs.length-1];g.setTransform(1,0,0,1,0,0);
+  if(seg.k==='title'){const f=(t-seg.t0)/(seg.t1-seg.t0);const nx=F.segs[F.segs.indexOf(seg)+1];
+    if(nx){const lt=t-nx.T0;Object.values(nx.actors).forEach(A=>A.pose(lt));const a=f*1.2;cam.position.set(Math.sin(a-0.6)*9,2.2+1.5*(1-f),0.6+Math.cos(a-0.6)*9);cam.lookAt(0,1.2,0);R.render(nx.scene,cam);g.drawImage(R.domElement,0,0);}
+    title(seg.s,Math.min(1,(1-f)*5,1)*0.9);return;}
+  const f=(t-seg.t0)/(seg.t1-seg.t0),lt=t-seg.T0;Object.values(seg.actors).forEach(A=>A.pose(lt));camera(seg,f);R.render(seg.scene,cam);
+  g.drawImage(R.domElement,0,0);
+  if(seg.sh.vfx&&seg.sh.vfx.includes('aura')&&seg.A){seg.A.chestOf(V).project(cam);const px=(V.x+1)/2*W,py=(1-V.y)/2*H;const r=g.createRadialGradient(px,py,10,px,py,420);r.addColorStop(0,'rgba(255,200,60,.45)');r.addColorStop(1,'rgba(255,200,60,0)');g.fillStyle=r;g.fillRect(0,0,W,H);}
+  const fa=Math.min(1,(t-seg.t0)*4,(seg.t1-t)*4);if(fa<1){g.fillStyle=`rgba(0,0,0,${(1-fa)*.6})`;g.fillRect(0,0,W,H);}
+  if(seg.sh.say&&seg.A)sub(seg.sh.say,seg.A.te);}
+window.FILM={build,frame,ready:()=>ok};
+</script>
