@@ -7,6 +7,8 @@
   var ORT = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/";
   var PH = "https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/";
   var HF = "https://huggingface.co/rhasspy/piper-voices/resolve/main/";
+  // v130: tests (no internet) point these at local copies: window.__mmTtsBase = { ort, ph, hf }
+  var TB = window.__mmTtsBase || {}; if (TB.ort) ORT = TB.ort; if (TB.ph) PH = TB.ph; if (TB.hf) HF = TB.hf;
   function pv(dir, name, sid) { var lc = dir.split("/")[1]; return { path: dir + "/" + name + "/medium/" + lc + "-" + name + "-medium", sid: sid || 0 }; }
   // language -> male / female voice (Piper, free, MIT/CC voices)
   var LANG = {
@@ -72,8 +74,9 @@
     });
   }
   var SES = {};
-  function session(lang, g, onp) {
-    var v = vo(lang, g).path;
+  // v130: opt.voice = { path, sid } picks any Piper voice (Make Film: one LibriTTS speaker per character)
+  function session(lang, g, onp, V) {
+    var v = (V || vo(lang, g)).path;
     if (!SES[v]) {
       var base = HF + v + ".onnx";
       SES[v] = ortLib().then(function (ort) {
@@ -86,9 +89,9 @@
     }
     return SES[v];
   }
-  function isCached(lang, g) {
+  function isCached(lang, g, V) {
     if (!window.caches) return Promise.resolve(false);
-    var v = vo(lang, g).path;
+    var v = (V || vo(lang, g)).path;
     return caches.open(CACHE).then(function (c) { return c.match(HF + v + ".onnx"); }).then(function (r) { return !!r; }, function () { return false; });
   }
 
@@ -158,8 +161,8 @@
   function say(text, opt) {
     opt = opt || {};
     var job = Q.then(function () {
-      var lang = opt.lang || "en", V = vo(lang, opt.g || "m");
-      return session(lang, opt.g || "m", opt.progress).then(function (S) {
+      var lang = opt.lang || "en", V = opt.voice || vo(lang, opt.g || "m");
+      return session(lang, opt.g || "m", opt.progress, V).then(function (S) {
         var tt = prepText(text, lang); ids.voice = (S.cfg.espeak && S.cfg.espeak.voice) || "en-us";
         return ids(tt).then(function (pid) {
           var inf = S.cfg.inference || {}, sp = opt.speed || 1, feeds = {
@@ -170,7 +173,7 @@
           if (S.cfg.num_speakers > 1) feeds.sid = new S.ort.Tensor("int64", BigInt64Array.from([BigInt(V.sid || 0)]), [1]);
           return S.s.run(feeds).then(function (o) {
             var pcm = resample(o.output.data, opt.rate || 1), sr = S.cfg.audio.sample_rate;
-            return { blob: wav(pcm, sr), dur: pcm.length / sr, text: tt };
+            return { blob: opt.noBlob ? null : wav(pcm, sr), pcm: pcm, sr: sr, dur: pcm.length / sr, text: tt };
           });
         });
       });
