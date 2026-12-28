@@ -6,6 +6,10 @@ import asyncio, json, os, sys, subprocess, html
 from playwright.async_api import async_playwright
 
 REC = sys.argv[1]; CRF = sys.argv[2] if len(sys.argv) > 2 else "30"
+# MM_GUIDE_NAME (default "guide") names the outputs: guide/<name>_1080p.mp4, guide/<name>_poster.jpg / poster.jpg, guide/<name>_chapters.json / chapters.json;
+# MM_GUIDE_TAG = the top-right label (default "Mini Maker · How to?"). make_edit3d.py sets both for the 3D edit video.
+NAME = os.environ.get("MM_GUIDE_NAME", "guide"); TAG = os.environ.get("MM_GUIDE_TAG", "Mini Maker · How to?")
+PRE = "" if NAME == "guide" else NAME + "_"
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUTD = os.path.join(ROOT, "guide"); WORK = os.path.join(REC, "comp"); os.makedirs(WORK, exist_ok=True)
 import base64
@@ -34,15 +38,15 @@ async def render():
         outs = []
         for i, c in enumerate(caps):
             ci = [x["k"] for x in chap].index(c["k"]) + 1
-            body = '<div class="top"><b>%d / %d</b><span>%s</span><i>Mini Maker · How to?</i></div><div class="bot"><div class="en">%s</div></div>' % (
-                ci, len(chap), html.escape(FW(c["title"])), html.escape(FW(c["en"])))
+            body = '<div class="top"><b>%d / %d</b><span>%s</span><i>%s</i></div><div class="bot"><div class="en">%s</div></div>' % (
+                ci, len(chap), html.escape(FW(c["title"])), html.escape(TAG), html.escape(FW(c["en"])))
             await pg.set_content("<style>%s</style>%s" % (CSS, body)); await pg.evaluate("document.fonts.ready")
             f = WORK + "/cap%02d.png" % i; await pg.screenshot(path=f, omit_background=True); outs.append(f)
         await pg.set_content('<style>%s</style><div class="card"><h1>🎬 Mini Maker</h1><p>How to use the app</p><small>%d chapters · %d:%02d</small></div>' % (CSS, len(chap), int(END) // 60, int(END) % 60))
         await pg.evaluate("document.fonts.ready"); await pg.screenshot(path=OUTD + "/poster_full.png")
         await b.close(); return outs
 capf = asyncio.run(render())
-subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", OUTD + "/poster_full.png", "-vf", "scale=1280:720", "-q:v", "4", OUTD + "/poster.jpg"], check=True)
+subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", OUTD + "/poster_full.png", "-vf", "scale=1280:720", "-q:v", "4", OUTD + "/" + PRE + "poster.jpg"], check=True)
 os.remove(OUTD + "/poster_full.png")
 # concat lists (variable durations)
 F = fr["frames"]; F = [x for x in F if x["t"] < END]
@@ -56,12 +60,12 @@ with open(WORK + "/caps.txt", "w") as o:
         a = 0 if i == 0 else c["t"]; e = caps[i + 1]["t"] if i + 1 < len(caps) else END
         o.write("file '%s'\nduration %.3f\n" % (capf[i], max(0.04, e - a)))
     o.write("file '%s'\n" % capf[-1])
-out = OUTD + "/guide_1080p.mp4"
+out = OUTD + "/" + NAME + "_1080p.mp4"
 cmd = ["ffmpeg", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", WORK + "/screen.txt", "-f", "concat", "-safe", "0", "-i", WORK + "/caps.txt",
        "-filter_complex", "[0:v]scale=1920:865:flags=lanczos,setsar=1,fps=24,pad=1920:1080:0:75:color=0x111113,format=yuv420p[a];"
        "[1:v]fps=24,format=rgba[c];[a][c]overlay=0:0:format=auto,format=yuv420p[v]",
        "-map", "[v]", "-t", "%.2f" % END, "-c:v", "libx264", "-preset", "faster", "-crf", CRF, "-tune", "animation", "-profile:v", "high", "-level", "4.0",
        "-g", "48", "-movflags", "+faststart", "-pix_fmt", "yuv420p", out]
 subprocess.run(cmd, check=True)
-json.dump([{"t": round(c["t"], 1), "k": c["k"], "en": c["title"]} for c in chap], open(OUTD + "/chapters.json", "w"), ensure_ascii=False, indent=1)
+json.dump([{"t": round(c["t"], 1), "k": c["k"], "en": c["title"]} for c in chap], open(OUTD + "/" + PRE + "chapters.json", "w"), ensure_ascii=False, indent=1)
 print("OUT", out, os.path.getsize(out), "bytes; length", END, "s; chapters", [(c["k"], round(c["t"], 1)) for c in chap])
