@@ -35,7 +35,7 @@
     "rail-animate": ["◆ Animate: give a character actions (walk, wave, dance…), keyframes ◆ and the Pro studio.", "క్యారెక్టర్‌కి యాక్షన్లు ఇవ్వండి"],
     "rail-edit": ["✂ Edit: tap a bar on the timeline, then Split, Duplicate, Delete or Reverse it. Pinch − / + to zoom.", "టైమ్‌లైన్‌లో బార్ ట్యాప్ చేసి ఎడిట్ చేయండి"],
     "rail-scene": ["🎥 Scene: 2D / 3D view, camera, set, music, the 3D Studio and 🎭 3D Scene Script.", "3D వ్యూ, కెమెరా, మ్యూజిక్"],
-    "rail-story": ["🎬 Story: paste or type a story (English / తెలుగు / Tenglish / Hindi) and tap 🎬 Build Animation.", "కథ రాసి Build Animation నొక్కండి"],
+    "rail-story": ["🎬 Story: paste or type a story (English / తెలుగు / Tenglish / Hindi) and tap 🎬 Build Animation, or 🎬 Make Film for a script with voices, music and MP4.", "కథ రాసి Build Animation నొక్కండి"],
     "rail-export": ["📤 Export: pick the size and tap Render to make your MP4 video, then save or share it.", "Render నొక్కి వీడియో సేవ్ చేయండి"],
     // always-visible rail buttons
     "play": ["▶ Play / ❚❚ Pause the video from the playhead.", "వీడియో ప్లే / పాజ్"],

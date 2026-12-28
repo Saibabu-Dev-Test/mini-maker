@@ -1,5 +1,6 @@
 # Mini Maker v127.3 · records the "How to?" guide video from the REAL app (headless Chromium, phone landscape 915x412).
 # Owner 2026-12-26: 2-5 min, 1080p, multiple scenes, captions + chapters.
+# v130 (2026-12-29): + chapter "Make Film" (script → voices, lip sync, music → MP4).
 # v129 (2026-12-27): English-only captions (no Telugu line) + new chapter "Multiple scenes" (story with 2 places →
 # scene list, Next / Prev scene, tap a scene to play it).
 #   python3 guide/tools/record_guide.py OUT_DIR        (run from the repo root; needs playwright + chromium)
@@ -33,6 +34,8 @@ async def main():
             b = await p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist",
                                               "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required", "--window-size=%d,%d" % (W, H)])
             ctx = await b.new_context(viewport={"width": W, "height": H}, has_touch=True, is_mobile=True, device_scale_factor=DPR, user_agent=UA)
+            # v130: Make Film voices from the local Piper copies (this box's Chromium has no internet)
+            await ctx.add_init_script("window.__mmTtsBase={ort:'/studio/tests/_tts/ort/',ph:'/studio/tests/_tts/ph/',hf:'/studio/tests/_tts/hf/'};")
             pg = await ctx.new_page()
             cdp = await ctx.new_cdp_session(pg)
             # the headless screencast follows the WINDOW (800x600 by default), not the page viewport: pin both to 915x412
@@ -208,7 +211,31 @@ async def main():
             await hold(5)
             for i in range(2):
                 if await pg.evaluate("!!(window.MM125&&MM125.top&&MM125.top())"): await esc()
-            # ---------------------------------------------------------------- 7 export
+            # ---------------------------------------------------------------- 7 make film (v130)
+            chapter("film", "🎬 Make Film")
+            cap("🎬 Make Film (in Story): paste a script, one line each: Name: what they say.")
+            await rail("story", 1.2); await tap("#mm130open", 1.5); await hold(3)
+            cap("“Scene 2: …” starts a new scene. Plain lines are the narrator, (brackets) are actions.")
+            await pg.evaluate("()=>{const t=document.getElementById('mm130txt'); t.value=MM130.SAMPLE; t.scrollIntoView({block:'center'}); t.scrollTop=0;}")
+            await hold(6)
+            cap("Tap 🎬 Make Film: every character gets an own English voice, then music is added.")
+            await pg.evaluate("()=>document.querySelector('#mm130 .mm130bd').scrollTop=0"); await hold(1.5)
+            await tap("#mm130go", 0.4)
+            async with Cut():
+                for i in range(240):
+                    if await pg.evaluate("!MM130.api().busy() && MM130.api().playing()"): break
+                    await asyncio.sleep(0.5)
+            cap("It plays at once. A mouth moves only while that character speaks; the music goes soft under every line.")
+            await hold(10)
+            cap("Cast: 🔊 hears a voice, 🔀 picks another one for that character.")
+            await pg.evaluate("()=>document.getElementById('mm130cast').scrollIntoView({block:'center'})"); await hold(5)
+            cap("Tap a scene to jump to it.")
+            await tap('#mm130scenes .mm130sc[data-i="1"]', 0.6); await pg.evaluate("()=>document.querySelector('#mm130 .mm130bd').scrollTop=0"); await hold(7)
+            await pg.evaluate("()=>MM130.api().pause()")
+            cap("📤 Export MP4 makes the film with voices and music, ready to save or share.")
+            await hold(5)
+            await tap("#mm130x", 1.0)
+            # ---------------------------------------------------------------- 8 export
             chapter("export", "📤 Export your video")
             cap("📤 Export: pick the size (and 9:16 for Reels).")
             await rail("export", 1.6); await tap("#tab-export", 1.5); await hold(4)
@@ -218,7 +245,7 @@ async def main():
                 if await pg.evaluate("!!(window.MM125&&MM125.top&&MM125.top())"): await esc()
             if await pg.evaluate("()=>{const s=document.getElementById('stop'); return !!s&&!s.disabled&&s.offsetParent!==null;}"): await tap("#stop", 1.2)
             await hold(2)
-            # ---------------------------------------------------------------- 8 how to
+            # ---------------------------------------------------------------- 9 how to
             chapter("howto", "❓ How to? · watch again")
             cap("Forgot something? Tap ❓ How to? on the rail any time.")
             await tap("#howto", 2.2); await hold(2.5)

@@ -14,7 +14,7 @@ FONT = "data:font/woff2;base64," + base64.b64encode(open(os.path.join(ROOT, "fon
 FW = lambda s: s.replace("\uff0b", "+")   # full-width plus: no glyph in the headless fonts
 fr = json.load(open(REC + "/frames.json")); caps = json.load(open(REC + "/captions.json"))
 END = fr["end"]
-ORDER = ["intro", "add", "animate", "edit", "scene", "story", "scenes", "export", "howto"]
+ORDER = ["intro", "add", "animate", "edit", "scene", "story", "scenes", "film", "export", "howto"]
 chap = []
 for c in caps:
     if not chap or chap[-1]["k"] != c["k"]: chap.append({"k": c["k"], "t": max(0.0, c["t"]), "title": c["title"]})
