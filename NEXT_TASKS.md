@@ -12,7 +12,7 @@ DONE
 - music: WebAudio pad + bass + arpeggio (major/minor per scene), ducked 0.22 → 0.06 under each line, one OfflineAudioContext mix
 - export: WebCodecs H.264 (avc1.640028/4d0028/42001f) + AAC (Opus fallback) via studio/lib/mp4.js, 1280x720 (854x480 Lite) 24 fps; download through MMPay.needVideo (Pro free)
 - t72_film PASS 412x915 + 915x412, 0 errors (build 8.5 s with cached model, 22 s sample film, export 640x360 in ~19 s, Opus audio on headless Chromium)
-- guide recorder: chapter "🎬 Make Film" (record_guide.py + make_guide.py ORDER)
+- guide re-recorded: guide/guide_1080p.mp4 5:14, 10 chapters, new "🎬 Make Film" at 3:38 (record_guide.py + make_guide.py ORDER; guide.js CHAPTERS)
 PENDING
 1 push wip/v130-film + DRAFT PR (GitHub connector not connected on 2026-12-29 → push failed: needs owner to connect GitHub)
 2 owner review (voices, music level, 2D look); generic 3D looks (rig3d.js) for non-epic names = later option

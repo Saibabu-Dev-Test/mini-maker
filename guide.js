@@ -15,19 +15,19 @@
   var $ = function (id) { return document.getElementById(id); };
   var GUIDE_URL = "guide/guide_1080p.mp4?v=129", POSTER = "guide/poster.jpg?v=129"; // v129: ?v= so phones never play the old cached guide
   // chapters (seconds) of guide/guide_1080p.mp4 — one per scene of the guide video
-  // v130 (2026-12-29): re-recorded (5:17) with a new "Make Film" chapter
+  // v130 (2026-12-29): re-recorded (5:14) with a new "Make Film" chapter
   // v129 (2026-12-27): guide re-recorded English-only (4:16) with a new "Multiple scenes" chapter
   var CHAPTERS = [
     { t: 0, k: "intro", en: "Welcome · the screen", te: "స్వాగతం · స్క్రీన్" },
-    { t: 15.7, k: "add", en: "＋ Add a character", te: "క్యారెక్టర్ జోడించండి" },
-    { t: 56.8, k: "animate", en: "◆ Animate: actions & steps", te: "యాక్షన్లు" },
+    { t: 15.4, k: "add", en: "＋ Add a character", te: "క్యారెక్టర్ జోడించండి" },
+    { t: 56.9, k: "animate", en: "◆ Animate: actions & steps", te: "యాక్షన్లు" },
     { t: 85.2, k: "edit", en: "✂ Edit the timeline", te: "టైమ్‌లైన్ ఎడిట్" },
     { t: 118.0, k: "scene", en: "🎥 Scene · 3D view & 3D Scene", te: "3D సీన్" },
-    { t: 148.2, k: "story", en: "🎬 Story → Build Animation", te: "కథ → యానిమేషన్" },
-    { t: 175.5, k: "scenes", en: "🎞 Multiple scenes", te: "చాలా సీన్లు" },
-    { t: 217.1, k: "film", en: "🎬 Make Film", te: "సినిమా తయారీ" },
-    { t: 268.1, k: "export", en: "📤 Export your video", te: "వీడియో ఎగుమతి" },
-    { t: 299.2, k: "howto", en: "❓ How to? · watch again", te: "మళ్ళీ చూడండి" }];
+    { t: 148.4, k: "story", en: "🎬 Story → Build Animation", te: "కథ → యానిమేషన్" },
+    { t: 176.3, k: "scenes", en: "🎞 Multiple scenes", te: "చాలా సీన్లు" },
+    { t: 217.8, k: "film", en: "🎬 Make Film", te: "సినిమా తయారీ" },
+    { t: 270.9, k: "export", en: "📤 Export your video", te: "వీడియో ఎగుమతి" },
+    { t: 295.8, k: "howto", en: "❓ How to? · watch again", te: "మళ్ళీ చూడండి" }];
 
   /* ------------------------------------------------------------------------------------------------ tips text */
   var TIPS = {
