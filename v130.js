@@ -263,6 +263,7 @@
     // camera: a slow push in, leaning toward the one who talks
     var z = 1 + Math.min(0.08, (t - S.t0) * 0.006), cx = W / 2;
     if (speaker >= 0 && n > 1) { var sx = W * (speaker + 1) / (n + 1); cx = W / 2 + (sx - W / 2) * 0.18; z += 0.04; }
+    var lim = W / 2 * (1 - 1 / z); cx = Math.max(W / 2 - lim, Math.min(W / 2 + lim, cx));
     g.save(); g.translate(W / 2, H * 0.6); g.scale(z, z); g.translate(-cx, -H * 0.6);
     bg(g, W, H, kind, t);
     var gy = H * 0.86, s = Math.min(1.25, 3.2 / Math.max(2.4, n)) * k * 1.5;
@@ -447,7 +448,7 @@
       ".mm130sc{width:100%;text-align:left;border:0;border-radius:10px;padding:7px 10px;background:#1c1c1e;color:#fff;font:600 13px system-ui;cursor:pointer}.mm130sc span{display:block;font-weight:400;font-size:11.5px;color:#aeaeb2}",
       ".mm130sc.is-cur{background:#ffd60a;color:#000}.mm130sc.is-cur span{color:#333}",
       "#mm130 .is-busy{opacity:.5;pointer-events:none}",
-      "@media (orientation:landscape) and (min-width:700px){#mm130 .mm130bd{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:start}#mm130 .mm130view{grid-column:1;grid-row:1 / span 6;max-width:none}#mm130 .mm130bd>*:not(.mm130view){grid-column:2}}",
+      "@media (orientation:landscape) and (min-width:700px){#mm130 .mm130bd{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:start}#mm130 .mm130view{grid-column:1;grid-row:1 / span 6;max-width:none;align-self:start;position:sticky;top:0}#mm130 .mm130bd>*:not(.mm130view){grid-column:2}}",
       "#mm130open{white-space:nowrap}"].join("\n");
     document.head.appendChild(s);
   }

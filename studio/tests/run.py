@@ -39,6 +39,10 @@ try:
     # whose headless Chromium has no internet (jsDelivr unreachable); t70 then checks the real 1.5.0 files. Unset = jsDelivr.
     if _os.environ.get("MM_MP_LATEST"):
       ctx.add_init_script("window.__mmMpLatest=%s;" % json.dumps(_os.environ["MM_MP_LATEST"]))
+    # v130: Piper voices from the local copies in studio/tests/_tts (git-ignored; this box has no internet in Chromium):
+    # t72+ (Make Film) always, MM_TTS_LOCAL=1 for any test
+    if _os.environ.get("MM_TTS_LOCAL")=="1" or (_m and int(_m.group(1)) >= 72):
+      ctx.add_init_script("window.__mmTtsBase={ort:'/studio/tests/_tts/ort/',ph:'/studio/tests/_tts/ph/',hf:'/studio/tests/_tts/hf/'};")
     pg = ctx.new_page(); pg.set_default_timeout(to)
     pg.on("console", lambda m: (errs.append("console."+m.type+": "+m.text) if m.type in ("error","warning") else logs.append(m.text)))
     pg.on("pageerror", lambda e: errs.append("pageerror: "+str(e)))
