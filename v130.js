@@ -435,8 +435,8 @@
       "#mm130 .mm130bd{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:10px}",
       "#mm130 .mm130view{position:relative;width:100%;max-width:820px;align-self:center;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden;flex:none}",
       "#mm130cv{width:100%;height:100%;display:block}",
-      "#mm130pp{position:absolute;left:8px;bottom:8px;width:40px;height:34px;border:0;border-radius:10px;background:rgba(255,255,255,.92);color:#000;font:700 15px system-ui;cursor:pointer}",
-      "#mm130time{position:absolute;left:54px;bottom:14px;font:600 12px system-ui;color:#fff;text-shadow:0 1px 3px #000}",
+      "#mm130pp{position:absolute;left:8px;top:8px;width:40px;height:34px;border:0;border-radius:10px;background:rgba(255,255,255,.92);color:#000;font:700 15px system-ui;cursor:pointer}",
+      "#mm130time{position:absolute;left:54px;top:17px;font:600 12px system-ui;color:#fff;text-shadow:0 1px 3px #000}",
       "#mm130 .mm130row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#mm130 .mm130row .x-btn{min-height:42px}",
       "#mm130go{flex:1 1 160px;font-size:16px !important}#mm130exp{flex:1 1 120px}",
       "#mm130txt{width:100%;box-sizing:border-box;min-height:130px;border-radius:12px;padding:10px;font:13.5px/1.45 ui-monospace,Menlo,monospace;resize:vertical;background:#1c1c1e;color:#fff;border:1px solid #3a3a3c}",
@@ -454,7 +454,7 @@
   }
   function el() {
     var d = $("mm130"); if (d) return d;
-    css(); d = document.createElement("div"); d.id = "mm130"; d.hidden = true; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", "Make Film");
+    css(); d = document.createElement("div"); d.id = "mm130"; d.hidden = true; d.setAttribute("aria-label", "Make Film"); // no role=dialog: v125 would add a second ✕ (this screen has its own ✕ / Esc / Back)
     var saved = null; try { saved = localStorage.getItem("mm-v130-script"); } catch (e) {}
     d.innerHTML = '<div class="mm130hd"><b>🎬 Make Film</b><span class="x-note">script → voices → lip sync → music → MP4</span><button id="mm130x" type="button" aria-label="Close">✕</button></div>' +
       '<div class="mm130bd"><div class="mm130view"><canvas id="mm130cv" width="640" height="360" aria-label="Film preview"></canvas><button id="mm130pp" type="button" aria-label="Play" aria-pressed="false">▶</button><span id="mm130time">0:00 / 0:00</span></div>' +

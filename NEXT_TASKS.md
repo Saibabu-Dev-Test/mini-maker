@@ -1,5 +1,23 @@
 <!-- RESUME-START -->
 ## ▶ RESUME HERE
+<!-- V130-START -->
+### v130 🎬 MAKE FILM (branch wip/v130-film from wip/art-rig2 4e2e9c4, NOT merged, NOT pushed yet) — updated 2026-12-29 IST
+Owner 2026-12-28 00:33: film pipeline in the app as "🎬 Make Film" (Story group): paste story → per-character English voices + lip sync → music → preview → MP4 export; then guide re-record with a Make Film chapter.
+DONE
+- v130.js (window.MM130): rail → Story → 🎬 Make Film (one entry #mm130open) opens a full screen: 2D canvas preview (640x360, 480x270 in Lite) with ▶/❚❚, 🎬 Make Film, 📤 Export MP4, script box, Cast (🔊 hear, 🔀 next voice), Scenes (tap = jump)
+- script reader MM130.parse: "Name (mood): line", "Scene N: title" / INT./EXT., plain lines = Narrator, (brackets) = actions, "Cast: Sita (woman), Chintu (boy)" hints; gender guess by name list; minor key for night/battle scenes
+- voices: Piper LibriTTS-R medium (79 MB once), 22 speakers picked by measured pitch (11 male, 8 female, 3 child); one different speaker per character; mood → speed; cached per line
+- tts.js: opt.voice {path,sid}, returns pcm/sr, window.__mmTtsBase for local test copies
+- lip sync from the voice loudness (60 Hz envelope): mouth opens only in the speaker's own line and closes in pauses
+- music: WebAudio pad + bass + arpeggio (major/minor per scene), ducked 0.22 → 0.06 under each line, one OfflineAudioContext mix
+- export: WebCodecs H.264 (avc1.640028/4d0028/42001f) + AAC (Opus fallback) via studio/lib/mp4.js, 1280x720 (854x480 Lite) 24 fps; download through MMPay.needVideo (Pro free)
+- t72_film PASS 412x915 + 915x412, 0 errors (build 8.5 s with cached model, 22 s sample film, export 640x360 in ~19 s, Opus audio on headless Chromium)
+- guide recorder: chapter "🎬 Make Film" (record_guide.py + make_guide.py ORDER)
+PENDING
+1 push wip/v130-film + DRAFT PR (GitHub connector not connected on 2026-12-29 → push failed: needs owner to connect GitHub)
+2 owner review (voices, music level, 2D look); generic 3D looks (rig3d.js) for non-epic names = later option
+3 not re-run: t60, t69, t57 (version regex v12[7-9] in t60 will need v130); merges to main = owner decides
+<!-- V130-END -->
 <!-- FILM3D-START -->
 ### FILM 3D part 1 RENDERED WITH AUDIO (branch wip/art-rig2, NOT merged) — updated 2026-12-28 00:35 IST
 Owner: English voice, own English voice per character (Bhishma deep, Kunti, Yudhishthira, Bhima, Arjuna, narrator), English subtitles = the voice, mouth moves only while speaking, background music.
