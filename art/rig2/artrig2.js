@@ -179,7 +179,7 @@
       if (S.hair === "wavy") { ctx.beginPath(); ctx.ellipse(CX, headCy + hr * .2, hr * 1.1, hr * 1.1, 0, 0, Math.PI * 2); ctx.fill(); }
       if (S.hair === "bun") { ctx.beginPath(); ctx.ellipse(CX, headCy, hr * 1.05, hr * 1.05, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.arc(CX + hr * .9, headCy + hr * .45, hr * .45, 0, 7); ctx.fill(); }
       if (S.hair === "braid") { ctx.beginPath(); ctx.ellipse(CX, headCy, hr * 1.06, hr * 1.06, 0, 0, Math.PI * 2); ctx.fill(); ctx.lineCap = "round"; ctx.strokeStyle = hc; for (var i = 0; i < 7; i++) { ctx.lineWidth = hr * (.42 - i * .025); ctx.beginPath(); ctx.moveTo(CX - hr * .75, headCy + hr * .8 + i * hr * .42); ctx.lineTo(CX - hr * .8, headCy + hr * 1.12 + i * hr * .42); ctx.stroke(); } ctx.fillStyle = "#e53935"; ctx.beginPath(); ctx.arc(CX - hr * .8, headCy + hr * 4.2, hr * .12, 0, 7); ctx.fill(); } }
-    function dHead(ctx, P) { var fa = (P && P.face) || {}, blink = fa.blink || 0, smile = Math.max(F.smileBase, fa.smile || 0), talk = fa.talk || 0, hc = S.hairCol || "#1b1b1b", cy = headCy;
+    function dHead(ctx, P) { var fa = (P && P.face) || {}, blink = fa.blink || 0, sad = fa.sad || 0, smile = sad ? 0 : Math.max(F.smileBase, fa.smile || 0), talk = fa.talk || 0, hc = S.hairCol || "#1b1b1b", cy = headCy;
       seg(ctx, [CX, neckY + .02 * H], [CX, chinY - .1 * hr], hr * .48, skin); // neck (overlaps the torso stub)
       if (S.hair === "jata") { ctx.fillStyle = hc; ctx.beginPath(); ctx.ellipse(CX, cy - hr * 1.25, hr * .45, hr * .55, 0, 0, Math.PI * 2); ctx.fill(); }
       // ears
@@ -205,7 +205,7 @@
         else { ctx.strokeStyle = "#1b1b1b"; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(ex, ey, rx, ry, 0, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke(); }
         // brows
         var k = i ? 1 : -1, tilt = F.browTilt * D2R; ctx.strokeStyle = hc === "#fafafa" || hc === "#eeeeee" ? "#bdbdbd" : hc; ctx.lineWidth = 4 * F.brow + 1; ctx.beginPath();
-        ctx.moveTo(ex - k * rx * .9, ey - ry * 1.7 + Math.sin(tilt) * rx * .6); ctx.quadraticCurveTo(ex, ey - ry * 2.15, ex + k * rx * 1.05, ey - ry * 1.75 - Math.sin(tilt) * rx * .3); ctx.stroke(); });
+        ctx.moveTo(ex - k * rx * .9, ey - ry * 1.7 + Math.sin(tilt) * rx * .6 - sad * ry * .7); ctx.quadraticCurveTo(ex, ey - ry * 2.15, ex + k * rx * 1.05, ey - ry * 1.75 - Math.sin(tilt) * rx * .3); ctx.stroke(); });
       if (S.glasses) { ctx.strokeStyle = "#424242"; ctx.lineWidth = 3; R.face.eyes.forEach(function (e) { ctx.beginPath(); ctx.arc(e[0], e[1], e[2] * 1.35, 0, 7); ctx.stroke(); }); ctx.beginPath(); ctx.moveTo(R.face.eyes[0][0] + R.face.eyes[0][2] * 1.35, cy); ctx.lineTo(R.face.eyes[1][0] - R.face.eyes[1][2] * 1.35, cy); ctx.stroke(); }
       // nose
       ctx.strokeStyle = shade(skin, .7); ctx.lineWidth = 3; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(CX + hr * .03, cy + hr * .08); ctx.quadraticCurveTo(CX + hr * .1, cy + hr * (.22 + .1 * F.nose), CX - hr * .05, cy + hr * (.3 + .06 * F.nose)); ctx.stroke();
@@ -218,6 +218,7 @@
         ctx.save(); ctx.clip(); ctx.fillStyle = "#fafafa"; ctx.fillRect(mx - ow, my + oh * .3 - oh, ow * 2, oh * .38); ctx.fillStyle = "#e57373"; ctx.beginPath(); ctx.ellipse(mx, my + oh * 1.05, ow * .55, oh * .45, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
       else if (smile > .5) { var sw2 = mw * (1 + .35 * smile), dp = hr * (.08 + .16 * smile); ctx.fillStyle = "#6d1b1b"; ctx.beginPath(); ctx.moveTo(mx - sw2, my - hr * .03); ctx.quadraticCurveTo(mx, my + hr * .02, mx + sw2, my - hr * .03); ctx.quadraticCurveTo(mx, my + dp * 1.6, mx - sw2, my - hr * .03); ctx.fill();
         ctx.save(); ctx.clip(); ctx.fillStyle = "#fafafa"; ctx.fillRect(mx - sw2, my - hr * .05, sw2 * 2, dp * .55); ctx.restore(); }
+      else if (sad > .3) { ctx.strokeStyle = F.lip; ctx.lineWidth = 4; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(mx - mw, my + hr * .07); ctx.quadraticCurveTo(mx, my - hr * .1, mx + mw, my + hr * .07); ctx.stroke(); }
       else { ctx.strokeStyle = F.lip; ctx.lineWidth = 4; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(mx - mw * (1 + .3 * smile), my - hr * .05 * smile); ctx.quadraticCurveTo(mx, my + hr * (.03 + .22 * smile), mx + mw * (1 + .3 * smile), my - hr * .05 * smile); ctx.stroke(); }
       // mustache over the mouth
       if (S.mustache) { ctx.strokeStyle = bc; ctx.lineCap = "round"; ctx.lineWidth = S.mustache === "thin" ? 5 : 11; ctx.beginPath(); ctx.moveTo(mx - mw * 1.15, my - hr * .02); ctx.quadraticCurveTo(mx, my - hr * .2, mx + mw * 1.15, my - hr * .02); ctx.stroke();
@@ -394,7 +395,7 @@
         var bl = (s.action === "blink") ? 0 : (function () { var per = 2.8 + nz(Math.floor(t / 3.3) + hs * 50) * 1.8, ph = ((t + hs * 3) % per) / per; return ph > .955 ? Math.sin((ph - .955) / .045 * Math.PI) : 0; })();
         P.face = Object.assign({ blink: 0, smile: 0, talk: 0 }, P.face || {}); P.face.blink = Math.max(P.face.blink, bl);
         if (s.talk) P.face.talk = Math.max(P.face.talk || 0, s.talk);
-        if (s.emote === "smile" || s.emote === "happy") P.face.smile = Math.max(P.face.smile, .9);
+        if (s.emote === "smile" || s.emote === "happy") P.face.smile = Math.max(P.face.smile, .9); if (s.emote === "sad") { P.face.sad = 1; P.face.smile = 0; }
         return P; },
       draw: function (ctx, t) { var s = A.state(t); return draw(ctx, R, s.x, A.y, A.h, A.pose(t), { dir: s.dir, adult: A.adult }); } };
     return A; }

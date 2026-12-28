@@ -1,6 +1,10 @@
 <!-- RESUME-START -->
 ## ▶ RESUME HERE
 <!-- MAKEFILM-START -->
+### v131 (2026-12-28, on wip/make-film): own story car scenes + feelings
+- "# Title @car:Name" = scene in a moving luxury car (road, city, trees passing; two-tone body, upright chrome grille, no brand logo), Name drives (front seat), others in the back; "@car-stop" = car stopped
+- "Name (బాధ|sad): line" = sad face (inner brows up, frown when not talking; artrig2.js face.sad); "(సంతోషం|happy)" = smile
+- owner story stories/film/own/driver_billionaire_te.txt (3 car scenes, Telugu) -> 115 s film; guide recorder guide/tools/rec_driver.py; sw cache mm-v131
 ### v130 MAKE FILM (branch wip/make-film, NOT merged, draft PR) — updated 2026-12-28 IST
 Owner goal: 🎬 Make Film in the Story group: pick a Mahabharatam scene (text exists in English + Telugu; any other language reads the
 English words) or own story, Art Rig characters, a language and a voice per character; film gets voices, background music and

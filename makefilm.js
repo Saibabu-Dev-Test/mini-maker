@@ -36,13 +36,14 @@
   }
   function parseOwn(txt) {
     var scenes = [], cur = null;
-    function sc(title) { cur = { title: title || "", sub: "", narr: "", place: "hastinapura", pos: {}, shots: [] }; scenes.push(cur); }
+    function sc(title) { var pl = "hastinapura", dv = null, mm = String(title || "").match(/\s*@(car|కారు)(-stop|-ఆగింది)?(?::\s*(.+))?\s*$/i), stp = false; if (mm) { pl = "car"; stp = !!mm[2]; dv = mm[3] ? mm[3].trim() : null; title = title.slice(0, mm.index).trim(); } cur = { title: title || "", sub: "", narr: "", place: pl, drv: dv, stop: stp, pos: {}, shots: [] }; scenes.push(cur); }
+    var EMO = [[/^(sad|cry|crying|worried|upset|బాధ|బాధగా|దుఃఖం|ఏడుపు)$/i, "Sad"], [/^(happy|smile|laugh|laughing|నవ్వు|సంతోషం|సంతోషంగా)$/i, "Happy"]];
     String(txt || "").split(/\r?\n/).forEach(function (raw) {
       var l = raw.trim(); if (!l) return;
       if (/^#/.test(l)) { sc(l.replace(/^#+\s*/, "")); return; }
       if (!cur) sc("");
       var m = l.match(/^([^:：]{1,24})[:：]\s*(.+)$/);
-      if (m && !/^(narrator|కథకుడు)$/i.test(m[1].trim())) { var who = m[1].trim(); cur.shots.push({ who: who, text: m[2].trim(), action: cur.shots.length ? "" : "Hi", camera: ["push_in", "", "pull_out", ""][cur.shots.length % 4], shot: ["mid", "full", "mid", "wide"][cur.shots.length % 4] }); cur.pos[who] = 1; }
+      if (m && !/^(narrator|కథకుడు)$/i.test(m[1].trim())) { var who = m[1].trim(), ex = "", em = who.match(/\s*[(（]([^)）]+)[)）]\s*$/); if (em) { who = who.slice(0, em.index).trim(); EMO.forEach(function (q) { if (q[0].test(em[1].trim())) ex = q[1]; }); } cur.shots.push({ who: who, text: m[2].trim(), expression: ex, action: cur.shots.length ? "" : "Hi", camera: ["push_in", "", "pull_out", ""][cur.shots.length % 4], shot: ["mid", "full", "mid", "wide"][cur.shots.length % 4] }); cur.pos[who] = 1; }
       else { var t = m ? m[2].trim() : l; if (!cur.shots.length) cur.narr = (cur.narr ? cur.narr + " " : "") + t; else cur.shots.push({ who: "", text: t, narr: 1, shot: "wide" }); }
     });
     scenes = scenes.filter(function (s) { return s.narr || s.shots.length; });
@@ -77,7 +78,39 @@
   // ------------------------------------------------------------------ drawing (deterministic: frame(t) = the film at t)
   var PAL = { hastinapura: ["#f6d58e", "#e9a75a", "#7a3e1d", "palace"], ayodhya: ["#bfe3f5", "#f3d9a4", "#8a5a2b", "palace"], forest: ["#cfe8b0", "#7fb069", "#3e5c2a", "trees"],
     ashram: ["#e8f0c8", "#a5c27a", "#6b4f2a", "trees"], kurukshetra: ["#f2c27b", "#d0794a", "#6d4a2b", "field"] };
-  function bg(g, place) {
+  // v131 · car scenes ("# Title @car" or "@car:Name" = who drives): road, city and trees passing, a luxury car (two-tone, upright chrome grille)
+  function roadBg(g, t) {
+    t = t || 0; var i, sk = g.createLinearGradient(0, 0, 0, H); sk.addColorStop(0, "#9fd3f2"); sk.addColorStop(0.65, "#e8f2f7"); g.fillStyle = sk; g.fillRect(-W, -H, W * 3, H * 3);
+    var o1 = (t * 40) % 260; g.fillStyle = "rgba(90,110,130,.35)"; for (i = -4; i < 10; i++) { var bx = i * 260 - o1, bh = 120 + (Math.abs(i * 73) % 140); g.fillRect(bx, 470 - bh, 120, bh); g.fillRect(bx + 140, 470 - bh * 0.7, 90, bh * 0.7); }
+    var o2 = (t * 520) % 340; for (i = -3; i < 7; i++) { var tx = i * 340 - o2; g.fillStyle = "rgba(80,55,30,.8)"; g.fillRect(tx - 8, 380, 16, 110); g.fillStyle = "rgba(50,120,50,.85)"; g.beginPath(); g.ellipse(tx, 370, 55, 70, 0, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = "#8d9399"; g.fillRect(-W, 490, W * 3, 20); g.fillStyle = "#3a3d42"; g.fillRect(-W, 510, W * 3, H);
+    var o3 = (t * 900) % 200; g.fillStyle = "#f5f5f5"; for (i = -4; i < 10; i++) g.fillRect(i * 200 - o3, 640, 100, 10);
+  }
+  var CAR = { cx: W / 2, front: 105, rear: -150 };
+  function carInterior(g, t) { var cx = CAR.cx, b = 2 * Math.sin(t * 9); g.fillStyle = "#e8dcc6"; g.fillRect(cx - 300, 345 + b, 525, 125); g.fillStyle = "#cbb894"; g.fillRect(cx - 245, 380 + b, 70, 95); g.fillRect(cx + 30, 380 + b, 70, 95); }
+  function carBody(g, t) {
+    var cx = CAR.cx, b = 2 * Math.sin(t * 9), i; g.save(); g.translate(0, b);
+    g.fillStyle = "rgba(0,0,0,.3)"; g.beginPath(); g.ellipse(cx, 628 - b, 500, 22, 0, 0, Math.PI * 2); g.fill();
+    // steering wheel in front of the driver
+    g.strokeStyle = "#2b2b2b"; g.lineWidth = 9; g.beginPath(); g.ellipse(cx + CAR.front + 70, 448, 12, 34, -0.3, 0, Math.PI * 2); g.stroke();
+    // upper body (dark) with the two side windows cut out (even-odd)
+    g.beginPath(); g.moveTo(cx - 470, 478); g.lineTo(cx - 335, 470); g.quadraticCurveTo(cx - 300, 345, cx - 230, 332); g.lineTo(cx + 140, 332); g.quadraticCurveTo(cx + 200, 340, cx + 265, 470); g.lineTo(cx + 465, 478); g.lineTo(cx + 465, 500); g.lineTo(cx - 470, 500); g.closePath();
+    g.moveTo(cx - 300, 462); g.lineTo(cx - 30, 462); g.lineTo(cx - 30, 352); g.lineTo(cx - 240, 352); g.quadraticCurveTo(cx - 285, 365, cx - 300, 462); g.closePath();
+    g.moveTo(cx - 5, 462); g.lineTo(cx + 240, 462); g.quadraticCurveTo(cx + 190, 360, cx + 135, 352); g.lineTo(cx - 5, 352); g.closePath();
+    g.fillStyle = "#16181d"; g.fill("evenodd");
+    g.fillStyle = "rgba(160,200,230,.16)"; g.fillRect(cx - 300, 352, 270, 110); g.fillRect(cx - 5, 352, 245, 110);
+    // lower body (silver), chrome line, grille, lights
+    g.fillStyle = "#c9ccd1"; g.beginPath(); g.moveTo(cx - 472, 500); g.lineTo(cx + 468, 500); g.lineTo(cx + 470, 560); g.quadraticCurveTo(cx + 470, 590, cx + 440, 592); g.lineTo(cx - 445, 592); g.quadraticCurveTo(cx - 474, 590, cx - 472, 560); g.closePath(); g.fill();
+    g.fillStyle = "#eef0f3"; g.fillRect(cx - 470, 497, 938, 6);
+    g.fillStyle = "#dfe3e8"; g.fillRect(cx + 450, 470, 22, 92); g.strokeStyle = "#8a9099"; g.lineWidth = 2; for (i = 0; i < 6; i++) { g.beginPath(); g.moveTo(cx + 454 + i * 3, 474); g.lineTo(cx + 454 + i * 3, 558); g.stroke(); }
+    g.fillStyle = "#fff8d6"; g.fillRect(cx + 430, 505, 20, 16); g.fillStyle = "#c62828"; g.fillRect(cx - 472, 505, 10, 18);
+    g.strokeStyle = "#9aa0a8"; g.lineWidth = 2; g.beginPath(); g.moveTo(cx - 20, 352); g.lineTo(cx - 20, 585); g.stroke(); g.beginPath(); g.moveTo(cx + 255, 470); g.lineTo(cx + 255, 585); g.stroke();
+    [cx - 310, cx + 300].forEach(function (wx) { g.fillStyle = "#111"; g.beginPath(); g.arc(wx, 585 - b, 62, 0, Math.PI * 2); g.fill(); g.fillStyle = "#cfd3d8"; g.beginPath(); g.arc(wx, 585 - b, 38, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = "#7b818a"; g.lineWidth = 5; for (var k = 0; k < 5; k++) { var a = t * 14 + k * Math.PI * 2 / 5; g.beginPath(); g.moveTo(wx, 585 - b); g.lineTo(wx + Math.cos(a) * 36, 585 - b + Math.sin(a) * 36); g.stroke(); } });
+    g.restore();
+  }
+  function bg(g, place, t) {
+    if (place === "car") { roadBg(g, t); return; }
     var p = PAL[place] || PAL.hastinapura, sk = g.createLinearGradient(0, 0, 0, H), i; sk.addColorStop(0, p[0]); sk.addColorStop(0.7, p[1]); g.fillStyle = sk; g.fillRect(-W, -H, W * 3, H * 3);
     if (p[3] === "palace") {
       g.fillStyle = "rgba(120,60,20,.18)"; for (i = -2; i < 9; i++) { var x = i * 190 + 40; g.fillRect(x, 120, 46, 470); g.fillRect(x - 12, 110, 70, 22); g.fillRect(x - 12, 575, 70, 20); }
@@ -113,16 +146,17 @@
     var sh = seg.sh, A = seg.A, z = { mid: 1.7, full: 1.25, wide: 1 }[sh.shot] || 1, zz = z, cy = 0, cx = A ? A.state(seg.lt0 || 0).x : W / 2;
     if (!A) zz = 1;
     if (sh.camera === "push_in") zz = zz * (1 + 0.12 * f); if (sh.camera === "pull_out") zz = zz * (1.15 - 0.15 * f); if (sh.camera === "low_angle") cy = 40; if (sh.camera === "crane_up") cy = -60 * f + 30;
-    var fy = sh.shot === "mid" ? 380 : sh.shot === "full" ? 430 : 400; return { zz: zz, cx: zz === 1 ? W / 2 : cx, fy: fy + cy };
+    var fy = sh.shot === "mid" ? 380 : sh.shot === "full" ? 430 : 400; if (seg.s.place === "car") fy = sh.shot === "wide" ? 430 : 410; return { zz: zz, cx: zz === 1 ? W / 2 : cx, fy: fy + cy };
   }
   function frame(g, t) {
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); if (!FILM) { g.fillStyle = "#000"; g.fillRect(0, 0, W, H); return; }
     var segs = FILM.segs, seg = segs[segs.length - 1]; for (var i = 0; i < segs.length; i++) if (t >= segs[i].t0 && t < segs[i].t1) { seg = segs[i]; break; }
     var f = Math.min(1, (t - seg.t0) / (seg.t1 - seg.t0));
-    if (seg.k === "title") { bg(g, seg.s.place); title(g, seg.s, Math.min(1, (1 - f) * 6), FILM.subs); return; }
+    if (seg.k === "title") { bg(g, seg.s.place, t); title(g, seg.s, Math.min(1, (1 - f) * 6), FILM.subs); return; }
     var c = cam(seg, f), lt = t - seg.T0;
-    g.save(); g.translate(W / 2, c.fy); g.scale(c.zz, c.zz); g.translate(-c.cx, -c.fy); bg(g, seg.s.place);
-    Object.keys(seg.actors).forEach(function (n) { var A = seg.actors[n]; g.save(); g.fillStyle = "rgba(0,0,0,.25)"; g.beginPath(); g.ellipse(A.state(lt).x, A.y, A.h * 0.16, A.h * 0.03, 0, 0, 7); g.fill(); g.restore(); A.draw(g, lt); });
+    g.save(); g.translate(W / 2, c.fy); g.scale(c.zz, c.zz); g.translate(-c.cx, -c.fy); var ct = seg.s.stop ? 0 : t; bg(g, seg.s.place, ct); var inCar = seg.s.place === "car"; if (inCar) carInterior(g, ct);
+    Object.keys(seg.actors).forEach(function (n) { var A = seg.actors[n]; if (!inCar) { g.save(); g.fillStyle = "rgba(0,0,0,.25)"; g.beginPath(); g.ellipse(A.state(lt).x, A.y, A.h * 0.16, A.h * 0.03, 0, 0, 7); g.fill(); g.restore(); } if (inCar) { g.save(); g.translate(0, 2 * Math.sin(ct * 9)); g.beginPath(); g.rect(CAR.cx - 305, 320, 550, 150); g.clip(); } A.draw(g, lt); if (inCar) g.restore(); });
+    if (inCar) carBody(g, ct);
     if (seg.sh.vfx && seg.sh.vfx.indexOf("aura") >= 0 && seg.A) { var ax = seg.A.state(lt).x, r = g.createRadialGradient(ax, seg.A.y - seg.A.h * 0.5, 10, ax, seg.A.y - seg.A.h * 0.5, seg.A.h * 0.7); r.addColorStop(0, "rgba(255,200,60,.35)"); r.addColorStop(1, "rgba(255,200,60,0)"); g.fillStyle = r; g.fillRect(-W, -H, W * 3, H * 3); }
     g.restore();
     var fa = Math.min(1, (t - seg.t0) * 4, (seg.t1 - t) * 4); if (fa < 1) { g.fillStyle = "rgba(0,0,0," + (1 - fa) * 0.6 + ")"; g.fillRect(0, 0, W, H); }
@@ -130,7 +164,7 @@
   }
   // ------------------------------------------------------------------ voices + timeline
   var ACT = { Hi: "smile", Nod: "talk", Think: "idle", Laugh: "smile", Point: "talk", Celebrate: "dance", Wave: "smile", Walk: "walk", Run: "run", Jump: "jump", Slap: "slap", Dance: "dance" };
-  var EXPR = { Happy: "smile", Laughing: "smile" };
+  var EXPR = { Happy: "smile", Laughing: "smile", Sad: "sad", Crying: "sad", Worried: "sad" };
   function envAt(L, t) { var a = 0; for (var i = 0; i < L.length; i++) { var l = L[i]; if (t >= l.t && t < l.t + l.d) { a = l.env.a[Math.floor((t - l.t) * l.env.hz)] || 0; break; } } return a; }
   function voiceAll(S, onp) {
     var T = window.MMTTS; if (!T || !T.say) return Promise.reject(new Error("voice engine missing"));
@@ -150,7 +184,9 @@
     function take() { return V[k++]; }
     S.scenes.forEach(function (s) {
       var names = Object.keys(s.pos), actors = {}, al = {};
-      names.forEach(function (n) { var x = s.pos[n] * W, A = R.actor(rigOf(n, S), { x: x, y: 600, h: names.length > 2 ? 330 : 380, dir: s.pos[n] > 0.5 ? -1 : 1 }); actors[n] = A; al[n] = [];
+      var drv = s.place === "car" ? (s.drv && s.pos[s.drv] != null ? s.drv : names[0]) : null, rr = 0;
+      names.forEach(function (n) { var x = s.pos[n] * W, car = s.place === "car"; if (car) x = CAR.cx + (n === drv ? CAR.front : CAR.rear + (rr++) * 70);
+        var A = R.actor(rigOf(n, S), car ? { x: x, y: 655, h: 310, dir: 1 } : { x: x, y: 600, h: names.length > 2 ? 330 : 380, dir: s.pos[n] > 0.5 ? -1 : 1 }); actors[n] = A; al[n] = [];
         var op = A.pose; A.pose = function (tt) { var P = op(tt), a = envAt(al[n], tt); P.face = P.face || {}; P.face.talk = a > 0.05 ? 0.15 + 0.85 * a : 0; return P; }; });
       var T0 = t, nv = s.narr ? take() : null, td = Math.max(4, nv ? nv.r.dur + 1.4 : 4);
       if (nv) lines.push({ t: t + 0.6, d: nv.r.dur, v: nv, text: s.narr, who: "Narrator" });
