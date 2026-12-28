@@ -12,7 +12,7 @@
 (function () {
   "use strict";
   var T = null, R = null, CV = null, SC = null, CAM = null, M = {}, P = {}, ready = false, loading = null;
-  var SHOTS = ["wide", "driver_mid", "rear_mid", "front34", "rear34", "low", "high"];
+  var SHOTS = ["front_wide", "front_mid", "driver_close", "rear_close", "inside", "low", "front34"];
   var SPEED = 13;                         // m/s
   var WHEEL_R = 0.36, CAR_L = 4.9, CAR_W = 1.86;
   function init() {
@@ -64,9 +64,9 @@
     R = new T.WebGLRenderer({ canvas: CV, antialias: true, alpha: true, preserveDrawingBuffer: true }); R.setPixelRatio(1); R.setClearColor(0x000000, 0);
     R.outputColorSpace = T.SRGBColorSpace;
     P.uInk = { value: 1 }; P.uInkW = { value: 0.022 };
-    SC = new T.Scene(); CAM = new T.PerspectiveCamera(30, 16 / 9, 0.1, 400);
+    SC = new T.Scene(); SC.fog = new T.Fog(0xdcecf6, 45, 170); CAM = new T.PerspectiveCamera(30, 16 / 9, 0.1, 400);
     SC.add(new T.HemisphereLight(0xdfefff, 0x8a7a66, 1.25)); var sun = new T.DirectionalLight(0xfff4e0, 2.4); sun.position.set(6, 12, 9); SC.add(sun);
-    M.env = new T.Group(); SC.add(M.env); M.inside = new T.Group(); M.body = new T.Group(); M.car = new T.Group(); M.car.add(M.inside); M.car.add(M.body); SC.add(M.car);
+    M.env = new T.Group(); SC.add(M.env); M.inside = new T.Group(); M.body = new T.Group(); M.car = new T.Group(); M.fseat = new T.Group(); M.car.add(M.inside); M.car.add(M.fseat); M.car.add(M.body); SC.add(M.car);
     road(); city(); car();
   }
   function road() {
@@ -81,7 +81,7 @@
     M.blocks = []; var rnd = seed(7);
     for (var i = 0; i < 26; i++) { var g = new T.Group(), w = 7 + rnd() * 6, h = 7 + rnd() * 22, d = 7 + rnd() * 5; part(box(w, h, d), mat(cols[i % cols.length]), g, 0, h / 2, 0);
       for (var fl = 0; fl < Math.floor(h / 3.2) - 1; fl++) for (var c = 0; c < Math.floor(w / 2.2); c++) part(box(1.1, 1.4, .1), win, g, -w / 2 + 1.3 + c * 2.2, 2.6 + fl * 3.2, d / 2 + .02, 0, 0, 0, 0);
-      g.position.set(0, 0, -14 - d / 2 - rnd() * 3); g.userData.w = w + 1.5 + rnd() * 2; E.add(g); M.blocks.push(g); }
+      var side = i % 2 ? 1 : -1; g.position.set(0, 0, side * (14 + d / 2 + rnd() * 3)); if (side > 0) g.rotation.y = Math.PI; g.userData.w = (w + 1.5 + rnd() * 2) * 2; g.userData.side = side; E.add(g); M.blocks.push(g); }
     M.trees = []; for (i = 0; i < 18; i++) { var t = new T.Group(); part(new T.CylinderGeometry(.18, .25, 2.6, 8), trunk, t, 0, 1.3, 0);
       part(new T.IcosahedronGeometry(1.5, 1), i % 2 ? leaf : leaf2, t, 0, 3.5, 0); part(new T.IcosahedronGeometry(1.05, 1), leaf2, t, .7, 4.4, .2);
       t.position.set(0, .18, -8.4); E.add(t); M.trees.push(t); }
@@ -124,11 +124,11 @@
       M.car.add(g); M.wheels.push(spin); part(new T.TorusGeometry(WHEEL_R + .06, .05, 6, 20, Math.PI), black, B, w[0], WHEEL_R, w[1] * (Wd / 2 - .02), 0, 0, 0); });
     // interior: floor, tan leather seats (front 2, rear bench), dashboard with wood, steering wheel on the RIGHT (India)
     part(box(3.0, .1, Wd - .25), dark, I, -.2, .42, 0, 0, 0, 0, 0);
-    function seat(x, z, w) { part(rbox(.5, .14, w, .05), leather, I, x, .62, z); part(rbox(.14, .62, w, .06), leather, I, x - .26, .95, z, 0, 0, .12); part(rbox(.12, .2, w * .7, .05), leatherD, I, x - .3, 1.32, z, 0, 0, .12);
-      for (var q = -1; q <= 1; q++) part(box(.015, .5, .02), leatherD, I, x - .19, .98, z + q * w * .28, 0, 0, .12, 0); }
-    seat(.3, -.42, .58); seat(.3, .42, .58); seat(-.9, 0, Wd - .4);
-    part(rbox(.4, .3, Wd - .25, .08), dash, I, .98, .98, 0); part(box(.05, .06, Wd - .4), wood, I, .8, 1.06, 0, 0, 0, 0, 0);
-    M.steer = new T.Group(); M.steer.position.set(.66, 1.08, -.42); M.steer.rotation.set(0, Math.PI / 2, 0); M.steer.rotation.order = "YXZ"; I.add(M.steer);
+    function seat(G, x, z, w) { part(rbox(.5, .14, w, .05), leather, G, x, .62, z); part(rbox(.14, .62, w, .06), leather, G, x - .26, .95, z, 0, 0, .12); part(rbox(.12, .2, w * .7, .05), leatherD, G, x - .3, 1.32, z, 0, 0, .12);
+      for (var q = -1; q <= 1; q++) part(box(.015, .5, .02), leatherD, G, x - .19, .98, z + q * w * .28, 0, 0, .12, 0); }
+    seat(M.fseat, .3, -.42, .58); seat(M.fseat, .3, .42, .58); seat(I, -.9, 0, Wd - .4);
+    part(rbox(.34, .22, Wd - .25, .08), dash, B, 1.0, .94, 0); part(box(.04, .05, Wd - .4), wood, B, .84, 1.0, 0, 0, 0, 0, 0);
+    M.steer = new T.Group(); M.steer.position.set(.68, 1.06, .42); M.steer.rotation.set(0, Math.PI / 2, 0); M.steer.rotation.order = "YXZ"; B.add(M.steer);
     var sw = new T.Group(); M.steer.add(sw); M.steerSpin = sw;
     part(new T.TorusGeometry(.19, .025, 8, 28), mat(0x1c1c1c), sw, 0, 0, 0); part(box(.36, .03, .03), mat(0x3a3a3a), sw, 0, 0, 0, 0, 0, 0, 0); part(box(.03, .18, .03), mat(0x3a3a3a), sw, 0, -.09, 0, 0, 0, 0, 0);
     part(new T.CylinderGeometry(.03, .03, .3, 8), dark, M.steer, 0, 0, -.15, Math.PI / 2, 0, 0, 0);
@@ -138,7 +138,7 @@
   function scroll(t, stop) {
     var x = stop ? 0 : t * SPEED, i;
     M.dash.forEach(function (d, k) { d.position.x = ((k * 8 - x) % 320 + 320) % 320 - 160; });
-    var acc = 0; M.blocks.forEach(function (b) { b.userData.x0 = acc; acc += b.userData.w; }); var span = acc;
+    var acc = 0; M.blocks.forEach(function (b, k) { b.userData.x0 = acc; acc += b.userData.w / 2; }); var span = acc;
     M.blocks.forEach(function (b) { b.position.x = ((b.userData.x0 - x * 1.0) % span + span) % span - span / 2; });
     M.trees.forEach(function (tr, k) { tr.position.x = ((k * 11 - x) % 198 + 198) % 198 - 99; });
     M.trees2.forEach(function (tr, k) { tr.position.x = ((k * 15 + 5 - x) % 180 + 180) % 180 - 90; });
@@ -149,12 +149,12 @@
     // steering: small turns while driving (the road curves a little), still when stopped
     var st = stop ? 0 : .35 * Math.sin(t * .9) + .12 * Math.sin(t * 2.3); M.steerSpin.rotation.z = st; return { bounce: bz, steer: st };
   }
-  var VIEW = { // camera place (x, y, z) + look at (x, y, z) + fov, in car space (car front = +x, camera side = +z)
-    wide: [[0, 1.5, 11.5], [0, .95, 0], 30], driver_mid: [[.45, 1.4, 4.4], [.25, 1.25, 0], 30], rear_mid: [[-.95, 1.4, 4.4], [-.95, 1.25, 0], 30],
-    front34: [[5.4, 1.6, 6.4], [.1, 1.05, 0], 32], rear34: [[-5.6, 1.7, 6.2], [-.3, 1.05, 0], 32], low: [[.6, .35, 6.6], [0, 1.25, 0], 34], high: [[-.3, 3.9, 7.8], [0, 1.0, 0], 30] };
+  var VIEW = { // camera place + look at + fov, car space (car front = +x, the car drives toward the camera)
+    front_wide: [[10.5, 1.7, -.6], [0, 1.0, 0], 30], front_mid: [[5.2, 1.55, -.2], [.2, 1.2, 0], 28], driver_close: [[3.0, 1.42, .55], [.3, 1.3, .42], 24],
+    rear_close: [[3.0, 1.45, -.45], [-.88, 1.25, -.36], 20], inside: [[.95, 1.33, -.05], [-.6, 1.18, 0], 62], low: [[4.6, .42, .3], [0, 1.15, 0], 34], front34: [[6.0, 1.7, 3.6], [.1, 1.1, 0], 30] };
   function setCam(shot, t, f) {
-    var v = VIEW[shot] || VIEW.wide, p = v[0], l = v[1], k = 1 + (shot === "wide" ? .04 * f : 0), dr = shot === "front34" || shot === "rear34" ? .25 * Math.sin(t * .3) : 0;
-    CAM.fov = v[2] / k; CAM.position.set(p[0] + dr, p[1], p[2]); CAM.lookAt(l[0], l[1], l[2]); CAM.updateProjectionMatrix(); CAM.updateMatrixWorld();
+    var v = VIEW[shot] || VIEW.wide, p = v[0], l = v[1], k = 1 + (shot === "front_wide" ? .06 * f : shot === "front_mid" ? .04 * f : 0), dr = shot === "front34" ? .3 * Math.sin(t * .3) : 0;
+    CAM.fov = v[2] / k; CAM.position.set(p[0], p[1] + .015 * Math.sin(t * 1.7), p[2] + dr); CAM.lookAt(l[0], l[1], l[2]); CAM.updateProjectionMatrix(); CAM.updateMatrixWorld();
   }
   function proj(x, y, z, W, H) { var v = new T.Vector3(x, y, z).project(CAM); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H, v.z]; }
   function setInk(on) { P.uInk.value = on ? 1 : 0; SC.traverse(function (o) { if (o.userData && o.userData.ink) o.visible = !!on; }); }
@@ -170,31 +170,31 @@
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(INKC[1], 0, 0); g.restore();
   }
   // seat spots in car space (x, z): driver front-right (far side, -z), the front passenger and the rear seat
-  var SEAT = { drv: [.25, -.42], fp: [.25, .42], r0: [-.95, -.4], r1: [-.95, .35], r2: [-.95, 0] };
+  var SEAT = { drv: [.3, .42], fp: [.3, -.42], r0: [-.88, .38], r1: [-.88, -.36], r2: [-.88, -.3] };
   function draw(g, t, o) {
     var W = o.W || 1280, H = o.H || 720; if (CV.width !== W) { CV.width = W; CV.height = H; R.setSize(W, H, false); CAM.aspect = W / H; }
-    var ink = o.ink !== false, sc = scroll(t, o.stop); setCam(o.shot || "wide", t, o.f || 0); setInk(ink);
+    var ink = o.ink !== false, sc = scroll(t, o.stop); setCam(VIEW[o.shot] ? o.shot : "front_wide", t, o.f || 0); setInk(ink);
     var sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, ink ? "#8fd0f5" : "#9fd3f2"); sky.addColorStop(.7, "#eaf5fb"); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = sky; g.fillRect(0, 0, W, H);
     if (ink) { g.fillStyle = "rgba(255,255,255,.35)"; for (var dy = 0; dy < H * .5; dy += 9) for (var dx = (dy / 9) % 2 ? 0 : 4.5; dx < W; dx += 9) { g.beginPath(); g.arc(dx, dy, 1.4 * (1 - dy / (H * .5)), 0, 7); g.fill(); } }
     g.restore();
-    // pass A: city, road, interior
-    M.body.visible = false; M.inside.visible = true; M.env.visible = true; M.wheels.forEach(function (w) { w.parent.visible = true; });
-    R.render(SC, CAM); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(CV, 0, 0); g.restore();
-    // the people, seated: feet below the car floor so the door hides the legs; clipped to the cabin
-    var names = Object.keys(o.actors || {}), rear = 0, pos = {};
-    names.forEach(function (n) { var s = n === o.drv ? SEAT.drv : (names.length - (o.drv ? 1 : 0) > 1 ? (rear++ === 0 ? SEAT.r1 : SEAT.r0) : SEAT.r2); pos[n] = s; });
-    var cab = []; [CAR_W / 2, -CAR_W / 2].forEach(function (z) { [[-1.7, 1.0], [1.15, 1.0], [.45, 1.62], [-.98, 1.62]].forEach(function (q) { cab.push(proj(q[0], q[1] + sc.bounce, z, W, H)); }); });
-    var hull = convex(cab.map(function (p) { return [p[0], p[1]]; }));
-    var order = names.slice().sort(function (a, b) { return pos[a][1] - pos[b][1]; });     // far side first
-    inkActors(g, W, H, function (c) {
-      c.save(); c.beginPath(); hull.forEach(function (p, i) { if (i) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); }); c.closePath(); c.clip();
-      order.forEach(function (n) { var A = o.actors[n], s = pos[n], foot = proj(s[0] - .05, -.78 + sc.bounce, s[1], W, H), top = proj(s[0] - .05, 1.53 + sc.bounce, s[1], W, H), hpx = Math.max(10, foot[1] - top[1]);
-        var x0 = A.state(o.lt).x, y0 = A.y, h0 = A.h, k = hpx / h0; c.save(); c.translate(foot[0], foot[1]); c.scale(k, k); c.translate(-x0, -y0); A.draw(c, o.lt); c.restore(); });
-      c.restore(); }, ink);
-    // pass B: the car body over them (open windows)
-    M.env.visible = false; M.inside.visible = false; M.body.visible = true; M.wheels.forEach(function (w) { w.parent.visible = true; });
-    R.render(SC, CAM); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(CV, 0, 0); g.restore();
-    M.env.visible = true; M.inside.visible = true;
+    function pass(env, ins, fs, body) { M.env.visible = env; M.inside.visible = ins; M.fseat.visible = fs; M.body.visible = body; M.wheels.forEach(function (w) { w.parent.visible = body; });
+      R.render(SC, CAM); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(CV, 0, 0); g.restore(); }
+    var names = Object.keys(o.actors || {}), rear = 0, pos = {}, others = names.filter(function (n) { return n !== o.drv; });
+    names.forEach(function (n) { pos[n] = n === o.drv ? SEAT.drv : (others.length > 1 ? (rear++ === 0 ? SEAT.r1 : SEAT.r0) : SEAT.r2); });
+    if (!o.drv) { var fp = names[0]; if (fp) pos[fp] = SEAT.drv; }
+    var inside = o.shot === "inside", yl = inside ? .66 : .98, cab = [];
+    [CAR_W / 2, -CAR_W / 2].forEach(function (z) { [[-1.7, yl], [1.15, yl], [.45, 1.62], [-.98, 1.62]].forEach(function (q) { cab.push(proj(q[0], q[1] + sc.bounce, z, W, H)); }); });
+    var hull = convex(cab.filter(function (p) { return p[2] < 1; }).map(function (p) { return [p[0], p[1]]; }));
+    function people(list) { if (!list.length) return; inkActors(g, W, H, function (c) {
+      c.save(); if (!inside && hull.length > 2) { c.beginPath(); hull.forEach(function (p, i) { if (i) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); }); c.closePath(); c.clip(); }
+      list.forEach(function (n) { var A = o.actors[n], s = pos[n], foot = proj(s[0] - .05, -.78 + sc.bounce, s[1], W, H), top = proj(s[0] - .05, 1.53 + sc.bounce, s[1], W, H), hpx = Math.max(10, foot[1] - top[1]);
+        if (foot[2] > 1 || top[2] > 1) return; var x0 = A.state(o.lt).x, y0 = A.y, h0 = A.h, k = hpx / h0;
+        c.save(); if (inside) { var fl = proj(s[0], .64 + sc.bounce, s[1], W, H); c.beginPath(); c.rect(0, 0, W, fl[1]); c.clip(); }
+        c.translate(foot[0], foot[1]); c.scale(k, k); c.translate(-x0, -y0); A.draw(c, o.lt); c.restore(); });
+      c.restore(); }, ink); }
+    var back = names.filter(function (n) { return pos[n][0] < 0; }), front = names.filter(function (n) { return pos[n][0] >= 0; });
+    pass(true, true, false, false); people(back); pass(false, false, true, false); people(front); pass(false, false, false, true);
+    M.env.visible = M.inside.visible = M.fseat.visible = M.body.visible = true;
     if (ink) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.strokeStyle = "#0b0b0b"; g.lineWidth = 10; g.strokeRect(5, 5, W - 10, H - 10); g.restore(); }   // comic panel border
     return { hull: hull, steer: sc.steer, bounce: sc.bounce, pos: pos };
   }
@@ -202,6 +202,6 @@
     P.forEach(function (p) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); });
     for (var i = P.length - 1; i >= 0; i--) { var p = P[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); } up.pop(); lo.pop(); return lo.concat(up); }
   // which of the 7 shots: scene opens wide; a line by the driver = driver mid / front 3/4; a rear seat line = rear mid / rear 3/4; narration = low / high
-  function shotFor(i, who, isDrv) { if (i < 0) return "wide"; if (!who) return ["low", "high", "wide"][i % 3]; if (isDrv) return i % 3 === 2 ? "front34" : "driver_mid"; return i % 3 === 2 ? "rear34" : "rear_mid"; }
+  function shotFor(i, who, isDrv) { if (i <= 0) return "front_wide"; if (!who) return ["low", "front34", "front_wide", "inside"][i % 4]; if (isDrv) return ["driver_close", "front_mid", "inside"][i % 3]; return ["rear_close", "inside", "front_mid"][i % 3]; }
   window.MMCAR3D = { init: init, draw: draw, ready: false, SHOTS: SHOTS, shotFor: shotFor, VIEW: VIEW, _M: M };
 })();

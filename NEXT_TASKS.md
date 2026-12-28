@@ -9,6 +9,7 @@
 - Art Rig 2 cast: ramu (shirt + navy tie + driver cap, thick mustache), billionaire (dark suit, white shirt, red tie, pocket square, glasses); artrig2.js tops "shirt" / "suit", tie, hat "cap"
 - studio/tests/t73_car3d.js PASS 1280x720, 0 errors: driver story Telugu built 29.7 s, film 111.4 s, 20 voice lines; export 2674 frames H.264 + Opus 35.5 MB in 1370 s headless (swiftshader); frames docs/makefilm/car3d_ink_f*.jpg, car3d_7shots.jpg
 - PENDING: owner look check; people sit low in the window (only head + shoulders); driver hands not on the wheel (2D rig); ink-off option in the UI; t72 + regressions not re-run on v132
+- WIP 2026-12-28 23:35 IST: owner asked for front-side driving, multiple shots, visible faces -> car3d.js shots front_wide/front_mid/driver_close/rear_close/inside/low/front34, car drives toward the camera, front-seat group + separate people passes so faces show; syntax OK, render NOT verified
 ### v131 (2026-12-28, on wip/make-film): own story car scenes + feelings
 - "# Title @car:Name" = scene in a moving luxury car (road, city, trees passing; two-tone body, upright chrome grille, no brand logo), Name drives (front seat), others in the back; "@car-stop" = car stopped
 - "Name (బాధ|sad): line" = sad face (inner brows up, frown when not talking; artrig2.js face.sad); "(సంతోషం|happy)" = smile
