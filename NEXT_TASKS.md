@@ -1,6 +1,14 @@
 <!-- RESUME-START -->
 ## ▶ RESUME HERE
 <!-- MAKEFILM-START -->
+### v132 (2026-12-28 23:30 IST, on wip/make-film): 3D car + comic ink style for Make Film car scenes
+- car3d.js (window.MMCAR3D, three.js r170 from ./3d): sedan (silver lower / black upper, upright chrome grille, no logo), wheels turn with speed, bounce, tan leather seats, dashboard + wood strip, steering wheel on the right that turns, city road (buildings, trees, poles, lane marks passing), "@car-stop" = still
+- 7 shots: wide, driver_mid, rear_mid, front34, rear34, low, high (MMCAR3D.shotFor: driver line -> driver_mid / front34, rear line -> rear_mid / rear34, narration -> low / high / wide)
+- comic ink: toon light 3 steps + black ink outlines (inverted hull) + cross-hatch in shadows + halftone sky dots + panel border; Art Rig people get a black ink line; ST.ink !== false (default on)
+- 2 render passes: A = road/city/interior, then Art Rig people clipped to the cabin (feet below the floor), B = car body with open windows
+- Art Rig 2 cast: ramu (shirt + navy tie + driver cap, thick mustache), billionaire (dark suit, white shirt, red tie, pocket square, glasses); artrig2.js tops "shirt" / "suit", tie, hat "cap"
+- studio/tests/t73_car3d.js PASS 1280x720, 0 errors: driver story Telugu built 29.7 s, film 111.4 s, 20 voice lines; export 2674 frames H.264 + Opus 35.5 MB in 1370 s headless (swiftshader); frames docs/makefilm/car3d_ink_f*.jpg, car3d_7shots.jpg
+- PENDING: owner look check; people sit low in the window (only head + shoulders); driver hands not on the wheel (2D rig); ink-off option in the UI; t72 + regressions not re-run on v132
 ### v131 (2026-12-28, on wip/make-film): own story car scenes + feelings
 - "# Title @car:Name" = scene in a moving luxury car (road, city, trees passing; two-tone body, upright chrome grille, no brand logo), Name drives (front seat), others in the back; "@car-stop" = car stopped
 - "Name (బాధ|sad): line" = sad face (inner brows up, frown when not talking; artrig2.js face.sad); "(సంతోషం|happy)" = smile
