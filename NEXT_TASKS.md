@@ -1,5 +1,77 @@
 <!-- RESUME-START -->
 ## ▶ RESUME HERE
+<!-- MAKEFILM-START -->
+### v130 MAKE FILM (branch wip/make-film, NOT merged, draft PR) — updated 2026-12-28 IST
+Owner goal: 🎬 Make Film in the Story group: pick a Mahabharatam scene (text exists in English + Telugu; any other language reads the
+English words) or own story, Art Rig characters, a language and a voice per character; film gets voices, background music and
+subtitles, then preview and ⬇ Export MP4. Everything free / offline, real data only, no placeholders.
+DONE
+- WIP 1 voice engine v130 (tts.js + ttsvoices.js: Piper, 60 languages / 144 models, per-character voice pick/setVoice, envelope, cache "mm-tts-v1" kept across releases)
+- makefilm.js (window.MMFILM), script tag after guide.js, sw precache ./makefilm.js + ./stories/film/plan.json:
+  - 🎬 Make Film button (#mkfilm, row #mkfilmrow data-g125="story", inserted before .x-tabs) -> full-screen #mmfilm (role=dialog: v125 popup manager gives Esc / Back; own ✕ has class mm125x); turns with the app in x-rot
+  - Story: 13 Mahabharatam scenes (stories/film/plan.json) + "✍ My own story" (Name: line · other lines = narrator · # Title = new scene)
+  - plan.json: say_en added for scenes 3-13 (translated from the Telugu dialogue) -> every line has English + Telugu
+  - cast: each speaker -> Art Rig 2 character (33; name match, else free Meera / everyday) + voice select from MMTTS.voices(lang) (remembered via MMTTS.setVoice); speakers sharing one voice model get a pitch step each
+  - build: Piper voice per line (error if a voice fails, never a silent film) -> timeline (title card + narration, shots; mouth = the voice envelope, only inside own line) -> music made in JS (tanpura drone + plucked Mayamalavagowla notes + soft drum, 72 bpm) ducked ~-13 dB under voices -> 48 kHz stereo mix
+  - preview (canvas 1280x720 + AudioBufferSource, play / pause / seek), ⬇ Export MP4: frame by frame 24 fps, WebCodecs H.264 (VP9 fallback) + AAC (Opus fallback; headless Chromium here has no AAC) into MP4 with studio/lib/mp4.js, file MiniMaker-Film-<scene>-<lang>.mp4; MMFILM.last = result
+- studio/tests/t72_makefilm.js PASS 915x412 + 412x915, 0 errors (needs MM_TTS_LOCAL=1 MM_TIPS=0): scene 1 English 4 voice lines 29.5 s, lip sync 105 in / 0 out, music between lines rms .016 vs voice .034-.045, export 709 frames H.264 + Opus 3.9 MB in ~65-72 s, plays back 1280x720 29.56 s; Telugu words + te_IN voices + Bhishma=maya chosen and remembered; own story (Meera rig) 3 lines; ✕ / Esc / Back
+- local voice copies for tests: studio/tests/_tts/{ort,piper,hf} (git-ignored; re-download: ort 1.18.0 dist ort.wasm.min.js + ort-wasm*.wasm, piper-wasm 1.0.0 build piper_phonemize.{js,wasm,data}, HF rhasspy/piper-voices en_US hfc_male/hfc_female, te_IN venkatesh/maya .onnx + .onnx.json)
+- regressions 2026-12-28 on wip/make-film, both orientations (915x412 + 412x915), 0 console errors: t0_main_app PASS, t45_v111 (MM_FREE=1) PASS, t66_guide PASS, t71_artrig2 PASS, t67_artrig PASS
+- screenshots docs/makefilm/: story_button_915x412.jpg + story_button_412x915.jpg (button outlined red by the shot script), makefilm_screen_915x412.jpg, makefilm_screen_412x915.jpg, film_scene1_english.jpg, film_scene1_telugu.jpg, film_own_story.jpg
+PENDING (in order)
+1 owner review of Make Film on the phone (real voice download 63 MB per voice; export speed on the phone; AAC on phone Chrome)
+2 maybe: all 13 scenes as one film (now one scene at a time), more backdrops per place, own-story place picker
+3 merge / release / APK = owner decides (draft PR only)
+RESUME: git checkout wip/make-film; tests: MM_TIPS=0 MM_TTS_LOCAL=1 MM_MOBILE=1 MM_UA=android LD_LIBRARY_PATH=/workspace/work/libs/root/usr/lib/aarch64-linux-gnu python3 studio/tests/run.py index.html studio/tests/t72_makefilm.js shot.png 915 412 (and 412 915)
+<!-- MAKEFILM-END -->
+<!-- FILM3D-START -->
+### FILM 3D part 1 RENDERED WITH AUDIO (branch wip/art-rig2, NOT merged) — updated 2026-12-28 00:35 IST
+Owner: English voice, own English voice per character (Bhishma deep, Kunti, Yudhishthira, Bhima, Arjuna, narrator), English subtitles = the voice, mouth moves only while speaking, background music.
+DONE
+- docs/film/film3d_part1.mp4: scenes 1-2, 1280x720 24 fps H.264 + AAC 48 kHz stereo + soft English mov_text track (off by default), faststart, 67.76 s, 14.9 MB; subtitles burnt in by film3d.html; docs/film/film3d_part1.en.srt
+- voices stories/film/audio/*.mp3 (gen_voice.py, edge-tts; 9 lines) placed at their line times; music bed audio/music.mp3 (gen_music.py 68) at -15 dB + sidechain duck: music ~16-25 dB under each voice line (~-40 dBFS under speech, ~-34 between lines), voice lines -19..-25 dBFS, integrated ~-19 LUFS
+- lip sync check (FILM.mouths every 0.1 s): mouth open only inside the speaker's own line (174 open samples in lines, 0 outside)
+- how: FILM_PAGE=film3d.html python3 stories/film/record_frames.py 0,1 (resumable JPEG frames + timeline.json in out/frames_film3d_part1, ~0.26 s/frame, ~7 min; out/ is git-ignored) then python3 stories/film/mux_film.py (MUX_STEM=music|voice writes one stem for level checks). Needs pip playwright numpy + playwright chromium; LD_LIBRARY_PATH=/workspace/work/libs/root/usr/lib/aarch64-linux-gnu
+- frames: docs/screens/artrig3d/film3d_part1_audio_{bhishma_15s,kunti_49s,bhima_58s}.jpg
+PENDING (in order)
+1 owner review of part 1 (voices, music level, subtitles, look, pacing)
+2 scenes 3-13: gen_voice.py 2,3,... -> record_frames.py <scenes> out/frames_partN -> mux_film.py out/frames_partN docs/film/film3d_partN.mp4 (gen_music.py <secs> per part)
+3 not re-run: t60, t57, t30, t36, t45; merges to main = owner decides
+<!-- FILM3D-END -->
+<!-- ART-RIG2-START -->
+### ART RIG 2 DONE / PENDING (branch wip/art-rig2, based on wip/v129 1e15733, NOT merged) — updated 2026-12-27 21:15 IST
+Owner goals: correct joints (limbs rotate on the real joint, no gaps at shoulder / elbow / hip / knee, bone lengths constant); every
+character with own face / costume / crown / weapon; one-tap Walk, Run, Blink, Smile, Jump, Dance (+ Idle, Slap, Talk); then
+"Mahabharatam 14 ready first"; then a Mahabharatam film with Art Rig characters (plan: origin/wip/story-mahabharat
+stories/mahabharatam.plan.json, 13 scenes / 68 shots, Telugu dialogue).
+DONE
+- art/rig2/artrig2.js (window.MMRIG2: bone tree FK + 2-bone leg IK, round joint caps, clips idle/walk/run/blink/smile/jump/dance/talk/slap, actor() film API)
+- art/rig2/cast.js: 33 characters (Meera image-cut + 14 Mahabharatam + 11 Ramayana + 7 everyday), Telugu names
+- art/rig2/meera/*: Meera re-cut with joint discs (art/rig2/cut_meera2.py)
+- wip/v129 (1e15733) merged in
+- app wiring (+ Art Rig 2 button, 33 picker, 9 actions) + MB14 sheet + Meera wrist/ankle fix (bee3184, 06d22e1)
+- Tests PASS 2026-12-27 21:10 IST, 0 errors: t71_artrig2 915x412 + 412x915 (33 chars, maxDev 0, no gaps), t67_artrig both, t65 915x412, t0 412x915
+- Film part 1: stories/film/film.html (FILM.build/frame, deterministic, Art Rig 2 actors, palace backdrop, title cards, Telugu subtitles, camera push_in/pull_out/low_angle/crane_up, aura vfx), stories/film/record.py -> docs/film/film_part1.mp4 (1280x720 24fps, 45.8 s, scenes 1-2, silent), frames docs/screens/artrig2/film_part1_f*.jpg
+PENDING (in order)
+1 owner review of film part 1 (look, pacing); add audio: Telugu voice + music (none yet)
+2 scenes 3-13 -> full ~10 min film (python3 stories/film/record.py 2,3,... per part)
+3 not re-run: t60, t57, t30, t36, t45; merges to main = owner decides
+<!-- ART-RIG2-END -->
+<!-- V129-START -->
+### v129 DONE / PENDING (branch wip/v129 from main 842e6b1, NOT merged, draft PR #3) — updated 2026-12-27 11:35 IST
+Scope (owner): 1 auto Lite mode for weak phones + manual toggle + remembered; 2 screen checks 360x800 412x915 915x412 768x1024 1024x768 1280x800; 3 MediaPipe latest test (fallback to 0.10.21); + guide English-only with a "Multiple scenes" chapter. Label v129, sw mm-v129.
+DONE
+- 1 Lite mode: v129.js (MM129, MM_LITE, Project → ⚡ Lite mode Auto/On/Off, localStorage mm-v129-lite + mm-v129-probe; auto = RAM ≤3 GB / ≤4 cores / median frame >40 ms); mm3d.js live 3D cap 360/480 + no shadows in lite; scene3d.js pixel ratio 1, no AA, no shadows in lite; v113 keeps lite pose model in lite; CSS no animations/blur in lite
+- 2 Screens: 360x800 rail overflowed → compact rail CSS under 400 px app height (v129.js); other sizes OK
+- 3 MediaPipe: Project → 🧠 Body reader Standard 0.10.21 (default) / Latest 1.5.0 (jsDelivr, +14 MB, SIMD only); Latest proved by making one pose reader, else falls back to 0.10.21 (MMMP.stat.fallback says why); Lite mode never tries Latest. NOTE: 1.5.0 tries to POST telemetry to odml.pa.googleapis.com/v1/log (CORS-blocked from the app, harmless console error)
+- Guide re-recorded English-only (no Telugu caption line): guide/guide_1080p.mp4 1920x1080 H.264, 4:16 (256.1 s), 12.5 MB, 9 chapters incl. new "🎞 Multiple scenes" (2-place story → scene list, tap a scene, ⏮ Prev / Next ⏭, scene-by-scene Play with title cards); chapter times in guide.js + guide/chapters.json from the encoded video (0, 15.4, 56.8, 85.1, 118.2, 148.7, 176.3, 217.6, 238.8 s); GUIDE_URL ?v=129 so phones never play the cached old guide
+- run.py: tests < t69 and t70 run with Lite OFF; MM_LITE=auto|on|off forces; MM_MP_LATEST = local base of 1.5.0 files (headless Chromium here has no internet; copy in studio/tests/_mp150/, git-excluded, = jsDelivr @1.5.0 vision_bundle.mjs + wasm/vision_wasm_*internal.*)
+- Tests PASS 2026-12-27, 0 app errors: t70_mediapipe 915x412 + 412x915 (with MM_MP_LATEST; latest 1.5.0 loads + reads, broken latest → 0.10.21, lite → std), t69_v129 both, t66_guide both (vdur 256.1, 1080p, chapters seek), t65 915x412, t58 both, t0_main_app 412x915
+PENDING
+- Owner question: Story box language names 'తెలుగు' / 'हिन्दी' show in the guide video — switch to English letters too?
+- Not re-run: t60, t57, t30, t36, t45 (MM_FREE=1)
+- Merge = owner decides (PR #3 draft)
+<!-- V129-END -->
 <!-- V127.3-START -->
 ### v127.3 DONE / PENDING (PR #2 MERGED into main as f1f6ec7) — updated 2026-12-26 19:15 IST
 DONE

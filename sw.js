@@ -1,8 +1,10 @@
 // v97: app shell CACHE-FIRST, so Mini Maker opens at once like an app (also offline). Bump C on every release: the new
 // worker precaches the new shell in the background and the new version applies on the next launch (no reload by itself).
-const C='mm-v127.3';const F=['./','./index.html','./manifest.json','./icon-192.png','./icon-512.png','./pay.js','./paywall.js','./script.js','./tts.js','./powers.js','./floorsit.js','./pro.js','./hero.js','./studio.js','./clipopts.js','./tlrow.js','./tlsync.js','./tlpack.js','./tlsub.js','./tlpan.js','./storyfile.js','./director.js','./takes.js','./tlkeys.js','./mpload.js','./pose.js','./face.js','./vid2anim.js','./v107.js','./v108.js','./v109.js','./v110.js','./v113.js','./v114.js','./v115.js','./v116.js','./v117.js','./v118.js','./v119.js','./v120.js','./v121.js','./v122.js','./v123.js','./v125.js','./v127.js','./guide.js',
+const C='mm-v129';const F=['./','./index.html','./manifest.json','./icon-192.png','./icon-512.png','./pay.js','./paywall.js','./script.js','./tts.js','./ttsvoices.js','./powers.js','./floorsit.js','./pro.js','./hero.js','./studio.js','./clipopts.js','./tlrow.js','./tlsync.js','./tlpack.js','./tlsub.js','./tlpan.js','./storyfile.js','./director.js','./takes.js','./tlkeys.js','./mpload.js','./pose.js','./face.js','./vid2anim.js','./v107.js','./v108.js','./v109.js','./v110.js','./v113.js','./v114.js','./v115.js','./v116.js','./v117.js','./v118.js','./v119.js','./v120.js','./v121.js','./v122.js','./v123.js','./v125.js','./v127.js','./v129.js','./guide.js','./makefilm.js','./stories/film/plan.json',
   // v127.3: + Art Rig (Meera rig editor page, its script, rig and 13 layer pictures)
   './art/rigedit.html','./art/artrig.js','./art/meera/rig.json','./art/meera/armLL.png','./art/meera/armLR.png','./art/meera/armUL.png','./art/meera/armUR.png','./art/meera/body.png','./art/meera/braid.png','./art/meera/footL.png','./art/meera/footR.png','./art/meera/handL.png','./art/meera/handR.png','./art/meera/head.png','./art/meera/shinL.png','./art/meera/shinR.png',
+  // Art Rig 2: 33-character screen, engine, cast, Meera joint-disc layers
+  './art/rig2/index.html','./art/rig2/artrig2.js','./art/rig2/cast.js','./art/rig2/meera/armLL.png','./art/rig2/meera/armLR.png','./art/rig2/meera/armUL.png','./art/rig2/meera/armUR.png','./art/rig2/meera/body.png','./art/rig2/meera/braid.png','./art/rig2/meera/footL.png','./art/rig2/meera/footR.png','./art/rig2/meera/handL.png','./art/rig2/meera/handR.png','./art/rig2/meera/head.png','./art/rig2/meera/shinL.png','./art/rig2/meera/shinR.png',
   './3d/scene3d.js',
   // v98: the whole 3D Studio page (it opens in a frame from the editor); v97 listed only 4 of its 15 files, so offline it could not start.
   // Big on-demand files are NOT precached: 3d/* models (index.html precaches them after the first 3D load), lib/mediapipe, lib/pdfjs.
@@ -23,7 +25,7 @@ function typeOk(p,r){const t=(r.headers.get('content-type')||'').toLowerCase();
 const real=(p,r)=>!!r&&r.ok&&r.status===200&&r.type==='basic'&&!empty(r)&&typeOk(p,r);
 function keep(c,key,p,r){if(!real(p,r))return Promise.resolve(false);const a=r.clone();return a.clone().blob().then(b=>b.size>0?c.put(key,a).then(()=>true,()=>false):false,()=>false);} // clone now: the page reads r
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>Promise.all(F.map(u=>fetch(new Request(u,{cache:'reload'})).then(r=>keep(c,u,new URL(u,self.location).pathname,r),()=>false)))));self.skipWaiting();});
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C&&x!==MP).map(x=>caches.delete(x)))).then(()=>self.clients.claim()));});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C&&x!==MP&&!/^mm-tts/.test(x)).map(x=>caches.delete(x)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{
   const q=e.request;if(q.method!=='GET')return;
   const u=new URL(q.url);if(u.origin!==self.location.origin)return; // other sites (sign-in etc.) go straight to the network

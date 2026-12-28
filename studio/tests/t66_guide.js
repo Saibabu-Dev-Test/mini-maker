@@ -22,7 +22,7 @@ const tipNow=()=>{ const t=MMGuide.tip(); return t&&t.isConnected&&!t.hidden&&vi
 try{
 await sleep(1500); try{ MMScript.state().voice=false; }catch(e){}
 const sw=await (await fetch('sw.js')).text();
-ok('version', /Mini Maker v127\.3/.test($('appver').textContent) && /mm-v127\.3/.test(sw) && /guide\.js/.test(sw) && window.MMGuide && MMGuide.VERSION==='v127.3');
+ok('version', /Mini Maker v12(7\.3|[89])/.test($('appver').textContent) && /mm-v12(7\.3|[89])/.test(sw) && /guide\.js/.test(sw) && window.MMGuide && MMGuide.VERSION==='v127.3');
 MMGuide.resetTips(); await HSdrafts.fresh(); await sleep(700);
 // the app opens on a group: its tip only shows on a tap. Start from a blank scene so the timeline has a clip.
 $('blank').click(); await sleep(900);

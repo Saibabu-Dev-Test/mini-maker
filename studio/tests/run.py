@@ -30,6 +30,20 @@ try:
     _tp = _os.environ.get("MM_TIPS")
     if (_tp == "0") or (_tp != "1" and _m and int(_m.group(1)) < 66):
       ctx.add_init_script("window.__mmNoTips=1;")
+    # v129: Lite mode (v129.js) turns on by itself on this 2-core box; tests written before it (t0 … t68) run with it OFF
+    # (as before v129). MM_LITE=auto / on / off forces the mode for any test.
+    _lt = _os.environ.get("MM_LITE") or ("off" if (_m and (int(_m.group(1)) < 69 or int(_m.group(1)) == 70)) else "")
+    if _lt:
+      ctx.add_init_script("try{localStorage.setItem('mm-v129-lite',%s)}catch(e){}" % json.dumps(_lt))
+    # v129: MM_MP_LATEST = base URL of a local copy of @mediapipe/tasks-vision 1.5.0 (vision_bundle.mjs + wasm/), for boxes
+    # whose headless Chromium has no internet (jsDelivr unreachable); t70 then checks the real 1.5.0 files. Unset = jsDelivr.
+    if _os.environ.get("MM_MP_LATEST"):
+      ctx.add_init_script("window.__mmMpLatest=%s;" % json.dumps(_os.environ["MM_MP_LATEST"]))
+    # v130: MM_TTS_LOCAL=1 = the Piper voice engine reads local copies (studio/tests/_tts/{ort,piper,hf}, git-ignored) of
+    # onnxruntime-web 1.18.0, piper-wasm 1.0.0 and the voices, for boxes whose headless Chromium has no internet
+    if _os.environ.get("MM_TTS_LOCAL") == "1":
+      _tb = "http://localhost:8766/studio/tests/_tts/"
+      ctx.add_init_script("window.__mmTtsBase=%s;" % json.dumps({"ort": _tb + "ort/", "ph": _tb + "piper/", "hf": _tb + "hf/"}))
     pg = ctx.new_page(); pg.set_default_timeout(to)
     pg.on("console", lambda m: (errs.append("console."+m.type+": "+m.text) if m.type in ("error","warning") else logs.append(m.text)))
     pg.on("pageerror", lambda e: errs.append("pageerror: "+str(e)))

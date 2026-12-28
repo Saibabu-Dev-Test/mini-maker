@@ -78,7 +78,7 @@
     var p = { cpu: !!cpu, model: "lite" };
     if (window.__v113Model) p.model = window.__v113Model;
     if (dg === "GPU" && !cpu && r && r.msRead > (window.__v2aSlowGpu || ST.slowMs)) p.cpu = true;
-    else if (r && r.q && dg === "GPU" && !p.cpu && r.msRead > 0 && r.msRead <= ST.fullMs && !window.__v113Model) p.model = "full";
+    else if (r && r.q && dg === "GPU" && !p.cpu && r.msRead > 0 && r.msRead <= ST.fullMs && !window.__v113Model && !window.MM_LITE) p.model = "full"; // v129: Lite mode keeps the lite pose model
     return p;
   }
 
