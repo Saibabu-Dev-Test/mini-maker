@@ -154,6 +154,12 @@
     var f = Math.min(1, (t - seg.t0) / (seg.t1 - seg.t0));
     if (seg.k === "title") { bg(g, seg.s.place, t); title(g, seg.s, Math.min(1, (1 - f) * 6), FILM.subs); return; }
     var c = cam(seg, f), lt = t - seg.T0;
+    if (seg.s.place === "car" && window.MMCAR3D && window.MMCAR3D.ready) { // v132 · the 3D car, comic ink style
+      var C3 = window.MMCAR3D, who = seg.sh.who || "", shot = C3.shotFor(seg.si, who, who && who === seg.drv);
+      C3.draw(g, seg.s.stop ? 0 : t, { W: W, H: H, stop: seg.s.stop, shot: shot, drv: seg.drv, actors: seg.actors, lt: lt, f: f, ink: ST.ink !== false });
+      var fa3 = Math.min(1, (t - seg.t0) * 4, (seg.t1 - t) * 4); if (fa3 < 1) { g.fillStyle = "rgba(0,0,0," + (1 - fa3) * 0.6 + ")"; g.fillRect(0, 0, W, H); }
+      if (FILM.subs && seg.sh.text) sub(g, seg.sh.text, seg.label); return;
+    }
     g.save(); g.translate(W / 2, c.fy); g.scale(c.zz, c.zz); g.translate(-c.cx, -c.fy); var ct = seg.s.stop ? 0 : t; bg(g, seg.s.place, ct); var inCar = seg.s.place === "car"; if (inCar) carInterior(g, ct);
     Object.keys(seg.actors).forEach(function (n) { var A = seg.actors[n]; if (!inCar) { g.save(); g.fillStyle = "rgba(0,0,0,.25)"; g.beginPath(); g.ellipse(A.state(lt).x, A.y, A.h * 0.16, A.h * 0.03, 0, 0, 7); g.fill(); g.restore(); } if (inCar) { g.save(); g.translate(0, 2 * Math.sin(ct * 9)); g.beginPath(); g.rect(CAR.cx - 305, 320, 550, 150); g.clip(); } A.draw(g, lt); if (inCar) g.restore(); });
     if (inCar) carBody(g, ct);
@@ -188,14 +194,14 @@
       names.forEach(function (n) { var x = s.pos[n] * W, car = s.place === "car"; if (car) x = CAR.cx + (n === drv ? CAR.front : CAR.rear + (rr++) * 70);
         var A = R.actor(rigOf(n, S), car ? { x: x, y: 655, h: 310, dir: 1 } : { x: x, y: 600, h: names.length > 2 ? 330 : 380, dir: s.pos[n] > 0.5 ? -1 : 1 }); actors[n] = A; al[n] = [];
         var op = A.pose; A.pose = function (tt) { var P = op(tt), a = envAt(al[n], tt); P.face = P.face || {}; P.face.talk = a > 0.05 ? 0.15 + 0.85 * a : 0; return P; }; });
-      var T0 = t, nv = s.narr ? take() : null, td = Math.max(4, nv ? nv.r.dur + 1.4 : 4);
+      var si = 0, T0 = t, nv = s.narr ? take() : null, td = Math.max(4, nv ? nv.r.dur + 1.4 : 4);
       if (nv) lines.push({ t: t + 0.6, d: nv.r.dur, v: nv, text: s.narr, who: "Narrator" });
       segs.push({ k: "title", s: s, t0: t, t1: t + td }); t += td;
       s.shots.forEach(function (sh) {
         var A = sh.who ? actors[sh.who] : null, v = sh.text ? take() : null, d = v ? Math.max(2.4, v.r.dur + 0.9) : 2.6, lt = t - T0;
         if (A) { A.play(lt, ACT[sh.action] || "idle"); A.emote(lt, EXPR[sh.expression] || ""); if (v) { A.say(lt + 0.35, sh.text, v.r.dur); al[sh.who].push({ t: lt + 0.35, d: v.r.dur, env: v.r.env }); } A.play(lt + Math.min(2.2, d * 0.6), "idle"); }
         if (v) lines.push({ t: t + 0.35, d: v.r.dur, v: v, text: sh.text, who: sh.who || "Narrator" });
-        segs.push({ k: "shot", s: s, sh: sh, A: A, actors: actors, T0: T0, lt0: lt, t0: t, t1: t + d, label: sh.who ? lbl(sh.who) : "" }); t += d;
+        segs.push({ k: "shot", s: s, sh: sh, A: A, actors: actors, T0: T0, lt0: lt, t0: t, t1: t + d, label: sh.who ? lbl(sh.who) : "", drv: drv, si: si++ }); t += d;
       });
     });
     return { segs: segs, dur: Math.ceil(t * FPS) / FPS, lines: lines, subs: ST.subs, lang: ST.lang, src: ST.src };
@@ -250,7 +256,8 @@
     var S;
     return deps().then(function () {
       S = story(); if (!S.scenes.length) throw new Error(textLang() === "te" ? "మీ కథ రాయండి" : "Write your story first (Name: line)");
-      return voiceAll(S, status);
+      var car = S.scenes.some(function (x) { return x.place === "car"; });
+      return (car && window.MMCAR3D ? (status("🚗 3D car…"), window.MMCAR3D.init().catch(function (e) { if (window.console) console.warn(e); })) : Promise.resolve()).then(function () { return voiceAll(S, status); });
     }).then(function (V) {
       status("🎵 Music + mix…"); FILM = timeline(S, V); FILM.story = S; MIX = mix(FILM, ST.music); POS = 0; BUSY = false; draw(0); refreshBtns();
       status("✅ Film ready · " + FILM.dur.toFixed(1) + " s · " + FILM.lines.length + " voice lines" + (ST.music ? " + music" : "") + (ST.subs ? " + subtitles" : "") + " · ▶ Preview or ⬇ Export MP4");

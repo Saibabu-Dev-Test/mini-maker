@@ -37,6 +37,9 @@
     c("sugriva", "Sugriva", "సుగ్రీవుడు", "rm", "man", { build: "muscular", skin: "#a8743f", hair: "short", hairCol: "#6d4c41", top: "bare", bottom: "dhoti", botCol: "#2e7d32", crown: "band", jewel: 1, muzzle: "#e8c9a0", tail: 1, weapon: "gada" }),
     c("kumbhakarna", "Kumbhakarna", "కుంభకర్ణుడు", "rm", "man", { build: "fat", skin: "#6d4c41", hair: "wavy", hairCol: "#0d0d0d", top: "bare", bottom: "dhoti", botCol: "#33691e", crown: "tall", jewel: 1, mustache: "thick", weapon: "gada", villain: 1, eye: 0.8, jaw: 1.25 }),
     // ---- the app's everyday 2D characters (script.js guessType: man / woman / boy / girl / oldman / oldwoman / baby)
+    // v132 · owner story "Driver & Billionaire": Ramu the driver (cap + tie) and the billionaire (dark suit)
+    c("ramu", "Ramu", "రాము", "app", "man", { build: "slim", skin: "#b07a4a", hair: "short", hairCol: "#151515", top: "shirt", topCol: "#eceff1", tie: "#1a237e", bottom: "pants", botCol: "#263238", hat: "cap", hatCol: "#1a237e", mustache: "thick", eye: 0.98 }),
+    c("billionaire", "Billionaire", "బిలియనీర్", "app", "man", { build: "normal", skin: "#d9a777", hair: "short", hairCol: "#2b2b2b", top: "suit", topCol: "#212837", shirtCol: "#fafafa", tie: "#b71c1c", pocketCol: "#fafafa", bottom: "pants", botCol: "#212837", mustache: "thin", glasses: 1, jaw: 1.05 }),
     c("man", "Man", "పురుషుడు", "app", "man", { build: "normal", skin: "#c68642", hair: "short", hairCol: "#1b1b1b", top: "tshirt", topCol: "#1e88e5", bottom: "pants", botCol: "#37474f", mustache: "thin" }),
     c("woman", "Woman", "స్త్రీ", "app", "woman", { build: "slim", skin: "#e0ac69", hair: "braid", hairCol: "#1b1b1b", top: "saree", topCol: "#8e24aa", pallu: "#ffca28", bindi: "#d50000", earrings: 1 }),
     c("boy", "Boy", "అబ్బాయి", "app", "boy", { build: "slim", skin: "#d1a072", hair: "short", hairCol: "#2b1a10", top: "tshirt", topCol: "#43a047", bottom: "shorts", botCol: "#1565c0", eye: 1.15 }),

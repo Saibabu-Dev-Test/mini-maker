@@ -127,7 +127,7 @@
     function dTorso(ctx) { var wW = sw * (S.build === "bodybuilder" ? .66 : S.build === "fat" ? .98 : fem ? .7 : .78), hW = sw * (fem ? .9 : .82), shT = shY - .012 * H, bare = S.top === "bare";
       // neck stub (the head draws its own neck over it: overlap, no gap on a head turn)
       seg(ctx, [CX, shY], [CX, neckY - .2 * hr], hr * .5, skinD);
-      var col = bare ? skin : topc, hemY = S.top === "kurta" ? hipY + .1 * H : S.top === "tshirt" ? hipY - .01 * H : waistY + 6;
+      var col = bare ? skin : topc, hemY = S.top === "kurta" ? hipY + .1 * H : S.top === "suit" ? hipY + .03 * H : (S.top === "tshirt" || S.top === "shirt") ? hipY - .01 * H : waistY + 6;
       ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(CX - sw - W.ua * .2, shT + W.ua * .3); ctx.quadraticCurveTo(CX - sw, shT - 6, CX - sw * .5, shT - 4); ctx.lineTo(CX + sw * .5, shT - 4); ctx.quadraticCurveTo(CX + sw, shT - 6, CX + sw + W.ua * .2, shT + W.ua * .3);
       if (S.build === "fat") ctx.quadraticCurveTo(CX + wW * 1.25, (shY + waistY) / 2 + .04 * H, CX + wW, waistY); else ctx.lineTo(CX + wW, waistY);
       ctx.lineTo(CX + hW, hemY); ctx.lineTo(CX - hW, hemY); ctx.lineTo(CX - wW, waistY);
@@ -140,6 +140,18 @@
         ctx.strokeStyle = gold; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(CX + sw * .55, shT - 2); ctx.lineTo(CX - wW * .95, waistY - .02 * H); ctx.stroke(); }
       if (S.top === "frock") { ctx.fillStyle = shade(topc, 1.2); ctx.fillRect(CX - wW, waistY - 10, wW * 2, 12); }
       if (S.top === "tshirt") { ctx.strokeStyle = shade(topc, .75); ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(CX, shT - 2, hr * .3, .2, Math.PI - .2); ctx.stroke(); }
+      // v132 · shirt (collar + buttons), suit (white shirt V, lapels, pocket square) and a tie on either
+      if (S.top === "shirt" || S.top === "suit") { var vY = S.top === "suit" ? shY + .11 * H : shY + .035 * H;
+        if (S.top === "suit") { ctx.fillStyle = S.shirtCol || "#fafafa"; ctx.beginPath(); ctx.moveTo(CX - sw * .36, shT - 3); ctx.lineTo(CX + sw * .36, shT - 3); ctx.lineTo(CX, vY); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = shade(topc, .72); [-1, 1].forEach(function (k) { ctx.beginPath(); ctx.moveTo(CX + k * sw * .36, shT - 3); ctx.lineTo(CX + k * sw * .5, shT + .03 * H); ctx.lineTo(CX + k * sw * .3, shT + .05 * H); ctx.lineTo(CX, vY + 4); ctx.closePath(); ctx.fill(); });
+          ctx.fillStyle = shade(topc, .8); for (var sb = 0; sb < 2; sb++) { ctx.beginPath(); ctx.arc(CX, vY + .03 * H + sb * .035 * H, 3.5, 0, 7); ctx.fill(); }
+          ctx.fillStyle = S.pocketCol || "#fafafa"; ctx.beginPath(); ctx.moveTo(CX - sw * .62, shY + .045 * H); ctx.lineTo(CX - sw * .38, shY + .045 * H); ctx.lineTo(CX - sw * .44, shY + .03 * H); ctx.closePath(); ctx.fill(); }
+        else { ctx.strokeStyle = shade(topc, .7); ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(CX, shT); ctx.lineTo(CX, hemY - 4); ctx.stroke();
+          ctx.fillStyle = shade(topc, .85); [-1, 1].forEach(function (k) { ctx.beginPath(); ctx.moveTo(CX + k * sw * .05, shT - 3); ctx.lineTo(CX + k * sw * .42, shT - 6); ctx.lineTo(CX + k * sw * .26, shT + .03 * H); ctx.closePath(); ctx.fill(); });
+          ctx.fillStyle = shade(topc, .65); for (var bb = 0; bb < 4; bb++) { ctx.beginPath(); ctx.arc(CX + 5, shY + .05 * H + bb * .04 * H, 2.8, 0, 7); ctx.fill(); } }
+        if (S.tie) { var tB = S.top === "suit" ? vY + 2 : shY + .15 * H; ctx.fillStyle = S.tie; ctx.beginPath(); ctx.moveTo(CX - 7, shT - 2); ctx.lineTo(CX + 7, shT - 2); ctx.lineTo(CX + 4, shT + 10); ctx.closePath(); ctx.fill();
+          ctx.beginPath(); ctx.moveTo(CX - 4, shT + 9); ctx.lineTo(CX + 4, shT + 9); ctx.lineTo(CX + 9, tB - 10); ctx.lineTo(CX, tB); ctx.lineTo(CX - 9, tB - 10); ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = shade(S.tie, .7); ctx.lineWidth = 2; ctx.stroke(); } }
       if (S.armour) { ctx.fillStyle = S.armour; ctx.beginPath(); ctx.moveTo(CX - sw * .8, shT + 6); ctx.lineTo(CX + sw * .8, shT + 6); ctx.lineTo(CX + wW * .9, waistY - 8); ctx.lineTo(CX - wW * .9, waistY - 8); ctx.closePath(); ctx.fill();
         ctx.strokeStyle = goldD; ctx.lineWidth = 4; ctx.stroke(); ctx.beginPath(); ctx.arc(CX, shY + .07 * H, sw * .22, 0, 7); ctx.stroke(); }
       if (S.sash) { ctx.strokeStyle = S.sash; ctx.lineWidth = .028 * H; ctx.lineCap = "butt"; ctx.beginPath(); ctx.moveTo(CX - sw * .75, shT); ctx.lineTo(CX + wW * .95, waistY - 4); ctx.stroke(); }
@@ -151,12 +163,12 @@
     }
     function dUpper(s) { return function (ctx) { var B = R.bones, a = B["armU" + s].p, b = B["armL" + s].p;
       seg(ctx, a, b, W.ua, skin); seg(ctx, lerp(a, b, .15), lerp(a, b, .85), W.ua * .3, shade(skin, 1.07));
-      if (S.top === "kurta") seg(ctx, a, b, W.ua * 1.08, topc);
+      if (S.top === "kurta" || S.top === "suit" || S.top === "shirt") seg(ctx, a, b, W.ua * (S.top === "suit" ? 1.14 : 1.08), topc);
       else if (S.top === "tshirt" || S.top === "frock" || S.top === "saree" || S.top === "blouse") seg(ctx, a, lerp(a, b, .42), W.ua * 1.18, S.top === "saree" ? shade(topc, .9) : topc);
       if (S.armour) seg(ctx, a, lerp(a, b, .25), W.ua * 1.2, S.armour);
       if (S.jewel && S.top === "bare") { var m = lerp(a, b, .32); ctx.save(); ctx.translate(m[0], m[1]); ctx.rotate(Math.atan2(b[1] - a[1], b[0] - a[0])); ctx.fillStyle = gold; ctx.fillRect(-6, -W.ua * .55, 12, W.ua * 1.1); ctx.restore(); } }; }
     function dFore(s) { return function (ctx) { var B = R.bones, a = B["armL" + s].p, b = B["hand" + s].p;
-      seg(ctx, a, b, W.fa, skin); if (S.top === "kurta") seg(ctx, a, lerp(a, b, .92), W.fa * 1.08, topc);
+      seg(ctx, a, b, W.fa, skin); if (S.top === "kurta" || S.top === "suit" || S.top === "shirt") { seg(ctx, a, lerp(a, b, .92), W.fa * (S.top === "suit" ? 1.14 : 1.08), topc); if (S.top === "suit") seg(ctx, lerp(a, b, .86), lerp(a, b, .95), W.fa * 1.0, S.shirtCol || "#fafafa"); }
       if (S.jewel || S.top === "saree") { var m = lerp(a, b, .86); ctx.save(); ctx.translate(m[0], m[1]); ctx.rotate(Math.atan2(b[1] - a[1], b[0] - a[0])); ctx.fillStyle = S.top === "saree" ? "#e53935" : gold; ctx.fillRect(-5, -W.fa * .56, 10, W.fa * 1.12); ctx.restore(); } }; }
     function dHand(s) { return function (ctx) { var B = R.bones, a = B["hand" + s].p, e = R.ends["hand" + s];
       if (s === "L" && S.weapon === "bow") dWeapon(ctx, "bow", a, e);
@@ -236,6 +248,9 @@
       // crown
       if (S.crown === "tall") { ctx.fillStyle = gold; ctx.beginPath(); ctx.moveTo(CX - hr * .8, cy - hr * .5); ctx.lineTo(CX - hr * .55, cy - hr * 1.65); ctx.lineTo(CX, cy - hr * 2.05); ctx.lineTo(CX + hr * .55, cy - hr * 1.65); ctx.lineTo(CX + hr * .8, cy - hr * .5); ctx.closePath(); ctx.fill();
         ctx.strokeStyle = goldD; ctx.lineWidth = 4; ctx.stroke(); ctx.fillStyle = "#c62828"; ctx.beginPath(); ctx.arc(CX, cy - hr * 1.0, hr * .13, 0, 7); ctx.fill(); ctx.fillStyle = "#1e88e5"; [-1, 1].forEach(function (k) { ctx.beginPath(); ctx.arc(CX + k * hr * .4, cy - hr * .8, hr * .08, 0, 7); ctx.fill(); }); }
+      if (S.hat === "cap") { var hcol = S.hatCol || "#1a237e"; ctx.fillStyle = hcol; ctx.beginPath(); ctx.ellipse(CX, cy - hr * .62, hr * 1.02, hr * .5, 0, Math.PI, 0); ctx.fill();
+        ctx.fillRect(CX - hr * 1.0, cy - hr * .68, hr * 2.0, hr * .2); ctx.fillStyle = "#111"; ctx.beginPath(); ctx.ellipse(CX + hr * .45, cy - hr * .48, hr * .75, hr * .14, -.05, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#fbc02d"; ctx.fillRect(CX - hr * .98, cy - hr * .7, hr * 1.96, hr * .06); ctx.beginPath(); ctx.arc(CX, cy - hr * .82, hr * .1, 0, 7); ctx.fill(); }
       if (S.crown === "band" || S.crown === "feather") { ctx.fillStyle = gold; ctx.fillRect(CX - hr * .9, cy - hr * .62, hr * 1.8, hr * .16); ctx.fillStyle = "#c62828"; ctx.beginPath(); ctx.arc(CX, cy - hr * .54, hr * .09, 0, 7); ctx.fill(); }
       if (S.crown === "feather") { ctx.save(); ctx.translate(CX + hr * .35, cy - hr * .7); ctx.rotate(.35); ctx.fillStyle = "#2e7d32"; ctx.beginPath(); ctx.ellipse(0, -hr * .55, hr * .2, hr * .6, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = "#1565c0"; ctx.beginPath(); ctx.ellipse(0, -hr * .75, hr * .11, hr * .17, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = "#ffd600"; ctx.beginPath(); ctx.arc(0, -hr * .75, hr * .05, 0, 7); ctx.fill(); ctx.restore(); }
       if (S.tilak) { ctx.strokeStyle = S.tilak; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(CX - hr * .08, cy - hr * .42); ctx.lineTo(CX - hr * .05, cy - hr * .2); ctx.moveTo(CX + hr * .08, cy - hr * .42); ctx.lineTo(CX + hr * .05, cy - hr * .2); ctx.stroke(); ctx.fillStyle = "#d50000"; ctx.fillRect(CX - 2, cy - hr * .4, 4, hr * .2); }
