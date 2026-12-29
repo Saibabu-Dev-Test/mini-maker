@@ -300,18 +300,18 @@
     var c = document.createElement("canvas"); c.width = W; c.height = H; var g = c.getContext("2d"), t0 = performance.now();
     return Promise.all([vCodec(), aCodec(), new Function("u", "return import(u)")(new URL("studio/lib/mp4.js", location.href).href)]).then(function (r) {
       var vc = r[0], ac = r[1], M = r[2]; if (!vc) throw new Error("This phone can't make MP4 video (no WebCodecs encoder)");
-      var mux = new M.Muxer({ target: new M.ArrayBufferTarget(), video: { codec: /^vp09/.test(vc.codec) ? "vp9" : "avc", width: W, height: H, frameRate: FPS }, audio: ac ? { codec: ac.mux, numberOfChannels: 2, sampleRate: SR } : undefined, fastStart: "in-memory", firstTimestampBehavior: "offset" });
+      var mux = new M.Muxer({ target: new M.ArrayBufferTarget(), video: { codec: /^vp09/.test(vc.codec) ? "vp9" : "avc", width: W, height: H, frameRate: FPS }, audio: ac && !opt.noAudio ? { codec: ac.mux, numberOfChannels: 2, sampleRate: SR } : undefined, fastStart: "in-memory", firstTimestampBehavior: "offset" });
       var err = null, ve = new VideoEncoder({ output: function (ch, m) { mux.addVideoChunk(ch, m); }, error: function (e) { err = e; } }); ve.configure(vc);
-      var N = Math.round(FILM.dur * FPS), i = 0;
+      var N = Math.round(FILM.dur * FPS), i0 = Math.max(0, opt.from || 0), i = i0; if (opt.to != null) N = Math.min(N, opt.to);   // v132e: a frame range (long exports in parts)
       function wait() { return ve.encodeQueueSize > 6 ? new Promise(function (ok) { setTimeout(ok, 5); }).then(wait) : Promise.resolve(); }
       return (function next() {
         if (err) throw err;
         if (i >= N) return ve.flush();
-        frame(g, i / FPS); var vf = new VideoFrame(c, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) }); ve.encode(vf, { keyFrame: i % (FPS * 2) === 0 }); vf.close();
+        frame(g, i / FPS); var vf = new VideoFrame(c, { timestamp: Math.round((i - i0) * 1e6 / FPS), duration: Math.round(1e6 / FPS) }); ve.encode(vf, { keyFrame: i === i0 || i % (FPS * 2) === 0 }); vf.close();
         if (i % 6 === 0) { status("⬇ Export " + Math.round(i / N * 100) + "% · frame " + i + "/" + N); var pv = cv(); if (pv) pv.getContext("2d").drawImage(c, 0, 0); }
         i++; return wait().then(function () { return i % 4 ? next() : new Promise(function (ok) { setTimeout(ok, 0); }).then(next); });
       })().then(function () {
-        ve.close(); if (err) throw err; if (!ac) return;
+        ve.close(); if (err) throw err; if (!ac || opt.noAudio) return;
         var ae = new AudioEncoder({ output: function (ch, m) { mux.addAudioChunk(ch, m); }, error: function (e) { err = e; } });
         ae.configure({ codec: ac.codec, sampleRate: SR, numberOfChannels: 2, bitrate: 160000 });
         var Nn = MIX.L.length, B = 4096; for (var p = 0; p < Nn; p += B) { var n = Math.min(B, Nn - p), d = new Float32Array(n * 2); d.set(MIX.L.subarray(p, p + n), 0); d.set(MIX.R.subarray(p, p + n), n);
@@ -435,7 +435,7 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountBtn); else mountBtn();
   setTimeout(mountBtn, 1500);
-  window.MMFILM = { VERSION: "film-v130", open: open, close: close, build: build, play: play, pause: pause, seek: seek, exportMp4: exportMp4, last: null,
+  window.MMFILM = { VERSION: "film-v130", open: open, close: close, build: build, play: play, pause: pause, seek: seek, exportMp4: exportMp4, last: null, mix: function () { return MIX; }, fps: function () { return FPS; }, sr: function () { return SR; },
     frame: function (t) { draw(t); }, film: function () { return FILM; }, mix: function () { return MIX; },
     state: function () { var d = $("mmfilm"); return { open: !!(d && !d.hidden), src: ST.src, lang: ST.lang, music: ST.music, subs: ST.subs, busy: BUSY, playing: !!PLAY, pos: POS, ready: !!FILM, dur: FILM ? FILM.dur : 0, lines: FILM ? FILM.lines.length : 0,
       speakers: PLAN && window.MMRIG2 ? speakers(story()).map(function (n) { var S = story(); return { name: n, rig: n === "Narrator" ? "" : rigOf(n, S), voice: voiceOf(n, S) }; }) : [] }; },
