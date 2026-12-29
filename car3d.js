@@ -199,13 +199,17 @@
         if (foot[2] > 1 || top[2] > 1) return; var x0 = A.state(o.lt).x, y0 = A.y, h0 = A.h, k = hpx / h0;
         c.save(); if (inside) { var fl = proj(s[0], .64 + sc.bounce, s[1], W, H); c.beginPath(); c.rect(0, 0, W, fl[1]); c.clip(); }
         c.translate(foot[0], foot[1]); c.scale(k, k); c.translate(-x0, -y0);
-        if (n === o.drv && !o.stop) { var op = A.pose; A.pose = function (tt) { var Q = op(tt), d = sc.steer * 22; Q.armUL = { r: 40 + d }; Q.armLL = { r: -160 }; Q.armUR = { r: -(40 - d) }; Q.armLR = { r: 160 }; return Q; };
-          try { A.draw(c, o.lt); } finally { A.pose = op; } } else A.draw(c, o.lt);   // v132b: driver's hands on the wheel (follow its turn)
+        var sd = o.shot === "side_driver" ? 1 : /^side/.test(o.shot) ? -1 : 0; A.sideDir = sd;   // v132c side shots: side face, looking ahead
+        if (n === o.drv && !o.stop && !sd) { var op = A.pose; A.pose = function (tt) { var Q = op(tt), d = sc.steer * 22; Q.armUL = { r: 40 + d }; Q.armLL = { r: -160 }; Q.armUR = { r: -(40 - d) }; Q.armLR = { r: 160 }; return Q; };
+          try { A.draw(c, o.lt); } finally { A.pose = op; } } else A.draw(c, o.lt); A.sideDir = 0;   // v132b: driver's hands on the wheel (follow its turn)
         c.restore(); });
       c.restore(); }, ink); }
     var back = names.filter(function (n) { return pos[n][0] < 0; }), front = names.filter(function (n) { return pos[n][0] >= 0; });
     var xr = SEAT.r0[0] - .05, xf = SEAT.drv[0] - .05;
-    if (/^side/.test(o.shot)) { pass(true, true, true, false); people(back.concat(front)); pass(false, false, false, true); }   // v132c side: no depth slices (they cut the door)
+    function streaks() { if (o.stop) return; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.lineCap = "round";   // v132c: speed streaks so a side shot reads as running
+      for (var q = 0; q < 9; q++) { var yy = H * (.12 + .085 * q) + 9 * Math.sin(q * 3.1), L = W * (.12 + .1 * ((q * 37) % 5) / 5), xx = ((q * 271 + t * W * 1.6 * (q % 2 ? 1 : 1.3)) % (W + L)) - L, dirx = o.shot === "side_driver" ? -1 : 1;
+        var x0 = dirx > 0 ? xx : W - xx; g.strokeStyle = "rgba(255,255,255," + (q % 3 ? .55 : .8) + ")"; g.lineWidth = q % 3 ? 3 : 5; g.beginPath(); g.moveTo(x0, yy); g.lineTo(x0 + dirx * L, yy); g.stroke(); } g.restore(); }
+    if (/^side/.test(o.shot)) { pass(true, false, false, false); streaks(); pass(false, true, true, false); people(back.concat(front)); pass(false, false, false, true); }   // v132c side: no depth slices (they cut the door)
     else { pass(true, false, false, false);
     R.clippingPlanes = [CLIP[0].set(CLIP[0].normal.set(-1, 0, 0), xr)]; pass(false, true, true, true); people(back);
     R.clippingPlanes = [CLIP[1].set(CLIP[1].normal.set(1, 0, 0), -xr), CLIP[2].set(CLIP[2].normal.set(-1, 0, 0), xf)]; pass(false, true, true, true); people(front);
