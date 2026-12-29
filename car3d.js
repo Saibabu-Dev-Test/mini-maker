@@ -12,7 +12,7 @@
 (function () {
   "use strict";
   var T = null, R = null, CV = null, SC = null, CAM = null, M = {}, P = {}, ready = false, loading = null;
-  var SHOTS = ["front_wide", "front_mid", "two_close", "driver_single", "rear_single", "driver_inside", "rear_inside", "side_driver", "side_rear", "side_wide", "front34"];
+  var SHOTS = ["front_wide", "front_mid", "two_close", "driver_single", "driver_face", "rear_single", "driver_inside", "rear_inside", "side_driver", "side_rear", "side_wide", "front34"];
   var SPEED = 13;                         // m/s
   var WHEEL_R = 0.36, CAR_L = 4.9, CAR_W = 1.86;
   function init() {
@@ -155,7 +155,7 @@
     // v132c singles: one face each, from the front. Driver: angled so his head hides the rear seat; rear: straight through the gap between the front seats
     driver_single: [[2.9, 1.45, .78], [.28, 1.2, .42], 15], rear_single: [[-.2, 1.34, .06], [-.88, 1.26, 0], 40],
     // v132c inside + side: driver from the dashboard (wheel and hands in front), and from the side windows
-    driver_inside: [[1.02, 1.44, .42], [.28, 1.22, .42], 64], side_driver: [[.62, 1.55, 3.4], [.3, 1.2, .42], 22], side_rear: [[-.3, 1.42, -4.2], [-.45, 1.2, 0], 24], side_wide: [[-.3, 1.35, -6.4], [-.3, .95, 0], 36],
+    driver_face: [[3.3, 1.74, .74], [.3, 1.38, .42], 8.5], driver_inside: [[1.02, 1.44, .42], [.28, 1.22, .42], 64], side_driver: [[.62, 1.55, 3.4], [.3, 1.2, .42], 22], side_rear: [[-.3, 1.42, -4.2], [-.45, 1.2, 0], 24], side_wide: [[-.3, 1.35, -6.4], [-.3, .95, 0], 36],
     rear_inside: [[-.15, 1.36, -.18], [-.88, 1.22, 0], 55], front34: [[6.0, 1.7, 3.6], [.1, 1.1, 0], 30] };
   function setCam(shot, t, f) {
     var v = VIEW[shot] || VIEW.wide, p = v[0], l = v[1], k = 1 + (shot === "front_wide" ? .06 * f : shot === "front_mid" ? .04 * f : 0), dr = shot === "front34" ? .3 * Math.sin(t * .3) : 0;
@@ -222,6 +222,6 @@
     P.forEach(function (p) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); });
     for (var i = P.length - 1; i >= 0; i--) { var p = P[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); } up.pop(); lo.pop(); return lo.concat(up); }
   // which of the 7 shots: scene opens wide; a line by the driver = driver mid / front 3/4; a rear seat line = rear mid / rear 3/4; narration = low / high
-  function shotFor(i, who, isDrv) { if (i <= 0) return "front_wide"; if (!who) return ["two_close", "side_wide", "front34", "front_wide"][i % 4]; if (isDrv) return ["driver_single", "driver_inside", "side_driver", "front_mid"][i % 4]; return ["rear_single", "rear_inside", "side_rear", "two_close"][i % 4]; }
+  function shotFor(i, who, isDrv) { if (i <= 0) return "front_wide"; if (!who) return ["two_close", "side_wide", "front34", "front_wide"][i % 4]; if (isDrv) return ["driver_face", "driver_single", "driver_inside", "side_driver", "driver_face", "front_mid"][i % 6]; return ["rear_single", "rear_inside", "side_rear", "two_close"][i % 4]; }
   window.MMCAR3D = { init: init, draw: draw, ready: false, SHOTS: SHOTS, shotFor: shotFor, VIEW: VIEW, _M: M };
 })();
