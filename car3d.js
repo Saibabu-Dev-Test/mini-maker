@@ -105,7 +105,8 @@
     function strut(x0, y0, x1, y1, w) { var dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy), g = box(l, w, .07);
       [-1, 1].forEach(function (k) { part(g, black, B, (x0 + x1) / 2, (y0 + y1) / 2, k * (Wd / 2 - .15), 0, 0, Math.atan2(dy, dx)); }); }
     strut(1.12, 1.03, .44, 1.58, .1); strut(-.14, 1.03, -.16, 1.58, .12); strut(-1.68, 1.03, -.96, 1.58, .16);
-    part(box(.06, .8, Wd - .3), black, B, -1.33, 1.3, 0, 0, 0, -.86);                                                          // rear glass (dark)
+    part(box(.06, .8, Wd - .3), new T.MeshBasicMaterial({ color: 0x5a7486, transparent: true, opacity: .32, depthWrite: false }), B, -1.33, 1.3, 0, 0, 0, -.86, 0); // rear glass (see-through tint, v132b)
+    part(box(1.42, .02, Wd - .3), mat(0xd9cfbf), B, -.28, 1.545, 0, 0, 0, 0, 0);                                            // headliner under the roof (inside shot)
     // chrome window line + door lines + handles
     [-1, 1].forEach(function (k) { var z = k * (Wd / 2 - .02); part(box(2.8, .035, .03), chrome, B, -.28, 1.0, z, 0, 0, 0, 0); part(box(1.6, .03, .03), chrome, B, -.27, 1.57, z, 0, 0, 0, 0); part(box(2.9, .03, .02), chrome, B, -.25, .64, z, 0, 0, 0, 0);
       part(box(.02, .6, .02), dark, B, -.08, .7, z, 0, 0, 0, 0); part(box(.02, .6, .02), dark, B, 1.05, .7, z, 0, 0, 0, 0); part(box(.02, .6, .02), dark, B, -1.18, .7, z, 0, 0, 0, 0);
@@ -128,7 +129,7 @@
       for (var q = -1; q <= 1; q++) part(box(.015, .5, .02), leatherD, G, x - .19, .98, z + q * w * .28, 0, 0, .12, 0); }
     seat(M.fseat, .3, -.42, .58); seat(M.fseat, .3, .42, .58); seat(I, -.9, 0, Wd - .4);
     part(rbox(.34, .22, Wd - .25, .08), dash, B, 1.0, .94, 0); part(box(.04, .05, Wd - .4), wood, B, .84, 1.0, 0, 0, 0, 0, 0);
-    M.steer = new T.Group(); M.steer.position.set(.68, 1.06, .42); M.steer.rotation.set(0, Math.PI / 2, 0); M.steer.rotation.order = "YXZ"; B.add(M.steer);
+    M.steer = new T.Group(); M.steer.position.set(.68, 1.1, .42); M.steer.rotation.set(0, Math.PI / 2, 0); M.steer.rotation.order = "YXZ"; B.add(M.steer);
     var sw = new T.Group(); M.steer.add(sw); M.steerSpin = sw;
     part(new T.TorusGeometry(.19, .025, 8, 28), mat(0x1c1c1c), sw, 0, 0, 0); part(box(.36, .03, .03), mat(0x3a3a3a), sw, 0, 0, 0, 0, 0, 0, 0); part(box(.03, .18, .03), mat(0x3a3a3a), sw, 0, -.09, 0, 0, 0, 0, 0);
     part(new T.CylinderGeometry(.03, .03, .3, 8), dark, M.steer, 0, 0, -.15, Math.PI / 2, 0, 0, 0);
@@ -151,7 +152,7 @@
   }
   var VIEW = { // camera place + look at + fov, car space (car front = +x, the car drives toward the camera)
     front_wide: [[10.5, 1.7, -.6], [0, 1.0, 0], 30], front_mid: [[5.2, 1.55, -.2], [.2, 1.2, 0], 28], driver_close: [[3.0, 1.42, .55], [.3, 1.3, .42], 24],
-    rear_close: [[3.0, 1.45, -.45], [-.88, 1.25, -.36], 20], inside: [[.95, 1.33, -.05], [-.6, 1.18, 0], 62], low: [[4.6, .42, .3], [0, 1.15, 0], 34], front34: [[6.0, 1.7, 3.6], [.1, 1.1, 0], 30] };
+    rear_close: [[3.0, 1.45, -.2], [-.88, 1.25, 0], 20], inside: [[.92, 1.44, .02], [-.6, 1.22, .08], 60], low: [[4.6, .42, .3], [0, 1.15, 0], 34], front34: [[6.0, 1.7, 3.6], [.1, 1.1, 0], 30] };
   function setCam(shot, t, f) {
     var v = VIEW[shot] || VIEW.wide, p = v[0], l = v[1], k = 1 + (shot === "front_wide" ? .06 * f : shot === "front_mid" ? .04 * f : 0), dr = shot === "front34" ? .3 * Math.sin(t * .3) : 0;
     CAM.fov = v[2] / k; CAM.position.set(p[0], p[1] + .015 * Math.sin(t * 1.7), p[2] + dr); CAM.lookAt(l[0], l[1], l[2]); CAM.updateProjectionMatrix(); CAM.updateMatrixWorld();
@@ -170,9 +171,12 @@
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(INKC[1], 0, 0); g.restore();
   }
   // seat spots in car space (x, z): driver front-right (far side, -z), the front passenger and the rear seat
-  var SEAT = { drv: [.3, .42], fp: [.3, -.42], r0: [-.88, .38], r1: [-.88, -.36], r2: [-.88, -.3] };
+  // v132b: seated person = picture foot .. head top in car metres (hip lands on the cushion, head under the roof; legs hidden)
+  var SIT = [-.1, 1.5], CLIP = null;
+  var SEAT = { drv: [.3, .42], fp: [.3, -.42], r0: [-.88, .38], r1: [-.88, -.36], r2: [-.88, 0] };
   function draw(g, t, o) {
     var W = o.W || 1280, H = o.H || 720; if (CV.width !== W) { CV.width = W; CV.height = H; R.setSize(W, H, false); CAM.aspect = W / H; }
+    if (!CLIP) CLIP = [0, 1, 2, 3].map(function () { return new T.Plane(new T.Vector3(1, 0, 0), 0); });
     var ink = o.ink !== false, sc = scroll(t, o.stop); setCam(VIEW[o.shot] ? o.shot : "front_wide", t, o.f || 0); setInk(ink);
     var sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, ink ? "#8fd0f5" : "#9fd3f2"); sky.addColorStop(.7, "#eaf5fb"); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = sky; g.fillRect(0, 0, W, H);
     if (ink) { g.fillStyle = "rgba(255,255,255,.35)"; for (var dy = 0; dy < H * .5; dy += 9) for (var dx = (dy / 9) % 2 ? 0 : 4.5; dx < W; dx += 9) { g.beginPath(); g.arc(dx, dy, 1.4 * (1 - dy / (H * .5)), 0, 7); g.fill(); } }
@@ -187,13 +191,20 @@
     var hull = convex(cab.filter(function (p) { return p[2] < 1; }).map(function (p) { return [p[0], p[1]]; }));
     function people(list) { if (!list.length) return; inkActors(g, W, H, function (c) {
       c.save(); if (!inside && hull.length > 2) { c.beginPath(); hull.forEach(function (p, i) { if (i) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); }); c.closePath(); c.clip(); }
-      list.forEach(function (n) { var A = o.actors[n], s = pos[n], foot = proj(s[0] - .05, -.78 + sc.bounce, s[1], W, H), top = proj(s[0] - .05, 1.53 + sc.bounce, s[1], W, H), hpx = Math.max(10, foot[1] - top[1]);
+      list.forEach(function (n) { var A = o.actors[n], s = pos[n], foot = proj(s[0] - .05, SIT[0] + sc.bounce, s[1], W, H), top = proj(s[0] - .05, SIT[1] + sc.bounce, s[1], W, H), hpx = Math.max(10, foot[1] - top[1]);
         if (foot[2] > 1 || top[2] > 1) return; var x0 = A.state(o.lt).x, y0 = A.y, h0 = A.h, k = hpx / h0;
         c.save(); if (inside) { var fl = proj(s[0], .64 + sc.bounce, s[1], W, H); c.beginPath(); c.rect(0, 0, W, fl[1]); c.clip(); }
-        c.translate(foot[0], foot[1]); c.scale(k, k); c.translate(-x0, -y0); A.draw(c, o.lt); c.restore(); });
+        c.translate(foot[0], foot[1]); c.scale(k, k); c.translate(-x0, -y0);
+        if (n === o.drv && !o.stop) { var op = A.pose; A.pose = function (tt) { var Q = op(tt), d = sc.steer * 22; Q.armUL = { r: 40 + d }; Q.armLL = { r: -160 }; Q.armUR = { r: -(40 - d) }; Q.armLR = { r: 160 }; return Q; };
+          try { A.draw(c, o.lt); } finally { A.pose = op; } } else A.draw(c, o.lt);   // v132b: driver's hands on the wheel (follow its turn)
+        c.restore(); });
       c.restore(); }, ink); }
     var back = names.filter(function (n) { return pos[n][0] < 0; }), front = names.filter(function (n) { return pos[n][0] >= 0; });
-    pass(true, true, false, false); people(back); pass(false, false, true, false); people(front); pass(false, false, false, true);
+    var xr = SEAT.r0[0] - .05, xf = SEAT.drv[0] - .05;
+    pass(true, false, false, false);
+    R.clippingPlanes = [CLIP[0].set(CLIP[0].normal.set(-1, 0, 0), xr)]; pass(false, true, true, true); people(back);
+    R.clippingPlanes = [CLIP[1].set(CLIP[1].normal.set(1, 0, 0), -xr), CLIP[2].set(CLIP[2].normal.set(-1, 0, 0), xf)]; pass(false, true, true, true); people(front);
+    R.clippingPlanes = [CLIP[3].set(CLIP[3].normal.set(1, 0, 0), -xf)]; pass(false, true, true, true); R.clippingPlanes = [];
     M.env.visible = M.inside.visible = M.fseat.visible = M.body.visible = true;
     if (ink) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.strokeStyle = "#0b0b0b"; g.lineWidth = 10; g.strokeRect(5, 5, W - 10, H - 10); g.restore(); }   // comic panel border
     return { hull: hull, steer: sc.steer, bounce: sc.bounce, pos: pos };
