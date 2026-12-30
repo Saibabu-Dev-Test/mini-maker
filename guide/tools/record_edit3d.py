@@ -146,8 +146,17 @@ async def main():
             cap("Each character gets its own row on the timeline.")
             await hold(4)
             async def editchar(i, wait=1.0):
-                await rail("add", 0.8); await tap("#tab-people", 0.8)
-                await tap('#plist [data-ed="%d"]' % i, wait)
+                # v133: the People list is hidden since v86; the real way is a tap on the character's name on its timeline bar
+                okb = await pg.evaluate("""i=>{const c=window.chars[i]; const bar=[...document.querySelectorAll('#tltrack *')].find(e=>e._it&&e._it.kind==='char'&&e._it.ref===c);
+                  const sp=bar&&bar.querySelector('span'); if(!sp) return false; sp.id='__cbar'+i; return true;}""", i)
+                if okb and await tap("#__cbar%d" % i, wait):
+                    # the bar's tools open; "Change look/actions" opens the People editor for that character
+                    if await pg.evaluate("""()=>{const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='Change look/actions'&&x.getBoundingClientRect().width>0); if(!b) return false; b.id='__clook'; return true;}"""):
+                        await tap("#__clook", wait)
+                else:
+                    await pg.evaluate("i=>window.HSopenChar(window.chars[i])", i); await asyncio.sleep(wait)
+                if not await pg.evaluate("i=>{const b=document.querySelector('#plist li.is-edit [data-ed]'); return !!b&&+b.dataset.ed===i;}", i):
+                    await pg.evaluate("i=>window.HSopenChar(window.chars[i])", i); await asyncio.sleep(wait)
             async def section(name):
                 ok = await pg.evaluate("n=>{const b=[...document.querySelectorAll('#pact > button')].find(x=>x.textContent.trim()===n); if(!b) return false; const s=b.nextElementSibling; return !!(s&&s.offsetParent);}", name)
                 if not ok:
@@ -159,9 +168,9 @@ async def main():
             cap("Drag a character on the stage to move it.")
             cx, cy = st["x"] + st["width"] * 0.42, st["y"] + st["height"] * 0.62
             await drag(cx, cy, cx - st["width"] * 0.08, cy, 18); await hold(2.2)
-            cap("＋ Add → People → Edit on Krishna. Open Face and pick Right side.")
+            cap("Tap Krishna's name on the timeline, then Change look/actions. Open Face and pick Right side.")
             await editchar(0); await section("Face"); await tap('[data-pf="right"]', 1.6); await tap("#pedit", 1.6); await hold(1)
-            cap("Now Edit on Arjuna and pick Left side. They face each other, ready to talk.")
+            cap("Same for Arjuna: pick Left side. They face each other, ready to talk.")
             await editchar(1); await section("Face"); await tap('[data-pf="left"]', 1.6); await tap("#pedit", 1.6); await hold(3)
             # ---------------------------------------------------------------- 4 actions
             chapter("actions", "◆ Actions")
