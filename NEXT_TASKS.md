@@ -1,5 +1,21 @@
 <!-- RESUME-START -->
 ## ▶ RESUME HERE
+<!-- HOWTO-START -->
+### HOW THIS FILM WAS MADE guide video (branch wip/howto-film from 0e7146c, NOT merged, draft PR) — updated 2026-12-31 IST
+DONE
+- docs/howto/howto_film.mp4: 1920x1080 24 fps H.264 + AAC 48 kHz stereo, 340.7 s (5:41), 25.8 MB; chapter bar on top, burned English caption bar = the voice; docs/howto/howto_film.srt (same text/timing), chapters.json (8), poster.jpg
+- chapters: 0:00 finished film · 0:18 tools · 1:12 timeline · 1:58 keys · 2:43 2D · 3:16 3D · 4:36 Art Rig · 5:20 export & tips
+- scripts (guide/tools): record_howto.py (app recordings: tools / keys2d / three / artrig -> REC_ROOT/<run>/frames + captions.json), howto_prep_film.py (Driver & Billionaire film via the app's Make Film export), howto_text.py (captions + spoken text, Piper en_US-lessac-medium voices, regenerated when a line changes), make_howto.py (pacing, code cards, clips, concat, SRT)
+- build: python3 guide/tools/make_howto.py /workspace/work/howto_rec (needs pip numpy playwright piper-tts, playwright chromium, fonts-noto-color-emoji); ~5 min
+- shortened to fit: i1 i2 t3 t4 t5 c1 c2 c3 c5 c6 p1 (tools/captions.json dur+en patched for t3/t4/t5; backup captions.pre_shorten.json), intro lead-in 8.5 -> 5 s, quiet-stretch squeeze L/5 (floor 1.2 s, cap 8x, pad 0.6 s), card gap 0.5 s
+- checked: frame sheet (captions fit, emoji OK), volumedetect mean -21.7 / max -2.8 dB, voice vs SRT start within ~0.1 s at 1:38, 3:32, 5:03
+KNOWN WEAK SPOTS
+- 3D: Mid / Full shot and Camera taps do not visibly change the view in the recording
+- some right-rail icons render as boxes (headless fonts)
+- Art Rig section jumps by position (frames cut between steps)
+PENDING
+1 owner review of the video; 2 maybe re-record 3D camera taps; 3 merge = owner decides (draft PR only)
+<!-- HOWTO-END -->
 <!-- MAKEFILM-START -->
 ### v131 (2026-12-28, on wip/make-film): own story car scenes + feelings
 - "# Title @car:Name" = scene in a moving luxury car (road, city, trees passing; two-tone body, upright chrome grille, no brand logo), Name drives (front seat), others in the back; "@car-stop" = car stopped
