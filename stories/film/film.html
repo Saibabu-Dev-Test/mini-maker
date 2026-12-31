@@ -1,0 +1,47 @@
+<!doctype html><meta charset=utf-8><title>Mahabharatam film · Art Rig 2</title>
+<style>@font-face{font-family:'MM Te';src:url('../../fonts/NotoSansTelugu.woff2') format('woff2')}html,body{margin:0;background:#000}canvas{display:block}</style>
+<canvas id=c width=1280 height=720></canvas>
+<script src="../../art/rig2/cast.js"></script><script src="../../art/rig2/artrig2.js"></script>
+<script>
+/* Mini Maker · Mahabharatam film part 1 (scenes 1-2 of stories/mahabharatam.plan.json) with Art Rig 2 actors.
+   window.FILM.build(plan, [0,1]) -> {dur}; window.FILM.frame(t) draws frame t. Deterministic: preview = export. */
+(function(){
+const W=1280,H=720,cv=document.getElementById('c'),g=cv.getContext('2d');
+const ACT={Hi:'smile',Nod:'talk',Think:'idle',Laugh:'smile',Point:'talk',Celebrate:'dance',Wave:'smile',Walk:'walk',Run:'run',Jump:'jump',Slap:'slap'};
+const EXPR={Happy:'smile',Laughing:'smile',Normal:'',Angry:'',Sad:''};
+const PAL={hastinapura:['#f6d58e','#e9a75a','#7a3e1d'],ayodhya:['#bfe3f5','#f3d9a4','#8a5a2b']};
+let F=null;
+function bg(place,cam){const p=PAL[place]||PAL.ayodhya;const sk=g.createLinearGradient(0,0,0,H);sk.addColorStop(0,p[0]);sk.addColorStop(.7,p[1]);g.fillStyle=sk;g.fillRect(-W,-H,W*3,H*3);
+  // palace: pillars, arch, floor
+  g.fillStyle='rgba(120,60,20,.18)';for(let i=-2;i<9;i++){const x=i*190+40;g.fillRect(x,120,46,470);g.fillRect(x-12,110,70,22);g.fillRect(x-12,575,70,20);}
+  g.fillStyle='rgba(255,230,160,.35)';g.beginPath();g.ellipse(W/2,150,260,120,0,Math.PI,0);g.fill();
+  g.fillStyle=p[2];g.fillRect(-W,590,W*3,H);g.fillStyle='rgba(255,255,255,.07)';for(let i=-6;i<14;i++){g.beginPath();g.moveTo(i*110,590);g.lineTo(i*170-300,H+200);g.lineTo(i*170-250,H+200);g.lineTo(i*110+20,590);g.fill();}
+  g.fillStyle='#b71c1c';g.fillRect(W/2-170,560,340,30);}
+function wrap(t,max){const w=t.split(/\s+/),L=[];let s='';for(const x of w){const n=s?s+' '+x:x;if(g.measureText(n).width>max&&s){L.push(s);s=x;}else s=n;}if(s)L.push(s);return L;}
+function sub(text,who){g.font='600 34px "MM Te",sans-serif';const L=wrap(text,1060);const h=L.length*46+24,y=H-30-h;g.fillStyle='rgba(0,0,0,.6)';g.fillRect(90,y,W-180,h);
+  g.fillStyle='#ffd54f';g.font='600 22px "MM Te",sans-serif';if(who){g.fillText(who,104,y-8);}g.fillStyle='#fff';g.font='600 34px "MM Te",sans-serif';g.textAlign='center';L.forEach((l,i)=>g.fillText(l,W/2,y+46+i*46-8));g.textAlign='left';}
+function title(s,a){g.fillStyle=`rgba(10,6,2,${.85*a})`;g.fillRect(0,0,W,H);g.globalAlpha=a;g.textAlign='center';g.fillStyle='#ffd54f';g.font='700 54px "MM Te",sans-serif';g.fillText(s.title_te,W/2,H/2-40);
+  g.fillStyle='#fff';g.font='500 30px sans-serif';g.fillText(s.title_en.replace(/^\d+ · /,''),W/2,H/2+10);g.font='500 28px "MM Te",sans-serif';g.fillStyle='#e0e0e0';wrap(s.narr_te,1000).forEach((l,i)=>g.fillText(l,W/2,H/2+80+i*42));g.textAlign='left';g.globalAlpha=1;}
+function build(plan,idx){const segs=[];let t=0;
+  idx.forEach(si=>{const s=plan.scenes[si];const actors={};const names=Object.keys(s.positions);
+    names.forEach(n=>{const id=n.toLowerCase();const A=MMRIG2.actor(id,{x:s.positions[n]*W,y:600,h:names.length>2?330:380,dir:s.positions[n]>0.5?-1:1});A._n=n;A._te=(MMRIG2.find(id)||{}).te||n;actors[n]=A;});
+    const T0=t;segs.push({k:'title',s,t0:t,t1:t+4.5});t+=4.5;
+    s.shots.forEach(sh=>{const A=actors[sh.who];const w=sh.say?sh.say.split(/\s+/).length:0;const d=Math.max(3,w*.5+1.4);
+      const lt=t-T0; if(A){ if(sh.action&&ACT[sh.action]) A.play(lt,ACT[sh.action]); else A.play(lt,'idle');
+        A.emote(lt,EXPR[sh.expression]||''); if(sh.say) A.say(lt+.3,sh.say,d-.6); A.play(lt+Math.min(2.2,d*.6),'idle'); }
+      segs.push({k:'shot',s,sh,A,actors,T0,t0:t,t1:t+d});t+=d;});
+  });F={segs,dur:t};return {dur:t};}
+function cam(seg,f){const sh=seg.sh,A=seg.A;const z={mid:1.7,full:1.25,wide:1}[sh.shot]||1;let zz=z,cy=0,cx=A?A.x:W/2;
+  if(sh.camera==='push_in')zz=z*(1+.12*f);if(sh.camera==='pull_out')zz=z*(1.15-.15*f);if(sh.camera==='low_angle')cy=40;if(sh.camera==='crane_up')cy=-60*f+30;
+  const fy=sh.shot==='mid'?380:sh.shot==='full'?430:400;return {zz,cx:zz===1?W/2:cx,fy:fy+cy};}
+function frame(t){g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,W,H);const seg=F.segs.find(s=>t>=s.t0&&t<s.t1)||F.segs[F.segs.length-1];
+  if(seg.k==='title'){const f=(t-seg.t0)/(seg.t1-seg.t0);bg(seg.s.place);title(seg.s,Math.min(1,(1-f)*5,1));return;}
+  const f=(t-seg.t0)/(seg.t1-seg.t0),c=cam(seg,f),lt=t-seg.T0;
+  g.save();g.translate(W/2,c.fy);g.scale(c.zz,c.zz);g.translate(-c.cx,-c.fy);bg(seg.s.place);
+  Object.values(seg.actors).forEach(A=>{g.save();g.fillStyle='rgba(0,0,0,.25)';g.beginPath();g.ellipse(A.state(lt).x,A.y,A.h*.16,A.h*.03,0,0,7);g.fill();g.restore();A.draw(g,lt);});
+  if(seg.sh.vfx&&seg.sh.vfx.includes('aura')&&seg.A){const r=g.createRadialGradient(seg.A.x,seg.A.y-seg.A.h*.5,10,seg.A.x,seg.A.y-seg.A.h*.5,seg.A.h*.7);r.addColorStop(0,'rgba(255,200,60,.35)');r.addColorStop(1,'rgba(255,200,60,0)');g.fillStyle=r;g.fillRect(-W,-H,W*3,H*3);}
+  g.restore();const fa=Math.min(1,(t-seg.t0)*4,(seg.t1-t)*4);if(fa<1){g.fillStyle=`rgba(0,0,0,${(1-fa)*.6})`;g.fillRect(0,0,W,H);}
+  if(seg.sh.say&&seg.A)sub(seg.sh.say,seg.A._te);}
+window.FILM={build,frame,ready:()=>MMRIG2.CAST.every(c=>MMRIG2.load(c.id).ok)};
+})();
+</script>

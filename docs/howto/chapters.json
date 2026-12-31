@@ -1,0 +1,42 @@
+[
+ {
+  "t": 0.0,
+  "k": "intro",
+  "en": "🎬 The finished film"
+ },
+ {
+  "t": 18.4,
+  "k": "tools",
+  "en": "🧰 Tools used"
+ },
+ {
+  "t": 72.3,
+  "k": "timeline",
+  "en": "⏱ Timeline"
+ },
+ {
+  "t": 118.4,
+  "k": "keys",
+  "en": "◆ Keys"
+ },
+ {
+  "t": 163.2,
+  "k": "2d",
+  "en": "🖼 The 2D way"
+ },
+ {
+  "t": 196.5,
+  "k": "3d",
+  "en": "🧊 The 3D way"
+ },
+ {
+  "t": 276.5,
+  "k": "artrig",
+  "en": "🦴 The Art Rig way"
+ },
+ {
+  "t": 320.1,
+  "k": "export",
+  "en": "⬇ Export & tips"
+ }
+]

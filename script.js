@@ -805,7 +805,8 @@
     if (!it.text) return toast("Write the dialogue first");
     if (ST.voice === false || !window.MMTTS) return toast("AI voice is Off");
     var v = window.MMTTS.forType((castOf(it.who) || {}).type || "man"); v.lang = lg0();
-    okDownload([(castOf(it.who) || {}).type || "man"]).then(function (y) { if (!y) return; toast("Making voice…"); return window.MMTTS.say(it.text, v).then(function (r) { go(r.blob); }); }).catch(function (e) { toast("Voice failed"); });
+    if (window.MMTTS.pick && it.who) v.voice = window.MMTTS.pick(v.lang, (castOf(it.who) || {}).type || "man", it.who);
+    okDownload([(castOf(it.who) || {}).type || "man"], [it.who]).then(function (y) { if (!y) return; toast("Making voice…"); return window.MMTTS.say(it.text, v).then(function (r) { go(r.blob); }); }).catch(function (e) { toast("Voice failed"); });
   }
   function blobDur(b) {
     return new Promise(function (ok) {
@@ -824,9 +825,9 @@
     if (pbar && $("scprogm")) { $("scprogm").textContent = "Scene " + (+pbar.dataset.i + 1) + " of " + pbar.dataset.n + " · " + msg; return; }
     var b = root && root.querySelector('[data-bld="' + curK + '"]'); if (b) b.textContent = msg;
   }
-  function okDownload(types) {
+  function okDownload(types, names) {
     if (!window.MMTTS) return Promise.resolve(false);
-    var lg = lg0(), gs = []; types.forEach(function (t) { var g = window.MMTTS.forType(t).g; if (gs.indexOf(g) < 0) gs.push(g); });
+    var lg = lg0(), gs = []; types.forEach(function (t, i) { var g = names && names[i] && window.MMTTS.pick ? window.MMTTS.pick(lg, t, names[i]) : window.MMTTS.forType(t).g; if (gs.indexOf(g) < 0) gs.push(g); });
     if (!gs.length) return Promise.resolve(true);
     return Promise.all(gs.map(function (g) { return window.MMTTS.isCached(lg, g); })).then(function (r) {
       var need = gs.filter(function (g, i) { return !r[i]; });
@@ -841,6 +842,7 @@
     return (function next() {
       if (i >= list.length || CANCEL) return Promise.resolve(out);
       var it = list[i], v = window.MMTTS.forType(it.type); v.lang = lg0();
+      if (it.name && window.MMTTS.pick) v.voice = window.MMTTS.pick(v.lang, it.type, it.name); // v130: own voice per character
       prog("🔊 Voice " + (i + 1) + "/" + list.length + "…");
       v.progress = function (f) { prog("⬇ Voice download " + Math.round(f * 100) + "%"); };
       return window.MMTTS.say(it.text, v).then(function (r) { out[i] = r; }, function (e) { out[i] = null; fails++; if (window.console) console.error(e); if (fails === 1) toast("Voice: " + ((e && e.message) || "failed")); })
@@ -884,10 +886,10 @@
     var typeOf = function (n) { var c = castOf(n); return c ? c.type : "man"; };
     return Promise.all(own.map(function (p) { var b = IAUD.get(p[0]); return blobDur(b).then(function (d) { V.set(vk(p[0], p[1]), { blob: b, dur: d, own: true }); }); })).then(function () {
       if (!todo.length) return false;
-      return ask === true || ask === false ? ask : okDownload(todo.map(function (p) { return typeOf(p[1]); }));
+      return ask === true || ask === false ? ask : okDownload(todo.map(function (p) { return typeOf(p[1]); }), todo.map(function (p) { return p[1]; }));
     }).then(function (y) {
       if (!y || CANCEL) return V;
-      return voiceLines(todo.map(function (p) { return { text: p[0].text, type: typeOf(p[1]) }; })).then(function (r) { todo.forEach(function (p, i) { if (r[i]) V.set(vk(p[0], p[1]), r[i]); }); return V; });
+      return voiceLines(todo.map(function (p) { return { text: p[0].text, type: typeOf(p[1]), name: p[1] }; })).then(function (r) { todo.forEach(function (p, i) { if (r[i]) V.set(vk(p[0], p[1]), r[i]); }); return V; });
     }).catch(function (e) { if (window.console) console.error(e); toast("Voice failed · built without voice"); return V; });
   }
   // build scene k (reads its box first). opt.quiet: no UI refresh (full movie build), opt.ask: voice download already answered

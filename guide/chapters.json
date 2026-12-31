@@ -5,7 +5,7 @@
   "en": "Welcome · the screen"
  },
  {
-  "t": 15.6,
+  "t": 15.4,
   "k": "add",
   "en": "＋ Add a character"
  },
@@ -15,12 +15,12 @@
   "en": "◆ Animate: actions & steps"
  },
  {
-  "t": 85.0,
+  "t": 85.1,
   "k": "edit",
   "en": "✂ Edit the timeline"
  },
  {
-  "t": 117.8,
+  "t": 118.2,
   "k": "scene",
   "en": "🎥 Scene · 3D view & 3D Scene"
  },
@@ -30,12 +30,17 @@
   "en": "🎬 Story → Build Animation"
  },
  {
-  "t": 176.4,
+  "t": 176.3,
+  "k": "scenes",
+  "en": "🎞 Multiple scenes"
+ },
+ {
+  "t": 217.6,
   "k": "export",
   "en": "📤 Export your video"
  },
  {
-  "t": 197.2,
+  "t": 238.8,
   "k": "howto",
   "en": "❓ How to? · watch again"
  }

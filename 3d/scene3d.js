@@ -104,10 +104,11 @@ function strideOf(key, name, def) {
 /* ---------- world ---------- */
 var W = null;
 function makeWorld(canvas) {
-  var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MOBILE ? 1.5 : 2));
+  var LITE = !!window.MM_LITE; // v129: Lite mode (weak phone): pixel ratio 1, no antialias, no shadows
+  var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: !LITE, powerPreference: "high-performance" });
+  renderer.setPixelRatio(LITE ? 1 : Math.min(window.devicePixelRatio || 1, MOBILE ? 1.5 : 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = !LITE; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   var scene = new THREE.Scene(); scene.background = new THREE.Color("#9fc4e8"); scene.fog = new THREE.Fog("#9fc4e8", 18, 45);
   var cam = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
   var hemi = new THREE.HemisphereLight(0xdfefff, 0x5d5140, 1.15); scene.add(hemi);

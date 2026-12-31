@@ -13,7 +13,12 @@
    5. all fail → a clear error (the Video → Animation sheet shows Retry). A failed load is not kept: Retry tries again.
    Also: a new version waiting ("New version · Reload" chip) → Video → Animation first saves the project and reloads into
    the new version, so old and new files never run together.
-   window.MMMP for the readers + tests; test hooks: __mmMpCdn (bundle + wasm fallback base), __mmMpModels (model base). */
+   window.MMMP for the readers + tests; test hooks: __mmMpCdn (bundle + wasm fallback base), __mmMpModels (model base).
+   v129 (2026-12-27): MediaPipe LATEST (1.5.0) as an OPTION (Project → "🧠 Body reader: Standard / Latest", localStorage
+   "mm-v129-mp" = std | latest). Default stays 0.10.21 (in lib/mediapipe): 1.5.0 is ~14 MB bigger and ships NO non-SIMD
+   wasm, so it cannot run on old phones. Latest loads from jsDelivr (not copied into the repo), only when chosen, not in
+   Lite mode, and only with WebAssembly SIMD; it is checked by making one pose reader. Any failure → falls back to
+   0.10.21 (MMMP.stat.ver / .fallback say what ran and why). Test hook: __mmMpLatest (base URL of the latest files). */
 (function () {
   "use strict";
   var VER = "0.10.21", APPV = "113";
@@ -25,7 +30,14 @@
     "hand_landmarker.task": "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
   };
   var WASM = [["vision_wasm_internal.js", 20000], ["vision_wasm_internal.wasm", 1000000], ["vision_wasm_nosimd_internal.js", 20000], ["vision_wasm_nosimd_internal.wasm", 1000000]];
-  var stat = { bundle: "", wasm: "", models: {}, tries: [] };
+  var stat = { bundle: "", wasm: "", models: {}, tries: [], ver: "", want: "std", fallback: "" };
+  // v129: optional latest MediaPipe
+  var LATEST = "1.5.0", CDNL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@" + LATEST + "/", PREF = "mm-v129-mp";
+  function pref() { try { return localStorage.getItem(PREF) === "latest" ? "latest" : "std"; } catch (e) { return "std"; } }
+  function setPref(v) { try { localStorage.setItem(PREF, v === "latest" ? "latest" : "std"); } catch (e) {} vp = null; mm = {}; return pref(); }
+  function simd() { try { return WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11])); } catch (e) { return false; } }
+  // "" = latest may be tried, else why not
+  function latestWhyNot() { if (pref() !== "latest") return "standard chosen"; if (window.MM_LITE) return "Lite mode is on"; if (!(window.WebAssembly && simd())) return "this phone has no WebAssembly SIMD"; return ""; }
 
   function root() { var s = document.querySelector('script[src*="mpload.js"]'); return s ? s.src.replace(/mpload\.js.*$/, "") : new URL("./", location.href).href; }
   function local() { return root() + "lib/mediapipe/"; }
@@ -99,14 +111,32 @@
   }
 
   var vp = null;
-  // → { V: the MediaPipe exports, fs: the wasm fileset, B: local lib/mediapipe/ base, model(name) → Promise(url) }
+  function standard() {
+    return Promise.all([bundle(), wasmBase()]).then(function (x) {
+      var V = x[0];
+      return V.FilesetResolver.forVisionTasks(x[1]).then(function (fs) { stat.ver = VER; return { V: V, fs: fs, B: local(), model: model, wasm: x[1], ver: VER }; });
+    });
+  }
+  // v129: 1.5.0 from jsDelivr; proved by making (and closing) one pose reader, so a reader never fails later on it
+  function latest() {
+    var base = window.__mmMpLatest || CDNL, to = new Promise(function (ok, no) { setTimeout(function () { no(new Error("timeout")); }, 45000); });
+    var go = imp(base + "vision_bundle.mjs").then(function (V) {
+      if (!V) throw new Error("bundle did not load");
+      return V.FilesetResolver.forVisionTasks(base + "wasm").then(function (fs) {
+        return model("pose_landmarker_lite.task").then(function (MU) {
+          return V.PoseLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: MU, delegate: "CPU" }, runningMode: "IMAGE", numPoses: 1 });
+        }).then(function (lm) { try { lm.close(); } catch (e) {} stat.ver = LATEST; stat.bundle = "latest"; stat.wasm = "latest"; return { V: V, fs: fs, B: local(), model: model, wasm: base + "wasm", ver: LATEST }; });
+      });
+    });
+    return Promise.race([go, to]);
+  }
+  // → { V: the MediaPipe exports, fs: the wasm fileset, B: local lib/mediapipe/ base, model(name) → Promise(url), ver }
   function vision() {
     if (vp) return vp;
-    stat.tries = [];
-    vp = Promise.all([bundle(), wasmBase()]).then(function (x) {
-      var V = x[0];
-      return V.FilesetResolver.forVisionTasks(x[1]).then(function (fs) { return { V: V, fs: fs, B: local(), model: model, wasm: x[1] }; });
-    });
+    stat.tries = []; stat.want = pref(); stat.fallback = "";
+    var why = latestWhyNot();
+    if (why) { if (stat.want === "latest") { stat.fallback = why; note("latest skipped: " + why); } vp = standard(); }
+    else vp = latest().then(null, function (e) { stat.fallback = "latest failed: " + ((e && e.message) || e); note(stat.fallback); return standard(); });
     vp.then(null, function () { vp = null; mm = {}; });
     return vp;
   }
@@ -124,5 +154,5 @@
   }
 
   window.MMMP = { vision: vision, model: model, norm: norm, purge: purge, good: good, stat: stat, VER: VER, CDN: CDN, GM: GM,
-    reset: function () { vp = null; mm = {}; }, updateWaiting: updateWaiting, updateNow: updateNow };
+    reset: function () { vp = null; mm = {}; }, pref: pref, setPref: setPref, simd: simd, latestWhyNot: latestWhyNot, LATEST: LATEST, CDNL: CDNL, updateWaiting: updateWaiting, updateNow: updateNow };
 })();
