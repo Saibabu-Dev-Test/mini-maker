@@ -1,0 +1,42 @@
+[
+ {
+  "t": 0.0,
+  "k": "3d",
+  "en": "🎥 Switch to 3D"
+ },
+ {
+  "t": 14.3,
+  "k": "cast",
+  "en": "🪷 Add Krishna + Arjuna"
+ },
+ {
+  "t": 32.0,
+  "k": "face",
+  "en": "↔ Face left / right"
+ },
+ {
+  "t": 52.4,
+  "k": "acts",
+  "en": "◆ Actions & steps"
+ },
+ {
+  "t": 88.2,
+  "k": "shots",
+  "en": "🎬 Camera shots"
+ },
+ {
+  "t": 106.7,
+  "k": "timeline",
+  "en": "▶ Timeline & play"
+ },
+ {
+  "t": 133.7,
+  "k": "script",
+  "en": "🎭 3D Scene Script"
+ },
+ {
+  "t": 161.6,
+  "k": "export",
+  "en": "📤 Export"
+ }
+]
