@@ -737,7 +737,7 @@
     (at || po).insertAdjacentHTML(at ? "afterend" : "beforebegin", '<p class="x-pill" id="pepichd" style="margin-top:10px">🏹 Ramayana &amp; Mahabharata characters</p><div class="x-chips" id="pepic"><p class="x-note" style="width:100%;margin:4px 0">Ramayana</p>' + MM.CAST.filter(function (c) { return c.epic === "ramayana"; }).map(b).join("") +
       '<p class="x-note" style="width:100%;margin:6px 0 4px">Mahabharata</p>' + MM.CAST.filter(function (c) { return c.epic === "mahabharata"; }).map(b).join("") + "</div>");
     document.getElementById("pepic").addEventListener("click", function (e) {
-      var bt = e.target.closest("[data-epic]"); if (!bt) return; MM.addPerson(bt.getAttribute("data-epic")); var t0 = bt.textContent; bt.textContent = "Added ✓"; setTimeout(function () { bt.textContent = t0; }, 1000);
+      var bt = e.target.closest("[data-epic]"); if (!bt) return; MM.addPerson(bt.getAttribute("data-epic")); if (window.HSpvDraft) window.HSpvDraft(false); /* v132g: added straight to the scene, so no extra draft copy in the preview */ var t0 = bt.textContent; bt.textContent = "Added ✓"; setTimeout(function () { bt.textContent = t0; }, 1000);
     });
     return true;
   }
