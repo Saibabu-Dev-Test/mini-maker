@@ -1,7 +1,7 @@
 # Mini Maker v127.3 · builds guide/guide_1080p.mp4 (+ guide/poster.jpg, guide/chapters.json) from record_guide.py output.
 #   python3 guide/tools/make_guide.py REC_DIR [crf]
 # Layout of each 1920x1080 frame: chapter bar on top (75 px), the app (1920x865), caption bar at the bottom (140 px,
-# English + Telugu). Captions are drawn by Chromium with the app's own Noto Sans Telugu font (correct Telugu shaping).
+# English only since v129, 2026-12-27). Captions are drawn by Chromium.
 import asyncio, json, os, sys, subprocess, html
 from playwright.async_api import async_playwright
 
@@ -14,7 +14,7 @@ FONT = "data:font/woff2;base64," + base64.b64encode(open(os.path.join(ROOT, "fon
 FW = lambda s: s.replace("\uff0b", "+")   # full-width plus: no glyph in the headless fonts
 fr = json.load(open(REC + "/frames.json")); caps = json.load(open(REC + "/captions.json"))
 END = fr["end"]
-ORDER = ["intro", "add", "animate", "edit", "scene", "story", "export", "howto"]
+ORDER = ["intro", "add", "animate", "edit", "scene", "story", "scenes", "export", "howto"]
 chap = []
 for c in caps:
     if not chap or chap[-1]["k"] != c["k"]: chap.append({"k": c["k"], "t": max(0.0, c["t"]), "title": c["title"]})
@@ -24,7 +24,7 @@ html,body{margin:0;width:1920px;height:1080px;background:transparent;font-family
 .top{position:absolute;left:0;top:0;width:1920px;height:75px;background:#111113;color:#fff;display:flex;align-items:center;gap:22px;padding:0 34px;box-sizing:border-box}
 .top b{font:800 30px system-ui,sans-serif;color:#ffd60a}.top span{font:700 30px system-ui,'Te',sans-serif}.top i{margin-left:auto;font:600 24px system-ui;color:#8e8e93;font-style:normal}
 .bot{position:absolute;left:0;top:940px;width:1920px;height:140px;background:#111113;color:#fff;box-sizing:border-box;padding:14px 40px;display:flex;flex-direction:column;justify-content:center;gap:6px}
-.bot .en{font:700 38px/1.2 system-ui,sans-serif}.bot .te{font:500 31px/1.3 'Te',system-ui,sans-serif;color:#ffd60a}
+.bot .en{font:700 42px/1.25 system-ui,sans-serif}.bot .te{font:500 31px/1.3 'Te',system-ui,sans-serif;color:#ffd60a}
 .card{position:absolute;inset:0;background:#1c1c1e;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px}
 .card h1{margin:0;font:800 96px system-ui,sans-serif}.card p{margin:0;font:600 44px system-ui,'Te',sans-serif;color:#ffd60a}.card small{font:500 34px system-ui;color:#aeaeb2}
 """ % FONT
@@ -34,12 +34,11 @@ async def render():
         outs = []
         for i, c in enumerate(caps):
             ci = [x["k"] for x in chap].index(c["k"]) + 1
-            body = '<div class="top"><b>%d / %d</b><span>%s</span><i>Mini Maker · How to?</i></div><div class="bot"><div class="en">%s</div><div class="te">%s</div></div>' % (
-                ci, len(chap), html.escape(FW(c["title"])), html.escape(FW(c["en"])), html.escape(FW(c["te"])))
+            body = '<div class="top"><b>%d / %d</b><span>%s</span><i>Mini Maker · How to?</i></div><div class="bot"><div class="en">%s</div></div>' % (
+                ci, len(chap), html.escape(FW(c["title"])), html.escape(FW(c["en"])))
             await pg.set_content("<style>%s</style>%s" % (CSS, body)); await pg.evaluate("document.fonts.ready")
-            if i == 0: assert await pg.evaluate("document.fonts.check('31px Te', '\u0c24\u0c46\u0c32\u0c41\u0c17\u0c41')"), "Telugu font not loaded"
             f = WORK + "/cap%02d.png" % i; await pg.screenshot(path=f, omit_background=True); outs.append(f)
-        await pg.set_content('<style>%s</style><div class="card"><h1>🎬 Mini Maker</h1><p>How to use the app · యాప్ ఎలా వాడాలి</p><small>%d chapters · %d:%02d</small></div>' % (CSS, len(chap), int(END) // 60, int(END) % 60))
+        await pg.set_content('<style>%s</style><div class="card"><h1>🎬 Mini Maker</h1><p>How to use the app</p><small>%d chapters · %d:%02d</small></div>' % (CSS, len(chap), int(END) // 60, int(END) % 60))
         await pg.evaluate("document.fonts.ready"); await pg.screenshot(path=OUTD + "/poster_full.png")
         await b.close(); return outs
 capf = asyncio.run(render())

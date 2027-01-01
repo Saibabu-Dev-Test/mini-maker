@@ -1,5 +1,21 @@
 <!-- RESUME-START -->
 ## ▶ RESUME HERE
+<!-- V129-START -->
+### v129 DONE / PENDING (branch wip/v129 from main 842e6b1, NOT merged, draft PR #3) — updated 2027-01-02 03:10 IST
+Scope (owner): 1 auto Lite mode for weak phones + manual toggle + remembered; 2 screen checks 360x800 412x915 915x412 768x1024 1024x768 1280x800; 3 MediaPipe latest test (fallback to 0.10.21); + guide English-only with a "Multiple scenes" chapter. Label v129, sw mm-v129.
+DONE
+- 1 Lite mode: v129.js (MM129, MM_LITE, Project → ⚡ Lite mode Auto/On/Off, localStorage mm-v129-lite + mm-v129-probe; auto = RAM ≤3 GB / ≤4 cores / median frame >40 ms); mm3d.js live 3D cap 360/480 + no shadows in lite; scene3d.js pixel ratio 1, no AA, no shadows in lite; v113 keeps lite pose model in lite; CSS no animations/blur in lite
+- 2 Screens: 360x800 rail overflowed → compact rail CSS under 400 px app height (v129.js); other sizes OK
+- 3 MediaPipe: Project → 🧠 Body reader Standard 0.10.21 (default) / Latest 1.5.0 (jsDelivr, +14 MB, SIMD only); Latest proved by making one pose reader, else falls back to 0.10.21 (MMMP.stat.fallback says why); Lite mode never tries Latest. NOTE: 1.5.0 tries to POST telemetry to odml.pa.googleapis.com/v1/log (CORS-blocked from the app, harmless console error)
+- Guide re-recorded English-only (no Telugu caption line): guide/guide_1080p.mp4 1920x1080 H.264, 4:16 (256.1 s), 12.5 MB, 9 chapters incl. new "🎞 Multiple scenes" (2-place story → scene list, tap a scene, ⏮ Prev / Next ⏭, scene-by-scene Play with title cards); chapter times in guide.js + guide/chapters.json from the encoded video (0, 15.4, 56.8, 85.1, 118.2, 148.7, 176.3, 217.6, 238.8 s); GUIDE_URL ?v=129 so phones never play the cached old guide
+- run.py: tests < t69 and t70 run with Lite OFF; MM_LITE=auto|on|off forces; MM_MP_LATEST = local base of 1.5.0 files (headless Chromium here has no internet; copy in studio/tests/_mp150/, git-excluded, = jsDelivr @1.5.0 vision_bundle.mjs + wasm/vision_wasm_*internal.*)
+- Tests PASS 2026-12-27, 0 app errors: t70_mediapipe 915x412 + 412x915 (with MM_MP_LATEST; latest 1.5.0 loads + reads, broken latest → 0.10.21, lite → std), t69_v129 both, t66_guide both (vdur 256.1, 1080p, chapters seek), t65 915x412, t58 both, t0_main_app 412x915
+- 3D edit guide video (checked 2027-01-02, no re-record needed): guide/edit3d_1080p.mp4 1920x1080 H.264 + AAC English voice-over, 2:58 (177.8 s), 10.6 MB; English captions; poster guide/edit3d_poster.jpg; chapters guide/edit3d_chapters.json from the encoded video (8: 🎥 Switch to 3D 0, 🪷 Add Krishna + Arjuna 14.3, ↔ Face left / right 32.0, ◆ Actions & steps 52.4, 🎬 Camera shots 88.2, ▶ Timeline & play 106.7, 🎭 3D Scene Script 133.7, 📤 Export 161.6 s — every chapter-bar switch checked in the frames); face step really turns Krishna right (~50 s) and Arjuna left (~52 s); tools guide/tools/record_3dedit.py + make_3dedit.py. Not wired into the app (no guide.js / GUIDE_URL entry yet). It never opens the Story box, so no తెలుగు / हिन्दी names appear in it (3D Scene Script buttons already read Sample (English) / Sample (Telugu))
+PENDING
+- Owner question: Story box language names 'తెలుగు' / 'हिन्दी' show in the guide video — switch to English letters too? (3D edit video unaffected; app code unchanged)
+- Not re-run: t60, t57, t30, t36, t45 (MM_FREE=1)
+- Merge = owner decides (PR #3 draft)
+<!-- V129-END -->
 <!-- V127.3-START -->
 ### v127.3 DONE / PENDING (PR #2 MERGED into main as f1f6ec7) — updated 2026-12-26 19:15 IST
 DONE
