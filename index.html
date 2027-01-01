@@ -3695,6 +3695,11 @@ fade out last 3 seconds
            drawn where it will stand, at its size, playing the chosen action. Done puts it in the video. */
         var pvBg = document.createElement("canvas"), pvKey = "", pvAt = 0;
         var pvC = { a: 0, b: 1, o: {}, act: "Idle", acts: [] };
+        /* v132g (owner): the preview shows what the main screen shows. After Done the finished character is in the scene, so
+           the "next character" draft is NOT drawn on top (that made two of the same person). The draft comes back only when
+           the user starts a new one: + Character, or any change in the maker. */
+        var pvDraft = true;
+        window.HSpvDraft = function (v) { if (v != null) pvDraft = !!v; return pvDraft; };
         // 3D: the character being made is a real 3D person in the copy of the scene (no 2D drawing on top, no double)
         function pv3(c, x, va, vf) {
           var hs = window.HS, mp = document.getElementById("preview"), r = mp && mp.width && mp.height ? mp.width / mp.height : 16 / 9;
@@ -3708,7 +3713,7 @@ fade out last 3 seconds
           pvC.a = t - lt; pvC.b = t + 3.4;
           x.fillStyle = "#000"; x.fillRect(0, 0, W, Hh);
           try {
-            window.chars = keep.filter(function (q) { return q !== ec; }).concat([pvC]);
+            window.chars = keep.filter(function (q) { return q !== ec; }).concat(ec || pvDraft ? [pvC] : []);
             if (hs && hs.render) hs.render(x, W, Hh, t);
           } catch (e) {} finally { window.chars = keep; }
         }
@@ -3733,6 +3738,7 @@ fade out last 3 seconds
           }
           x.clearRect(0, 0, W, Hh);
           x.drawImage(pvBg, 0, 0);
+          if (!ec && !pvDraft) return; // v132g: no draft on top after Done
           var px = pz.x != null ? pz.x : ec ? Math.round((+ec.x || 0) * 100) : autoX();
           var cx = W * px / 100, fy = Hh * pz.y / 100, U = Hh * 0.62 * (P_SZ[o.type] || 1) * (pz.sz || 100) / 100;
           x.save();
@@ -3786,9 +3792,9 @@ fade out last 3 seconds
           e.preventDefault(); row.click();
         });
         paSync(); stList();
-        $("pedit").addEventListener("click", function () { live(); editIdx = -1; this.disabled = true; steps = []; sel = -1; stList(); paSync(); pzReset(); list(); startAtHead(); });
+        $("pedit").addEventListener("click", function () { live(); pvDraft = false; editIdx = -1; this.disabled = true; steps = []; sel = -1; stList(); paSync(); pzReset(); list(); startAtHead(); });
         $("padd").addEventListener("click", function () {
-          editIdx = -1; $("pedit").disabled = true;
+          pvDraft = false; editIdx = -1; $("pedit").disabled = true;
           var t = Math.max(0, +$("pstart").value || 0); endOf(0, true);
           var same = chars.filter(function (c) { return c.o && c.o.type === o.type; }).length;
           chars.push({ type: "person", name: typeName(o.type) + " " + (same + 1), o: JSON.parse(JSON.stringify(o)), act: pa, dir: pd, shot: ps, face: pf, facePk: pfStep, head: { turn: hdv.turn, tilt: hdv.tilt }, acts: JSON.parse(JSON.stringify(steps)), a: t, b: endOf(t),
@@ -3807,6 +3813,9 @@ fade out last 3 seconds
           try { new MutationObserver(sw).observe(pe, { attributes: true, attributeFilter: ["disabled"] }); } catch (e) {}
           sw();
         })();
+        (function () { var pp = $("panel-people"); if (!pp) return;
+          var on = function (e) { var t = e.target; if (!t || !t.closest) return; if (t.closest("#padd,#pedit,#plist,#pcv")) return; if (editIdx < 0 && !pvDraft) { pvDraft = true; paSync(); } };
+          pp.addEventListener("click", on, true); pp.addEventListener("input", on, true); })();
         window.HSpeople = {
           list: list, refresh: refresh, remove: removeChar, syncEdited: syncEdited, typeName: typeName, st: function () { return [steps, sel, editIdx]; }, stList: function () { stList(); },
           insert: function (c, at) { at = Math.max(0, Math.min(chars.length, at)); chars.splice(at, 0, c); if (editIdx >= at) editIdx++; list(); refresh(); },
@@ -9488,7 +9497,7 @@ window.MM_SFX_CREDITS={"birds": "CC BY-SA 3.0", "car_engine": "CC BY 3.0", "car_
           var L = window.HSlayers && window.HSlayers.sel(); if (L && tap2(L.ref)) setTimeout(function () { openSheet("soft"); }, 0);
         });
         $("tllayers").addEventListener("pointercancel", function () { pd = null; }, true);
-        $("addchar").addEventListener("click", function () { var g = document.querySelector('[data-go="tab-people"]'); if (g) g.click(); else $("tab-people").click(); });
+        $("addchar").addEventListener("click", function () { if (window.HSpvDraft) window.HSpvDraft(true); var g = document.querySelector('[data-go="tab-people"]'); if (g) g.click(); else $("tab-people").click(); });
         if (window.HSlayers) {
           var LS = window.HSlayers.select, LM = window.HSlayers.maxEnd;
           window.HSlayers.select = function (kind, ref, noTab) { setA(null, true); var r = LS.apply(this, arguments); if (!sheet.hidden) openSheet(null); return r; };
