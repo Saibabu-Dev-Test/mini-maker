@@ -805,6 +805,8 @@ var ACT = {
   Fight: Q([["Punch_Jab", 0.87], ["Punch_Cross", 1.0], ["Melee_Hook", 0.47], ["Idle_Shield_Loop", 0.6]], { loop: true })
 };
 ACT["Stand up"] = ACT.Stand; ACT["Hit reaction"] = ACT.Hit;
+// v133 presets (v133.js MM133 adds the face / chest / arm motion on top: blink rate, breathing depth, bites, mouth)
+ACT.Blink = Q([["Idle_Loop"]]); ACT.Breathing = Q([["Idle_Loop"]]); ACT.Eating = Q([["Idle_Loop"]]); ACT.Talking = Q([["Idle_Talking_Loop"]]);
 // v103 floor sitting (floorsit.js): the upper body keeps the idle clip (breathing, emotions, talking); legs and hips are bent by floorLayer()
 ["Sit on floor", "Hug knees", "Kneel", "Side sit"].forEach(function (a) { ACT[a] = Q([["Idle_Loop"]], { floor: 1 }); });
 // v57 powers, jumps and sky powers (names and plans shared with 2D and the Script tab in powers.js)
@@ -1205,6 +1207,7 @@ function pose(it, c, t, W, H) {
   var o = c.o || {}, r = window.charAt(c, t, W, H), pz = r.pz, pp = r.pp || {}, lt = t - c.a, sp = stepAt(c, lt), s = sp.s || { act: "Idle", from: 0 };
   var g = it.key, rate = o.type === "oldman" || o.type === "oldwoman" ? 0.85 : 1, act = s.act || "Idle", u = lt - s.from;
   var D = (s.to != null ? s.to : c.b - c.a) - (s.from || 0);
+  var M33 = window.MM133; if (M33 && M33.rate) { try { rate *= M33.rate(c, act, lt); } catch (e) {} } // v133: per-action Speed reading
   var cur = s.v2a ? v2aSample(g, s, act, u, rate, D) : sample(g, act, u, rate, D), list = [], fade = 0.25, w = 1, prev = null;
   if (sp.p && u < fade && sp.p.act !== act) { w = u / fade; w = w * w * (3 - 2 * w); prev = sample(g, sp.p.act, sp.p.to - sp.p.from + u, rate, sp.p.to - sp.p.from); }
   cur.list.forEach(function (x) { list.push([x[0], x[1], w]); });
@@ -1224,6 +1227,7 @@ function pose(it, c, t, W, H) {
   if (!it.bl) it.bl = Object.keys(it.bones).map(function (k) { return it.bones[k]; });
   if (!it.sv) it.sv = new Float32Array(it.bl.length * 7);
   it.bl.forEach(function (b, i) { b.quaternion.toArray(it.sv, i * 7); b.position.toArray(it.sv, i * 7 + 4); });
+  if (M33 && M33.clip3d) { try { M33.clip3d(it, c, lt, act, cur, CLIPS[g], THREE); } catch (e) { if (window.console) console.warn("v133 clip", e); } } // v133: stride / arm swing / energy readings (around the clip's own mean pose)
   // place: same spot as the 2D figure, seen through the reference camera
   var P = groundAt(pz.cx / W, pz.fy / H, new THREE.Vector3());
   var sz = (+c.sz || 100) / 100 * (r.ks > 0 ? r.ks : 1), hgt = 1.78 * (P_SZ[o.type] || 1) * sz, sc = hgt / it.h;
@@ -1272,7 +1276,9 @@ function pose(it, c, t, W, H) {
   it.v109hand = null; if (c.hcap && c.mocap && window.MM109) { var hu = lt - (+c.mocap.a || 0), kl = window.MM109.hcAt(c, hu, "l"), kr = window.MM109.hcAt(c, hu, "r"); // v109: fingers from the video
     if (kl != null) curlHand(it, "l", kl); if (kr != null) curlHand(it, "r", kr); it.v109hand = [kl, kr]; }
   if (c.kf && window.MM107) window.MM107.pose3d(it, c, lt, turn, X, Y, Z); // v107: 🦴 body pose keys (head, arms, legs, lean)
+  if (M33 && M33.pose3d) { try { M33.pose3d(it, c, lt, act, u, ex, { THREE: THREE, turn: turn, X: X, Y: Y, Z: Z, sclB: sclB, arm: arm, aim: aim, V: V, size: size, sc: sc }); } catch (e) { if (window.console) console.warn("v133 pose", e); } } // v133: 🦴 Rig keys, presets, readings
   faceAnim(it, c, pp, t);
+  if (M33 && M33.face3d) { try { M33.face3d(it, c, lt, act, u, t); } catch (e) { if (window.console) console.warn("v133 face", e); } } // v133: face rig + Blink / Talking / Eating
   photoAnim(it, c, pp, t);
   if (window.MM115 && it.acc && it.acc.hairsim) { try { window.MM115.hair3d(it, c, lt); } catch (e) {} } // v115: hair strands swing with the head
   if (FL) floorLayer(it, FL.fsit, FL.fse, FL.surf, P, size);
@@ -1835,5 +1841,14 @@ function probe(c) {
 }
 // v105: tests reach the live context (WEBGL_lose_context) through this
 function glCtx() { return R.getContext(); }
+// v133: 🦴 Rig mode: where each bone lands on the last drawn frame (0..1, y down), the camera's view direction in the
+// character's own space (+x its left, +y up, +z forward), and the live bones (tests)
+function rigPts(c, names) {
+  var it = INST.get(c); if (!it || !it.holder.visible) return null; it.holder.updateMatrixWorld(true);
+  var out = {}, v = new THREE.Vector3(), w = {}; (names || Object.keys(it.bones)).forEach(function (n) { var b = it.bones[n]; if (!b) return; b.getWorldPosition(v); w[n] = v.toArray(); v.project(cam); out[n] = [(v.x + 1) / 2, (1 - v.y) / 2, v.z]; });
+  var d = new THREE.Vector3(); cam.getWorldDirection(d); d.applyQuaternion(it.holder.quaternion.clone().invert());
+  return { pts: out, world: w, view: d.toArray(), scale: it.holder.scale.y };
+}
+function rigInst(c) { return INST.get(c) || null; }
 function afInfo() { return { on: AF.on, t: AF.t, px: AF.px, py: AF.py, dz: AF.dz, cache: AFC.size }; } // v114: auto framing state (tests)
-export { afInfo, glLost, glCtx, rootAt, init, chars, prep, anchor, bg, set, invalidate, info, probe, pending, ACT, SHAPE_PRESETS, OUTFITS, addModel, floorAt };
+export { rigPts, rigInst, afInfo, glLost, glCtx, rootAt, init, chars, prep, anchor, bg, set, invalidate, info, probe, pending, ACT, SHAPE_PRESETS, OUTFITS, addModel, floorAt };
