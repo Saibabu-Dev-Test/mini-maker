@@ -17,6 +17,7 @@
    TEST MODE: while UPI_ID is empty, the pay sheet shows "Test mode: unlock free" so everything can be tested. */
 (function () {
   var CFG = {
+    FREE_ALL: true,                          // v127.6 (owner, 2027-01-02): Mini Maker is fully free. Every option, 4K, no mark, every download. No pay sheet. false = old Free vs Pro rules.
     UPI_ID: "",                              // <- owner gives this after testing is final (e.g. name@okaxis). Empty = test mode.
     UPI_NAME: "Mini Maker",
     OWNER_EMAIL: "saibabu8870@gmail.com",
@@ -188,10 +189,10 @@
     });
     return Promise.all(jobs).then(function () { ver = v; });
   }
-  function proUntil() { return owner ? Infinity : ver.proExp > now() ? ver.proExp : 0; }
-  function isPro() { return owner || ver.proExp > now(); }
+  function proUntil() { return CFG.FREE_ALL || owner ? Infinity : ver.proExp > now() ? ver.proExp : 0; }
+  function isPro() { return CFG.FREE_ALL || owner || ver.proExp > now(); }
   function has(item) {
-    if (owner) return true;
+    if (CFG.FREE_ALL || owner) return true;
     if (!item || item === "pro" || item === "shapes" || item === "outfits" || item === "all") return isPro();
     if (/^vid:/.test(item)) return isPro() || !!ver.vids[item.slice(4)];
     if (/^reel:/.test(item)) return isPro() || !!(ver.reels && ver.reels[item.slice(5)]);

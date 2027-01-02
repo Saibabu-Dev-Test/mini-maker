@@ -104,7 +104,7 @@
   var css = document.createElement("style"); css.id = "mm-v111";
   css.textContent = ".mm-lk::after{content:\"🔒\";margin-left:4px;font-size:.82em;opacity:.9;filter:grayscale(.2)}" +
     "summary.mm-lk::after{content:\" 🔒 Pro\"}" + "#mmprobtn.mm-lk::after{content:\"🔒\"}" +
-    "#exprice{white-space:normal;max-width:100%}";
+    "#exprice{white-space:normal;max-width:100%}" + (P.CFG.FREE_ALL ? "#exowner{display:none!important}" : "");
   document.head.appendChild(css);
   function badgeOf(el) {
     if (/^(BUTTON|LABEL|SUMMARY)$/.test(el.tagName)) return el;
@@ -139,7 +139,7 @@
   function exportTab() {
     if (res && !pro() && +res.value > 720) { pass = true; try { res.value = "720"; res.dataset.mmPrev = "720"; res.dispatchEvent(new Event("change", { bubbles: true })); } finally { pass = false; } }
     var el = document.getElementById("exprice"); if (!el) return;
-    var u = P.proUntil(), t = P.isOwner() ? "Owner: everything free" : u ? "Pro until " + P.fmtDate(u) + " · up to 4K, no mark" : "Free: 720p with a \"Mini Maker\" mark in the middle · Pro ₹" + P.CFG.ITEMS.pro.price + " / month: up to 4K, no mark" + (P.isTest() ? " · test mode" : "");
+    var u = P.proUntil(), t = P.CFG.FREE_ALL ? "Free: every size up to 4K, no mark" : P.isOwner() ? "Owner: everything free" : u ? "Pro until " + P.fmtDate(u) + " · up to 4K, no mark" : "Free: 720p with a \"Mini Maker\" mark in the middle · Pro ₹" + P.CFG.ITEMS.pro.price + " / month: up to 4K, no mark" + (P.isTest() ? " · test mode" : "");
     var fr = window.HS && HS.frame ? HS.frame() : "";
     if (fr === "9:16" && !pro() && P.reelFreeLeft) t += " · Reels / Shorts (9:16) downloads: " + P.CFG.ITEMS.reel.free + " free, then ₹" + P.CFG.ITEMS.reel.price + " a video · " + P.reelFreeLeft() + " free left";
     if (el.textContent !== t) el.textContent = t;
